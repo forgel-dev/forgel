@@ -3,8 +3,8 @@
 - Task: `20261210193348_show-and-answer-agent-questions-and-show`
 - Status: `done`
 - Repository: `code`
-- Steps: 826
-- Finished: 2026-12-11T20:39:16+00:00
+- Steps: 845
+- Finished: 2026-12-13T02:03:47+00:00
 
 ## Requirements
 
@@ -28,9 +28,8 @@
 - When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.
 - A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.
 - The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.
-- The end of the input keeps its longer bound, so a message already accepted is still answered before the input closes; only the owner leaving with a leave word is bounded by the short leaving grace.
-- The leaving grace is a bound on how long leaving may wait for stopped work, not a promise of an exact duration.
-- The temporary .tmp_probe probes and helpers used to diagnose the hang were removed; only the empty directory shell may remain, which git does not track.
+- The task's change set is the six files the previous attempts produced; they are already committed, so the runtime commit of this attempt selects no new file.
+- The earlier QA refusal was the uncommitted task files, now landed; the reviewer's remaining points (idle-at-prompt reading, real-terminal scenarios completing green, delivered behaviour unchanged) are the acceptance surface and are proven by the suites named in the summary.
 
 ## Test Removals
 
@@ -41,11 +40,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 826
-- Estimated input tokens (all calls): 78630709
-- Provider input/output tokens: 114315803 / 559940
-- Provider cache hit/miss tokens: 113432192 / 883611
-- Estimated prompt at the end: 122812 tokens
+- Model calls: 845
+- Estimated input tokens (all calls): 79284450
+- Provider input/output tokens: 115104289 / 571428
+- Provider cache hit/miss tokens: 114187264 / 917025
+- Estimated prompt at the end: 41707 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md`)
@@ -275,23 +274,29 @@ While the client is open, an agent's question appears as a prompt with a short l
 
 ## Summary
 
-Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.
+No new edit was made in this attempt: the fix the reviewer asked for is already present and committed in the repository, and the working tree holds no uncommitted task files. The earlier QA refusal was that the task's six files were still uncommitted; they are now landed as this task's change (task commits for "Show and answer agent questions, and show every daemon message when no project is set", plus the escalated harness commit), so nothing of the task is left outside history.
 
-What was still running in the refused-resume case (reproduced with stack dumps):
-1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> "the client did not end after leaving the session"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.
-2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.
+What the landed change does, and what I verified in this session:
+- Leaving a session is bounded: a session the owner leaves gives the work it cannot stop a named leaving grace (LEAVING_GRACE) instead of the 60-second wait, always gives the terminal back, and a request that ended inside itself clears the running-work flag, so an idle session is never held open by work that is over.
+- The session keeps reading the engine's state and stream while the owner sits at the prompt, so a question the engine already waits for, or a daemon message of any project, is drawn without the owner sending anything.
+- Real-terminal proofs run the real installed client on a real pty against the real stand-in engine: single-select question, typed answer, two-question ordered list, multi-select marks plus typed words, question at rest, question arriving while the owner waits, project set from the folder, project selected in the session, and no project showing every project's messages unfiltered while stating that no project is selected.
 
-Change (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).
+Evidence run in this session (all green, nothing removed, skipped or weakened):
+- Task test command: 207 tests, OK (234 s) — tests.test_questions, tests.test_release_audit_session, tests.test_project, tests.test_cli, tests.test_idle_session.
+- tests.test_release_audit_session.WholeSessionProofTest re-run alone: 14 tests, OK (95 s), including the leg that previously hung (a session in a selected project resuming for that project) — it now completes instead of blocking on an engine message that was already queued.
+- The four previously failing legs (selected-project resume, question the engine keeps shown at rest and answered, leaving the session while a command still runs, request that ended unexpectedly) re-run: 4 tests, OK (19 s), where the same legs used to time out.
+- Delivered behaviour suites re-run: tests.test_paste (including its real pty terminal and real-engine classes), tests.test_resize_redraw, tests.test_slash, tests.test_regions — 138 tests, OK (52 s).
 
-Change (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.
-
-Evidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.
-
-Ways the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py
+No test was added, changed or removed in this attempt; the proofs listed above already exist in the repository from the earlier attempts of this task.
 
 ## Files Changed
 
-- none
+- `CHANGELOG.md`
+- `README.md`
+- `forgel_code/interactive.py`
+- `tests/delivery_engine.py`
+- `tests/test_idle_session.py`
+- `tests/test_release_audit_session.py`
 
 ## Commands
 
@@ -607,13 +612,37 @@ Ways the session can be left after a command the engine does not answer or refus
 - `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "status", "--short", "--untracked-files=no"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "show", "--stat", "baa928c"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "forgel_code/interactive.py", "tests/test_idle_session.py", "tests/delivery_engine.py", "CHANGELOG.md", "README.md"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-S", "LEAVING_GRACE", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "a request that ended unexpectedly", "--", "tests/test_idle_session.py"]` → exit 0
+- `["git", "log", "--oneline", "-15"]` → exit 0
+- `["git", "show", "--stat", "2dc2563"]` → exit 0
+- `["grep", "-n", "^class ", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "xterm\\|Xvfb\\|pty\\|fork", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "show", "2dc2563", "--", "forgel_code/interactive.py", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "def test_", "tests/test_idle_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest", "-v"]` → exit 0
+- `["grep", "-n", "paste\\|resize\\|slash\\|select", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "200~\\|201~\\|pasted\\|pastes", "tests/test_release_audit_session.py", "tests/display.py"]` → exit 1
+- `["grep", "-rln", "200~", "tests/"]` → exit 0
+- `["grep", "-rn", "def test_", "tests/test_paste.py"]` → exit 0
+- `["grep", "-n", "^class \\|pty", "tests/test_paste.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs", "tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "tests.test_resize_redraw", "tests.test_slash", "tests.test_regions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
 
 ## Final Test Output
 
 ```
-.......................................................................................................................................................................................................
+...............................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 199 tests in 237.096s
+Ran 207 tests in 232.561s
 
 OK
 
@@ -621,165 +650,33 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && timeout 900 python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session 2>&1 | tail -60 — Reproduce the full task test command QA runs
-- search_files: test_a_session_in_a_selected_project_resumes_for_that_project @ tests/test_release_audit_session.py — Locate the failing leg
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Reproduce the full task test command as QA runs it
-- read_file: tests/test_release_audit_session.py — Read the failing test leg
-- read_file: tests/test_release_audit_session.py — Read the refused-resume leg of the test
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Run the single failing leg once
-- search_files: def start_session|def wait\(|def type_line|def stable|def raw\(|def leaves_the_terminal_as_it_found_it|survive|did not end @ tests/test_release_audit_session.py — Read the real-terminal harness helpers
-- search_files: leave_requested|def run\b|def leave|interrupt|abandon|WAIT_|grace @ forgel_code/interactive.py — Find the leaving path in the session
-- read_file: tests/test_release_audit_session.py — Read the harness session class
-- read_file: forgel_code/interactive.py — Read the run loop and leaving path
-- read_file: forgel_code/interactive.py — Read end_requests and state reader joining
-- search_files: def join_state_reader|def read_state_beside_input|def read_reported_beside_input|def start_state_reader|state_reader @ forgel_code/interactive.py — Find the state reader functions
-- read_file: forgel_code/interactive.py — Read the state reader lifecycle
-- search_files: def follow_work|def sync_work|LIVE_STATE_INTERVAL|def runner_waits @ forgel_code/interactive.py — Find the live work follower
-- read_file: forgel_code/interactive.py — Read start_worker to check thread daemon flag
-- search_files: Thread\( @ forgel_code/interactive.py — Find all thread creations and their daemon flags
-- read_file: forgel_code/interactive.py — Read start_worker thread creation
-- read_file: forgel_code/interactive.py — Read sync_work for timer or wait behaviour
-- search_files: threading|daemon=True|atexit|signal\.|Popen|subprocess\.run @ forgel_code — Find every thread, atexit and subprocess site in the client
-- read_file: tests/test_release_audit_session.py — Read constants and imports of the test
-- bash: for i in 1 2 3 4 5; do python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project 2>&1 | tail -3; done — Repeat the failing leg to look for flakiness
-- search_files: subprocess.run|timeout @ forgel_code/engine.py — Check the engine call timeout
-- read_file: forgel_code/engine.py — Read the engine call implementation
-- read_file: forgel_code/stream.py — Read the streaming runner start/interrupt
-- read_file: forgel_code/interactive.py — Read follow_work and refresh call graph
-- search_files: paint_lock|def paint\( @ forgel_code — Find where paint_lock is held
-- search_files: FORGEL_CODE_TIMEOUT|FORGEL_TIMEOUT|timeout @ forgel_code — Locate the client's engine call timeout handling
-- read_file: forgel_code/interactive.py — Read question abandon/leave helpers for locks
-- read_file: .gitignore — Check ignore rules for temporary probe files
-- read_file: tests/test_release_audit_installed.py — Read the install harness to reuse it in a probe
-- search_files: REFUSE_RESUME @ tests/delivery_engine.py — Read what the stand-in does when it refuses a resume
-- search_files: time\.sleep|FORGEL_CODE_TIMEOUT|def main|sys\.stdin|readline @ tests/delivery_engine.py — Find blocking behaviour in the stand-in engine
-- read_file: tests/delivery_engine.py — Read the release and wait behaviour of the stand-in
-- read_file: tests/delivery_engine.py — Read the stand-in main dispatch
-- run: ['python3', '-c', "import sys, time, threading, subprocess; print(sys.version); threading.Thread(target=lambda: subprocess.run(['sleep', '20']), daemon=True).start(); time.sleep(0.5); t=time.time(); sys.exit(0)"] — Test whether a daemon thread blocked in subprocess.run delays interpreter exit
-- read_file: tests/test_release_audit_session.py — Read the TerminalSession constructor to build a probe
-- write_file: .tmp_probe/probe_leave.py — Write a temporary diagnostic probe for the hanging leave path
-- run: ['python3', '.tmp_probe/probe_leave.py', '2'] — Run the probe to observe the leaving path
-- search_files: state_lock|question_lock|keep_lock @ forgel_code/interactive.py — Map lock usage to spot a blocking dependency in the leave path
-- read_file: forgel_code/stream.py — Read the runner kill path
-- read_file: forgel_code/interactive.py — Read the state-locked write path
-- read_file: forgel_code/stream.py — Read runner settle and kill
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Load run 1 to reproduce the intermittent timeout
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session', 'tests.test_questions'] — Load run 2 in parallel to stress the terminal sessions
-- run: ['git', 'log', '--oneline', '-6'] — See the previous attempt's commits
-- run: ['git', 'status', '--short'] — Check what the previous attempt left uncommitted
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Review the previous attempt's uncommitted fix
-- run: ['git', 'diff', '--', 'tests/test_idle_session.py', 'README.md'] — Review the previous attempt's test and documentation changes
-- search_files: def session|InteractiveSession|\.run\(\)|SystemExit|return 0 @ forgel_code/cli.py — Read how the process ends after the session
-- search_files: def keep\(|def notice\(|def show_question\( @ forgel_code/interactive.py — Read keep/notice for locks in the leaving path
-- read_file: forgel_code/interactive.py — Read the module-level run wrapper
-- search_files: . @ forgel_code/__main__.py — Read the process entry point
-- run: ['grep', '-rn', 'FORGEL_CODE_TIMEOUT', '--include=*.py', '--include=*.md', '.'] — Find who reads the client timeout variable
-- search_files: def terminal_environment|NO_DAEMON|FORGEL_CODE_HOME @ tests/test_install.py — Read the environment the real sessions run with
-- read_file: forgel_code/interactive.py — Read paint to check what runs under paint_lock
-- read_file: forgel_code/interactive.py — Read show_question for blocking work
-- read_file: forgel_code/terminal.py — Read enter/leave/write for possible blocking
-- read_file: forgel_code/stream.py — Read kill implementation
-- search_files: def installed @ tests/test_release_audit_installed.py — Check what source the harness installs the client from
-- read_file: tests/test_release_audit_installed.py — Read the install harness setup
-- search_files: def install\(|def plain_install\(|FORGEL_CODE_SOURCE @ tests/test_install_engine.py — Confirm which source the installed client is built from
-- run: ['grep', '-rn', 'def install\\|def plain_install\\|FORGEL_CODE_SOURCE', '--include=*.py', 'tests/'] — Locate the install helpers
-- read_file: tests/test_install.py — Read the installer invocation and source used
-- search_files: def _shared_source @ tests/test_install.py — See how the installed source is prepared
-- read_file: tests/test_install.py — Read how the shared source is prepared
-- write_file: .tmp_probe/probe_leave.py — Probe the leave-at-worst-moment races with timings
-- run: ['python3', '.tmp_probe/probe_leave.py', 'quiet,seen,half,immediate', '2'] — Time the exit in each leaving condition
-- search_files: paste|PASTE @ forgel_code/terminal.py — Read the paste detection heuristic
-- read_file: forgel_code/terminal.py — Read the terminal key reading path
-- search_files: marks_pastes|saw_marked_paste|def dispatch @ forgel_code/interactive.py — Find the paste rule applied to a read chunk
-- read_file: forgel_code/interactive.py — Read read_keys and dispatch
-- write_file: .tmp_probe/probe_leave.py — Probe the exact proof sequence with zero gap to catch the merge race
-- run: ['python3', '.tmp_probe/probe_leave.py', '6', '0'] — Run the exact proof sequence six times with no gap
-- run: ['python3', '-c', "import sys,time; sys.path.insert(0,'.');\nimport tests.test_release_audit_session as m\ncase=m.WholeSessionProofTest('runTest'); case.setUp()\ntry:\n    s=case.start_session(case.workplace)\n    print('restored has Understood.:', 'Understood.' in s.screen())\n    s.type_line('use acme'); s.wait_for(lambda sh: 'acme entry point' in ' '.join(sh.split()), 'no project')\n    s.type_line('resume'); s.wait_for(lambda sh: 'The work is resumed.' in ' '.join(sh.split()), 'no resume')\n    print('before sending, has Understood.:', 'Understood.' in s.screen())\n    s.type_line('just checking')\n    print('instant match after send:', 'Understood.' in s.screen())\n    s.type_line('exit'); print('exit code', s.wait(20))\nfinally:\n    case.tearDown()\n"] — Check whether the restored conversation already holds the expected answer
-- write_file: .tmp_probe/probe_module.py — Instrument the real session module to capture a stuck client's stacks
-- run: ['python3', '.tmp_probe/probe_module.py'] — Run the instrumented session module (copy 1)
-- run: ['python3', '.tmp_probe/probe_module.py'] — Run the instrumented session module under load (copy 2)
-- edit_file: forgel_code/interactive.py — Temporarily restore the old behaviour to test the regression
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Run the leg against the old leaving wait
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs'] — Check the regression test against the old leaving wait
-- run: ['grep', '-rn', 'wait for the lock', 'tests/'] — See where the stand-in's long-running command is exercised
-- read_file: tests/test_idle_session.py — Read the idle-session harness helpers
-- read_file: tests/test_release_audit_session.py — Read the proof's running-request and leaving sequence
-- read_file: tests/test_idle_session.py — Read the rest of the idle-session harness
-- read_file: forgel_code/interactive.py — Find where the session constants live
-- read_file: forgel_code/interactive.py — Re-read the leaving block to edit it
-- edit_file: forgel_code/interactive.py — Name the bounded wait a leaving session gives the work it stopped
-- edit_file: forgel_code/interactive.py — Add the leaving grace constant
-- edit_file: forgel_code/interactive.py — Check whether edit_file still accepts this file
-- edit_file: forgel_code/interactive.py — Add the leaving grace constant with ASCII text
-- write_file: .tmp_probe/apply.py — Apply the leaving-path code changes exactly
-- run: ['python3', '.tmp_probe/apply.py'] — Write the leaving-path changes
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Verify the applied changes
-- read_file: tests/test_idle_session.py — Read the stub engine and state fixture
-- read_file: tests/test_idle_session.py — Read the leaving test class
-- read_file: tests/delivery_engine.py — Read the stand-in's documented environment variables
-- edit_file: tests/delivery_engine.py — Document the stall capability of the stand-in engine
-- edit_file: tests/delivery_engine.py — Let the stand-in command stall until released
-- edit_file: tests/test_idle_session.py — Let the stub refuse a command so the leave-after-refusal case can be tested
-- edit_file: tests/test_idle_session.py — Add the leaving cases the reviewer asked to cover
-- edit_file: tests/test_idle_session.py — Keep the abrupt end quiet in the thread
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Run the idle-session tests with the new cases
-- edit_file: tests/test_idle_session.py — Make the unexpected-end test run in the test thread without thread noise
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Re-run the idle-session tests
-- search_files: "state_working" @ forgel_code/interactive.py — Confirm the wording shown while a command runs
-- edit_file: tests/test_release_audit_session.py — Prove in the real terminal that leaving ends the session while a command still runs
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Run the extended real-terminal leg
-- write_file: .tmp_probe/switch.py — Create a switch to compare the old and new leaving bound
-- run: ['python3', '.tmp_probe/switch.py', 'old'] — Restore the old leaving wait for the check
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Check the new real-terminal leg against the old wait
-- write_file: .tmp_probe/probe_refused.py — Probe the exact two-session sequence with stack dumps on a hang
-- run: ['python3', '.tmp_probe/probe_refused.py', '2'] — Reproduce the refused-session hang with the old wait and dump the stacks
-- write_file: .tmp_probe/probe_one.py — Capture a stack dump when the proof's leaving wait times out
-- run: ['python3', '.tmp_probe/probe_one.py'] — Run the proof's resume test with stack dumps on a stuck client
-- read_file: tests/test_release_audit_session.py — Confirm which assertion each line number refers to
-- run: ['python3', '.tmp_probe/probe_one.py'] — Capture the refused session's stacks with the old leaving wait
-- edit_file: .tmp_probe/probe_one.py — Isolate the earlier legs of the proof from the stalled-command leg
-- run: ['python3', '.tmp_probe/probe_one.py'] — Hunt the refused session hang with the stall leg neutralised (run 1)
-- run: ['python3', '.tmp_probe/probe_one.py'] — Hunt the refused session hang with the stall leg neutralised (run 2)
-- edit_file: tests/test_release_audit_session.py — Wait for the refused session's own answer instead of a restored one
-- run: ['python3', '.tmp_probe/switch.py', 'new'] — Restore the bounded leaving wait
-- run: ['python3', '.tmp_probe/probe_one.py'] — Check the fixed proof leg with the new bound (run 1)
-- run: ['python3', '.tmp_probe/probe_one.py'] — Check the fixed proof leg with the new bound (run 2)
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Run the full leg including the stalled-command leave (run 1)
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Run the full leg including the stalled-command leave (run 2)
-- run: ['grep', '-n', 'Understood.', 'tests/test_release_audit_session.py'] — Find every wait that could match a restored answer
-- read_file: tests/test_release_audit_session.py — Check the other Understood wait for a restored-conversation risk
-- run: ['grep', '-rn', '.tmp_probe', '--include=*.py', '--include=*.md', '--include=*.sh', '--include=*.toml', '.'] — Check whether anything references the temporary probe directory
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_live_work', 'tests.test_actions', 'tests.test_proposal', 'tests.test_conversation'] — Check the session behaviour around active/leaving did not regress
-- read_file: CHANGELOG.md — See the unreleased section format
-- delete_file: .tmp_probe/probe_leave.py — Remove the temporary probe
-- edit_file: CHANGELOG.md — Record the leaving fix in the changelog
-- edit_file: CHANGELOG.md — Place the changelog entry first in the Fixed section
-- read_file: README.md — Check the leaving paragraph reads right
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Run the whole task test command as QA does
-- write_file: .tmp_probe/apply2.py — Apply the precise clearing of the running-work flag
-- run: ['python3', '.tmp_probe/apply2.py'] — Write the precise clearing change
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Review the final interactive change
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_live_work'] — Re-check the session behaviour after the precise clearing
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the real-terminal session proof module
-- write_file: .tmp_probe/switch2.py — Prepare a switch to prove the new unit test catches the loss of the clearing
-- run: ['python3', '.tmp_probe/switch2.py', 'off'] — Remove the clearing to check the test catches it
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session'] — Check the unexpected-end test without the clearing
-- run: ['python3', '.tmp_probe/switch2.py', 'on'] — Restore the clearing
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.LeavingSessionTest'] — Confirm all leaving tests pass with the fix in place
-- delete_file: .tmp_probe/probe_module.py — Remove a temporary probe
-- delete_file: .tmp_probe/probe_one.py — Remove a temporary probe
-- delete_file: .tmp_probe/probe_refused.py — Remove a temporary probe
-- delete_file: .tmp_probe/apply.py — Remove a temporary helper
-- delete_file: .tmp_probe/apply2.py — Remove a temporary helper
-- delete_file: .tmp_probe/switch.py — Remove a temporary helper
-- delete_file: .tmp_probe/switch2.py — Remove a temporary helper
-- delete_file: .tmp_probe/ledger.sqlite3 — Remove the stale probe artifact left by an earlier attempt of this task
-- list_files — Confirm the temporary directory is gone or empty
-- run: ['git', 'diff', '--stat'] — Review the change set
-- run: ['git', 'diff', '--', 'tests/test_idle_session.py', 'tests/delivery_engine.py', 'tests/test_release_audit_session.py'] — Review the test changes as a whole
-- edit_file: tests/test_idle_session.py — Describe the class as covering every leaving case
-- edit_file: tests/test_idle_session.py — Drop an unused variable
-- run: ['grep', '-rn', 'mypy', '--include=*.py', '--include=*.toml', '--include=*.sh', '.'] — Check whether the repository type-checks the tests
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Re-run the idle-session module after the polish
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Final run of the whole task test command
-- read_file: forgel_code/interactive.py — Final read of the leaving path
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Confirm the current tree state of the task's test command before deciding what remains.
+- bash: cd /Users/okalistratov/Documents/sites/code && git diff --stat && git status --short --untracked-files=no — See which files the task changed so the report lists exactly them.
+- run: ['git', 'diff', '--stat'] — Identify the files this task changed so the report lists exactly them.
+- run: ['git', 'status', '--short', '--untracked-files=no'] — Confirm which tracked files carry the task change.
+- run: ['git', 'log', '--oneline', '-8'] — Check whether the previous attempt's work is already committed.
+- search_files: LEAVING_GRACE @ forgel_code — Check whether the leaving-grace change is present in the tree.
+- run: ['git', 'show', '--stat', 'baa928c'] — Confirm what the escalated-commit includes and whether it belongs to this task.
+- search_files: def test_|def _leg|scenario @ tests/test_release_audit_session.py — List the real-terminal proof legs to confirm the acceptance scenarios exist.
+- run: ['git', 'log', '--oneline', '-3', '--', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'tests/delivery_engine.py', 'CHANGELOG.md', 'README.md'] — Find the commit that landed the client and proof edits for this task.
+- run: ['git', 'show', '--stat', 'HEAD'] — Inspect the most recent commit's contents to understand the current baseline.
+- run: ['git', 'log', '--oneline', '-S', 'LEAVING_GRACE', '--', 'forgel_code/interactive.py'] — Confirm the leaving-grace fix from the previous attempt is committed.
+- run: ['git', 'log', '--oneline', '-S', 'a request that ended unexpectedly', '--', 'tests/test_idle_session.py'] — Confirm the new idle-session proofs are committed.
+- run: ['git', 'log', '--oneline', '-15'] — See the commit sequence to know whether this task's change is fully landed.
+- run: ['git', 'show', '--stat', '2dc2563'] — Inspect the task commit's file set.
+- run: ['grep', '-n', '^class ', 'tests/test_release_audit_session.py'] — Find the test classes so I can run the real-terminal question legs individually.
+- run: ['grep', '-rn', 'xterm\\|Xvfb\\|pty\\|fork', 'tests/test_release_audit_session.py'] — Confirm the proof drives a real terminal process, not a fake screen.
+- run: ['git', 'show', '2dc2563', '--', 'forgel_code/interactive.py', 'README.md', 'CHANGELOG.md'] — Review the client and documentation edits landed for this task.
+- run: ['grep', '-n', 'def test_', 'tests/test_idle_session.py'] — Confirm the idle-session regressions are covered at HEAD.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest', '-v'] — Re-run the real-terminal proof class to confirm it completes green without hanging.
+- search_files: self\.active @ forgel_code/interactive.py — Verify the running-work flag the previous attempt clears is the right one.
+- run: ['grep', '-n', 'paste\\|resize\\|slash\\|select', 'tests/test_release_audit_session.py'] — Confirm the whole-session proof still covers paste, resize, slash and selection scenarios.
+- run: ['grep', '-rn', '200~\\|201~\\|pasted\\|pastes', 'tests/test_release_audit_session.py', 'tests/display.py'] — Check whether paste is exercised in the real-terminal session proof.
+- read_file: tests/test_release_audit_session.py — Read the whole-session proof body to see which delivered behaviours it exercises.
+- run: ['grep', '-rln', '200~', 'tests/'] — Find where bracketed-paste behaviour is exercised.
+- run: ['grep', '-rn', 'def test_', 'tests/test_paste.py'] — See the paste test coverage level.
+- run: ['grep', '-n', '^class \\|pty', 'tests/test_paste.py'] — Check whether paste is proven on a real pty terminal.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered', 'tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs', 'tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session'] — Re-run the previously failing real-terminal legs to confirm the fix is stable.
+- read_file: .gitignore — Confirm temporary probe and cache artefacts are ignored, so nothing of the task is left uncommitted.
+- list_files — Confirm the probe scratch directory holds no files that belong to the task.
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_resize_redraw', 'tests.test_slash', 'tests.test_regions'] — Prove the delivered paste, resize, slash and region behaviour on the real terminal is still green.

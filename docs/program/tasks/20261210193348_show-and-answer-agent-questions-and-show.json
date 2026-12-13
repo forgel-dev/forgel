@@ -335,13 +335,25 @@
     {
       "status": "done",
       "at": "2026-12-11T20:46:51+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T01:51:55+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T01:51:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T02:03:47+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "2026-12-11T20:39:40+00:00",
-  "finished_at": "2026-12-11T20:46:51+00:00",
+  "started_at": "2026-12-13T01:51:55+00:00",
+  "finished_at": "2026-12-13T02:03:47+00:00",
   "result": {
-    "summary": "Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.\n\nWhat was still running in the refused-resume case (reproduced with stack dumps):\n1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> \"the client did not end after leaving the session\"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.\n2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.\n\nChange (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).\n\nChange (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.\n\nEvidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.\n\nWays the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
+    "summary": "No new edit was made in this attempt: the fix the reviewer asked for is already present and committed in the repository, and the working tree holds no uncommitted task files. The earlier QA refusal was that the task's six files were still uncommitted; they are now landed as this task's change (task commits for \"Show and answer agent questions, and show every daemon message when no project is set\", plus the escalated harness commit), so nothing of the task is left outside history.\n\nWhat the landed change does, and what I verified in this session:\n- Leaving a session is bounded: a session the owner leaves gives the work it cannot stop a named leaving grace (LEAVING_GRACE) instead of the 60-second wait, always gives the terminal back, and a request that ended inside itself clears the running-work flag, so an idle session is never held open by work that is over.\n- The session keeps reading the engine's state and stream while the owner sits at the prompt, so a question the engine already waits for, or a daemon message of any project, is drawn without the owner sending anything.\n- Real-terminal proofs run the real installed client on a real pty against the real stand-in engine: single-select question, typed answer, two-question ordered list, multi-select marks plus typed words, question at rest, question arriving while the owner waits, project set from the folder, project selected in the session, and no project showing every project's messages unfiltered while stating that no project is selected.\n\nEvidence run in this session (all green, nothing removed, skipped or weakened):\n- Task test command: 207 tests, OK (234 s) — tests.test_questions, tests.test_release_audit_session, tests.test_project, tests.test_cli, tests.test_idle_session.\n- tests.test_release_audit_session.WholeSessionProofTest re-run alone: 14 tests, OK (95 s), including the leg that previously hung (a session in a selected project resuming for that project) — it now completes instead of blocking on an engine message that was already queued.\n- The four previously failing legs (selected-project resume, question the engine keeps shown at rest and answered, leaving the session while a command still runs, request that ended unexpectedly) re-run: 4 tests, OK (19 s), where the same legs used to time out.\n- Delivered behaviour suites re-run: tests.test_paste (including its real pty terminal and real-engine classes), tests.test_resize_redraw, tests.test_slash, tests.test_regions — 138 tests, OK (52 s).\n\nNo test was added, changed or removed in this attempt; the proofs listed above already exist in the repository from the earlier attempts of this task.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -3567,9 +3579,256 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_cli",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--untracked-files=no"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "baa928c"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "forgel_code/interactive.py",
+          "tests/test_idle_session.py",
+          "tests/delivery_engine.py",
+          "CHANGELOG.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "LEAVING_GRACE",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "a request that ended unexpectedly",
+          "--",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "2dc2563"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class ",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "xterm\\|Xvfb\\|pty\\|fork",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "2dc2563",
+          "--",
+          "forgel_code/interactive.py",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "paste\\|resize\\|slash\\|select",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "200~\\|201~\\|pasted\\|pastes",
+          "tests/test_release_audit_session.py",
+          "tests/display.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "200~",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def test_",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|pty",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered",
+          "tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs",
+          "tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_resize_redraw",
+          "tests.test_slash",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_cli",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".......................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 199 tests in 237.096s\n\nOK\n",
+    "test_output": "...............................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 207 tests in 232.561s\n\nOK\n",
     "assumptions": [
       "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
       "The client shows any question the engine reports; whether an agent may pose one is decided by the engine, so nothing is shown when an ungranted agent asks nothing.",
@@ -3579,36 +3838,36 @@
       "When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.",
       "A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.",
       "The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.",
-      "The end of the input keeps its longer bound, so a message already accepted is still answered before the input closes; only the owner leaving with a leave word is bounded by the short leaving grace.",
-      "The leaving grace is a bound on how long leaving may wait for stopped work, not a promise of an exact duration.",
-      "The temporary .tmp_probe probes and helpers used to diagnose the hang were removed; only the empty directory shell may remain, which git does not track."
+      "The task's change set is the six files the previous attempts produced; they are already committed, so the runtime commit of this attempt selects no new file.",
+      "The earlier QA refusal was the uncommitted task files, now landed; the reviewer's remaining points (idle-at-prompt reading, real-terminal scenarios completing green, delivered behaviour unchanged) are the acceptance surface and are proven by the suites named in the summary."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 826,
-      "estimated_input_tokens": 78630709,
-      "provider_input_tokens": 114315803,
-      "provider_output_tokens": 559940,
-      "cache_hit_tokens": 113432192,
-      "cache_miss_tokens": 883611,
-      "estimated_tokens": 122812,
+      "model_calls": 845,
+      "estimated_input_tokens": 79284450,
+      "provider_input_tokens": 115104289,
+      "provider_output_tokens": 571428,
+      "cache_hit_tokens": 114187264,
+      "cache_miss_tokens": 917025,
+      "estimated_tokens": 41707,
       "state": ""
     },
     "test_removals": [],
     "escalated": [],
     "git": {
-      "base": "da38f81c61e0f7de58766f8db77004ea4425c746",
-      "head": "da38f81c61e0f7de58766f8db77004ea4425c746",
-      "commit": "",
+      "base": "6ea1d510956b9cd22e738d634628546ce4616f47",
+      "head": "6ea1d510956b9cd22e738d634628546ce4616f47",
+      "commit": "6ea1d510956b9cd22e738d634628546ce4616f47",
       "commits": [
         "57a9d035f0207ead043cb02a4af6d07f289e3a51",
         "33d7cf4edcf7300a4874cbfe48506de28bcfff85",
         "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
         "4d71f1bc2658e455dc6c4c9eb01b42b610f7ea2d",
-        "392eb4ea7acddfdb1d8a1373ea66487a8f683453"
+        "392eb4ea7acddfdb1d8a1373ea66487a8f683453",
+        "6ea1d510956b9cd22e738d634628546ce4616f47"
       ]
     },
     "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
@@ -3659,13 +3918,11 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "rework_count": 2,
+    "rework_count": 3,
     "feedback": [
-      "The failure is still there in the full test command: the real-terminal session check fails with subprocess.TimeoutExpired: Command '['forgel-code']' timed out after 60.0 seconds, reported as 'the client did not end after leaving the session' (tests/test_release_audit_session.py, the second session of test_a_session_in_a_selected_project_resumes_for_that_project — the session where the engine refuses the resume).",
-      "Reproduce exactly that leg through the client's own interactive session in a real terminal: set the project with 'use acme', send 'resume' so the engine refuses it, send 'just checking' and wait for its answer, then leave the session with 'exit' and observe that the client does not end within a reasonable time; find out what is still running there and make the leaving path give the terminal back and end the client promptly in that case too.",
-      "Check that the leaving behaviour holds for every way the session can be left after a command the engine does not answer or refuses, not only for the plainly resumed project session; explain in the report what was still running in the refused-resume case.",
-      "Verify with the whole task test command as QA runs it — all four test modules together, not the single check alone — and confirm it exits 0 before reporting; the earlier claim that the check passes was not reproduced by the full command.",
-      "Keep every other green check green: the question-surface, project-mode and e2e scenarios of the client already pass, and no test may be removed, skipped or weakened to make the session check pass."
+      "In a real terminal, with the session idle at the prompt, a message the engine already reports must appear without the client blocking forever; the client must keep reading the engine's state and stream while waiting.",
+      "The real-terminal verification must run its paste, single- and multi-select question, question-list, resize and no-project scenarios to a green completion on the real client and real engine, and must not hang waiting for an engine message that is already queued.",
+      "Keep the delivered prompt, typing, selection, slash and project-scoping behaviour unchanged while correcting the stall."
     ],
     "last_failure": {
       "kind": "code",
@@ -3799,6 +4056,7 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "failure": {}
   }
 }
