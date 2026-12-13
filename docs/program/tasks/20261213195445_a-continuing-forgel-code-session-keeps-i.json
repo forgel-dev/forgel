@@ -78,7 +78,13 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_conversation",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -89,7 +95,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -98,11 +104,695 @@
     {
       "status": "running",
       "at": "2026-12-13T20:41:25+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T21:17:16+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-13T20:41:25+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-13T21:17:16+00:00",
+  "result": {
+    "summary": "A continuing Forgel Code session now keeps its dialogue with the next message.\n\nWhat was wrong: the session already kept its conversation for display, but the request it sent to the engine carried only the new message (`request_text` returned the text alone, on the claim that the engine holds the conversation). So the earlier owner messages and agent answers, the actions with their results, and the decisions taken on proposed changes did not travel with the next message, and the earlier turns did not survive a restart as something the answer is given from. The conversation tests of the repository failed for exactly this reason (5 of 18), and the real-terminal proof asserted the opposite of the documented behaviour (\"the client resent an earlier turn the engine already holds\"), which contradicted the specification, `README.md` and the recorded changelog entry for the kept conversation.\n\nWhat changed:\n- `forgel_code/interactive.py`: the request the agent receives is composed again — the owner's message first and whole, then the earlier turns of the conversation in the order they happened, each as everything it held (the words, the actions with their results in the session's own wording, the proposals with the decision taken on each, and the interrupted marker). The turns nearest the message are carried within a bounded request, the message is never shortened, and the request states how many earlier turns it left out. The session also tells the owner that number in its own wording, in all four languages it speaks, so a long conversation never silently answers from an incomplete picture; a message too large to leave room for the turns still travels exactly as written and the owner is still told. Both the direct and the queued request paths use it.\n- `tests/test_conversation.py`: the scripted engine can report actions and a proposal the owner decides, and new tests cover a second message in one session being answered from the first exchange in order, an action with its result of an earlier answer travelling within the session, a decision taken on a proposed change travelling within the session, the owner being told how many earlier turns were not carried, a message too large for the turns travelling whole while still counted, and the message after an interrupted answer continuing from the part that arrived.\n- `tests/test_release_audit_session.py`: the real-terminal proof now requires the continuing dialogue — the next message travels whole and first with the earlier turns, their actions, their results and their decisions behind it; the restart message is now a three-line block pasted into the real terminal, shown whole without sending, delivered whole and untrimmed by the owner's own Enter, and answered with the earlier exchange in its context.\n- `README.md` and `CHANGELOG.md`: state that the session tells the owner how many earlier turns were not carried, and record the delivered continuing conversation.\n\nTested with `python3 -m unittest tests.test_conversation tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour` (25 tests, OK), which includes the real installed client on a real pseudo-terminal. The affected neighbouring suites were also run and pass: test_interactive, test_live_work, test_idle_session, test_retained_text, test_prompt_echo, test_session_stream, test_paste, test_questions, test_proposal, test_actions, test_localization, test_minimum_engine, test_project.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "forgel_code/interactive.py",
+      "tests/test_conversation.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Transcript",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "CONTEXT_OPENING",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "self.transcript",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "CONTEXT_",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "conversations\\|Transcript\\|earlier turns",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-40",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "request_text",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "say",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "request_text\\|context_lines\\|CONTEXT_BUDGET",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "conversation\\|context\\|history",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "free-text\\|say ",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--text",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "said\\[",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "command.*say\\|== \"say\"",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "conversation\\|earlier turns\\|Continuing",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Continuing the same conversation",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel say\\|`say`\\|free text\\|free-text",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "keep going\\|conversation",
+          "releases/0.8.0/plan.md",
+          "releases/0.8.0/release.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "conversation\\|turns\\|earlier",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "already holds\\|engine holds\\|resent\\|starting a fresh one\\|together with the turns",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "assertNotIn(\"Earlier turns\\|already holds",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "outlives\\|handed to the agent",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "conversation",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-lT",
+          "forgel_code/interactive.py",
+          "forgel_code/transcript.py",
+          "README.md",
+          "CHANGELOG.md",
+          "tests/test_conversation.py",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "text\\b.*message\\|the message\\|--text",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say",
+          "forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "date"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lT",
+          "tests/test_conversation.py",
+          "tests/test_interactive.py",
+          "tests/test_live_work.py",
+          "forgel_code/screen.py",
+          "forgel_code/editor.py",
+          "forgel_code/stream.py",
+          "forgel_code/session.py",
+          "releases/0.8.0/release.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^- ",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "speak(",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MESSAGES",
+          "tests/test_localization.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interrupted",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def starts\\|def ends\\|def decisions",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^ACTION_DONE\\|^ACTION_STARTED\\|^ACTION_FAILED\\|^ACTION_NOT_COMPLETED\\|^ACTION ",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_live_work",
+          "tests.test_idle_session",
+          "tests.test_retained_text",
+          "tests.test_prompt_echo",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_questions",
+          "tests.test_proposal",
+          "tests.test_actions",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation.ContinuityTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation.ContinuityTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class ",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action_outcome_",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "starts()\\[\\|said\\[\\|requests()\\[-1\\]\\|requests()\\[0\\]",
+          "tests/test_release_audit_session.py",
+          "tests/test_release_audit_installed.py",
+          "tests/test_session_stream.py",
+          "tests/test_minimum_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "what about the tests",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "SAY_LOG",
+          "tests",
+          "--include=test_*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say_log\\|say_text\\|said(",
+          "tests/test_live_work.py",
+          "tests/test_session_stream.py",
+          "tests/test_prompt_echo.py",
+          "tests/test_paste.py",
+          "tests/test_actions.py",
+          "tests/test_questions.py",
+          "tests/test_proposal.py",
+          "tests/test_minimum_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|def test_",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pasted\\|several lines\\|multi-line\\|message of several",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def pasted\\|PASTE_START\\|200~",
+          "tests/test_paste.py",
+          "forgel_code/keys.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "black\\|flake8\\|ruff\\|line-length",
+          "pyproject.toml"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION_DONE",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_minimum_engine",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "request_text",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation.ContinuityTest.test_a_second_message_in_one_session_continues_the_first_exchange",
+          "tests.test_conversation.ContinuityTest.test_a_decision_taken_in_the_session_travels_with_the_next_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation.InterruptionTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".........................\n----------------------------------------------------------------------\nRan 25 tests in 64.493s\n\nOK\n",
+    "assumptions": [
+      "The engine contract (docs/engine-contract.md) records no conversation state carried by the engine for `forgel say`, and the repository's documented behaviour (README, CHANGELOG) says the message is handed to the agent together with the earlier turns, so the client composes the request itself instead of relying on an engine-side conversation.",
+      "The earlier assertion in the real-terminal proof that an earlier turn must not be resent encoded the opposite behaviour and contradicted the specification; it was replaced by assertions that require the earlier turns, the actions with their results and the decisions to travel with the next message. No test was deleted, skipped or weakened.",
+      "A message too large to leave room for the turns beside it travels alone; the count of turns that did not come with it is then stated only to the owner, because the request has no room left to state it.",
+      "An earlier action is carried in the session's own wording for its outcome, the same wording the screen shows, rather than in the raw internal state value."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 112,
+      "estimated_input_tokens": 15097761,
+      "provider_input_tokens": 18004951,
+      "provider_output_tokens": 54104,
+      "cache_hit_tokens": 17815552,
+      "cache_miss_tokens": 189399,
+      "estimated_tokens": 196048,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1e122b676454d483bb26e46ea8938a7cc6012c9e",
+      "head": "feac7d0e8b0a0f3502d73090558ab20e6e7ff66c",
+      "commit": "feac7d0e8b0a0f3502d73090558ab20e6e7ff66c",
+      "commits": [
+        "feac7d0e8b0a0f3502d73090558ab20e6e7ff66c"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213195445_a-continuing-forgel-code-session-keeps-i.md"
+  },
   "request": ""
 }
