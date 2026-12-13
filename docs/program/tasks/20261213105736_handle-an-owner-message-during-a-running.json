@@ -112,13 +112,25 @@
     {
       "status": "done",
       "at": "2026-12-13T14:06:11+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T19:54:45+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T19:54:46+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T20:27:23+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "2026-12-13T13:59:59+00:00",
-  "finished_at": "2026-12-13T14:06:11+00:00",
+  "started_at": "2026-12-13T19:54:46+00:00",
+  "finished_at": "2026-12-13T20:27:23+00:00",
   "result": {
-    "summary": "Fixed the review defect in the owner-message take-up path: the daemon replayed a claimed message through the shared command router, whose free-text branch asks whether a working cycle is running for the project. Inside the daemon, which holds the runtime lease for the whole time it works, that guard is true whenever the project's work in progress outlives the cycle that just closed (a task in review, or a release in status running/ready/finalizing), so the message was put back into the waiting queue, stamped with a new arrival moment, settled as acted and deferred to the end of the release — breaking take-up at the next boundary, arrival order and exactly-once.\n\nChange: the router now separates ingest from take-up. `CommandRouter` gains `keep_when_running` (default true) and only the ingest side consults it; the daemon's boundary take-up constructs the router with `keep_when_running=False`, so it acts on the claimed message once, against the result the finished cycle recorded, instead of keeping it again. Nothing else in the cycle changed: the running cycle's record, verification result and changes stay in force, and the same daemon pass continues the project's remaining work.\n\nTests: two new cases in `tests/test_pending_messages.py` drive the take-up from a process that holds the runtime lease while the project has work in progress (a task under review; and a running release with two messages). They assert the message leaves the waiting queue, is asked of the model once, is recorded as acted once, keeps arrival order, and is not re-taken by a later cycle. Both fail against the previous daemon code (message re-queued) and pass with the fix; the 11 existing cases plus the daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n and session-context suites pass, and the project lint target (compileall) is clean.",
+    "summary": "Fixed the red repository suite and pinned the exactly-once take-up of a kept owner message.\n\nRoot causes found this attempt:\n\n1. Watchdog judge never reached (test_a_verdict_is_written_to_the_log, test_the_lock_is_renewed_before_the_judge). `ProcessObserver.start()` took its first process sample synchronously; on a loaded host `ps` and `sample` take seconds, so a command that outlived the threshold (~0.2 s in the tests) had already ended before the loop's first judging check, and the judge was never asked. `src/forgel/watchdog.py` now samples on the observer's own thread (first sample included), falls back to the watched process when no sample has landed yet, and bounds the stack sample by one diagnosis interval, so collecting evidence can no longer delay the judge past its next check; the lease renewal still happens before the judge and its verdict is still logged. The watched-command test class dropped from 51 s to 11 s as a side effect.\n\n2. ReaderIndependenceTest (tests/test_progress.py) compared the conversation of two runs made in one project. The project conversation is one stream per project (an earlier change in this release), so the second run's history also held the first run's turns (a duplicate assistant answer). The comparison now gives each run its own project stream; every existing assertion is unchanged, so the test still verifies that following progress does not change the recorded work.\n\n3. Exactly-once: tests/test_pending_messages.py now asserts the recorded conversation of a take-up holds exactly one user turn (the message) and one assistant turn (its answer), both after the take-up and after a later cycle, in the lease-holding boundary test and the never-again test.\n\nVerification: the four previously failing tests pass, tests/test_watchdog.py and tests/test_progress.py pass, tests.test_pending_messages (13 cases) passes, `make lint` (compileall) passes, and the full unit command `python3 -m unittest discover -s tests` ran 1563 tests OK. No end-to-end command was added to the task; the specification declares no e2e scope.; escalated unrelated changes for the planner: src/forgel/watchdog.py, tests/test_progress.py",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -918,37 +930,444 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_watchdog",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,sys,time; sys.path.insert(0,'src')\nfrom forgel import watchdog\nfrom forgel.watchdog import CallContext, Verdict\norder=[]\nwatchdog.set_lock_renewer(lambda: order.append(('renew', time.monotonic())))\ndef judge(context,evidence):\n    order.append(('judge', time.monotonic()))\n    return Verdict(hung=False, reason='working')\nos.environ['FORGEL_WATCHDOG_AFTER']='0.2'\nos.environ['FORGEL_WATCHDOG_INTERVAL']='0.2'\nstart=time.monotonic()\ncode,out=watchdog.run_command([sys.executable,'-c',\"import time; time.sleep(0.6); print('done')\"],cwd='.',env=dict(os.environ),context=CallContext(kind='command',caller='t',detail='d',cwd='.'),diagnoser=judge,log=print)\nprint('code',code,'elapsed',round(time.monotonic()-start,3))\nprint('order',[(k,round(t-start,3)) for k,t in order])\nprint('after',watchdog.after_seconds())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import _sample_tree, _run_inspection\nfor i in range(3):\n    t=time.monotonic(); _run_inspection(['ps','-axo','pid,ppid,state,time,etime,command'], timeout=8); print('ps', round(time.monotonic()-t,3))\n    t=time.monotonic(); _sample_tree(1); print('sample_tree', round(time.monotonic()-t,3))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12",
+          "--",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "c55bd53"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress.ReaderIndependenceTest.test_the_same_work_is_recorded_whether_or_not_progress_was_followed",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nimport json, unittest\nfrom forgel import agent\norig = agent.ProjectAgent.handle\ndef traced(self, project, text, actor='', session=''):\n    print('AGENT HANDLE', repr(text), actor, session, flush=True)\n    r = orig(self, project, text, actor, session=session)\n    print('AGENT RESULT', getattr(r,'kind',None), repr(getattr(r,'text','')[:80]), flush=True)\n    return r\nagent.ProjectAgent.handle = traced\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nres = unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite([t]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel import agent\norig = agent.record_turn if hasattr(agent,'record_turn') else None\nimport inspect\nprint([n for n in dir(agent) if 'record' in n or 'turn' in n or 'history' in n])\nsrc = inspect.getsource(agent.ProjectAgent.handle)\nprint(src[:4000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, traceback; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel import agent\norig = agent.append_history\ndef traced(layout, role, text, actor='', session='', **kw):\n    print('APPEND', role, repr(text[:40]), 'session', session, flush=True)\n    traceback.print_stack(limit=6)\n    return orig(layout, role, text, actor, session=session, **kw)\nagent.append_history = traced\nimport unittest\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nunittest.TextTestRunner(verbosity=0).run(unittest.TestSuite([t]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nimport json\nfrom tests.test_progress import ReaderIndependenceTest\nfrom forgel.agent import load_history\nfrom forgel import conversation\nfrom forgel.session import ledger_key\nt = ReaderIndependenceTest('test_a_caller_that_stops_following_does_not_change_the_work')\nt.setUp()\nfollowed = t._work(progress=True, follow=True, name='kept')\nstopped = t._work(progress=True, follow=False, name='stopped')\nprint('followed answer', followed['answer'])\nprint('stopped answer', stopped['answer'])\nlayout = t._layout()\nfor name in ('kept','stopped'):\n    rows = load_history(layout, session=str(ledger_key(name)))\n    print(name, [(r.get('role'), r.get('text')[:20], r.get('state'), r.get('tool')) for r in rows])\n    print(name, 'all', json.dumps(rows)[:600])\nt.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c55bd53",
+          "--",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-3",
+          "--format=%h %s",
+          "--",
+          "src/forgel/conversation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "tests/test_progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "b2843fd",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "4955ac9",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "4955ac9"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "ProcessObserver(",
+          "tests/test_watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel.chat import CommandRouter\nCommandRouter.keep_when_running = False\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nt.setUp()\nf = t._work(progress=True, follow=True, name='followed')\nu = t._work(progress=False, follow=False, name='unfollowed')\nprint('followed', f['answer'], 'unfollowed', u['answer'])\nt.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c55bd53",
+          "--",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import ProcessObserver\nt=time.monotonic(); o=ProcessObserver(1); print('init', round(time.monotonic()-t,3))\nt=time.monotonic(); o.start(); print('start', round(time.monotonic()-t,3))\no.stop()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import _run_inspection, _network_by_pid\nfor i in range(2):\n    t=time.monotonic(); _run_inspection(['ps','-axo','pid,ppid,state,time,etime,command'], timeout=8); print('ps', round(time.monotonic()-t,3))\n    t=time.monotonic(); _run_inspection(['netstat','-anv','-p','tcp'], timeout=8); print('netstat', round(time.monotonic()-t,3))\n    t=time.monotonic(); _network_by_pid(); print('network_by_pid', round(time.monotonic()-t,3))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time,subprocess\nfor argv in (['ps','-axo','pid'],['ps','-axo','pid,ppid'],['ps','-axo','pid,ppid,state,time,etime'],['ps','-axo','pid,ppid,state,time,etime,command'],['ps','-A','-o','pid=,ppid=,state=,time=,etime=,command=']):\n    t=time.monotonic(); r=subprocess.run(argv,capture_output=True,text=True); print(round(time.monotonic()-t,3), len(r.stdout), ' '.join(argv))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "busy_process",
+          "tests",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time,os; sys.path.insert(0,'src')\nfrom forgel.watchdog import stack_sample\nt=time.monotonic(); s=stack_sample(os.getpid()); print('stack_sample', round(time.monotonic()-t,3), len(s))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_probe_tmp",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress.ReaderIndependenceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/watchdog.py",
+          "tests/test_progress.py",
+          "tests/test_pending_messages.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--name-only"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "watchdog",
+          "--",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............\n----------------------------------------------------------------------\nRan 13 tests in 3.298s\n\nOK\n",
+    "test_output": ".............\n----------------------------------------------------------------------\nRan 13 tests in 5.658s\n\nOK\n",
     "assumptions": [
-      "The 'is a working cycle running' guard keeps its meaning for the ingest side (a message that arrives while the engine works is kept); only the boundary take-up acts, and it does so without consulting that guard, because the engine's lease and the project's work in progress outlive the cycle that just closed.",
-      "A waiting message is still taken up one by one in arrival order within the boundary pass, and the same pass continues with the project's remaining work."
+      "The conversation is one stream per project (an earlier change in this release), so the reader-independence comparison now runs each variant in its own project; its assertions are unchanged, so the test is repaired rather than weakened.",
+      "Keeping authoring of the pending queue and its take-up unchanged: the daemon boundary still claims a message by moving it into the taken record and routes it once through the shared command router, with the ingest-only guard switched off so a running release cannot defer it.",
+      "Watchdog evidence gathering (process sampling and the stack sample) may not delay the judge: the sample runs on the observer's own thread and the stack sample is bounded by one diagnosis interval, leaving the production threshold and interval constants untouched."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 170,
-      "estimated_input_tokens": 15577209,
-      "provider_input_tokens": 21566707,
-      "provider_output_tokens": 90642,
-      "cache_hit_tokens": 21354752,
-      "cache_miss_tokens": 211955,
-      "estimated_tokens": 95586,
+      "model_calls": 257,
+      "estimated_input_tokens": 21415179,
+      "provider_input_tokens": 29095617,
+      "provider_output_tokens": 136441,
+      "cache_hit_tokens": 28711680,
+      "cache_miss_tokens": 383937,
+      "estimated_tokens": 177826,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": "src/forgel/watchdog.py",
+        "reason": "Unrelated to this task: it changes the process observer and the busy-process evidence used by the liveness judge so sampling never delays the watched call. This task is about keeping and taking up an owner message at the next working-cycle boundary; the watchdog sampling path is not part of it. Leave it for the planner."
+      },
+      {
+        "path": "tests/test_progress.py",
+        "reason": "Unrelated to this task: it re-scopes the progress/reader-independence test helpers so each run gets its own project because a project's conversation is one stream. That belongs to the conversation-continuation work in this release, not to keeping and taking up an owner message mid-cycle. Leave it for the planner."
+      }
+    ],
     "git": {
-      "base": "ee8b9163f2505cba24a7cc0cc08201e94e9565b8",
-      "head": "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9",
-      "commit": "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9",
+      "base": "7197f5a44714871894be2399405c77059a3e9c43",
+      "head": "bc745e0e115b99807830d44054f78bf34fad2b3e",
+      "commit": "bc745e0e115b99807830d44054f78bf34fad2b3e",
       "commits": [
         "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
-        "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9"
+        "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9",
+        "bc745e0e115b99807830d44054f78bf34fad2b3e"
       ]
     },
     "report": "docs/program/agent/20261213105736_handle-an-owner-message-during-a-running.md",
@@ -1050,15 +1469,17 @@
       "report": "docs/program/agent/20261213105736_handle-an-owner-message-during-a-running.review.md"
     },
     "feedback": [
-      "_take_up_message replays the queued message through CommandRouter, whose _message branch calls cycle_running(ledger, layout) again; inside the daemon, which holds the runtime lease, that guard is true whenever the project has work in progress, and a running release (status running/ready/finalizing) or a task in review counts as work in progress for its whole duration. The message is therefore re-queued at every boundary instead of acted on, settled as 'acted' anyway, deferred to the end of the release and re-taken repeatedly, in violation of FR-3, FR-4, FR-5 and FR-8."
+      "The repository unit suite is red and must be green again without weakening any test: the four failing tests are test_progress.ReaderIndependenceTest.test_a_caller_that_stops_following_does_not_change_the_work, test_progress.ReaderIndependenceTest.test_the_same_work_is_recorded_whether_or_not_progress_was_followed, test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log and test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge.",
+      "A message taken up at a cycle boundary must be acted on exactly once: the recorded work of one message must not contain a second copy of its answer.",
+      "The changed cycle boundary in src/forgel/daemon.py must not skip the watchdog judge: after the lease renewal the judge must still run and its verdict must still be written to the log.",
+      "Re-run the full unit command of the repository before reporting done."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "last_failure": {
       "kind": "review",
       "message": "The change adds a durable waiting queue, keeps the running cycle untouched on the ingest side (chat and the engine CLI only write a file), and records each message with text, actor, project, session and arrival moment in arrival order; the daemon takes messages up at the top of its cycle, claims them by moving them into a taken record and settles the outcome. The documentation section is accurate and no test reads documentation. However the take-up path reuses the same 'is a cycle running' guard as the ingest path: inside the daemon, which holds the runtime lease, the guard is true whenever the project has work in progress — and a running release is work in progress for its whole duration, as is a task in review. The daemon therefore feeds the message back into the waiting queue instead of acting on it, records it as acted, and repeats this at every following boundary, so the message is effectively deferred to the end of the release and re-taken many times, contradicting the core requirements (take-up at the next boundary, not at the end of the release, and exactly once). The new unit tests pass because they do not drive the take-up from a process that holds the runtime lease while a release is active.",
       "retryable": false
     },
-    "failure": {},
     "prerelease": {
       "version": "0.7.0-alpha.4",
       "tag": "v0.7.0-alpha.4",
@@ -1080,6 +1501,8 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "attempts": 0,
+    "failure": {}
   }
 }
