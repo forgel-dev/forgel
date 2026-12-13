@@ -1297,7 +1297,7 @@ def prove(steps: Steps) -> None:
                 240,
             )
             cycle = runtime.wait(timeout=300)
-            still_waiting = len(pending_waiting(layout))
+            waiting = pending_waiting(layout)
             following = start_runtime()
             taken = _wait_for(
                 lambda: [
@@ -1311,6 +1311,7 @@ def prove(steps: Steps) -> None:
             _interrupt(following)
             following.wait(timeout=120)
             done = (finished or {}).get("result") or {}
+            taken_text = str((taken[0] if taken else {}).get("text") or "")
             facts = {
                 "the message was kept while the iteration ran": (
                     held_turn
@@ -1323,10 +1324,14 @@ def prove(steps: Steps) -> None:
                     and bool(done.get("summary") or done.get("committed"))
                 ),
                 "the cycle ended by itself": cycle == 0,
-                "the message waited for the next iteration": still_waiting == 1,
-                "the next iteration took the message up": (
+                "the message waited whole for the next iteration": (
+                    len(waiting) == 1
+                    and str(waiting[0].get("text") or "") == STATUS_REQUEST
+                ),
+                "the next iteration took the whole message up": (
                     bool(taken)
                     and str(taken[0].get("status")) == "acted"
+                    and taken_text == STATUS_REQUEST
                     and bool(str(taken[0].get("detail") or ""))
                 ),
                 "the release went on after the take-up": next_running is not None,
@@ -1338,8 +1343,11 @@ def prove(steps: Steps) -> None:
                 f"that iteration ended with {str((finished or {}).get('status'))}"
                 f" and code {cycle}, recording "
                 f"{done.get('summary') or 'its result'!r}; the message was "
-                f"still waiting then and the next iteration took it up "
-                f"({taken[0].get('status') if taken else 'not taken'}), after "
+                f"still waiting then ({len(waiting)} kept whole: "
+                f"{str((waiting[0] if waiting else {}).get('text')) == STATUS_REQUEST})"
+                f" and the next iteration took it up "
+                f"({taken[0].get('status') if taken else 'not taken'}, "
+                f"whole: {taken_text == STATUS_REQUEST}), after "
                 "which the next task started"
                 + (
                     ""
@@ -1370,12 +1378,13 @@ def prove(steps: Steps) -> None:
                 if str(current.get("status")) == "planned"
                 else "execution"
             )
+            task_stage = "Task stage: execution (developer)"
             wanted = [
                 f"Current release: {current['id']} — {current['title']}",
                 "Release stage: " + stage,
                 f"Current task: {task['id']} — {task['title']}",
                 "Task status: running",
-                "Task stage: execution (developer)",
+                task_stage,
                 f"Current stage: {stage} — owner: {_owner(stage)}",
             ]
             wanted += [
@@ -1386,7 +1395,8 @@ def prove(steps: Steps) -> None:
             return (
                 outcome["outcome"] == "completed" and not missing,
                 f"the answer named release {current['id']} at stage {stage}, "
-                f"task {task['id']} at stage {stage} and the whole roadmap; "
+                f"task {task['id']} at {task_stage.removeprefix('Task stage: ')} "
+                "and the whole roadmap; "
                 + (
                     "nothing it needed was missing"
                     if not missing
@@ -1403,7 +1413,7 @@ def prove(steps: Steps) -> None:
             status_step,
         )
 
-        # 5. The order in which control passes between the agents.
+        # 6. The order in which control passes between the agents.
         def control_step() -> tuple[bool, str]:
             _request, said, outcome = ask(CONTROL_REQUEST)
             flow = ["Control flow, in order:"]
@@ -1424,7 +1434,7 @@ def prove(steps: Steps) -> None:
             control_step,
         )
 
-        # 6. The owner's request to cancel the running task.
+        # 7. The owner's request to cancel the running task.
         def cancel_step() -> tuple[bool, str]:
             target = _running(recorded(layout))
             assert target is not None
@@ -1451,7 +1461,7 @@ def prove(steps: Steps) -> None:
             cancel_step,
         )
 
-        # 7. The owner's request to change what a task must do.
+        # 8. The owner's request to change what a task must do.
         def respec_step() -> tuple[bool, str]:
             target = _pending(recorded(layout))
             assert target is not None
@@ -1478,7 +1488,7 @@ def prove(steps: Steps) -> None:
             respec_step,
         )
 
-        # 8. The owner's request to move a roadmap item to a later release.
+        # 9. The owner's request to move a roadmap item to a later release.
         def move_step() -> tuple[bool, str]:
             before = recorded(layout)["roadmap"]
             source = next(
@@ -1508,7 +1518,70 @@ def prove(steps: Steps) -> None:
             move_step,
         )
 
-        # 9. The owner's request to replan the release with an added feature.
+        # 10. The changed roadmap visible in a later status answer of the session.
+        def roadmap_status_step() -> tuple[bool, str]:
+            _request, said, outcome = ask(STATUS_REQUEST)
+            now = recorded(layout)
+            current = _latest_release(now)
+            assert current is not None
+            lines = [
+                f"- {item['title']} — {item['functionality']}"
+                for item in now["roadmap"]
+            ]
+            positions = [said.find(line) for line in lines]
+            shown = said.splitlines()
+            moved = next(
+                (
+                    line
+                    for line in shown
+                    if line.startswith(f"- {THIRD_RELEASE['title']} — ")
+                ),
+                "",
+            )
+            earlier = next(
+                (
+                    line
+                    for line in shown
+                    if line.startswith(f"- {SECOND_RELEASE['title']} — ")
+                ),
+                "",
+            )
+            facts = {
+                "the answer holds the roadmap of the record": -1 not in positions,
+                "in the order the record holds it": -1 not in positions
+                and positions == sorted(positions),
+                "the moved functionality is shown in its later release": MOVE_PIECE
+                in moved,
+                "and no longer shown in the release it came from": bool(earlier)
+                and MOVE_PIECE not in earlier,
+                "the answer names the current release": (
+                    f"Current release: {current['id']} — {current['title']}"
+                    in said
+                ),
+                "the answer names the task state of that moment": (
+                    "Current task: no task is in progress." in said
+                ),
+            }
+            return (
+                outcome["outcome"] == "completed" and all(facts.values()),
+                "a later status answer of the same session lists the whole "
+                f"roadmap with '{MOVE_PIECE}' under {THIRD_RELEASE['title']} "
+                f"and out of {SECOND_RELEASE['title']}, as the record holds it"
+                + (
+                    ""
+                    if all(facts.values())
+                    else "; not holding: "
+                    + ", ".join(key for key, ok in facts.items() if not ok)
+                ),
+            )
+
+        steps.run(
+            "a roadmap change requested in the session appears on the roadmap "
+            "of a later status answer",
+            roadmap_status_step,
+        )
+
+        # 11. The owner's request to replan the release with an added feature.
         def replan_step() -> tuple[bool, str]:
             current = _latest_release(recorded(layout))
             assert current is not None
@@ -1550,7 +1623,7 @@ def prove(steps: Steps) -> None:
             replan_step,
         )
 
-        # 10. The owner's request to stop the work on the release.
+        # 12. The owner's request to stop the work on the release.
         def stop_step() -> tuple[bool, str]:
             current = _latest_release(recorded(layout))
             assert current is not None
@@ -1577,7 +1650,7 @@ def prove(steps: Steps) -> None:
             stop_step,
         )
 
-        # 11. A compact request is one release, with no later release recorded.
+        # 13. A compact request is one release, with no later release recorded.
         def compact_step() -> tuple[bool, str]:
             before = recorded(layout)
             _request, _said, outcome = ask(COMPACT_REQUEST)
@@ -1603,7 +1676,7 @@ def prove(steps: Steps) -> None:
             compact_step,
         )
 
-        # 13. Several unrelated compact features are one release too.
+        # 14. Several unrelated compact features are one release too.
         def multi_step() -> tuple[bool, str]:
             before = recorded(layout)
             _request, _said, outcome = ask(MULTI_REQUEST)

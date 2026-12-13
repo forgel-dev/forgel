@@ -130,10 +130,10 @@ one:
    their functionality, and the plan covering only the first release;
 3. the release worked by the runtime in a process of its own while the session
    stays open;
-4. a message the owner writes while that iteration runs: the session keeps it,
-   the iteration finishes with its own recorded result and its cycle ends by
-   itself, the message is still waiting afterwards and the next iteration takes
-   it up before the release goes on;
+4. a message the owner writes while that iteration runs: the session keeps it
+   whole, the iteration finishes with its own recorded result and its cycle ends
+   by itself, the whole message is still waiting afterwards and the next
+   iteration takes it up before the release goes on;
 5. a status question answered with the current release and its stage, the
    current task and its stage and the roadmap, matching the state the project
    recorded at the moment of the answer;
@@ -146,11 +146,14 @@ one:
 9. the owner's request to move an item to a later release, carried out and
    stated, with the roadmap holding it in the later release and no longer in
    its earlier place;
-10. the owner's request to replan the release with an added feature, carried out
+10. a later status question of the same session answered with the whole roadmap,
+    the moved functionality shown in its new release and gone from its earlier
+    one, and the task state of that moment;
+11. the owner's request to replan the release with an added feature, carried out
     and stated, with the release's plan holding the feature;
-11. the owner's request to stop the release, carried out and stated, with the
+12. the owner's request to stop the release, carried out and stated, with the
     release no longer running;
-12. a compact request, and a request bundling several unrelated compact
+13. a compact request, and a request bundling several unrelated compact
     features, each sized as one release and planned with no later release
     recorded.
 
