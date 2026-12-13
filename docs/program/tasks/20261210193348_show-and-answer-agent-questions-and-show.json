@@ -158,12 +158,8 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-10T19:46:29+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-10T20:01:18+00:00"
@@ -359,11 +355,15 @@
     {
       "status": "running",
       "at": "2026-12-13T02:43:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T02:50:04+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
   "started_at": "2026-12-13T02:13:59+00:00",
-  "finished_at": "2026-12-13T02:43:55+00:00",
+  "finished_at": "2026-12-13T02:50:04+00:00",
   "result": {
     "summary": "Fixed the no-project daemon report so a listing that only names the projects can never stand in for their work, which is what the reviewer's no-project findings describe.\n\nWhat changed in the client:\n- `read_daemon_state` used to treat a report as \"already stating every project\" when its text merely named each project's key and each entry carried any `state` field. In that case the daemon's list text was the only message shown, so a project's actual work (carried beside the list, or moved on after the text was written) never reached the screen and one project's state could change without appearing.\n- The check now counts a report's own text as stating a project's work only when that project's own work text is actually carried in it. Otherwise the work is taken from the project's own entry or read on the project's own key, so every project appears unfiltered under its own key in its own place; a change of one project's work appears while the other projects' states keep their place, nothing is dropped or replaced, and the session still states plainly that no project is set and adopts none of them, including the engine's current one.\n- A project entry that states its work in its own words (its own text/message rather than a state value) is now shown with those words under its key instead of being replaced by a generic work line.\n- The already-green question surface, the two-row working-state section, the startup identity, regions, resize redraw, paste, typing response, scrolling and selection are untouched.\n\nTests added (tests/test_idle_session.py): a listing that only names its projects while their work is carried beside it (both projects shown, one moves while the other keeps its place, no project adopted); a listing whose text is stale while a project's own state moved on (the moved work appears, the other project's state stays, the daemon's list is still shown); a project that states its work in its own words; and the rule itself (names-only text, fully stated text, partially stated text). These fail on the previous client and pass now.\n\nOne real-terminal leg (tests/test_release_audit_session.py, two waiting questions) sampled the screen while it was still being drawn and could miss the second question in one snapshot; it now waits for the typed answer together with the waiting list it must be shown in. The requirement is unchanged and still fails if the other questions stop being shown.\n\nVerified: the task test command ran 211 tests, OK. The related interactive suites (test_interactive, test_project, test_no_daemon, test_session_stream, test_regions, test_live_work, test_work_section) and the remaining display/transcript/question/slash suites ran green as well; no test was removed, skipped or weakened.",
     "files_changed": [
