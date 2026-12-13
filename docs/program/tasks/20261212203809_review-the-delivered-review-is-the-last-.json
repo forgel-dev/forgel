@@ -81,7 +81,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -98,11 +98,15 @@
     {
       "status": "running",
       "at": "2026-12-13T00:25:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T00:27:01+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:11:30+00:00",
-  "finished_at": "2026-12-13T00:25:32+00:00",
+  "finished_at": "2026-12-13T00:27:01+00:00",
   "result": {
     "summary": "Reviewed the delivered review-is-the-last-stage behaviour and closed the leftovers that still contradicted it, with unit evidence for all four acceptance groups.\n\nWhat was wrong in the delivered state:\n- The engine still carried an acceptance-completion path: a task could be marked done by an acceptance decision (even with a failing review), an acceptance refused to proceed while escalated files were undecided, and an unused helper parked a task in a pending acceptance wait.\n- A task whose review already passed could still be left waiting: a retry of a green-review task was returned unchanged (\"waiting for the owner's acceptance decision\"), the task state machine still had an `acceptance` resume stage, and a recorded `resume_stage: acceptance` parked the task in review.\n- The controller path kept unreachable accept/reject branches (the action vocabulary maps both to rework).\n- The console only reported a release task as an outcome when it carried an acceptance record; since finishing no longer writes one, finished release tasks were never reported to the owner.\n\nThe change:\n- `tasks.py`: dropped the acceptance resume stage; a task whose review passed has no stage left to wait for (a retry runs again from implementation) and a paused reviewed task resumes at review instead of waiting.\n- `task_review.py`: removed `accept_task`, `_set_acceptance`, `await_acceptance` and the escalated-file acceptance gate, so a review is the only thing that completes a task and the owner's confirmation (`confirm_complete`) stays a record that never changes the finished state, change set or delivered result. Rejection is now its own small decision record that returns the work to implementation.\n- `daemon.py`: removed the unreachable accept/reject controller branches and turned a legacy `acceptance` resume into a review resume, so such a task finishes instead of parking.\n- `console.py`: a finished task is the outcome reported to the owner, with or without a confirmation record.\n- `runtime_ops.py`, `planner.py`, `task_review.py` docstrings/comments and `README.md`/`PLAN.md` were corrected where they still described an acceptance stage or acceptance policy.\n\nTests: added cases for a green review finishing without a waiting step, a parked green task and a legacy acceptance resume finishing, the owner's confirmation leaving status/finish time/state history/change set/push untouched while recording the decision, no acceptance configuration or environment value affecting completion, a failed review staying unfinished and returning to work, a finished source staying done while its leftover file is routed to the owning task, and a retry of a green-review task never being left waiting. Four old tests whose premise was acceptance-as-completion were replaced by the equivalent review-path tests, and several test names were renamed away from the removed auto/human acceptance policy.\n\nTest command: python3 -m unittest tests.test_task_review tests.test_tasks tests.test_costs tests.test_console tests.test_escalation_routing — 139 tests pass. The related suites (test_daemon, test_runtime_ops, test_client, test_planner, test_progress, test_pipeline_settle, test_release_train, test_prerelease, test_state, test_ledger, test_controller, test_client_terminal_decisions) were run and pass; `make lint` (compileall) is clean.",
     "files_changed": [
@@ -902,6 +906,15 @@
         "tag": "v0.6.0-alpha.10"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
