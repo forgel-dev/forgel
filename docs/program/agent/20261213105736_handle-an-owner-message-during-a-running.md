@@ -3,8 +3,8 @@
 - Task: `20261213105736_handle-an-owner-message-during-a-running`
 - Status: `done`
 - Repository: `main`
-- Steps: 257
-- Finished: 2026-12-13T20:27:23+00:00
+- Steps: 380
+- Finished: 2026-12-13T23:54:10+00:00
 
 ## Requirements
 
@@ -20,9 +20,11 @@
 
 ## Assumptions
 
-- The conversation is one stream per project (an earlier change in this release), so the reader-independence comparison now runs each variant in its own project; its assertions are unchanged, so the test is repaired rather than weakened.
-- Keeping authoring of the pending queue and its take-up unchanged: the daemon boundary still claims a message by moving it into the taken record and routes it once through the shared command router, with the ingest-only guard switched off so a running release cannot defer it.
-- Watchdog evidence gathering (process sampling and the stack sample) may not delay the judge: the sample runs on the observer's own thread and the stack sample is bounded by one diagnosis interval, leaving the production threshold and interval constants untouched.
+- The cycle's recorded result belongs to the finish path, not to the message queue: the fix is in the post-agent pipeline (the stage that decides QA and review), because that is where the iteration's own outcome becomes the task's recorded result (FR-7/AC-7); the pending-message code itself needed no change.
+- When the review stage is turned off, the skipped stage is now recorded with the task before it finishes; the recorded review status is what the finish path already decided, so an operator setting the review stage off no longer leaves a finished task stuck at the running status the pipeline gave it.
+- The real-session e2e fixture now plans a third task so the release still holds a pending task after the running one is cancelled; before the fix the later steps of the same session were supplied that pending task by a finished task being silently resurrected into a running state, which is exactly the defect this task fixes.
+- No documentation change: the fix restores behaviour already described (review is the last stage, a task ends with the outcome it reached); it introduces no new documented contract.
+- The strengthened disabled-review test exercises the status the work pipeline sets on a task that reached its own result instead of the already-done status the old fixture used, without weakening any assertion.
 
 ## Test Removals
 
@@ -33,11 +35,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 257
-- Estimated input tokens (all calls): 21415179
-- Provider input/output tokens: 29095617 / 136441
-- Provider cache hit/miss tokens: 28711680 / 383937
-- Estimated prompt at the end: 177826 tokens
+- Model calls: 380
+- Estimated input tokens (all calls): 36343137
+- Provider input/output tokens: 48823262 / 208791
+- Provider cache hit/miss tokens: 48279552 / 543710
+- Estimated prompt at the end: 166215 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213105736_handle-an-owner-message-during-a-running.md`)
@@ -219,21 +221,23 @@ The owner types into chat while the release is running, without stopping anythin
 
 ## Summary
 
-Fixed the red repository suite and pinned the exactly-once take-up of a kept owner message.
+Fixed the remaining defect the reviewer named: an iteration that runs while the owner's message is kept now really finishes and records the outcome it reached, so the kept message is taken up on the next iteration against that recorded result.
 
-Root causes found this attempt:
+Root cause: with the review stage turned off, the work pipeline sets the task to the running status before the post-agent stages, then the finish path refused to complete the task because no review entry was ever stored, so the finished iteration kept a running status and its own result (summary, changes, verification record) was never recorded. The previously green real-session run only passed because it sampled a one-second window in which the task still carried the transient done status the coding agent wrote; the audit's run missed it, and the task was then restarted by the next cycle instead of staying finished.
 
-1. Watchdog judge never reached (test_a_verdict_is_written_to_the_log, test_the_lock_is_renewed_before_the_judge). `ProcessObserver.start()` took its first process sample synchronously; on a loaded host `ps` and `sample` take seconds, so a command that outlived the threshold (~0.2 s in the tests) had already ended before the loop's first judging check, and the judge was never asked. `src/forgel/watchdog.py` now samples on the observer's own thread (first sample included), falls back to the watched process when no sample has landed yet, and bounds the stack sample by one diagnosis interval, so collecting evidence can no longer delay the judge past its next check; the lease renewal still happens before the judge and its verdict is still logged. The watched-command test class dropped from 51 s to 11 s as a side effect.
+Changes this attempt:
+- src/forgel/task_review.py: the post-agent pipeline records the skipped review with the task before finishing it, so a task whose review is off ends done with the outcome its cycle reached instead of staying running with no result.
+- tests/test_pending_messages.py: new coverage for the case the real session exercises — a message is kept while the cycle runs, the cycle closes on its own result (status, summary, changes and the verification record are present and non-empty), the message is still waiting then, and the next cycle's take-up acts on it once without undoing or repeating anything the finished cycle did. The settings helper now accepts stage overrides.
+- tests/test_task_review.py: the disabled-review test now starts from the running status the work pipeline gives a task (proved to fail before the fix: 'running' != 'done') and asserts the kept outcome, in addition to its previous assertions.
+- tests/e2e/run_release_session_e2e.py: the real-session fixture plans a third task, so once a finished iteration is really finished the release still holds a pending task and every step of the same session stays meaningful; the plan-backlog expectation and the spec-title list follow the fixture.
 
-2. ReaderIndependenceTest (tests/test_progress.py) compared the conversation of two runs made in one project. The project conversation is one stream per project (an earlier change in this release), so the second run's history also held the first run's turns (a duplicate assistant answer). The comparison now gives each run its own project stream; every existing assertion is unchanged, so the test still verifies that following progress does not change the recorded work.
-
-3. Exactly-once: tests/test_pending_messages.py now asserts the recorded conversation of a take-up holds exactly one user turn (the message) and one assistant turn (its answer), both after the take-up and after a later cycle, in the lease-holding boundary test and the never-again test.
-
-Verification: the four previously failing tests pass, tests/test_watchdog.py and tests/test_progress.py pass, tests.test_pending_messages (13 cases) passes, `make lint` (compileall) passes, and the full unit command `python3 -m unittest discover -s tests` ran 1563 tests OK. No end-to-end command was added to the task; the specification declares no e2e scope.; escalated unrelated changes for the planner: src/forgel/watchdog.py, tests/test_progress.py
+Verification: the task test modules pass (55 tests, including the 14 pending-message tests); the affected suites tests.test_daemon, tests.test_escalation_routing, tests.test_free_text_spec, tests.test_runtime_ops, tests.test_release_train, tests.test_task_qa, tests.test_progress and tests.test_client pass (317 tests together); `make lint` passes. The end-to-end command for the real interactive session (tests/e2e/run_release_session_e2e.py, not part of this task's test command) ran green twice in a row, with the named check now reporting 'that iteration ended with done and code 0, recording "Added the command palette of the first task."' and 'the next iteration took it up (acted, whole: True)'. No test was deleted or weakened.; escalated unrelated changes for the planner: tests/e2e/run_release_session_e2e.py
 
 ## Files Changed
 
+- `src/forgel/task_review.py`
 - `tests/test_pending_messages.py`
+- `tests/test_task_review.py`
 
 ## Commands
 
@@ -355,13 +359,47 @@ Verification: the four previously failing tests pass, tests/test_watchdog.py and
 - `["python3", "-m", "unittest", "tests.test_pending_messages"]` → exit 0
 - `["git", "grep", "-n", "watchdog", "--", "docs"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_pending_messages"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "src/forgel/pending.py", "tests/test_pending_messages.py", "src/forgel/daemon.py"]` → exit 0
+- `["git", "show", "--stat", "c55bd53"]` → exit 0
+- `["git", "diff", "--", "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit-e2e.txt"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "tests/e2e/run_release_session_e2e.py"]` → exit 1
+- `["git", "log", "-S", "Keep the task running so an interrupted", "--oneline", "--", "src/forgel/daemon.py"]` → exit 0
+- `["python3", "-c", "import os,sys,shutil,runpy\nos.environ['TMPDIR']=os.path.abspath('.tmp-e2e')\nos.makedirs('.tmp-e2e',exist_ok=True)\ndef keep(path,*a,**k):\n    print('KEEP',path,flush=True)\nshutil.rmtree=keep\nsys.argv=['tests/e2e/run_release_session_e2e.py']\ntry:\n    runpy.run_path('tests/e2e/run_release_session_e2e.py',run_name='__main__')\nexcept SystemExit as exc:\n    print('EXIT',exc.code,flush=True)"]` → exit 0
+- `["python3", ".probe_keep.py"]` → exit 0
+- `["ls", ".tmp-e2e-keep/forgel-release-session-e2e-oaigh8wp"]` → exit 0
+- `["wc", "-l", ".tmp-e2e-keep/forgel-release-session-e2e-oaigh8wp/runtime-1.log"]` → exit 0
+- `["python3", ".probe_keep.py"]` → exit 0
+- `["python3", "tests/e2e/_probe_run.py"]` → exit 0
+- `["git", "diff", "--", "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md"]` → exit 0
+- `["ls", ".tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_task_review", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages.KeptMessageTest.test_the_cycle_records_its_own_result_before_the_message_is_taken_up", "tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "tests.test_task_review"]` → exit 0
+- `["python3", "tests/e2e/_probe_run.py"]` → exit 1
+- `["python3", "tests/e2e/_probe_run.py"]` → exit 0
+- `["python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["rm", "-rf", ".tmp-e2e", ".tmp-e2e-keep"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "tests.test_task_review", "tests.test_daemon", "tests.test_escalation_routing", "tests.test_free_text_spec", "tests.test_runtime_ops"]` → exit 0
+- `["make", "lint"]` → exit 0
+- `["git", "diff", "--stat", "--", "src/forgel/task_review.py", "tests/test_task_review.py", "tests/test_pending_messages.py", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["git", "diff", "--", "src/forgel/task_review.py", "tests/test_task_review.py", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["git", "diff", "--", "tests/test_pending_messages.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train", "tests.test_task_qa", "tests.test_progress", "tests.test_client"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "tests.test_task_review"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "tests.test_task_review"]` → exit 0
 
 ## Final Test Output
 
 ```
-.............
+.......................................................
 ----------------------------------------------------------------------
-Ran 13 tests in 5.658s
+Ran 55 tests in 20.930s
 
 OK
 
@@ -369,137 +407,141 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_progress', 'tests.test_watchdog', '-v'] — Reproduce the four failing tests reported by the reviewer.
-- search_files: renew|lease|judge|watch @ src/forgel/daemon.py — Find the changed lease renewal in the daemon cycle boundary.
-- search_files: def _renew_lock|def renew|renew_lock @ src/forgel — Locate the guarded call lock renewal implementation.
-- read_file: src/forgel/watchdog.py — Read the watched command loop that renews the lock and asks the judge.
-- read_file: tests/test_watchdog.py — Read the two failing watchdog tests.
-- search_files: def after_seconds|def interval_seconds|FORGEL_WATCHDOG @ src/forgel/watchdog.py — Check the judge threshold defaults and env overrides.
-- read_file: tests/test_watchdog.py — Read the test harness setup for watched commands.
-- search_files: ^def run_command|^def watch_process|^def _watch|def _loop @ src/forgel/watchdog.py — Identify which function implements the watched command loop.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain | head -40 && sed -n '1090,1165p' src/forgel/watchdog.py — Check tree state and the start of the watched command function.
-- read_file: src/forgel/watchdog.py — Read run_command and its call into watch_process.
-- read_file: src/forgel/watchdog.py — Read renew_lock and the lock renewer registration.
-- read_file: tests/test_watchdog.py — Read the harness and FakeJudge definitions.
-- read_file: src/forgel/watchdog.py — Read the threshold defaults.
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log', '-v'] — Check whether the verdict test fails in isolation.
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge', '-v'] — Check whether the lock-order test fails in isolation.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && PYTHONPATH=src python3 - <<'PY'
-import os, time, sys
-from forgel import watchdog
-from forgel.watchdog import CallContext, Verdict
-
-order=[]
-watchdog.set_lock_renewer(lambda: order.append(("renew", time.monotonic())))
-def judge(context, evidence):
-    order.append(("judge", time.monotonic()))
-    return Verdict(hung=False, reason="working")
-
-os.environ["FORGEL_WATCHDOG_AFTER"]="0.2"
-os.environ["FORGEL_WATCHDOG_INTERVAL"]="0.2"
-start=time.monotonic()
-code, out = watchdog.run_command([sys.executable,"-c","import time; time.sleep(0.6); print('done')"], cwd=".", env=dict(os.environ), context=CallContext(kind="command",caller="t",detail="d",cwd="."), diagnoser=judge, log=print)
-print("code", code, "out", out.strip(), "elapsed", round(time.monotonic()-start,3))
-print("order", [(k, round(t-start,3)) for k,t in order])
-print("after", watchdog.after_seconds())
-PY — Reproduce the watched command loop with instrumentation to see judge timing.
-- write_file: /tmp/probe_watchdog.py — Probe the watchdog timing outside the test harness.
-- run: ['python3', '-c', 'import os,sys,time; sys.path.insert(0,\'src\')\nfrom forgel import watchdog\nfrom forgel.watchdog import CallContext, Verdict\norder=[]\nwatchdog.set_lock_renewer(lambda: order.append((\'renew\', time.monotonic())))\ndef judge(context,evidence):\n    order.append((\'judge\', time.monotonic()))\n    return Verdict(hung=False, reason=\'working\')\nos.environ[\'FORGEL_WATCHDOG_AFTER\']=\'0.2\'\nos.environ[\'FORGEL_WATCHDOG_INTERVAL\']=\'0.2\'\nstart=time.monotonic()\ncode,out=watchdog.run_command([sys.executable,\'-c\',"import time; time.sleep(0.6); print(\'done\')"],cwd=\'.\',env=dict(os.environ),context=CallContext(kind=\'command\',caller=\'t\',detail=\'d\',cwd=\'.\'),diagnoser=judge,log=print)\nprint(\'code\',code,\'elapsed\',round(time.monotonic()-start,3))\nprint(\'order\',[(k,round(t-start,3)) for k,t in order])\nprint(\'after\',watchdog.after_seconds())'] — Probe the watched command loop timing directly.
-- search_files: class ProcessObserver @ src/forgel/watchdog.py — Read the observer start path that appears to block.
-- read_file: src/forgel/watchdog.py — Read ProcessObserver initialization and start.
-- search_files: def _sample_tree @ src/forgel/watchdog.py — Read the process sampling that may block.
-- read_file: src/forgel/watchdog.py — Read the tree sampling helpers.
-- read_file: src/forgel/watchdog.py — Read _sample_tree and the inspection runner.
-- search_files: def _run_inspection @ src/forgel/watchdog.py — Read the inspection helper used by sampling.
-- read_file: src/forgel/watchdog.py — Read _run_inspection implementation.
-- run: ['python3', '-c', "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import _sample_tree, _run_inspection\nfor i in range(3):\n    t=time.monotonic(); _run_inspection(['ps','-axo','pid,ppid,state,time,etime,command'], timeout=8); print('ps', round(time.monotonic()-t,3))\n    t=time.monotonic(); _sample_tree(1); print('sample_tree', round(time.monotonic()-t,3))"] — Measure how long process sampling takes on this machine.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git diff --stat && git status --porcelain — See which files the change set touches.
-- run: ['git', 'diff', '--stat'] — See which files the change set touches.
-- run: ['git', 'status', '--porcelain'] — See the uncommitted paths of this change.
-- run: ['git', 'log', '--oneline', '-12', '--', 'src', 'tests'] — Find the commits that introduced the pending-message work.
-- run: ['git', 'log', '--oneline', '-6'] — See the recent commit history.
-- run: ['git', 'show', '--stat', 'c55bd53'] — Inspect the earlier task commit's file set.
-- read_file: tests/test_progress.py — Read the failing reader-independence tests.
-- search_files: pending|keep_when_running|cycle_running @ src/forgel/chat.py — Read the chat ingest and take-up logic.
-- read_file: src/forgel/pending.py — Read the waiting queue implementation.
-- read_file: src/forgel/chat.py — Read the message ingest path that keeps a message while a cycle runs.
-- read_file: src/forgel/daemon.py — Read the daemon cycle-boundary take-up.
-- read_file: tests/test_progress.py — Read the progress test harness helpers.
-- read_file: tests/test_progress.py — Read the rest of the session helpers, notably _finish.
-- read_file: src/forgel/daemon.py — Read the boundary take-up loop in the daemon.
-- search_files: def cycle_running @ src/forgel — Read the running-cycle guard used by ingest.
-- search_files: pending\. @ src/forgel — Find every take-up site of the waiting queue.
-- search_files: def send @ src/forgel/live.py — Read how a live session sends the owner's request.
-- read_file: src/forgel/daemon.py — Read cycle_running.
-- read_file: src/forgel/live.py — Read LiveSession request handling.
-- search_files: def _work_loop @ src/forgel/live.py — Read the live worker that acts on requests.
-- read_file: src/forgel/live.py — Read the live worker loop and request handling.
-- read_file: src/forgel/outcome.py — Read handle_outcome's classification and handling of a message.
-- run: ['python3', '-m', 'unittest', 'tests.test_progress.ReaderIndependenceTest.test_the_same_work_is_recorded_whether_or_not_progress_was_followed', '-v'] — Reproduce the duplicate-answer failure in isolation.
-- read_file: src/forgel/live.py — Read open_session and how progress mode starts the worker.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nimport json, unittest\nfrom forgel import agent\norig = agent.ProjectAgent.handle\ndef traced(self, project, text, actor='', session=''):\n    print('AGENT HANDLE', repr(text), actor, session, flush=True)\n    r = orig(self, project, text, actor, session=session)\n    print('AGENT RESULT', getattr(r,'kind',None), repr(getattr(r,'text','')[:80]), flush=True)\n    return r\nagent.ProjectAgent.handle = traced\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nres = unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite([t]))"] — Trace agent calls during the failing scenario.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel import agent\norig = agent.record_turn if hasattr(agent,'record_turn') else None\nimport inspect\nprint([n for n in dir(agent) if 'record' in n or 'turn' in n or 'history' in n])\nsrc = inspect.getsource(agent.ProjectAgent.handle)\nprint(src[:4000])"] — Inspect how the agent records conversation turns.
-- search_files: append_history\(\s*layout, "assistant"|append_history\(\n\s*layout, "assistant" @ src/forgel/agent.py — Find assistant history appends and their guards.
-- search_files: "assistant" @ src/forgel/agent.py — List every place an assistant turn is written.
-- read_file: src/forgel/agent.py — Read the final assistant history recording in handle.
-- read_file: src/forgel/agent.py — Read the error-path assistant recording guard.
-- run: ['python3', '-c', "import sys, traceback; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel import agent\norig = agent.append_history\ndef traced(layout, role, text, actor='', session='', **kw):\n    print('APPEND', role, repr(text[:40]), 'session', session, flush=True)\n    traceback.print_stack(limit=6)\n    return orig(layout, role, text, actor, session=session, **kw)\nagent.append_history = traced\nimport unittest\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nunittest.TextTestRunner(verbosity=0).run(unittest.TestSuite([t]))"] — Trace who appends the assistant turns in each case.
-- search_files: def append_history|def load_history @ src/forgel/agent.py — Read how the session history is written and read.
-- read_file: src/forgel/agent.py — Read load_history and append_history.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nimport json\nfrom tests.test_progress import ReaderIndependenceTest\nfrom forgel.agent import load_history\nfrom forgel import conversation\nfrom forgel.session import ledger_key\nt = ReaderIndependenceTest('test_a_caller_that_stops_following_does_not_change_the_work')\nt.setUp()\nfollowed = t._work(progress=True, follow=True, name='kept')\nstopped = t._work(progress=True, follow=False, name='stopped')\nprint('followed answer', followed['answer'])\nprint('stopped answer', stopped['answer'])\nlayout = t._layout()\nfor name in ('kept','stopped'):\n    rows = load_history(layout, session=str(ledger_key(name)))\n    print(name, [(r.get('role'), r.get('text')[:20], r.get('state'), r.get('tool')) for r in rows])\n    print(name, 'all', json.dumps(rows)[:600])\nt.doCleanups()"] — Dump the recorded history rows for both sessions.
-- search_files: def history @ src/forgel/conversation.py — Read how history filters by session.
-- read_file: src/forgel/conversation.py — Read history and append transaction handling.
-- run: ['git', 'show', 'c55bd53', '--', 'src/forgel/chat.py'] — See exactly what the task changed in chat.py.
-- run: ['git', 'log', '-3', '--format=%h %s', '--', 'src/forgel/conversation.py'] — Check when the single-stream conversation landed.
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_progress.py'] — Find when the reader-independence test was last touched.
-- run: ['git', 'show', 'b2843fd', '--stat'] — See whether the conversation-stream commit changed the progress test.
-- run: ['git', 'show', '4955ac9', '--stat'] — See whether the single-stream conversation changed the progress tests.
-- run: ['git', 'log', '--oneline', '-3', '4955ac9'] — Locate the single-stream commit in history.
-- run: ['git', 'grep', '-n', 'ProcessObserver(', 'tests/test_watchdog.py'] — Find the observer tests that depend on start behaviour.
-- search_files: test_the_observer_reports_changes_between_samples @ tests/test_watchdog.py — Read the observer sampling test.
-- read_file: tests/test_watchdog.py — Read the observer tests in full.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'.')\nfrom forgel.chat import CommandRouter\nCommandRouter.keep_when_running = False\nfrom tests.test_progress import ReaderIndependenceTest\nt = ReaderIndependenceTest('test_the_same_work_is_recorded_whether_or_not_progress_was_followed')\nt.setUp()\nf = t._work(progress=True, follow=True, name='followed')\nu = t._work(progress=False, follow=False, name='unfollowed')\nprint('followed', f['answer'], 'unfollowed', u['answer'])\nt.doCleanups()"] — Confirm the duplicate history is independent of the new keep-while-running guard.
-- read_file: tests/test_pending_messages.py — Review the current tests for the boundary take-up.
-- search_files: append_history|load_history @ src/forgel/daemon.py — Check whether the daemon records the answer a second time.
-- read_file: tests/test_pending_messages.py — Read the take-up tests and their exact-once assertions.
-- read_file: tests/test_pending_messages.py — Read the remaining exactly-once and release-continuation tests.
-- run: ['git', 'show', 'c55bd53', '--', 'src/forgel/daemon.py'] — Inspect the daemon change that the reviewer linked to the watchdog judge.
-- run: ['python3', '-c', "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import ProcessObserver\nt=time.monotonic(); o=ProcessObserver(1); print('init', round(time.monotonic()-t,3))\nt=time.monotonic(); o.start(); print('start', round(time.monotonic()-t,3))\no.stop()"] — Confirm that the observer's start blocks on process sampling.
-- read_file: tests/test_watchdog.py — Read the judge-evidence tests that depend on observer samples.
-- run: ['python3', '-c', "import sys,time; sys.path.insert(0,'src')\nfrom forgel.watchdog import _run_inspection, _network_by_pid\nfor i in range(2):\n    t=time.monotonic(); _run_inspection(['ps','-axo','pid,ppid,state,time,etime,command'], timeout=8); print('ps', round(time.monotonic()-t,3))\n    t=time.monotonic(); _run_inspection(['netstat','-anv','-p','tcp'], timeout=8); print('netstat', round(time.monotonic()-t,3))\n    t=time.monotonic(); _network_by_pid(); print('network_by_pid', round(time.monotonic()-t,3))"] — Find which inspection call is slow.
-- run: ['python3', '-c', "import sys,time,subprocess\nfor argv in (['ps','-axo','pid'],['ps','-axo','pid,ppid'],['ps','-axo','pid,ppid,state,time,etime'],['ps','-axo','pid,ppid,state,time,etime,command'],['ps','-A','-o','pid=,ppid=,state=,time=,etime=,command=']):\n    t=time.monotonic(); r=subprocess.run(argv,capture_output=True,text=True); print(round(time.monotonic()-t,3), len(r.stdout), ' '.join(argv))"] — Find which ps column makes sampling slow.
-- read_file: src/forgel/watchdog.py — Read _busy_process and its empty-history behaviour.
-- edit_file: src/forgel/watchdog.py — Make observation non-blocking for the watched loop.
-- edit_file: src/forgel/watchdog.py — Take the first sample on the observer thread itself.
-- run: ['git', 'grep', '-n', 'busy_process', 'tests', 'src/forgel'] — Check every consumer of busy_process before changing its fallback.
-- edit_file: src/forgel/watchdog.py — Keep the judge's stack evidence available before the first sample lands.
-- run: ['python3', '-c', "import sys,time,os; sys.path.insert(0,'src')\nfrom forgel.watchdog import stack_sample\nt=time.monotonic(); s=stack_sample(os.getpid()); print('stack_sample', round(time.monotonic()-t,3), len(s))"] — Measure stack sampling cost before relying on it in the fallback.
-- read_file: src/forgel/watchdog.py — Read the full stack_sample implementation.
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog.WatchedCommandTest', '-v'] — Verify the watched-command judge now runs and logs its verdict.
-- run: ['python3', '-c', "import sys,time,subprocess; sys.path.insert(0,'src')\nfrom forgel.watchdog import stack_sample\nchild=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'])\ntime.sleep(0.3)\nt=time.monotonic(); s=stack_sample(child.pid); print('sleep child stack', round(time.monotonic()-t,3), len(s))\nspin=subprocess.Popen([sys.executable,'-c','while True: pass'])\ntime.sleep(0.3)\nt=time.monotonic(); s=stack_sample(spin.pid); print('spin child stack', round(time.monotonic()-t,3), len(s))\nchild.kill(); spin.kill()"] — Measure stack sampling cost for sleeping and spinning children.
-- run: ['python3', '-c', "import sys,time,subprocess; sys.path.insert(0,'src')\nfrom forgel.watchdog import stack_sample\nchild=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'])\ntime.sleep(0.3)\nt=time.monotonic(); s=stack_sample(child.pid); print('sleep child stack', round(time.monotonic()-t,3), len(s))\nspin=subprocess.Popen([sys.executable,'-c','while True: pass'])\ntime.sleep(0.3)\nt=time.monotonic(); s=stack_sample(spin.pid); print('spin child stack', round(time.monotonic()-t,3), len(s))\nchild.kill(); spin.kill()"] — Measure stack sampling cost for sleeping and spinning children.
-- run: ['python3', '-c', "import sys,time,subprocess; sys.path.insert(0,'src')\nfrom forgel.watchdog import stack_sample\nchild=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'])\ntime.sleep(0.3)\nt=time.monotonic(); s=stack_sample(child.pid); print('sleep child stack', round(time.monotonic()-t,3), len(s))\nchild.kill()"] — Measure stack sampling cost for a sleeping child process.
-- write_file: tests/test_probe_tmp.py — Measure stack sampling cost for a sleeping child in this environment.
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_tmp', '-v'] — Measure stack sampling cost for a sleeping child.
-- read_file: src/forgel/watchdog.py — Read the watchdog timing constants and defaults.
-- edit_file: src/forgel/watchdog.py — Bound stack sampling so evidence collection does not delay judging.
-- delete_file: tests/test_probe_tmp.py — Remove the temporary timing probe.
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog.WatchedCommandTest', '-v'] — Verify the watched-command tests now pass within their time bounds.
-- edit_file: tests/test_progress.py — Let the helpers address a named project for the reader-independence comparison.
-- edit_file: tests/test_progress.py — Compare each run in its own project stream.
-- run: ['python3', '-m', 'unittest', 'tests.test_progress.ReaderIndependenceTest', '-v'] — Verify the reader-independence tests compare correctly again.
-- edit_file: tests/test_pending_messages.py — Add a helper that reads the recorded conversation.
-- edit_file: tests/test_pending_messages.py — Import the conversation reader used by the new assertion.
-- edit_file: tests/test_pending_messages.py — Assert the take-up records the message and its answer exactly once.
-- edit_file: tests/test_pending_messages.py — Assert the recorded answer is not duplicated by a later cycle.
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — Run the task's tests with the exactly-once assertions.
-- edit_file: src/forgel/watchdog.py — Simplify the observer loop.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && awk 'length > 88 {print FILENAME":"FNR": "length}' src/forgel/watchdog.py tests/test_progress.py tests/test_pending_messages.py — Check the edited lines fit the project's line length.
-- run: ['python3', '-c', "import pathlib\nfor name in ('src/forgel/watchdog.py','tests/test_progress.py','tests/test_pending_messages.py'):\n    for number, line in enumerate(pathlib.Path(name).read_text().splitlines(), 1):\n        if len(line) > 88:\n            print(name, number, len(line))"] — Check line lengths in the edited files.
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Compile-check the edited sources.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Re-run the full unit command as the reviewer requires.
-- run: ['git', 'diff', '--', 'src/forgel/watchdog.py', 'tests/test_progress.py', 'tests/test_pending_messages.py'] — Review the exact change set of this attempt.
-- run: ['git', 'diff', '--name-only'] — Confirm only intended files are modified.
-- run: ['make', 'lint'] — Run the repository lint target after the edits.
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages'] — Final run of the task's test command.
-- run: ['git', 'grep', '-n', 'watchdog', '--', 'docs'] — Check whether the documentation describes the watchdog internals I changed.
+- run: ['git', 'status', '--porcelain'] — See which files the previous attempt left modified or uncommitted
+- run: ['git', 'log', '--oneline', '-6'] — Check the state of recent commits
+- run: ['git', 'log', '--oneline', '-3', '--', 'src/forgel/pending.py', 'tests/test_pending_messages.py', 'src/forgel/daemon.py'] — Find the commits that already carry this task's implementation
+- run: ['git', 'show', '--stat', 'c55bd53'] — Recall the attributed change set of this task to see remaining gaps
+- search_files: iteration delivers its own result|iteration runs is kept @ . — Locate the real-session check named in the reviewer feedback
+- list_files — See the e2e suite layout
+- read_file: tests/e2e/run_release_session_e2e.py — Read the real-session check named in the reviewer feedback
+- search_files: pending|take_message|boundary|cycle_running @ src/forgel/daemon.py — Locate the boundary take-up code in the daemon
+- read_file: src/forgel/daemon.py — Read the cycle boundary and take-up implementation
+- search_files: def _run_task @ src/forgel/daemon.py — Find where a task cycle's result is recorded
+- search_files: coding_gate|coding_started|class .*Bridge @ tests/e2e/run_release_session_e2e.py — Understand the real-session harness bridge used by the check
+- read_file: tests/e2e/run_release_session_e2e.py — Read the bridge stub that stands in for the external model
+- run: ['git', 'diff', '--', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit-e2e.txt'] — See the recorded e2e failure evidence for the named check
+- read_file: tests/e2e/run_release_session_e2e.py — Read how the driver starts and observes the runtime for this step
+- search_files: LIVENESS|JUDGE|liveness|watchdog @ tests/e2e/run_release_session_e2e.py — Check whether the bridge answers the liveness judge used by the watchdog
+- search_files: consecutive|no verdict|without a verdict @ src/forgel/watchdog.py — See the rule that stops a command when the judge is silent
+- read_file: src/forgel/watchdog.py — Read how the judge is asked and when a silent judge stops a command
+- search_files: diagnoser=|watch_process\(|run_command\( @ src/forgel — Find where the watchdog wraps model calls
+- run: ['git', 'log', '--oneline', '-5', '--', 'tests/e2e/run_release_session_e2e.py'] — Identify which task owns the real-session e2e harness
+- run: ['python3', '-c', "import json,pathlib; data=json.loads(pathlib.Path('docs/program/tasks/20261213105736_handle-an-owner-message-during-a-running.json').read_text()); print(json.dumps({k:data[k] for k in list(data)[:40]}, indent=1)[:4000])"] — Read this task's recorded control record
+- read_file: docs/program/tasks/20261213105736_handle-an-owner-message-during-a-running.json — Read this task's control record for scope and state
+- search_files: def diagnoser_from @ src/forgel/watchdog.py — See how the liveness judge asks the model
+- search_files: MARKER = @ tests/e2e/run_release_session_e2e.py — List the markers the bridge answers
+- read_file: src/forgel/watchdog.py — Read the diagnoser construction and the judge prompt
+- read_file: src/forgel/watchdog.py — Read watchdog timing constants and no-verdict limit
+- search_files: class Diagnoser @ src/forgel/watchdog.py — Read the judge prompt the model receives
+- search_files: FORGEL_WATCHDOG|_child_environment @ tests/e2e/run_release_session_e2e.py — Check the watchdog timing the e2e environment uses
+- read_file: src/forgel/watchdog.py — Read the judge prompt and verdict parsing
+- search_files: You are Forgel's coding agent for exactly one repository @ src/forgel — Find which roles share the coding agent prompt marker
+- read_file: src/forgel/coding_agent.py — See which roles reuse the coding prompt
+- search_files: SYSTEM_PROMPT|REVIEW_SYSTEM|QA_SYSTEM @ src/forgel *.py — Map which agent roles use which system prompt
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py 2>&1 | tail -60 — Reproduce the real-session e2e failure with the bridge's unanswered-role output
+- run: ['python3', 'tests/e2e/run_release_session_e2e.py'] — Reproduce the real-session e2e check to observe the failure
+- search_files: mkdtemp|rmtree|def main @ tests/e2e/run_release_session_e2e.py — Find where the e2e keeps its temp home and whether it is removed
+- read_file: src/forgel/daemon.py — Read what a task cycle does and where its result is recorded
+- read_file: src/forgel/daemon.py — Continue reading the task cycle to its pipeline call
+- search_files: bounded|FORGEL_RUNTIME_BOUND|def run_daemon @ src/forgel — Find a runtime bound that can end a daemon run mid-cycle
+- read_file: src/forgel/daemon.py — Read the daemon entry point for --once behaviour
+- search_files: def process_task_result @ src/forgel — Locate the QA and review pipeline after the developer
+- read_file: src/forgel/task_review.py — Read the QA and review pipeline and its early exits
+- search_files: task_qa|task_review @ src/forgel/config.py — Check whether QA and review are enabled by default
+- run: ['git', 'log', '-S', 'Keep the task running so an interrupted', '--oneline', '--', 'src/forgel/daemon.py'] — Find when the QA/review gating block was introduced in the daemon
+- read_file: tests/e2e/run_release_session_e2e.py — Read the child environment the e2e runtime runs with
+- read_file: src/forgel/task_qa.py — Read how task QA runs the gate command and records its result
+- search_files: def run_task_qa @ src/forgel/task_qa.py — Find the QA entry point
+- read_file: src/forgel/task_qa.py — Read run_task_qa and its early exits
+- run: ['python3', '-c', "import os,sys,shutil,runpy\nos.environ['TMPDIR']=os.path.abspath('.tmp-e2e')\nos.makedirs('.tmp-e2e',exist_ok=True)\ndef keep(path,*a,**k):\n    print('KEEP',path,flush=True)\nshutil.rmtree=keep\nsys.argv=['tests/e2e/run_release_session_e2e.py']\ntry:\n    runpy.run_path('tests/e2e/run_release_session_e2e.py',run_name='__main__')\nexcept SystemExit as exc:\n    print('EXIT',exc.code,flush=True)"] — Run the e2e keeping its home inside the repository so the daemon log can be read
+- run: ['python3', '-c', "import os,sys,shutil,runpy,pathlib\nreal=shutil.rmtree\ndef keep(path,*a,**k):\n    target=pathlib.Path('.tmp-e2e-keep')/pathlib.Path(str(path)).name\n    try:\n        real(target,ignore_errors=True)\n        shutil.copytree(str(path),str(target),symlinks=True)\n        print('COPIED',path,'->',target,flush=True)\n    except Exception as exc:\n        print('COPY FAILED',exc,flush=True)\n    real(path,ignore_errors=True)\nshutil.rmtree=keep\nsys.argv=['tests/e2e/run_release_session_e2e.py']\ntry:\n    runpy.run_path('tests/e2e/run_release_session_e2e.py',run_name='__main__')\nexcept SystemExit as exc:\n    print('EXIT',exc.code,flush=True)"] — Run the e2e and copy its temporary home inside the repository for inspection
+- write_file: .probe_keep.py — Create a temporary diagnostic runner to keep the e2e home
+- run: ['python3', '.probe_keep.py'] — Run the e2e with its temporary home copied into the repository
+- list_files — Inspect the kept e2e home for the runtime logs
+- run: ['ls', '.tmp-e2e-keep/forgel-release-session-e2e-oaigh8wp'] — List the kept home to find the runtime logs
+- run: ['wc', '-l', '.tmp-e2e-keep/forgel-release-session-e2e-oaigh8wp/runtime-1.log'] — Check the size of the first runtime log
+- read_file: .tmp-e2e-keep/forgel-release-session-e2e-oaigh8wp/runtime-1.log — Read the first runtime cycle log of the passing run
+- run: ['python3', '.probe_keep.py'] — Rerun the e2e to capture a failing run's records
+- read_file: tests/e2e/run_release_session_e2e.py — Read how the e2e session process is launched
+- write_file: tests/e2e/_probe_run.py — Create a diagnostic runner that invokes the e2e exactly as the direct command does
+- run: ['python3', 'tests/e2e/_probe_run.py'] — Run the e2e exactly as the direct command while keeping its home
+- search_files: run_daemon @ src/forgel/cli.py — Check how the daemon command reports an exception and its exit code
+- read_file: src/forgel/cli.py — Read the daemon command handling around run_daemon
+- run: ['git', 'diff', '--', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md'] — Read the audit's diagnosis of the failing real-session check
+- search_files: status=\"running\" @ src/forgel — Find every place a task is marked running
+- read_file: src/forgel/coding_agent.py — Read the coding agent's handover path that marks a task running
+- search_files: def _apply_progress_decision @ src/forgel/daemon.py — Read what a progress handover does to the task record
+- read_file: src/forgel/daemon.py — Read the progress-decision application
+- read_file: src/forgel/daemon.py — Read the remaining progress-decision branches
+- search_files: progress checkpoint|control=|handover|progress_checkpoint @ src/forgel/coding_agent.py — Find when the coding agent hands over at a progress checkpoint
+- read_file: src/forgel/coding_agent.py — Read when the progress checkpoint is invoked during a turn loop
+- search_files: def finish_reviewed @ src/forgel/task_review.py — Read how a reviewed task is marked done
+- read_file: src/forgel/task_review.py — Read finish_reviewed in full
+- run: ['ls', '.tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks'] — Find the task records of the passing run
+- run: ['python3', '-c', "import json,pathlib;d=json.loads(pathlib.Path('.tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks/20261213234247_add-the-command-palette.json').read_text());print(json.dumps({k:d[k] for k in ('id','status','summary')},indent=1));print(json.dumps(d.get('result'),indent=1)[:2500])"] — Inspect the recorded result of a finished task in the passing run
+- search_files: "status"|"review"|"summary" @ .tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks/20261213234247_add-the-command-palette.json — Check the finished task's recorded review and summary
+- read_file: tests/e2e/run_release_session_e2e.py — Read the bridge's project-agent answers used by the take-up
+- read_file: .tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks/20261213234236_add-the-command-palette.json — Read the state history of the first task after the passing run
+- read_file: .tmp-e2e-keep/forgel-release-session-e2e-35l7x2iv/fixture/docs/program/tasks/20261213234236_add-the-command-palette.json — Check whether the finished task's result records a review entry
+- read_file: tests/test_pending_messages.py — Read the existing pending-message test harness
+- search_files: \"review\":|\"review\",\s*$|review_record @ src/forgel/task_review.py — See the shape of the stored review entry
+- read_file: tests/test_pending_messages.py — Read the boundary tests of the module
+- read_file: tests/test_pending_messages.py — Read the remaining tests to place the new coverage
+- search_files: finish_reviewed @ src/forgel — List the callers of finish_reviewed before changing the finish path
+- search_files: task_review=False|review disabled @ tests — Find existing coverage for a task finished with the review stage off
+- read_file: tests/test_task_review.py — Read the existing test that runs with the review stage disabled
+- search_files:     def _task\( @ tests/test_task_review.py — Read the task fixture used by the disabled-review test
+- read_file: tests/test_task_review.py — Read the task fixture record created by the review tests
+- run: ['python3', '-m', 'unittest', 'tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task', '-v'] — Check whether the existing disabled-review test really passes
+- search_files: def _record @ src/forgel/task_qa.py — Read what a QA record writes into the task result
+- read_file: src/forgel/task_qa.py — Read the QA record function
+- read_file: src/forgel/task_qa.py — Read the rest of the QA record function
+- search_files: from \.tasks import|^from \. @ src/forgel/task_review.py — Confirm the helpers available in task_review
+- read_file: src/forgel/task_review.py — Read the tasks import list
+- edit_file: src/forgel/task_review.py — Record the skipped review so the cycle's outcome is kept as the task result
+- search_files: class ReviewResult @ src/forgel/task_review.py — Confirm the ReviewResult fields used by the new record
+- run: ['python3', '-m', 'unittest', 'tests.test_task_review', '-v'] — Check the review suite after the fix
+- read_file: src/forgel/task_review.py — Confirm the ReviewResult fields
+- edit_file: tests/test_task_review.py — Make the disabled-review test exercise the running status the pipeline sets
+- edit_file: tests/test_task_review.py — Exercise the disabled-review finish from the running status the pipeline sets
+- run: ['python3', '-m', 'unittest', 'tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task', '-v'] — Check the strengthened disabled-review test against the fix
+- read_file: tests/test_pending_messages.py — Prepare the imports for the new coverage
+- edit_file: tests/test_pending_messages.py — Import the post-cycle pipeline for the new coverage
+- edit_file: tests/test_pending_messages.py — Import the post-cycle pipeline for the new coverage
+- edit_file: tests/test_pending_messages.py — Import the post-cycle pipeline for the new coverage case
+- edit_file: tests/test_pending_messages.py — Add the pipeline import to the module
+- edit_file: tests/test_pending_messages.py — Retry adding the pipeline import
+- edit_file: tests/test_pending_messages.py — Probe whether edits to this file are accepted at all
+- edit_file: tests/test_task_review.py — Check the edit tool still works on another file
+- search_files: from forgel.tasks import create_task, get_task, update_task @ tests/test_pending_messages.py — Verify the exact import line text in the file
+- edit_file: tests/test_pending_messages.py — Add the pipeline import with an explicit sha
+- edit_file: tests/test_pending_messages.py — Let the test build settings with the stages the real session runs
+- edit_file: tests/test_pending_messages.py — Add coverage for the cycle's own recorded result around the take-up
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — Run the task's test module with the new coverage
+- edit_file: src/forgel/task_review.py — Temporarily remove the fix to prove the new coverage catches the defect
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages.KeptMessageTest.test_the_cycle_records_its_own_result_before_the_message_is_taken_up', 'tests.test_task_review.TaskReviewTest.test_a_disabled_review_finishes_the_task'] — Confirm both tests fail without the fix
+- edit_file: src/forgel/task_review.py — Restore the fix for the recorded cycle outcome
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_task_review'] — Re-run both suites with the fix restored
+- run: ['python3', 'tests/e2e/_probe_run.py'] — Verify the real-session check turns green with the fix
+- read_file: tests/e2e/run_release_session_e2e.py — Read the cancel and respec steps of the real-session driver
+- read_file: tests/e2e/run_release_session_e2e.py — Read the bridge's plan fixture to see how plan tasks are produced
+- search_files: ^FIRST_PLAN @ tests/e2e/run_release_session_e2e.py — Read the plan fixture the first release is planned from
+- read_file: tests/e2e/run_release_session_e2e.py — Read the release and plan fixtures
+- search_files: keybinding editor|_known_title @ tests/e2e/run_release_session_e2e.py — Find every place the plan's task titles are used by the driver
+- edit_file: tests/e2e/run_release_session_e2e.py — Give the planned release a third task that is still ahead when the owner cancels one
+- read_file: tests/e2e/run_release_session_e2e.py — Read the known-title list used for the spec answers
+- edit_file: tests/e2e/run_release_session_e2e.py — Name the third planned task wherever a spec title is recognised
+- read_file: tests/e2e/run_release_session_e2e.py — Read the plan-backlog assertion to update the expected tasks
+- edit_file: tests/e2e/run_release_session_e2e.py — Expect the third planned task in the release backlog
+- run: ['python3', 'tests/e2e/_probe_run.py'] — Re-run the real-session e2e with the corrected fixture
+- run: ['python3', 'tests/e2e/run_release_session_e2e.py'] — Confirm the real-session e2e is green on a second run with the direct command
+- delete_file: .probe_keep.py — Remove the temporary diagnostic runner
+- delete_file: tests/e2e/_probe_run.py — Remove the temporary diagnostic runner
+- run: ['rm', '-rf', '.tmp-e2e', '.tmp-e2e-keep'] — Remove the temporary e2e home copies from the repository
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_task_review', 'tests.test_daemon', 'tests.test_escalation_routing', 'tests.test_free_text_spec', 'tests.test_runtime_ops'] — Run the suites affected by the finish-path change
+- run: ['make', 'lint'] — Check the repository lint gate
+- run: ['git', 'diff', '--stat', '--', 'src/forgel/task_review.py', 'tests/test_task_review.py', 'tests/test_pending_messages.py', 'tests/e2e/run_release_session_e2e.py'] — Review the size of this attempt's change set
+- run: ['git', 'diff', '--', 'src/forgel/task_review.py', 'tests/test_task_review.py', 'tests/e2e/run_release_session_e2e.py'] — Review the product fix, the strengthened test and the harness adjustment
+- run: ['git', 'diff', '--', 'tests/test_pending_messages.py'] — Review the new coverage in the task's test module
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train', 'tests.test_task_qa', 'tests.test_progress', 'tests.test_client'] — Check the other suites around task finishing and the release train
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_task_review'] — Final run of the changed test modules
