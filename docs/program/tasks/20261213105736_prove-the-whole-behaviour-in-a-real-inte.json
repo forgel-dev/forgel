@@ -120,7 +120,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -141,13 +141,21 @@
     {
       "status": "pending",
       "at": "2026-12-13T17:12:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T17:13:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T17:20:40+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-13T17:13:48+00:00",
+  "finished_at": "2026-12-13T17:20:40+00:00",
   "result": {
-    "summary": "Added one real interactive session that proves the whole release behaviour end to end, declared it as a program e2e gate, and covered its green/red result with unit tests.\n\nThe new gate (`tests/e2e/run_release_session_e2e.py`, declared as the fifth `environment.yaml` e2e command) runs the real `forgel live` session as another program's child on a real terminal device, with a real adopted project behind it and the real runtime loop (`forgel daemon --once`) in separate child processes. Only the external model's answers are supplied, through the engine's own file bridge. The session exercises and judges, as separate named steps, with the expected outcome and the observed one: the sizing statement of a large request before any plan exists (three releases named with their functionality, no release and no task recorded yet); the roadmap holding the later releases in order with their functionality while the release is scoped to release 1 of 3 and its recorded tasks are only the first release's; the release worked by the runtime while the session stays open; a message written while that iteration runs, kept by the session, with the iteration finishing with its own recorded result and cycle code 0, the message still waiting and then taken up by the next iteration before the release goes on; a status question answered with the current release and stage, the current task and its stage and the whole roadmap, matching the record at the moment of the answer; a question about the order in which control passes between the agents answered from the project's process model; and the owner's requests to cancel a task, change a task's requirements, move a roadmap item to a later release, replan the release with an added feature and stop the release, each carried out by the chat agent, stated in the answer as carried out with nothing handed on, and shown in the record afterwards; plus a compact request and a request bundling several unrelated compact features, each sized as one release and planned with no later release recorded. Every step names what was expected and what was observed; a step that cannot be exercised counts as a failure.\n\nThe run was green against the real engine, and red when I temporarily made the sizing answer wrong: the red run named exactly the missing behaviours (the sizing statement, the roadmap and the first-release plan) instead of passing, and I reverted that temporary change. `tests/test_e2e.py` gains `ReleaseSessionResultTest` (green only when every step passed; red and naming the missing behaviour on a failed step; red on a step that could not be exercised; red when no behaviour was judged; red when the session could not be carried out; the recorded answers printed only when red) and requires the new script in the declared gate set. `make lint` (compileall) and `env PYTHONPATH=src python3 -m unittest tests.test_e2e` pass (21 tests).\n\nAssumptions recorded: the release iteration runs with the project's task QA enabled and the separate task review stage disabled, because review verdicts are not the behaviour under proof; the model's answers (sizing, plan, specs, requirements gate, request refresh, coding agent's own work, completion decision, narration) come from the file bridge exactly as the project's other offline gates do; to let the session answer about a release that is running while a task is genuinely at its developer stage, the proof stops the second runtime with SIGINT after it took the kept message up, so the record keeps the task running — the state the engine documents for a stopped engine; \"move an item to a later release\" uses the chat agent's move of a roadmap item's functionality from one later release to another, which is the move operation the roadmap records.",
+    "summary": "Completed the rewritten specification against the existing release-session proof and closed the one requirement the earlier proof did not cover.\n\nThe specification now requires a roadmap change to appear on the roadmap of a *later status answer* of the same session (FR-8, AC-7). The proof verified the changed roadmap only in the project record, so the session gained a step: after the owner moves a roadmap item to a later release, a second status question is asked in the same session and the answer itself is judged - it must hold the whole roadmap of the record in the record's order, show the moved functionality under its new release, no longer show it under the release it came from, name the current release and the task state of that moment. The message spoken while an iteration runs is now judged as the owner's whole message: the waiting record and the taken record must both carry its exact text, not merely one waiting record.\n\nI also corrected the status step's evidence line, which reported the release's stage as the task's stage while the step itself demanded the task's developer stage.\n\nVerification of this attempt:\n- The new gate run against the real engine was green, with the new roadmap step and the whole-message check passing (\"a later status answer of the same session lists the whole roadmap with 'a review page for every plugin' under Add the sync service and out of Add the plugin marketplace\"; the message was \"1 kept whole: True\" and taken up \"whole: True\").\n- A temporary red check made the session answer a later status question from the state it had seen earlier; the run went red and named exactly the missing behaviour (\"a roadmap change requested in the session appears on the roadmap of a later status answer; not holding: the answer holds the roadmap of the record, in the order the record holds it, the answer names the task state of that moment\"). The temporary change was reverted to the exact previous file content.\n- `python3 -m compileall -q -x templates src tests` passes.\n- `env PYTHONPATH=src python3 -m unittest tests.test_e2e` passes (21 tests).\n\nThe gate, the declaration in the environment contract and the result-judging unit tests come from the earlier attempt of this task; this attempt kept them and extended the session's judged steps and their description.",
     "files_changed": [
       "environment.yaml",
       "tests/e2e/README.md",
@@ -1551,38 +1559,297 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,60p",
+          "docs/program/specs/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,40p",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release session\\|release_session\\|sizing\\|roadmap",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class ReleaseSessionResultTest",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^    def \\|^###",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class DeclaredE2ETest",
+          "-A",
+          "60",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "20261213105736",
+          "docs/program",
+          "--include",
+          "*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,80p",
+          "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Spec Issue\\|## \\|respec\\|Issue",
+          "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Release stage:\\|Control flow, in order:\\|Current stage:",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "request\\b.*=\\|uuid\\|hashlib\\|request_id",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "work_state",
+          "src/forgel/live.py",
+          "src/forgel/chat.py",
+          "src/forgel/outcome.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "STATE_MARKER\\|CLASSIFY_MARKER\\|NARRATE_MARKER\\|AGENT_MARKER\\|NEW_MESSAGE\\|OBSERVATION\\|AFTER_ACTIONS",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,80p",
+          "src/forgel/work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^        # [0-9]*\\.",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "still_waiting\\|_stale_status\\|TEMPORARY",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 15.424s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 16.328s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
     "assumptions": [
-      "The session runs the real `forgel live` process and the real runtime loop as child processes of a plain program, with the external model's answers supplied through the engine's file bridge, like the project's other offline gates.",
-      "The runtime child runs with the project's task QA enabled and the separate task review stage disabled, because a reviewer verdict is not the behaviour this gate proves.",
-      "To answer about a release that is running while a task is genuinely at its developer stage, the gate stops the second runtime with SIGINT after it has taken the kept message up, so the record holds the task as running — the state the engine documents for a stopped engine.",
-      "Moving an item to a later release is the chat agent's move of a roadmap item's functionality from one later release to another, which is the move operation the roadmap records and preserves.",
-      "The judged steps read the project's own artifacts (product, roadmap, releases, tasks, pending and taken messages) rather than any in-memory state, so the evidence is what the engine recorded."
+      "The rewritten specification restates the same behaviour in functional terms; its removed test command and empty end-to-end scope do not change the artifact, so the real session proof stays a declared program e2e gate and the task's own test command stays the unit suite that judges its result.",
+      "The roadmap change demonstrated in a later status answer is the move of a roadmap item's functionality from one later release to another, the roadmap operation the chat agent records; the other kinds (add, remove, change) are the same roadmap surface and are not separately replayed.",
+      "The status answer's roadmap, release line and task line are judged against the project's own records read at the moment of the answer, so a stale or assumed answer fails the step."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 341,
-      "estimated_input_tokens": 56034015,
-      "provider_input_tokens": 77073420,
-      "provider_output_tokens": 151409,
-      "cache_hit_tokens": 76823040,
-      "cache_miss_tokens": 250380,
-      "estimated_tokens": 264324,
+      "model_calls": 397,
+      "estimated_input_tokens": 59382557,
+      "provider_input_tokens": 81209862,
+      "provider_output_tokens": 178565,
+      "cache_hit_tokens": 80883712,
+      "cache_miss_tokens": 326150,
+      "estimated_tokens": 85125,
       "state": ""
     },
     "test_removals": [],
     "escalated": [],
     "git": {
-      "base": "e7c2f63cf350dfea1762c3633afb15b96f84a2bd",
-      "head": "f6e2da5106296ad4e161e783e31dad4c2c0a18af",
-      "commit": "f6e2da5106296ad4e161e783e31dad4c2c0a18af",
+      "base": "7fda2c8b0dae23187b76f07f72c4721c336d5528",
+      "head": "8cd3959dbbd1f018788317ba91eb32e0b6df48e9",
+      "commit": "8cd3959dbbd1f018788317ba91eb32e0b6df48e9",
       "commits": [
-        "f6e2da5106296ad4e161e783e31dad4c2c0a18af"
+        "f6e2da5106296ad4e161e783e31dad4c2c0a18af",
+        "8cd3959dbbd1f018788317ba91eb32e0b6df48e9"
       ]
     },
     "report": "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md",
@@ -1595,6 +1862,8 @@
       "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
       "retryable": false
     },
-    "retry_after": "2026-12-13T17:13:44+00:00"
+    "retry_after": "2026-12-13T17:13:44+00:00",
+    "spec_issues": [],
+    "failure": {}
   }
 }
