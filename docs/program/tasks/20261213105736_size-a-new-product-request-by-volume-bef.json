@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -208,11 +208,15 @@
     {
       "status": "failed",
       "at": "2026-12-13T17:52:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T17:54:39+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T17:45:38+00:00",
-  "finished_at": "2026-12-13T17:49:40+00:00",
+  "finished_at": "2026-12-13T17:54:39+00:00",
   "result": {
     "summary": "The volume-sizing behaviour this task requires is already implemented and committed, and this attempt adds no new product behaviour; it verifies the final tree and keeps the last piece of work the previous attempt left uncommitted.\n\nImplemented (from earlier attempts, present at HEAD): the product agent sizes every new product request by volume before any plan for it exists, researching the project's own material and the public web itself when the estimate needs facts instead of asking the owner; it decides one release or several, a compact request or a bundle of unrelated compact features stays one release, and a request that genuinely needs several large iterations becomes a split whose every later release is named with the functionality it covers while only the first is planned now. The stated sizing is given to the owner before any plan exists, is what the following planning works from, and is replaced only on an explicit owner request. Evidence: tests in tests/test_product.py, tests/test_planner.py, tests/test_telegram.py, tests/test_console.py and tests/test_live.py, plus the behaviour paragraph in docs/engine-behaviour.md.\n\nKept from the previous attempt (was left uncommitted): the reviewed change set of this task is built from its attributed commits, and the range from the parent of the first attributed commit to the last one also carried commits of other work that landed between them, so foreign hunks were presented to the reviewer as this task's work. The extraction now checks whether that range holds only the task's own commits and, when other work commits in between, shows the task's attributed commits; the reviewer prompt's net-change wording states which case applies. The existing behaviour that work introduced in one attempt and reverted in a later one still does not appear for the contiguous case. Tests: tests/test_task_review.py::TaskReviewTest::test_the_review_diff_leaves_out_work_committed_between_attempts reproduces the case in a temporary repository, and test_diff_uses_only_attributed_commits and test_the_review_diff_ignores_reverted_work still pass.\n\nThe external stop of the previous attempt (\"the release stopped\") is not a code failure: no task of the release is failed, paused or in review, so there is no code defect to rework here.\n\nTesting: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_task_review` — 250 tests, OK.; escalated unrelated changes for the planner: src/forgel/task_review.py, tests/test_task_review.py; task review failed",
     "files_changed": [
@@ -1592,7 +1596,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "failure": {
