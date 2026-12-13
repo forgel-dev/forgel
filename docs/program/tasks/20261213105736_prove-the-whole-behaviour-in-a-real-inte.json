@@ -120,7 +120,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -153,11 +153,15 @@
     {
       "status": "running",
       "at": "2026-12-13T17:20:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T17:22:59+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T17:13:48+00:00",
-  "finished_at": "2026-12-13T17:20:40+00:00",
+  "finished_at": "2026-12-13T17:22:59+00:00",
   "result": {
     "summary": "Completed the rewritten specification against the existing release-session proof and closed the one requirement the earlier proof did not cover.\n\nThe specification now requires a roadmap change to appear on the roadmap of a *later status answer* of the same session (FR-8, AC-7). The proof verified the changed roadmap only in the project record, so the session gained a step: after the owner moves a roadmap item to a later release, a second status question is asked in the same session and the answer itself is judged - it must hold the whole roadmap of the record in the record's order, show the moved functionality under its new release, no longer show it under the release it came from, name the current release and the task state of that moment. The message spoken while an iteration runs is now judged as the owner's whole message: the waiting record and the taken record must both carry its exact text, not merely one waiting record.\n\nI also corrected the status step's evidence line, which reported the release's stage as the task's stage while the step itself demanded the task's developer stage.\n\nVerification of this attempt:\n- The new gate run against the real engine was green, with the new roadmap step and the whole-message check passing (\"a later status answer of the same session lists the whole roadmap with 'a review page for every plugin' under Add the sync service and out of Add the plugin marketplace\"; the message was \"1 kept whole: True\" and taken up \"whole: True\").\n- A temporary red check made the session answer a later status question from the state it had seen earlier; the run went red and named exactly the missing behaviour (\"a roadmap change requested in the session appears on the roadmap of a later status answer; not holding: the answer holds the roadmap of the record, in the order the record holds it, the answer names the task state of that moment\"). The temporary change was reverted to the exact previous file content.\n- `python3 -m compileall -q -x templates src tests` passes.\n- `env PYTHONPATH=src python3 -m unittest tests.test_e2e` passes (21 tests).\n\nThe gate, the declaration in the environment contract and the result-judging unit tests come from the earlier attempt of this task; this attempt kept them and extended the session's judged steps and their description.",
     "files_changed": [
@@ -2001,6 +2005,15 @@
         "tag": "v0.7.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
