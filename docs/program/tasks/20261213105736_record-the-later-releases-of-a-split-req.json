@@ -61,7 +61,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -78,11 +78,15 @@
     {
       "status": "running",
       "at": "2026-12-13T12:57:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T12:58:19+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T12:46:34+00:00",
-  "finished_at": "2026-12-13T12:57:08+00:00",
+  "finished_at": "2026-12-13T12:58:19+00:00",
   "result": {
     "summary": "Implemented the recording of a split request's later releases on the living roadmap, in the product layer.\n\nWhat changed:\n- When a request is sized as several releases, `product.size` now records every release after the first as a roadmap item on the product description: in the sizing order, each with the functionality it covers, marked as a recorded later release and tied to the request it belongs to. The first release (the one under planning) is not recorded as a later release, and a request sized as one release records nothing.\n- Recording is derived from the sizing record only, so re-sizing the same request recreates an identical roadmap with no duplicate entry, an existing record is never rewritten when the stored sizing is read again, and a request resized as one release leaves no later entries behind. Different requests keep their own recorded releases side by side.\n- The product description the owner reads (rendered product document and the product block delivered to roles) now shows each roadmap item together with the functionality it covers, so the recorded later releases read in sequence with their content, so no part of a split request is dropped or listed twice.\n- The product agent can no longer add, rename, reorder or remove a recorded later release: such a proposal is refused and asked again with the rule, and the sizing record itself still cannot be changed by a decision refresh. Only the owner's sizing adds or replaces recorded releases.\n- The owner-facing sizing statement now says that the later releases are recorded on the roadmap and are not planned until the owner brings one forward; planning itself still receives only the first release (existing behaviour, now covered together with the roadmap record).\n- `docs/engine-behaviour.md` describes the recorded-roadmap behaviour and its acceptance in text.\n\nTests added: `tests/test_product.py` covers recording order and functionality, a one-release request recording nothing, every part in exactly one release, the rendered product description, repeated and forced sizing without duplicates, durability after reopening the project, backfilling a stored split sizing, separate records per request, clearing on a one-release resize, and the product agent being refused when it drops or renames a record. `tests/test_planner.py` covers a planning attempt that keeps the recorded later releases and plans only the first release.\n\nVerification: `python3 -m unittest tests.test_product tests.test_planner` (68 tests) and a regression run of `tests.test_planner tests.test_console tests.test_live tests.test_telegram tests.test_client` (209 tests) and `tests.test_questions tests.test_release_train` (117 tests) all pass. No end-to-end command was added; the specification declares no end-to-end scope.",
     "files_changed": [
@@ -523,6 +527,15 @@
         "tag": "v0.7.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
