@@ -238,6 +238,164 @@ class PlannerTest(unittest.TestCase):
         )
         self.assertIn("out of scope", planner_prompt)
 
+    def _first_release_split(self) -> None:
+        self._store_sizing(
+            "several_releases",
+            [
+                {
+                    "title": "Add a health endpoint",
+                    "functionality": "the health surface",
+                },
+                {
+                    "title": "Add an index page",
+                    "functionality": "the index surface",
+                },
+            ],
+        )
+
+    def test_a_split_dry_run_specs_cover_the_first_release_only(self) -> None:
+        self._first_release_split()
+        payload = {
+            "notes": "One step, first release only.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        client = self._client(payload=payload)
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+            dry_run=True,
+        )
+
+        self.assertTrue(result.dry_run)
+        spec_prompt = client.requests[1][1].content
+        self.assertTrue(
+            spec_prompt.startswith(
+                "Product request:\nAdd a health endpoint\n\n"
+            )
+        )
+        self.assertNotIn("Bring the project to M1", spec_prompt)
+
+    def test_a_split_respec_stays_on_the_first_release(self) -> None:
+        self._first_release_split()
+        payload = {
+            "notes": "One step, first release only.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        spec = _spec_for(payload["tasks"][0])
+        revised = _spec_for(payload["tasks"][0])
+        revised["requirements"] = ["Deliver the corrected result"]
+        issue = "the result conflicts with the later release"
+        client = ScriptedModelClient(
+            [
+                json.dumps(payload),
+                json.dumps(spec),
+                json.dumps(
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {"task": 0, "kind": "contradiction", "issue": issue}
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "plan_decision": "respec",
+                        "respec": [{"task": 0, "issue": issue}],
+                    }
+                ),
+                json.dumps(revised),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+
+        self.assertFalse(result.blocked)
+        rework = client.requests[4][1].content
+        self.assertTrue(
+            rework.startswith(
+                "Product request:\nAdd a health endpoint\n\n"
+            )
+        )
+        self.assertNotIn("Bring the project to M1", rework)
+
+    def test_a_split_plan_revision_stays_on_the_first_release(self) -> None:
+        self._first_release_split()
+        payload = {
+            "notes": "One step, first release only.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        spec = _spec_for(payload["tasks"][0])
+        revised = _spec_for(payload["tasks"][0])
+        revised["requirements"] = ["Deliver the revised outcome"]
+        revised_plan = dict(payload)
+        revised_plan["plan_decision"] = "revise"
+        client = ScriptedModelClient(
+            [
+                json.dumps(payload),
+                json.dumps(spec),
+                json.dumps(
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {"task": 0, "issue": "the result is missing"}
+                        ],
+                    }
+                ),
+                json.dumps(revised_plan),
+                json.dumps(revised),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(len(result.tasks), 1)
+        rewritten = client.requests[4][1].content
+        self.assertTrue(
+            rewritten.startswith(
+                "Product request:\nAdd a health endpoint\n\n"
+            )
+        )
+        self.assertNotIn("Bring the project to M1", rewritten)
+
     def test_a_one_release_sizing_plans_the_whole_request(self) -> None:
         self._store_sizing(
             "one_release",

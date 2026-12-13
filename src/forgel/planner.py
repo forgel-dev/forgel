@@ -1037,7 +1037,7 @@ def plan_project(
         for index, item in enumerate(items):
             try:
                 spec = _spec_call(specs.write_task_spec,
-                    settings, layout, goal, notes, item, model_client, log
+                    settings, layout, plan_goal, notes, item, model_client, log
                 )
                 spec = _dependency_call(
                     layout, item, spec, model_client, log
@@ -1204,7 +1204,7 @@ def plan_project(
                         revised = _spec_call(specs.write_task_spec,
                             settings,
                             layout,
-                            goal,
+                            plan_goal,
                             notes,
                             item,
                             model_client,
@@ -1445,7 +1445,7 @@ def plan_project(
                         specs.write_task_spec,
                         settings,
                         layout,
-                        goal,
+                        plan_goal,
                         notes,
                         items[index],
                         model_client,
