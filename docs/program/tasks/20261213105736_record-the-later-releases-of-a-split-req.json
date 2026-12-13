@@ -1,0 +1,419 @@
+{
+  "id": "20261213105736_record-the-later-releases-of-a-split-req",
+  "title": "Record the later releases of a split request on a living roadmap",
+  "spec": "docs/program/specs/20261213105736_record-the-later-releases-of-a-split-req.md",
+  "summary": "When the sizing decision is a split, the later releases are written to the roadmap with the functionality each covers, and only the first release is handed to planning; the owner can see which releases were recorded and what each one contains. Without this a split request would either lose its later parts or be planned as a whole.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Record the later releases of a split request",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Plan only the first release",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Keep the recorded roadmap readable, stable and owner-controlled",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_product",
+    "tests.test_planner"
+  ],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:46:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T12:57:08+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "2026-12-13T12:46:34+00:00",
+  "finished_at": "2026-12-13T12:57:08+00:00",
+  "result": {
+    "summary": "Implemented the recording of a split request's later releases on the living roadmap, in the product layer.\n\nWhat changed:\n- When a request is sized as several releases, `product.size` now records every release after the first as a roadmap item on the product description: in the sizing order, each with the functionality it covers, marked as a recorded later release and tied to the request it belongs to. The first release (the one under planning) is not recorded as a later release, and a request sized as one release records nothing.\n- Recording is derived from the sizing record only, so re-sizing the same request recreates an identical roadmap with no duplicate entry, an existing record is never rewritten when the stored sizing is read again, and a request resized as one release leaves no later entries behind. Different requests keep their own recorded releases side by side.\n- The product description the owner reads (rendered product document and the product block delivered to roles) now shows each roadmap item together with the functionality it covers, so the recorded later releases read in sequence with their content, so no part of a split request is dropped or listed twice.\n- The product agent can no longer add, rename, reorder or remove a recorded later release: such a proposal is refused and asked again with the rule, and the sizing record itself still cannot be changed by a decision refresh. Only the owner's sizing adds or replaces recorded releases.\n- The owner-facing sizing statement now says that the later releases are recorded on the roadmap and are not planned until the owner brings one forward; planning itself still receives only the first release (existing behaviour, now covered together with the roadmap record).\n- `docs/engine-behaviour.md` describes the recorded-roadmap behaviour and its acceptance in text.\n\nTests added: `tests/test_product.py` covers recording order and functionality, a one-release request recording nothing, every part in exactly one release, the rendered product description, repeated and forced sizing without duplicates, durability after reopening the project, backfilling a stored split sizing, separate records per request, clearing on a one-release resize, and the product agent being refused when it drops or renames a record. `tests/test_planner.py` covers a planning attempt that keeps the recorded later releases and plans only the first release.\n\nVerification: `python3 -m unittest tests.test_product tests.test_planner` (68 tests) and a regression run of `tests.test_planner tests.test_console tests.test_live tests.test_telegram tests.test_client` (209 tests) and `tests.test_questions tests.test_release_train` (117 tests) all pass. No end-to-end command was added; the specification declares no end-to-end scope.",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/product.py",
+      "tests/test_planner.py",
+      "tests/test_product.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Roadmap\\|Release sizing\\|milestones",
+          "docs/program/product.md",
+          "docs/program/product.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_planning_keeps_the_recorded_later_releases_out_of_the_plan",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_console",
+          "tests.test_live",
+          "tests.test_telegram",
+          "tests.test_client",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "living roadmap",
+          "PLAN.md",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A4",
+          "^lint",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action.*product",
+          "tests/test_release_train.py",
+          "tests/test_release_audit.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "\"action\": \"product\"",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "product.refresh",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "product.md\\|roadmap",
+          "docs/engine-behaviour.md",
+          "docs/program/commands.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "PRODUCT_DOC\\|product.json\\|product.context",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "pycache",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "engine-behaviour",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine-behaviour",
+          "tests/e2e/run_session_e2e.py",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "behaviour",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "record_releases",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner.PlannerTest.test_planning_keeps_the_recorded_later_releases_out_of_the_plan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "length > 79 {print FILENAME\": \"FNR\": \"length\" \"$0}",
+          "src/forgel/product.py",
+          "tests/test_product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner.PlannerTest.test_planning_keeps_the_recorded_later_releases_out_of_the_plan",
+          "tests.test_planner.PlannerTest.test_a_recorded_sizing_is_not_decided_again"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_console",
+          "tests.test_live",
+          "tests.test_telegram",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....................................................................\n----------------------------------------------------------------------\nRan 68 tests in 5.106s\n\nOK\n",
+    "assumptions": [
+      "A recorded later release is a roadmap item carrying the functionality it covers and the request it belongs to; its sequence is its position in the roadmap list, appended after existing items.",
+      "No release version is put on a recorded item, because agents never assign release versions.",
+      "Re-sizing the same request is the only thing that replaces that request's recorded items, so a request resized as one release leaves no later entries; a stored sizing is only added when no record exists for it, so an existing record is never rewritten by merely reading it.",
+      "The product agent may still add roadmap items that do not record a later release of a split request; the protection covers only the recorded ones.",
+      "The owner-facing status label of these items is the text 'recorded later release' in the rendered product description and the product block.",
+      "docs/engine-behaviour.md is documentation: it is updated as text and judged by review, with no test reading it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 96,
+      "estimated_input_tokens": 5891820,
+      "provider_input_tokens": 7454758,
+      "provider_output_tokens": 34477,
+      "cache_hit_tokens": 7383936,
+      "cache_miss_tokens": 70822,
+      "estimated_tokens": 78305,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "b2843fd765f26bbb419878189a5b27c47d048a48",
+      "head": "84ec18ddbcf639ce8e9e8cf0a3d6e6c5e8082894",
+      "commit": "84ec18ddbcf639ce8e9e8cf0a3d6e6c5e8082894",
+      "commits": [
+        "84ec18ddbcf639ce8e9e8cf0a3d6e6c5e8082894"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_record-the-later-releases-of-a-split-req.md"
+  }
+}
