@@ -1,0 +1,99 @@
+{
+  "id": "20261212203809_review-the-delivered-unbounded-agent-con",
+  "title": "Review the delivered unbounded agent context and file writes",
+  "spec": "docs/program/specs/20261212203809_review-the-delivered-unbounded-agent-con.md",
+  "summary": "What an agent is shown — its instructions, its conversation history, its file reads, its command output — and what it may write must be the product's declared behaviour, and an agent must not silently receive a truncated view or be refused a write for a size the product does not limit.",
+  "requirements": [
+    "[Declared behaviour] The product states, as its own behaviour, for each of the five areas — the instructions an agent receives, its conversation history, the file content it reads, the command output it observes and its file writes — whether that area is bounded and, where it is bounded, what an agent experiences when the boundary is reached.",
+    "[Declared behaviour] The stated behaviour covers file writes as a size an agent's write may reach and what an agent experiences at a size the product does not accept.",
+    "[Declared behaviour] Every limit the product states is one the engine applies, and every limit the engine applies in these five areas is stated; no area is left unstated and no limit is left unstated.",
+    "[No silently shortened view] An agent is never silently given a shortened view of its instructions, its conversation history, a file it reads or command output: where the engine shortens any of them, the agent is told in the same turn that the view is partial.",
+    "[No silently shortened view] An agent's file write is accepted at and below the stated accepted size and is never refused for a size inside that stated limit; a write beyond it fails in the declared way rather than silently.",
+    "[No silently shortened view] The behaviour is deterministic: the same input gives an agent the same view and the same write outcome on repeated runs, independent of incidental state.",
+    "[Proof in force] The repository's existing test gate passes with the declared view and write behaviour in force, without removing, skipping or weakening any existing test.",
+    "[Proof in force] The product's statement and the engine's delivered behaviour agree for all five areas; a stated detail that does not match the delivered behaviour is corrected by fixing the statement, never by altering the delivered behaviour to fit the text."
+  ],
+  "acceptance": [
+    "[Declared behaviour] A reviewer reading the product's statement can tell, for each of the five areas — instructions, conversation history, file reads, command output and file writes — whether it is bounded and what an agent experiences at the boundary. Judged by review.",
+    "[Declared behaviour] Every limit the statement gives is one the engine applies, and every limit the engine applies in these five areas is stated. Judged by review.",
+    "[No silently shortened view] When the engine shortens an agent's instructions, history, a file read or command output, the agent is told in the same turn that the view is partial. Judged by the repository test gate.",
+    "[No silently shortened view] The same input gives the agent the same view on repeated runs. Judged by the repository test gate.",
+    "[No silently shortened view] A file write inside the stated accepted size succeeds and a write beyond it fails in the declared way. Judged by the repository test gate.",
+    "[Proof in force] The repository's existing test gate passes with the behaviour in force, and no pre-existing test was removed, skipped or weakened. Judged by the repository test gate and review.",
+    "[Proof in force] The product's statement and the engine's delivered behaviour agree for all five areas, and any disagreeing detail is corrected in the statement. Judged by review."
+  ],
+  "work_packages": [
+    {
+      "title": "Declared behaviour for what an agent sees and writes",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "No silently shortened view of what an agent sees",
+      "requirements": [
+        3,
+        5
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Writes accepted inside the stated size",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Behaviour proven in force and consistent with the statement",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-12T20:38:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T00:27:10+00:00"
+    }
+  ],
+  "created_at": "2026-12-12T20:38:09+00:00",
+  "started_at": "2026-12-13T00:27:10+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
