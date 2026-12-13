@@ -1,0 +1,285 @@
+{
+  "id": "20261213000211_land-the-escalated-test-harness-edits-fr",
+  "title": "Land the escalated test-harness edits from the bounded-stop and client work",
+  "spec": "docs/program/specs/20261213000211_land-the-escalated-test-harness-edits-fr.md",
+  "summary": "Make the test harness edits that were left escalated from earlier client and bounded-stop work part of the repository on their own terms: the slash-command suite must tear down what it starts so it leaves no state behind for the next test, and the release-audit session check must wait for the question state it asserts instead of assuming it has appeared. The suites must pass with the same outcomes as now and nothing may be removed, skipped or relaxed.",
+  "requirements": [
+    "[Slash-command suite isolation — R-1] Each slash-command check releases everything it starts before it ends, so nothing it started is still running afterwards and nothing it created can be observed by the check that follows.",
+    "[Slash-command suite isolation — R-2] The slash-command suite produces the same per-check outcomes when its checks run in a different order and when the surrounding suite is executed repeatedly in one session; no check depends on a predecessor and none leaves state for a successor.",
+    "[Slash-command suite isolation — R-3] Releasing what a check started also happens when that check fails or aborts partway, so a failing check cannot change the result of the checks after it.",
+    "[Slash-command suite isolation — R-4] The slash-command suite keeps its present coverage and assertion strength: every check that runs today still runs, and no assertion is deleted, loosened, made conditional, declared as an expected failure or skipped.",
+    "[Release-audit session check — R-5] The release-audit session check waits until the question state it asserts is actually present, within a bounded limit, and then asserts on the state it observed rather than on a state it assumed had appeared.",
+    "[Release-audit session check — R-6] If the expected question state does not appear within the bounded limit, the check fails, and its report names the state that was waited for together with the state that was observed instead; it neither passes quietly nor waits without end.",
+    "[Release-audit session check — R-7] The waiting neither replaces nor weakens any other assertion of that check, and the verdicts it reaches on the product behaviour stay the same as they are today.",
+    "[Release-audit session check — R-8] The waiting stays bounded in time: when the question state appears promptly the check finishes without added visible delay, and when it never appears the check ends at the limit with a failure.",
+    "[Delivering the escalated harness edits — R-9] The harness edits escalated from the earlier client and bounded-stop work are delivered as part of this task's change and are present in the repository afterwards; no part of them stays pending, unowned or attributed to another task.",
+    "[Delivering the escalated harness edits — R-10] Both suites keep the same outcomes as before the change: the same checks run and reach the same results, and no new failure appears in either of them.",
+    "[Delivering the escalated harness edits — R-11] The whole repository suite still passes with the changed harnesses and runs no fewer checks than it does today."
+  ],
+  "acceptance": [
+    "[Slash-command suite isolation — AC-1] Running the slash-command checks in an order different from the one used today yields the same per-check outcomes as that order does — judged by the repository test gate.",
+    "[Slash-command suite isolation — AC-2] After the last slash-command check ends, nothing it started is still running and nothing it created is visible to the following check — judged by the repository test gate.",
+    "[Slash-command suite isolation — AC-3] A slash-command check that fails or aborts partway still releases everything it started, and the checks that follow it produce their normal outcomes — judged by the repository test gate.",
+    "[Slash-command suite isolation — AC-4] The number of executed slash-command checks and the set of their assertions are not smaller than before the change, and no check carries a skip, an expected failure or a conditional bypass it did not carry before — judged by the repository test gate and by review.",
+    "[Release-audit session check — AC-5] When the question state appears only after a delay, the check observes it and reaches the same verdict it reaches today instead of failing or skipping — judged by the repository test gate.",
+    "[Release-audit session check — AC-6] When the question state never appears, the check fails within its bounded limit and reports the state it waited for together with the state it observed — judged by the repository test gate.",
+    "[Release-audit session check — AC-7] The other assertions and verdicts of that check are unchanged, and none of them was removed or eased — judged by review.",
+    "[Release-audit session check — AC-8] Both outcomes of the check end on their own: the run in which the state appears promptly and the run in which it never appears each terminates without an unbounded wait — judged by the repository test gate.",
+    "[Delivering the escalated harness edits — AC-9] The previously escalated harness edits are present in the repository as part of this task's change, and no part of them remains pending or assigned to another task — judged by review.",
+    "[Delivering the escalated harness edits — AC-10] The whole repository suite passes with the changed harnesses, runs no fewer checks than before, and no check was removed, skipped or relaxed — judged by the repository test gate and by review."
+  ],
+  "work_packages": [
+    {
+      "title": "Slash-command suite releases what it starts and stays order-independent",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Release-audit session check waits for and asserts the observed question state",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Escalated harness edits delivered with unchanged outcomes and coverage",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [
+    "The client remains a thin surface over the engine's commands and takes on no model access, project-file reading or check running of its own.",
+    "An outcome is never improved by removing, skipping, retrying until green or easing an assertion; only the harness's own releasing and waiting behaviour may change.",
+    "Releasing what a check started must never mask a real failure: a check that fails today keeps failing for the same reason.",
+    "Waiting must not become an unconditional delay in every run and must not slow down the case in which the expected state appears promptly.",
+    "This is one repository change and depends on no artifact that does not exist yet, no release and no publication."
+  ],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_slash",
+    "tests.test_release_audit_session",
+    "tests.test_harness_isolation"
+  ],
+  "assumptions": [
+    "The two escalated harness edits already exist in some form from the earlier client and bounded-stop work, and mainly need to be brought in on their own terms, completed where incomplete and kept consistent with the suites that exist today.",
+    "The question state the release-audit session check asserts belongs to the structured agent question surface the owner approved earlier: an option list with a free-text answer plus a multi-select variant.",
+    "Both suites are unit-level suites; this change does not touch the surface the real-terminal verification exercises, so the task is proven by the repository's unit gate.",
+    "The bounded limit for waiting is chosen so that a prompt appearance is not delayed noticeably and a missing appearance fails quickly; the exact value is an implementation decision.",
+    "The release-audit session check reaches the same verdicts on the product behaviour as today once it truly waits, so making the wait real adds no product-facing change."
+  ],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261212203809_make-the-installed-client-s-bounded-stop"
+    ],
+    "files": [
+      "tests/test_release_audit_session.py",
+      "tests/test_slash.py"
+    ],
+    "diff": "diff --git a/tests/test_release_audit_session.py b/tests/test_release_audit_session.py\nindex b4cbc8b..8775c99 100644\n--- a/tests/test_release_audit_session.py\n+++ b/tests/test_release_audit_session.py\n@@ -428,6 +428,19 @@ class WholeSessionProofTest(InstalledCase):\n     def decisions(self):\n         return _record(self.answer_log)\n \n+    def question_states(self):\n+        \"\"\"The state of every question the engine keeps, as it is right now.\n+\n+        The engine records an answer before it settles the question it was given\n+        for, so the two are read one after the other and never at once.\n+        \"\"\"\n+        return [\n+            question.get(\"state\")\n+            for question in json.loads(\n+                self.questions_state.read_text(encoding=\"utf-8\")\n+            )\n+        ]\n+\n     # -- reading the screen ----------------------------------------------\n \n     def parts(self, shown: str):\n@@ -2063,10 +2076,8 @@ class WholeSessionProofTest(InstalledCase):\n             \"the delivered answer was not exactly the marked entries and the \"\n             \"typed words\",\n         )\n-        kept = json.loads(self.questions_state.read_text(encoding=\"utf-8\"))\n-        self.assertEqual(\n-            [question.get(\"state\") for question in kept],\n-            [\"answered\"],\n+        session.wait_for(\n+            lambda shown: self.question_states() == [\"answered\"],\n             \"the engine still waited for the question the owner had answered\",\n         )\n \n\n\ndiff --git a/tests/test_slash.py b/tests/test_slash.py\nindex cef25c1..20199c3 100644\n--- a/tests/test_slash.py\n+++ b/tests/test_slash.py\n@@ -261,9 +261,19 @@ class SessionCase(unittest.TestCase):\n             self.screen,\n             terminal=Terminal(self.screen, self.screen, size=self.size),\n         )\n+        # The session is ended before the home it writes in is removed, exactly\n+        # as leaving ends it: a request still arriving when the test returns\n+        # would otherwise keep writing into a directory the test cleaned up.\n+        self.addCleanup(self.end)\n         self.session.paint()\n         return self.session\n \n+    def end(self) -> None:\n+        \"\"\"End the session the way the client does when its owner leaves.\"\"\"\n+        self.session.join_state_reader()\n+        self.session.end_requests()\n+        self.session.stopped = True\n+\n     def type(self, text: str) -> None:\n         for character in text:\n             self.session.dispatch(Key(\"char\", character))\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T00:02:11+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T00:59:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T01:10:59+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T00:02:11+00:00",
+  "started_at": "2026-12-13T00:59:38+00:00",
+  "finished_at": "2026-12-13T01:10:59+00:00",
+  "result": {
+    "summary": "Landed both escalated harness edits as this task's change and completed them where they were incomplete.\n\n1. Slash-command suite isolation (R-1..R-4). The escalated edit in `tests/test_slash.py` is kept as delivered: `open()` registers `self.end` with `addCleanup`, and `end()` ends the session the way the client does when its owner leaves (join the state read, end the accepted requests, mark the session stopped). Because it is a unittest cleanup it runs on the passing path and on the path where a check fails or aborts partway, and it runs before the temporary home is removed. Nothing in the checks themselves was touched: same checks, same assertions, no skip, no expected failure, no conditional bypass.\n\n2. Release-audit session check (R-5..R-8). The escalated edit added `question_states()` but *replaced* the state assertion with a screen wait, which removed an assertion and reported no observed state. It is now completed: a new module-level `wait_for_question_states(states_of, expected, description, timeout=QUESTION_STATE_WAIT)` polls the engine's question record within a bounded limit (20 s, 20 ms interval), returns the state it actually observed when it matches, and otherwise raises an AssertionError that names the state waited for beside the state observed. The check now waits with it and then keeps its original `assertEqual(observed, [\"answered\"], ...)` assertion with the same message; every other assertion and verdict of that check is unchanged. A state that is already present is read on the first pass, so a prompt appearance costs no added delay; the engine writes its question record by replacing the file, so polling never reads a half-written record.\n\n3. New evidence in `tests/test_harness_isolation.py` (5 checks):\n   - a slash-command check that starts a request against a stand-in engine that answers late and then fails partway still ends what it started (its session has no live request thread, no running state read, `stopped` set, and its temporary home is gone), no thread it started survives, and the check that follows reaches its normal outcome;\n   - the whole slash-command suite runs to the same per-check outcomes in reverse order and again in its own order in one session, with no failure, error, skip or expected failure, and no fewer checks than before the change (floor 31);\n   - a question state that appears only after a delay is observed and returned, a state already there is taken without a wait, and a state that never appears fails after exactly its bound with both the waited-for and the observed state in the report.\n\nNegative control performed: with `self.addCleanup(self.end)` temporarily removed, the new failing-check isolation check fails with \"the failing check left work running\" (live request thread plus a session that still counts a request as running), then the edit was restored to its delivered form.\n\nTests: `python3 -m unittest tests.test_slash tests.test_release_audit_session tests.test_harness_isolation` — 50 checks, all pass (31 slash + 14 release-audit session + 5 new). No product code changed; no client behaviour, question rendering or release behaviour touched; no documentation check added; no end-to-end run added to this task.",
+    "files_changed": [
+      "tests/test_harness_isolation.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_slash.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation.SlashSuiteIsolationTest.test_a_check_that_fails_partway_ends_what_it_started"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_release_audit_session",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation.SlashSuiteIsolationTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_release_audit_session",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_release_audit_session",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................\n----------------------------------------------------------------------\nRan 50 tests in 111.618s\n\nOK\n",
+    "assumptions": [
+      "The two escalated harness edits already exist in some form from the earlier client and bounded-stop work, and mainly need to be brought in on their own terms, completed where incomplete and kept consistent with the suites that exist today.",
+      "The question state the release-audit session check asserts belongs to the structured agent question surface the owner approved earlier: an option list with a free-text answer plus a multi-select variant.",
+      "Both suites are unit-level suites; this change does not touch the surface the real-terminal verification exercises, so the task is proven by the repository's unit gate.",
+      "The bounded limit for waiting is chosen so that a prompt appearance is not delayed noticeably and a missing appearance fails quickly; the exact value is an implementation decision.",
+      "The release-audit session check reaches the same verdicts on the product behaviour as today once it truly waits, so making the wait real adds no product-facing change.",
+      "The bounded limit for the question-state wait is a harness implementation decision and is set to 20 s with a 20 ms poll interval, so a prompt state is read on the first pass and a missing state fails the check at the limit.",
+      "The slash-suite floor of 31 executed checks is the count the suite runs today, recorded in the new check as the number its executed checks may not fall below.",
+      "The two other reads of the engine's question record in the release-audit proof belong to checks the escalation did not touch, so they were left unchanged to keep the suites' outcomes identical.",
+      "Running the whole slash-command suite twice inside one check (reverse order, then its own order) is the evidence for order independence and for repeated execution in one session; it adds about 18 s to that module of the repository gate."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 49,
+      "estimated_input_tokens": 2479979,
+      "provider_input_tokens": 3326257,
+      "provider_output_tokens": 29905,
+      "cache_hit_tokens": 3271040,
+      "cache_miss_tokens": 55217,
+      "estimated_tokens": 63771,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "b71ab486846e291075a3a5431c352020833cc5ec",
+      "head": "baa928c45882dd7bea9b9577b2da3f770eec8495",
+      "commit": "baa928c45882dd7bea9b9577b2da3f770eec8495",
+      "commits": [
+        "baa928c45882dd7bea9b9577b2da3f770eec8495"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213000211_land-the-escalated-test-harness-edits-fr.md"
+  }
+}
