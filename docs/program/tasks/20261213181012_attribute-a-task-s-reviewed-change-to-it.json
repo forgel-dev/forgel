@@ -1,0 +1,391 @@
+{
+  "id": "20261213181012_attribute-a-task-s-reviewed-change-to-it",
+  "title": "Attribute a task's reviewed change to its own commits only",
+  "spec": "docs/program/specs/20261213181012_attribute-a-task-s-reviewed-change-to-it.md",
+  "summary": "When other tasks' commits land between a task's own commits, the change a task is reviewed for consists only of the changes its own commits made: work committed in between by other tasks never appears in its reviewed change, in its reported file list or in its report, and never causes the task to fail review for changes it did not make. A task whose own commits are limited to its requirements therefore passes review even though unrelated commits were interleaved with them, and a genuinely unrelated change inside a task's own commits is still detected and still fails review.",
+  "requirements": [
+    "The change a task is reviewed for is composed only of the changes that the task's own work made; work recorded in between by other tasks is never part of it.",
+    "The reviewed change carries what the task's own work did to the files it touched, enough for a reviewer to read the change itself and not only the names of files.",
+    "The file list a task is reviewed and reported for contains only files of the task's own changes.",
+    "A task whose own changes stay within its requirements passes review even when unrelated work by other tasks was recorded between its own changes.",
+    "A change inside a task's own work that is unrelated to the task's requirements is still detected and still causes review to fail.",
+    "A failed review identifies the file that carries a change unrelated to the task's requirements.",
+    "The report of a task describes its reviewed change as its own work and lists only the files of that work.",
+    "A task with no work of its own is reviewed for an empty change, and its report states that the task has no change of its own instead of showing other tasks' work.",
+    "Reviewing the same task again produces the same reviewed change, also after further work by other tasks was recorded in between."
+  ],
+  "acceptance": [
+    "Given a task whose own changes have another task's work recorded between them, the change the first task is reviewed for contains only the first task's changes and none of the other task's.",
+    "Given that situation, the reviewed change still shows what the task did to the files it touched, so a reviewer can read the change itself.",
+    "Given that situation, every file reported for the task belongs to its own changes, and no file of the interleaved work appears in its file list or in its report.",
+    "A task whose own changes match its requirements passes review although unrelated work of another task was recorded between its own changes.",
+    "A task whose own work contains a change unrelated to its requirements fails review, and the outcome identifies that unrelated change rather than blaming other work.",
+    "The report of a failed review names the file that carries the unrelated change.",
+    "The report of a task presents its reviewed change as its own work and lists only the files of that work.",
+    "A task with no work of its own is reviewed for an empty change and its report says so, rather than showing other tasks' work.",
+    "Reviewing the same task twice yields the same reviewed change, including after more work by other tasks was recorded in between."
+  ],
+  "work_packages": [
+    {
+      "title": "Which change belongs to a task",
+      "requirements": [
+        0,
+        2
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "What the task's own change did",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Verdicts on the task's own work",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "What the task report says",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Same task, same reviewed change",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [
+    "Review remains the last stage: a passing review completes the task, and no acceptance gate, owner sign-off or new task state is added.",
+    "Only the work selected for a task is attributed to it; the reviewed change never requires attributing unrelated work.",
+    "Every unselected product file still receives an explicit decision at completion; nothing is silently attributed and nothing is silently left.",
+    "A specification states behaviour and never an implementation file list; the change as a whole is judged by the developer and the reviewer.",
+    "A file that belongs to another task is never pulled into this task's reviewed change.",
+    "Whether a change is unrelated is judged against the task's recorded requirements, never against a reviewer's preference.",
+    "The behaviour is proven by the project's own unit checks and by independent review.",
+    "No existing check may be deleted, skipped or weakened to make the new behaviour pass."
+  ],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_task_review_own_change"
+  ],
+  "assumptions": [
+    "The task's own work is recognisable from the project's record of work because each task's work is recorded as its own attributed unit; the specification does not prescribe how that recognition is performed.",
+    "The content of a reviewed change means the changed state of the files the task touched, as a reviewer reads it; no particular presentation format is required.",
+    "Each task already has a report; the existing report is corrected to describe the task's own work rather than gaining a new surface for the owner.",
+    "Work recorded inside a task's own attributed unit counts as that task's own work, even if a reader believes it belongs elsewhere; such work is caught by the requirement that an unrelated change in the task's own work still fails review.",
+    "Judging a change as unrelated compares the task's own changes against the requirements recorded for that task.",
+    "A task with no work of its own is a legitimate case shown as empty, not an error and not the whole body of work."
+  ],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261213105736_size-a-new-product-request-by-volume-bef"
+    ],
+    "files": [
+      "src/forgel/task_review.py",
+      "tests/test_task_review.py"
+    ],
+    "diff": "diff --git a/src/forgel/task_review.py b/src/forgel/task_review.py\nindex a98c222..9f7f377 100644\n--- a/src/forgel/task_review.py\n+++ b/src/forgel/task_review.py\n@@ -122,6 +122,23 @@ def _attributed(task: Mapping[str, Any]) -> tuple[list[str], list[str]]:\n     return files, commits\n \n \n+def _only_attributed_commits(\n+    repo: Path, base: str, commits: list[str]\n+) -> bool:\n+    \"\"\"True when the range holds this task's commits and no other work.\"\"\"\n+\n+    attributed = [sha.strip() for sha in commits if sha.strip()]\n+    spanned = _git_output(\n+        repo, [\"rev-list\", f\"{base}..{commits[-1]}\"]\n+    ).split()\n+    if not spanned:\n+        return False\n+    return all(\n+        any(sha == item or sha.startswith(item) for item in attributed)\n+        for sha in spanned\n+    )\n+\n+\n def _attributed_diff(\n     layout: ProjectLayout, task: Mapping[str, Any]\n ) -> str:\n@@ -139,12 +156,15 @@ def _attributed_diff(\n     # delivers; judging the per-commit diffs reports reverted work as if it\n     # were still in the tree.\n     base = _git_output(repo, [\"rev-parse\", f\"{commits[0]}^\"]).strip()\n-    if base:\n+    if base and _only_attributed_commits(repo, base, commits):\n         command = [\"diff\", \"--no-color\", f\"{base}..{commits[-1]}\"]\n         if files:\n             command += [\"--\", *files]\n         text = _git_output(repo, command).strip()\n         return text or \"No net product changes in the attributed commits.\"\n+    # Other work may commit between this task's own commits. A range over\n+    # them then carries changes this task did not introduce, so the task's\n+    # own commits are shown instead of that range.\n     parts: list[str] = []\n     for commit in commits:\n         command = [\"show\", \"--format=\", commit]\n@@ -508,8 +528,9 @@ Allowed reasons: \"removed\" (the scenario is gone), \"replaced\" (behavior\n changed; the replacement must exist in the attributed change), \"wrong\"\n (incorrect or duplicate test). An unjustified removal is a blocking defect.\n \n-Net change of the attributed work (the final state, parent of the first\n-commit through the last commit):\n+Net change of the attributed work (the final state from the parent of the\n+first attributed commit through the last one; the task's own commits when\n+other work commits between them):\n {_cap(task_diff(layout, task), MAX_DIFF_CHARS)}\n \n Commit series (history; a later commit may revert an earlier one, and the net\n\n\ndiff --git a/tests/test_task_review.py b/tests/test_task_review.py\nindex 64a0839..3ef6a88 100644\n--- a/tests/test_task_review.py\n+++ b/tests/test_task_review.py\n@@ -198,6 +198,52 @@ class TaskReviewTest(unittest.TestCase):\n         self.assertIn(\"Net change of the attributed work\", prompt)\n         self.assertIn(\"Commit series\", prompt)\n \n+    def test_the_review_diff_leaves_out_work_committed_between_attempts(\n+        self,\n+    ) -> None:\n+        write_text(self.repo / \"app.py\", \"value = 2\\n\")\n+        self._git(\"add\", \"-A\")\n+        self._git(\n+            \"-c\", \"user.name=T\", \"-c\", \"user.email=t@example.com\",\n+            \"commit\", \"-q\", \"-m\", \"first attempt\",\n+        )\n+        first = subprocess.run(\n+            [\"git\", \"rev-parse\", \"HEAD\"],\n+            cwd=self.repo, capture_output=True, text=True, check=True,\n+        ).stdout.strip()\n+        write_text(self.repo / \"app.py\", \"value = 2\\nforeign = True\\n\")\n+        self._git(\"add\", \"-A\")\n+        self._git(\n+            \"-c\", \"user.name=T\", \"-c\", \"user.email=t@example.com\",\n+            \"commit\", \"-q\", \"-m\", \"work of another task\",\n+        )\n+        write_text(self.repo / \"app.py\", \"value = 3\\nforeign = True\\n\")\n+        self._git(\"add\", \"-A\")\n+        self._git(\n+            \"-c\", \"user.name=T\", \"-c\", \"user.email=t@example.com\",\n+            \"commit\", \"-q\", \"-m\", \"second attempt\",\n+        )\n+        third = subprocess.run(\n+            [\"git\", \"rev-parse\", \"HEAD\"],\n+            cwd=self.repo, capture_output=True, text=True, check=True,\n+        ).stdout.strip()\n+        task = self._task()\n+        update_task(\n+            self.layout,\n+            task[\"id\"],\n+            result={\n+                \"summary\": \"implemented\",\n+                \"files_changed\": [\"app.py\"],\n+                \"git\": {\"commits\": [first, third]},\n+            },\n+        )\n+        stored = get_task(self.layout, task[\"id\"])\n+        assert stored is not None\n+        diff = task_diff(self.layout, stored)\n+        self.assertIn(\"+value = 2\", diff)\n+        self.assertIn(\"+value = 3\", diff)\n+        self.assertNotIn(\"+foreign = True\", diff)\n+\n     def test_the_review_diff_ignores_reverted_work(self) -> None:\n         write_text(self.repo / \"app.py\", \"value = 2\\n\")\n         self._git(\"add\", \"-A\")\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T18:10:12+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T18:10:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T18:28:34+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T18:10:12+00:00",
+  "started_at": "2026-12-13T18:10:22+00:00",
+  "finished_at": "2026-12-13T18:28:34+00:00",
+  "result": {
+    "summary": "A task's reviewed change is now built from its own attributed work only, and the same own-work rule reaches the file list and the reports.\n\nWhat changed in `src/forgel/task_review.py`:\n- New `OwnChange` and `own_change(layout, task)`: the files and diff a task is reviewed for are derived from the commits attributed to it. The file list is the set of paths those commits changed, so a file recorded against the task but never touched by its own commits (for example a file of an interleaved task) no longer appears.\n- `_own_diff` shows the net change of the task's own work (`parent of first commit .. last commit`, restricted to its files) when no other work inside that range reached those files; when other work did reach them, the task's own commits are shown one by one, so no foreign hunk enters the change. A range that cannot be compared falls back to the same per-commit view.\n- `_commit_series` and `detected_test_removals` now read the same own-change file set as the reviewed change, so the series and the removed-test check cover exactly what is reviewed.\n- `_review_prompt` lists the own files, states that the change under review is the task's own work only (or that the task has no change of its own), reads the diff from `own_change`, shows the current state of the own files, and labels the worktree as the whole repository rather than the task's change.\n- `_record_review` adds a \"Reviewed Change\" section that lists only the task's own files, or says the task has no change of its own.\n- `SYSTEM_PROMPT` tells the reviewer that only the attributed own work is in scope, that other tasks' work may never fail the task, that an unrelated change inside the task's own work is blocking and must name the file, and that an empty change is reviewed as such.\n\n`src/forgel/coding_agent.py`: the agent run report is written with the task's files across its attempts (not one attempt's) and its \"Files Changed\" section states that only the task's own work is listed, or that the task has no change of its own.\n\nTests: new module `tests/test_task_review_own_change.py` (8 tests) covers interleaved work between a task's own commits (diff content, file list and prompt exclude the foreign file), a task that stays in its requirements passing review with interleaved work and the review report listing only its file, a stray change inside the task's own work failing review with the file named in the report, a task with no own work reviewed as an empty change (prompt and report say so), the net-of-own-commits diff with interleaved revert, the same reviewed change on a repeated review after further foreign work, and the agent report for both the own-files and the no-change case. The existing review, coding-agent, controller, QA, daemon, runtime-ops, escalation, session-context and chat tests still pass; no existing check was removed, skipped or weakened.\n\nCommands run: `python3 -m unittest tests.test_task_review_own_change tests.test_task_review tests.test_coding_agent tests.test_controller tests.test_task_qa tests.test_daemon tests.test_runtime_ops tests.test_escalation_routing tests.test_session_context tests.test_chat_runtime` and `python3 -m compileall -q -x templates src tests`.",
+    "files_changed": [
+      "src/forgel/coding_agent.py",
+      "src/forgel/task_review.py",
+      "tests/test_task_review.py",
+      "tests/test_task_review_own_change.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review.TaskReviewTest.test_probe_newline_escape"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print('probe')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review_own_change",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review",
+          "tests.test_task_review_own_change",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_controller",
+          "tests.test_task_qa",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review_own_change"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".trim_review_tests.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review",
+          "tests.test_task_review_own_change"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_ops",
+          "tests.test_escalation_routing",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".patch_range_guard.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".rename_range_guard.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".patch_comment.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review_own_change",
+          "tests.test_task_review"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_chat_runtime"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".rename_report_param.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_task_review_own_change"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review_own_change"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "........\n----------------------------------------------------------------------\nRan 8 tests in 16.139s\n\nOK\n",
+    "assumptions": [
+      "The task's own work is recognisable from the project's record of work because each task's work is recorded as its own attributed unit; the specification does not prescribe how that recognition is performed.",
+      "The content of a reviewed change means the changed state of the files the task touched, as a reviewer reads it; no particular presentation format is required.",
+      "Each task already has a report; the existing report is corrected to describe the task's own work rather than gaining a new surface for the owner.",
+      "Work recorded inside a task's own attributed unit counts as that task's own work, even if a reader believes it belongs elsewhere; such work is caught by the requirement that an unrelated change in the task's own work still fails review.",
+      "Judging a change as unrelated compares the task's own changes against the requirements recorded for that task.",
+      "A task with no work of its own is a legitimate case shown as empty, not an error and not the whole body of work.",
+      "The reviewed change is the net change of the task's own attributed commits when no other commit inside their range reached the same files; when other work did reach them, the task's own commits are shown one by one, which still contains only its own changes and keeps the change deterministic for a given history.",
+      "The file list a task is reviewed and reported for is derived from the paths its own attributed commits changed; the recorded file list remains the fallback for a task with no attributed commits (legacy attribution) or with commits that cannot be read in the repository.",
+      "\"The report of a task\" is taken to be both the agent run report and the review report, so both now present the task's own change and say so when the task has no change of its own.",
+      "A task with no change of its own keeps the existing no-op behaviour of showing the current repository state, so already-satisfied requirements can still be judged.",
+      "How a task's work is selected, recorded and published is unchanged; only the derivation of the reviewed change, its file list and the reports changed."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 140,
+      "estimated_input_tokens": 13440791,
+      "provider_input_tokens": 18636491,
+      "provider_output_tokens": 80500,
+      "cache_hit_tokens": 18521856,
+      "cache_miss_tokens": 114635,
+      "estimated_tokens": 126022,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "339a8648572dbe4ef6cf7421b3126fc1258e2fb6",
+      "head": "ab5ad35dfb35afdb3314d2962c0bce1707ec097f",
+      "commit": "ab5ad35dfb35afdb3314d2962c0bce1707ec097f",
+      "commits": [
+        "ab5ad35dfb35afdb3314d2962c0bce1707ec097f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213181012_attribute-a-task-s-reviewed-change-to-it.md"
+  }
+}
