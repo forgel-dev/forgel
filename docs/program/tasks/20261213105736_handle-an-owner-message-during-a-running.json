@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,15 @@
     {
       "status": "failed",
       "at": "2026-12-13T20:28:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T20:34:38+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T19:54:46+00:00",
-  "finished_at": "2026-12-13T20:27:23+00:00",
+  "finished_at": "2026-12-13T20:34:38+00:00",
   "result": {
     "summary": "Fixed the red repository suite and pinned the exactly-once take-up of a kept owner message.\n\nRoot causes found this attempt:\n\n1. Watchdog judge never reached (test_a_verdict_is_written_to_the_log, test_the_lock_is_renewed_before_the_judge). `ProcessObserver.start()` took its first process sample synchronously; on a loaded host `ps` and `sample` take seconds, so a command that outlived the threshold (~0.2 s in the tests) had already ended before the loop's first judging check, and the judge was never asked. `src/forgel/watchdog.py` now samples on the observer's own thread (first sample included), falls back to the watched process when no sample has landed yet, and bounds the stack sample by one diagnosis interval, so collecting evidence can no longer delay the judge past its next check; the lease renewal still happens before the judge and its verdict is still logged. The watched-command test class dropped from 51 s to 11 s as a side effect.\n\n2. ReaderIndependenceTest (tests/test_progress.py) compared the conversation of two runs made in one project. The project conversation is one stream per project (an earlier change in this release), so the second run's history also held the first run's turns (a duplicate assistant answer). The comparison now gives each run its own project stream; every existing assertion is unchanged, so the test still verifies that following progress does not change the recorded work.\n\n3. Exactly-once: tests/test_pending_messages.py now asserts the recorded conversation of a take-up holds exactly one user turn (the message) and one assistant turn (its answer), both after the take-up and after a later cycle, in the lease-holding boundary test and the never-again test.\n\nVerification: the four previously failing tests pass, tests/test_watchdog.py and tests/test_progress.py pass, tests.test_pending_messages (13 cases) passes, `make lint` (compileall) passes, and the full unit command `python3 -m unittest discover -s tests` ran 1563 tests OK. No end-to-end command was added to the task; the specification declares no e2e scope.; escalated unrelated changes for the planner: src/forgel/watchdog.py, tests/test_progress.py; task review failed; task review failed",
     "files_changed": [
@@ -1509,7 +1513,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
