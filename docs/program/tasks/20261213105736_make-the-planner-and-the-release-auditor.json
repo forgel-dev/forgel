@@ -83,7 +83,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -100,11 +100,15 @@
     {
       "status": "running",
       "at": "2026-12-13T13:22:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T13:27:26+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T12:58:30+00:00",
-  "finished_at": "2026-12-13T13:22:55+00:00",
+  "finished_at": "2026-12-13T13:27:26+00:00",
   "result": {
     "summary": "Made the planner and the release auditor work from the bounded release of a split request and from the current roadmap, while unsplit requests keep their whole-request behaviour.\n\nProduct layer: a new `product.release_scope` reads the bounded scope of one release from the product record as it stands at that moment — the recorded sizing names the releases of the request in order and the roadmap holds the later ones in their recorded order with the functionality each covers — and `product.scope_statement` states that scope in words. A request sized as one release, or a sizing belonging to another request, has no bounded scope.\n\nPlanner: planning now takes the release being planned from that recorded scope, so planning the same recorded release twice yields the same scope and neither run sizes, splits or re-records the request. The planner's request carries a binding bounded-release-scope block with this release and the roadmap's later releases in order; the recorded backlog states the release it covers (\"Release N of M\" and its scope), and the recorded release keeps the scope it was planned from, which the release plan document states together with the later releases it leaves out. The system prompt carries the matching rule.\n\nRelease auditor: the release record it receives now holds the bounded scope it judges, computed at audit time from the product record so a roadmap change made before the run is what the run sees (falling back to the scope planning recorded only when the record holds no sizing at all). The audit prompt gains a bounded-scope section: judge the change set against the audited release, report that release's own undelivered functionality, never report a later roadmap release as missing, never use a later release to excuse a gap, and fall back to the whole recorded request when no bounded scope is recorded. The audit records the scope it judged and its report states it.\n\nDocumentation: `docs/engine-behaviour.md` states the new planning and auditing behaviour in its release-sizing, release-advance and behaviour-summary sections.\n\nTests added cover the product scope helpers (per-release scope, later release scope, unsplit and other-request records, current-roadmap reading), planning (scope stated in the prompt and in the recorded plan, changed roadmap reflected on replanning, same recorded release planned twice keeping one scope, unsplit request as a whole) and the audit (bounded scope in the observation, current roadmap, report stating the judged scope with a passing audit, unsplit whole-request audit, and a real gap of the audited release being reported and routed). No test was removed or weakened; the pre-existing split-plan tests still assert that later releases never become planned work.\n\nVerified with `python3 -m unittest tests.test_product tests.test_planner tests.test_release_train` (168 tests, OK), plus `tests.test_daemon tests.test_runtime_ops tests.test_console tests.test_chat_runtime tests.test_live tests.test_controller tests.test_specs tests.test_agent` and the repository lint (`python3 -m compileall`).",
     "files_changed": [
@@ -554,6 +558,15 @@
         "tag": "v0.7.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
