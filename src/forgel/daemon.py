@@ -1510,7 +1510,11 @@ def _take_up_message(
     The message is claimed before it is acted on, so a later cycle or a restart
     of the engine between the two never acts on it a second time. It goes
     through the same router every other surface uses, so the action it asks for
-    is decided against the result the finished cycle recorded.
+    is decided against the result the finished cycle recorded. The router used
+    here acts instead of keeping the message again: the engine holds its
+    runtime lease for the whole time it works, and the project's work in
+    progress outlives the cycle that just closed, so the ingest guard would
+    otherwise defer the message to the end of the release.
     """
 
     from .chat import CommandRouter
@@ -1530,6 +1534,7 @@ def _take_up_message(
         ledger,
         daemon_enabled=True,
         agent=ProjectAgent(settings, ledger, client),
+        keep_when_running=False,
     )
     try:
         reply = router.handle(

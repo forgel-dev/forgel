@@ -167,12 +167,16 @@ class CommandRouter:
         agent: ProjectAgent | None = None,
         github_api: Any | None = None,
         announce: Callable[[int, str], None] | None = None,
+        keep_when_running: bool = True,
     ) -> None:
         self.settings = settings
         self.ledger = ledger
         self.daemon_enabled = daemon_enabled
         self.agent = agent
         self.github_api = github_api
+        # A router that takes a kept message up acts on it at the boundary
+        # instead of keeping it again, so it is taken up exactly once.
+        self.keep_when_running = keep_when_running
         # A surface with a live channel tells the owner something while a
         # request still runs; without one, the answer carries it.
         self.announce = announce
@@ -2229,7 +2233,7 @@ class CommandRouter:
                 self._text(chat_id, "chat_agent_missing"),
                 failed=True,
             )
-        if cycle_running(self.ledger, layout):
+        if self.keep_when_running and cycle_running(self.ledger, layout):
             # A working cycle is running for the project. The message keeps
             # its place and is taken up as soon as that cycle closes, so the
             # work in progress finishes exactly as it would without it.

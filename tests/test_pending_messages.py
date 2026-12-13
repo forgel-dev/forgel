@@ -299,6 +299,68 @@ class KeptMessageTest(unittest.TestCase):
             self._position(client, "second message"),
         )
 
+    def test_the_boundary_acts_while_the_engine_holds_the_runtime_lease(
+        self,
+    ) -> None:
+        # The engine holds its runtime lease for the whole time it works, and
+        # the work it is judging is work in progress until that work closes.
+        task = create_task(
+            self.layout,
+            "Rework the installer",
+            ["Rework it"],
+            ["It works"],
+            repo_id="main",
+        )
+        update_task(self.layout, str(task["id"]), status="review")
+        self._engine_at_work()
+        pending.queue_message(
+            self.layout,
+            self.project_id,
+            "local",
+            "owner",
+            "add the installer note",
+        )
+        client = ScriptedModelClient(["noted"])
+
+        run_once(self.settings, self.ledger, lambda message: None, client)
+
+        self.assertEqual(pending.waiting(self.layout), [])
+        self.assertIn("add the installer note", " ".join(self._asked(client)))
+        taken = self._taken()
+        self.assertEqual([record["status"] for record in taken], ["acted"])
+
+        asked = self._asked(client)
+        run_once(self.settings, self.ledger, lambda message: None, client)
+
+        self.assertEqual(self._asked(client), asked)
+        self.assertEqual(len(self._taken()), 1)
+
+    def test_two_kept_messages_keep_their_order_at_the_boundary_during_release(
+        self,
+    ) -> None:
+        self._release("running")
+        self._engine_at_work()
+        pending.queue_message(
+            self.layout, self.project_id, "local", "owner", "first message"
+        )
+        pending.queue_message(
+            self.layout, self.project_id, "local", "owner", "second message"
+        )
+        client = ScriptedModelClient(["first answer", "second answer"])
+
+        with patch("forgel.daemon.process_releases", return_value=[]):
+            run_once(self.settings, self.ledger, lambda message: None, client)
+
+        self.assertEqual(pending.waiting(self.layout), [])
+        self.assertLess(
+            self._position(client, "first message"),
+            self._position(client, "second message"),
+        )
+        self.assertEqual(
+            [record["status"] for record in self._taken()],
+            ["acted", "acted"],
+        )
+
     # ------------------------------- 2. leave the running cycle undisturbed
 
     def test_the_running_cycle_keeps_its_record_while_the_message_waits(
