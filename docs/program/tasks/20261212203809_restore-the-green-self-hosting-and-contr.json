@@ -63,7 +63,15 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e",
+    "tests.test_adopt",
+    "tests.test_planner",
+    "tests.test_task_qa"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
@@ -74,7 +82,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -83,11 +91,497 @@
     {
       "status": "running",
       "at": "2026-12-13T00:02:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T00:09:03+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:02:11+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-13T00:09:03+00:00",
+  "result": {
+    "summary": "Restored the two red proof runs by bringing their fixtures to the environment contract the product actually accepts, and locked the behaviour with unit tests.\n\nRoot cause: both proof runs built a fixture whose environment description still declared a unit-test step, a step kind the accepted contract no longer has (D-125). The loader rejected the description, planning failed with \"unknown field(s): test\", and both runs went red on the project's own description instead of proving the pipeline.\n\nWhat changed:\n- tests/e2e/run_self_hosting_e2e.py and tests/e2e/run_control_e2e.py: the fixtures now declare how the project is built (image), prepared (setup) and exercised end to end (e2e), and no unit-test step. Both runs report green again: the self-hosting run drives every stage of its cycle once in order, parks at the human approval point, runs the remaining stages after the recorded decision and ends green; the control run takes the project in, plans its first change into a recorded task and completes every step through publication.\n- Each driver's step reporting was extracted into a `report()` function that main() uses, so the \"green only when every judged step passed\" rule is real production code with a real failure path: a failed step, a crash, or a run that judged no step makes the run red and names it.\n- tests/e2e/README.md: removed the stale statement that the gate contract declares a unit-test step.\n- Unit tests added (repo gate, no e2e run added to the test command):\n  - tests/test_e2e.py: ProofRunContractTest loads each proof run's own fixture through the real loader and asserts it declares the accepted setup/e2e steps; ProofRunReportTest asserts each run reports success only when every step passed and reports failure for a failed step, a crash, and a run with no judged step.\n  - tests/test_adopt.py: a project describing only how it is built, prepared and exercised end to end is taken in, its contract loads, and the description is carried into the project instructions with no \"invalid environment\" report.\n  - tests/test_planner.py: the first change of such a project is planned into recorded tasks, with no failure and no \"invalid environment\" attributed to the description.\n  - tests/test_task_qa.py: a declared end-to-end step that actually fails is still a failure with its own exit code — never skipped or passed for lack of a unit-test step.\n\nVerification: both proof runs were executed and reported green in this session; the four touched unit-test modules (85 tests) pass.",
+    "files_changed": [
+      "tests/e2e/README.md",
+      "tests/e2e/run_control_e2e.py",
+      "tests/e2e/run_self_hosting_e2e.py",
+      "tests/test_adopt.py",
+      "tests/test_e2e.py",
+      "tests/test_planner.py",
+      "tests/test_task_qa.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "tests",
+          "src/forgel/environment.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "unit test\\|unit-test\\|unittest\\|tests\\b",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "COMMAND_FIELDS",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "incomplete",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "environment",
+          "src/forgel/contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_self_hosting_e2e.py",
+          "tests/e2e/run_control_e2e.py",
+          "tests/e2e/gate_report.py",
+          "tests/e2e/scripted_responder.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "python3",
+          "-V"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "e2e\\|environment",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "environment\\|load_environment",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "gate_report",
+          "tests",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "environment.e2e\\|\\.commands(\\|env_steps\\|e2e_result",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "unknown field",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "^        \"test:\\\\|\\\\ntest:\\\\|test:\\n",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "test:",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_self_hosting\\|run_control_e2e\\|selfhost\\|control repository",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "environment.yaml",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class AdoptResult\\|^@dataclass",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e",
+          "tests/test_task_qa.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\.setup\\|commands(\\\"setup\\\")",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def detect\\|def control\\|def is_linked",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def write_program",
+          "-A",
+          "25",
+          "src/forgel/program_manifest.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ProofRunContractTest",
+          "tests.test_e2e.ProofRunReportTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|def test_a_contract",
+          "tests/test_adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_the_first_change_is_planned_without_a_unit_test_step",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_task_qa",
+          "tests.test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "declares `test`",
+          "docs",
+          "tests",
+          "README.md",
+          "CONTRIBUTING.md",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "tests/e2e",
+          "tests/test_e2e.py",
+          "tests/test_adopt.py",
+          "tests/test_planner.py",
+          "tests/test_task_qa.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_task_qa"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_task_qa"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....................................................................................\n----------------------------------------------------------------------\nRan 85 tests in 21.142s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "assumptions": [
+      "The accepted environment contract is already the one the product enforces (build/image, setup, e2e), so the fix brings the two proof-run fixtures to that form instead of widening the contract.",
+      "The control run now reports failure when it judged no step, matching the self-hosting run: an empty step list is not success.",
+      "The per-run report() function is a reporting seam only; the judged steps themselves are unchanged."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 97,
+      "estimated_input_tokens": 8737955,
+      "provider_input_tokens": 10493446,
+      "provider_output_tokens": 36741,
+      "cache_hit_tokens": 10310528,
+      "cache_miss_tokens": 182918,
+      "estimated_tokens": 186738,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "39acd9ef8cd2041bd4a03cc8832e40a1f0a00efc",
+      "head": "63f3ab065139443079e6da5d04241ac1e900e57e",
+      "commit": "63f3ab065139443079e6da5d04241ac1e900e57e",
+      "commits": [
+        "63f3ab065139443079e6da5d04241ac1e900e57e"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261212203809_restore-the-green-self-hosting-and-contr.md"
+  },
   "request": ""
 }
