@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-10T10:36:31+00:00
 - Plan: `20261210101435_make-the-forgel-code-terminal-client-red`
 
@@ -13,8 +13,8 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.5.0, planned 0.6.0
-- `code` — pending, preset python, base 0.7.0, planned 0.8.0
+- `main` — released, preset python, base 0.5.0, releases 0.6.0
+- `code` — released, preset python, base 0.7.0, releases 0.8.0
 
 ## Tasks
 
