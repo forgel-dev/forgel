@@ -89,13 +89,29 @@
     {
       "status": "done",
       "at": "2026-12-13T11:59:39+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T11:59:39+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T12:10:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:10:31+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T12:15:38+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "2026-12-13T11:46:54+00:00",
-  "finished_at": "2026-12-13T11:59:39+00:00",
+  "started_at": "2026-12-13T12:10:31+00:00",
+  "finished_at": "2026-12-13T12:15:38+00:00",
   "result": {
-    "summary": "Implemented volume sizing of a new product request before any plan.\n\nThe product agent now has a dedicated sizing step (`product.size`) that estimates how much work a request carries and decides between one release and several, using the same read-only repository actions and web search/fetch the planner already uses, so the owner is never asked for facts the agent can research itself. The sizing is stored in the product record (`docs/program/product.json` and `.md`) and included in the product block every role reads, keyed by the request so a sized request keeps its sizing until it is explicitly re-sized.\n\n`plan_project` runs the sizing (when the product agent is enabled) before the planner and before any plan artifact is written. A one-release sizing plans the whole request; a several-release sizing bounds the planner, specification writer and release review to the first release, and the later releases are named with their functionality in the statement and left out of the plan. The sizing statement is returned with the plan result and rendered before the plan in the chat, CLI and client plan output, so the owner learns the sizing first.\n\nTests added for: one-release sizing, split sizing naming every later release and its functionality, a bundle of unrelated compact features staying one release, project research and public-web research before deciding, sizing reuse and explicit re-sizing, planning only the first release of a split, a one-release plan covering the whole request, sizing happening before the planner and being recorded, a recorded sizing not being re-decided, and the sizing statement preceding the plan in the owner reply.\n\nTest command: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram` (all 107 tests pass). The repository lint `compileall` check passes too.",
+    "summary": "Resumed the volume-sizing task from the earlier attempt. The sizing step, product-record storage, planner integration, owner-facing statement and its tests were already in the tree and passing; reviewing them against the specification found one remaining bounded-scope defect. In a request sized as several releases, the dry-run specification preview, the respec after a release-review finding, and the plan-revision rewrite still received the full owner request instead of the first release, so the specification writer could take up later releases that the stated sizing had left out of scope. All specification-writing paths now receive the bounded first-release goal, consistent with the primary specification path, the release review, the coverage matrix and the plan title. Added one test per affected path asserting that the specification writer's product request is the first release and does not carry the full request. All 110 tests of the declared task modules pass and the repository lint target (compileall) passes.",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -318,42 +334,148 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/escalations"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_a_split_dry_run_specs_cover_the_first_release_only",
+          "tests.test_planner.PlannerTest.test_a_split_respec_stays_on_the_first_release",
+          "tests.test_planner.PlannerTest.test_a_split_plan_revision_stays_on_the_first_release",
+          "tests.test_planner.PlannerTest.test_a_split_request_plans_only_its_first_release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........................................................................................................\n----------------------------------------------------------------------\nRan 107 tests in 23.806s\n\nOK\n",
+    "test_output": "..............................................................................................................\n----------------------------------------------------------------------\nRan 110 tests in 26.535s\n\nOK\n",
     "assumptions": [
-      "Sizing is part of the product agent stage, so it follows the existing product-agent setting; the runtime enables that stage by default, and direct Settings construction used by tests keeps it off.",
-      "The engine's owner-facing surfaces deliver one reply per turn. The sizing is therefore decided and recorded before any plan artifact is written, and its statement is rendered immediately before the plan content in the same owner reply.",
-      "The stated sizing is stored in the project's product record and reaches the planner, coder, reviewer and auditor through the normal product block.",
-      "A sizing belongs to the request text it was decided for: planning the same request reuses it, while a different new product request is sized afresh; an explicit re-size is available through the sizing step.",
-      "The later releases of a split are named in the sizing and statement but not written to the roadmap, which is the next task of the line."
+      "The engine's owner-facing surfaces deliver one reply per turn: the sizing is recorded before any plan artifact exists and its statement is rendered before the plan content in that reply.",
+      "Sizing is part of the product agent stage and therefore follows its existing runtime setting, which is enabled by default in the runtime.",
+      "A sizing belongs to the request text it was decided for; planning the same request reuses it and never re-decides it, while a fresh sizing is an explicit call to the sizing step.",
+      "The bounded first-release goal is what planning and specification writing work from; the real conversation and the recorded request remain available to those roles as context and provenance.",
+      "The later releases of a split are named in the sizing statement but not written to the roadmap, which is a separate task."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 108,
-      "estimated_input_tokens": 10944860,
-      "provider_input_tokens": 13621306,
-      "provider_output_tokens": 61362,
-      "cache_hit_tokens": 13492352,
-      "cache_miss_tokens": 128954,
-      "estimated_tokens": 141684,
+      "model_calls": 161,
+      "estimated_input_tokens": 16818069,
+      "provider_input_tokens": 20413901,
+      "provider_output_tokens": 89693,
+      "cache_hit_tokens": 20113536,
+      "cache_miss_tokens": 300365,
+      "estimated_tokens": 176227,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "65bb06fa7d9a48f85b4fc8e4270ff6dbb41bb93e",
-      "head": "18d44efc290c87bdf4b1bfc71faf88f343e49ce7",
-      "commit": "18d44efc290c87bdf4b1bfc71faf88f343e49ce7",
+      "base": "1e950d8b5ae3a91415c2e5c926222b54c07c0098",
+      "head": "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
+      "commit": "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
       "commits": [
-        "18d44efc290c87bdf4b1bfc71faf88f343e49ce7"
+        "18d44efc290c87bdf4b1bfc71faf88f343e49ce7",
+        "ab6d3e5647d5fc6adcb085d01a1681af1ac26834"
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.md"
+    "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.md",
+    "resume_count": 1,
+    "resumed_at": "2026-12-13T12:10:29+00:00",
+    "last_summary": "Implemented volume sizing of a new product request before any plan.\n\nThe product agent now has a dedicated sizing step (`product.size`) that estimates how much work a request carries and decides between one release and several, using the same read-only repository actions and web search/fetch the planner already uses, so the owner is never asked for facts the agent can research itself. The sizing is stored in the product record (`docs/program/product.json` and `.md`) and included in the product block every role reads, keyed by the request so a sized request keeps its sizing until it is explicitly re-sized.\n\n`plan_project` runs the sizing (when the product agent is enabled) before the planner and before any plan artifact is written. A one-release sizing plans the whole request; a several-release sizing bounds the planner, specification writer and release review to the first release, and the later releases are named with their functionality in the statement and left out of the plan. The sizing statement is returned with the plan result and rendered before the plan in the chat, CLI and client plan output, so the owner learns the sizing first.\n\nTests added for: one-release sizing, split sizing naming every later release and its functionality, a bundle of unrelated compact features staying one release, project research and public-web research before deciding, sizing reuse and explicit re-sizing, planning only the first release of a split, a one-release plan covering the whole request, sizing happening before the planner and being recorded, a recorded sizing not being re-decided, and the sizing statement preceding the plan in the owner reply.\n\nTest command: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram` (all 107 tests pass). The repository lint `compileall` check passes too."
   }
 }
