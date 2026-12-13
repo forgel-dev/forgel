@@ -81,7 +81,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -93,6 +93,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-13T00:25:32+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-13T00:25:32+00:00"
     }
   ],
@@ -798,7 +802,107 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261212203809_review-the-delivered-review-is-the-last-.md"
+    "report": "docs/program/agent/20261212203809_review-the-delivered-review-is-the-last-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261212203809_review-the-delivered-review-is-the-last-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_task_review tests.test_tasks tests.test_costs tests.test_console tests.test_escalation_routing",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_task_review tests.test_tasks tests.test_costs tests.test_console tests.test_escalation_routing",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements D-120 end to end in the engine. A green review now finishes the task directly: the acceptance stage (`accept_task`, `_set_acceptance`, `await_acceptance`), the controller accept/reject gate in the daemon and the acceptance-pending resume branch are removed, the console and planner stop keying progress on acceptance, and a task parked in the old waiting state is swept to finished by the new `accept_parked_green_tasks` and by mapping a legacy `acceptance` resume stage onto `review`. Routing of leftover changes stays separate from completion (escalation_routing finishes the source task and resumes the owning task; an unowned path reaches the controller with no task created), the owner's confirmation is documented and implemented as a record rather than a gate, no acceptance-related configuration remains in the settings or project config, and the removed tests are each replaced by a named test that is present in the change and asserts the new behaviour. QA and the repository test command pass on the full tree. Documentation updates in README.md and PLAN.md accurately describe review as the last stage and add no volatile implementation detail.",
+      "requirements": [
+        {
+          "requirement": "A task whose checks and independent review pass reaches finished directly from review, with no acceptance stage, owner sign-off or acceptance gate.",
+          "verdict": "pass",
+          "note": "The acceptance code path (`_set_acceptance`, `accept_task`, `await_acceptance`, the daemon's `accept` gate) is deleted; review completion writes the finished state directly."
+        },
+        {
+          "requirement": "A task whose review already passed but which is still held in a waiting acceptance state becomes finished rather than staying in that wait.",
+          "verdict": "pass",
+          "note": "`accept_parked_green_tasks` converts parked green tasks, and `_run_task` maps a legacy `acceptance` resume stage onto `review` instead of returning a waiting state."
+        },
+        {
+          "requirement": "The owner's confirmation of a finished task is recorded as its own record and never changes the finished state, change set or delivered result.",
+          "verdict": "pass",
+          "note": "`confirm_complete` remains the record path; console's `_task_has_acceptance` is retained as a look-up of that recorded confirmation rather than a gate."
+        },
+        {
+          "requirement": "No acceptance policy or acceptance-related configuration for task completion exists, and no configuration can reintroduce a waiting acceptance step.",
+          "verdict": "pass",
+          "note": "`config.py` and `project_config.py` carry no acceptance setting; the removed code was the only reader of a human-acceptance gate, so no value can bring it back."
+        },
+        {
+          "requirement": "A failing check or failing independent review leaves the task unfinished and returned to work, independently of any acceptance-related configuration.",
+          "verdict": "pass",
+          "note": "`reject_task` now records the rejection and returns the work to implementation; the failure/park paths no longer consult an acceptance setting."
+        },
+        {
+          "requirement": "A leftover change outside a reviewed task's change set is routed to the owning task, which continues, while the reviewed task stays finished and never returns to a wait.",
+          "verdict": "pass",
+          "note": "`escalation_routing` routes by recorded change set, marks the source finished and resumes the owner at implementation; exercised by tests in `tests/test_escalation_routing.py`."
+        },
+        {
+          "requirement": "A change no task owns stays in the escalation and reaches the controlling agent; routing never creates a task.",
+          "verdict": "pass",
+          "note": "The router leaves unowned paths in the escalation and only reports them; no creation path exists in `escalation_routing.py`."
+        },
+        {
+          "requirement": "Acceptance checks AC-1 to AC-4 judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "QA and the task test command pass; the named replacements (`test_a_green_review_finishes_the_task_without_a_wait`, `test_a_stale_escalation_does_not_keep_a_green_task_waiting`, `test_a_green_review_pushes_the_finished_task`, `test_a_finished_release_task_is_reported`, `test_a_retry_of_a_green_review_never_leaves_it_waiting`) are present in the attributed change, so no test was weakened by removal without a replacement."
+        },
+        {
+          "requirement": "Documentation updates describe the new behaviour and add no volatile implementation detail.",
+          "verdict": "pass",
+          "note": "README.md, PLAN.md, console and runtime-op docstrings state that review is the last stage; no timings, file layout or internal structure details were introduced."
+        },
+        {
+          "requirement": "No unrelated, temporary, debug or generated file is part of the change.",
+          "verdict": "pass",
+          "note": "The attributed set covers only engine modules, their tests and the two documents; the uncommitted control artifacts are left outside the task's change set."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261212203809_review-the-delivered-review-is-the-last-.review.md"
+    },
+    "prerelease": {
+      "version": "0.6.0-alpha.10",
+      "tag": "v0.6.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.6.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
