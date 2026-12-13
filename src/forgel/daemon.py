@@ -18,7 +18,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from . import dependencies, escalation_routing, model_adapters, specs, tasks
+from . import (
+    dependencies,
+    escalation_routing,
+    model_adapters,
+    project_resolution,
+    specs,
+    tasks,
+)
+from . import session as session_store
 from .artifacts import write_text
 from .approvals import awaits_approval, latest_approval
 from .agent import ProjectAgent
@@ -148,6 +156,20 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     if stage_events and stage_events[-1]["status"] == "failed":
         return f"failed at {stage_events[-1]['stage']}"
     return stage
+
+
+def cycle_running(ledger: Ledger, layout: ProjectLayout) -> bool:
+    """Whether a working cycle of the engine is running for the project now.
+
+    The project's own record names the work the engine is on, and the live
+    runtime lease shows that the engine is at it right now instead of a stopped
+    engine having left its record where it stopped.
+    """
+
+    if not project_resolution.work_in_progress(layout):
+        return False
+    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
+    return ledger.daemon_lock_owner(stale) is not None
 
 
 def _now() -> str:
@@ -1473,6 +1495,64 @@ def _project_client(
     return client
 
 
+def _take_up_message(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    path: Path,
+    message: dict[str, Any],
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> bool:
+    """Act on one kept owner message, once, at a working-cycle boundary.
+
+    The message is claimed before it is acted on, so a later cycle or a restart
+    of the engine between the two never acts on it a second time. It goes
+    through the same router every other surface uses, so the action it asks for
+    is decided against the result the finished cycle recorded.
+    """
+
+    from .chat import CommandRouter
+
+    project_id = str(project["id"])
+    taken = pending.take_up(layout, path)
+    if taken is None:
+        log(
+            f"[daemon] {project_id}: a kept owner message could not be "
+            "taken up"
+        )
+        return False
+    chat_id = session_store.ledger_key(message.get("session"))
+    ledger.set_session(chat_id, project_id)
+    router = CommandRouter(
+        settings,
+        ledger,
+        daemon_enabled=True,
+        agent=ProjectAgent(settings, ledger, client),
+    )
+    try:
+        reply = router.handle(
+            chat_id,
+            str(message.get("text") or ""),
+            str(message.get("actor") or "local"),
+        )
+    except Exception as exc:  # noqa: BLE001 - one message must not stop the daemon
+        pending.settle(taken, "failed", str(exc))
+        log(f"[daemon] {project_id}: a kept owner message failed: {exc}")
+        return True
+    if reply.failed:
+        pending.settle(taken, "failed", reply.text)
+        log(
+            f"[daemon] {project_id}: a kept owner message failed: "
+            f"{reply.text}"
+        )
+        return True
+    pending.settle(taken, "acted", reply.text)
+    log(f"[daemon] {project_id}: took up a kept owner message")
+    return True
+
+
 def run_once(
     settings: Settings,
     ledger: Ledger,
@@ -1503,36 +1583,28 @@ def run_once(
         adapter = adapter_for(project_model_name(layout.control))
         policy = model_adapters.project_policy(settings, layout.control)
         if not adapter.defer(policy, settings.peak_hours):
-            queued_messages = pending.list_messages(layout)
-            if queued_messages:
-                queued = pending.read_message(queued_messages[0])
-                if queued is not None:
-                    queued_client = _project_client(
-                        settings, layout, client, log
-                    )
-                    if queued_client is not None:
-                        try:
-                            ProjectAgent(
-                                settings, ledger, queued_client
-                            ).handle(
-                                project,
-                                str(queued.get("text") or ""),
-                                str(queued.get("actor") or "local"),
-                                session=str(queued.get("session") or ""),
-                            )
-                        except Exception as exc:  # noqa: BLE001
-                            log(
-                                f"[daemon] {project_id}: queued message "
-                                f"failed: {exc}; kept for retry"
-                            )
-                        else:
-                            pending.take_message(queued_messages[0])
-                            log(
-                                f"[daemon] {project_id}: processed a "
-                                "queued owner message"
-                            )
-                            processed.append(project_id)
-                            continue
+            # The boundary of the previous working cycle: nothing is running
+            # for this project now, so its result is recorded and the owner's
+            # messages are decided against it before new work begins.
+            waiting = pending.waiting(layout)
+            if waiting:
+                queued_client = _project_client(
+                    settings, layout, client, log
+                )
+                if queued_client is not None:
+                    for path, message in waiting:
+                        if not _take_up_message(
+                            settings,
+                            ledger,
+                            project,
+                            layout,
+                            path,
+                            message,
+                            queued_client,
+                            log,
+                        ):
+                            break
+                    processed.append(project_id)
         try:
             routed = escalation_routing.route_escalated_files(
                 settings,

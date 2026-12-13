@@ -39,7 +39,12 @@ from .artifacts import read_json
 from .chat import CommandRouter
 from .config import Settings
 from .control import is_paused, set_paused
-from .daemon import ensure_daemon, project_state, run_daemon
+from .daemon import (
+    cycle_running,
+    ensure_daemon,
+    project_state,
+    run_daemon,
+)
 from .file_changes import ChangeError, apply_proposal, create_proposals
 from .i18n import has as _has
 from .i18n import t as _t
@@ -270,6 +275,23 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
                     settings.peak_hours,
                     tz_name=settings.timezone,
                 ),
+                queued=True,
+            ),
+        )
+        return 0
+    if cycle_running(ledger, layout):
+        # The engine is in the middle of a working cycle. The message keeps
+        # its place and is taken up as soon as that cycle closes, so the work
+        # in progress finishes exactly as it would without it.
+        pending.queue_message(
+            layout, str(project["id"]), str(key), actor, text
+        )
+        emit(
+            args,
+            envelope(
+                True,
+                "answer",
+                _say(args, "client_say_kept"),
                 queued=True,
             ),
         )

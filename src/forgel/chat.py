@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import config_store, daemon_config, model_adapters, specs
+from . import config_store, daemon_config, model_adapters, pending, specs
 from .model_profiles import adapter_for
 from .i18n import has as _has
 from .i18n import t as _t
@@ -42,7 +42,7 @@ from .approvals import ApprovalError, is_approved, latest_approval, record_appro
 from .artifacts import read_json
 from .config import Settings
 from .control import is_paused, set_paused
-from .daemon import project_is_done, project_state
+from .daemon import cycle_running, project_is_done, project_state
 from .git_ops import GitOperationError
 from .github_flow import (
     GithubFlowError,
@@ -2229,6 +2229,18 @@ class CommandRouter:
                 self._text(chat_id, "chat_agent_missing"),
                 failed=True,
             )
+        if cycle_running(self.ledger, layout):
+            # A working cycle is running for the project. The message keeps
+            # its place and is taken up as soon as that cycle closes, so the
+            # work in progress finishes exactly as it would without it.
+            pending.queue_message(
+                layout,
+                str(project["id"]),
+                str(chat_id),
+                actor,
+                text,
+            )
+            return Reply(self._text(chat_id, "chat_message_kept"))
         try:
             result = self.agent.handle(
                 project, text, actor, session=str(chat_id)

@@ -53,7 +53,7 @@ def active_project(ledger: Ledger) -> dict[str, Any] | None:
     projects = ledger.list_projects()
     for project in projects:
         layout = ProjectLayout.detect(project["workspace"])
-        if _project_is_working(layout):
+        if work_in_progress(layout):
             return project
     for project in projects:
         layout = ProjectLayout.detect(project["workspace"])
@@ -62,8 +62,12 @@ def active_project(ledger: Ledger) -> dict[str, Any] | None:
     return None
 
 
-def _project_is_working(layout: ProjectLayout) -> bool:
-    """Whether the engine is working on the project right now."""
+def work_in_progress(layout: ProjectLayout) -> bool:
+    """Whether the engine is working on the project right now.
+
+    A task the engine is implementing or judging, and a release the train is
+    advancing, preparing or finalizing, are that project's work in progress.
+    """
 
     if any(
         str(task.get("status") or "") in ACTIVE_TASK_STATES

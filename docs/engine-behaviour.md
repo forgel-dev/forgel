@@ -150,6 +150,22 @@ advances without a person present.
 **Dormancy.** A project with nothing left to do is not picked up again until
 new work arrives for it.
 
+**A message during a running cycle.** A message the owner sends while the engine
+is working on the project is kept the moment it arrives, with its text, its
+sender, its project and its arrival moment, and it is taken up when the next
+working cycle begins — not at the end of the release, not when the current task
+finishes and not when some other work is accepted. The cycle that was running
+when it arrived finishes with the same outcome it reaches without the message,
+and the steps, verification result, record and changes it already produced stay
+in force and are neither rolled back nor repeated. The kept messages are taken
+up in the order the owner sent them, each exactly once, so a message that was
+already taken up is never acted on again and never produces a second action.
+The take-up happens after the running cycle's result is recorded, and the action
+the message asks for is decided against that recorded result. After the take-up
+the release keeps the work it still holds and continues with it. A message sent
+while nothing is working on the project is handled at once, and interrupting
+running work stays a separate, deliberate owner action.
+
 **Pausing.** The engine can be paused and resumed. While it is paused it starts
 no new work; a resume lets new work start again.
 
@@ -323,7 +339,14 @@ confirm each of the following from the text above:
   bounded scope and reports only that release's own missing functionality while
   never reporting a later roadmap release as missing, both work from the
   roadmap as it stands when the run starts, and a request that was never split
-  is planned and audited as the whole recorded request.
+  is planned and audited as the whole recorded request;
+- a message that arrives while the engine is working on the project is kept with
+  its text, sender, project and arrival moment, the running cycle reaches the
+  same outcome with the work it already did neither rolled back nor repeated,
+  the message is taken up at the next cycle boundary in arrival order and
+  exactly once against the recorded result, the release continues with its
+  remaining work afterwards, and a message sent while nothing is working is
+  handled at once.
 
 ## 3. Model communication
 
