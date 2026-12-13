@@ -161,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -358,11 +358,15 @@
     {
       "status": "running",
       "at": "2026-12-13T06:24:20+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T06:29:29+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
   "started_at": "2026-12-13T05:57:32+00:00",
-  "finished_at": "2026-12-13T06:24:20+00:00",
+  "finished_at": "2026-12-13T06:29:29+00:00",
   "result": {
     "summary": "Fixed the remaining reviewer defect in the client's unfiltered no-project mode.\n\nThe session used to run the daemon's own report of its projects together into a single line. That line is longer than a real terminal row, so a terminal broke it wherever the width fell — through a project's identity, or between a project's generation and its state — and with two projects on screen one project's state could read against another project's name. The session now keeps the rows the daemon wrote the report in (`report_rows`), so each project's identity stands whole on its own row with its own state on the row beneath it, indentation kept, and empty rows dropped. A report that only names its projects still has the work of each read on that project's own key, and the listing that already states every project is still shown once and not repeated as one row per project.\n\nTests: the existing \"listing states every project is shown once\" test now asserts the daemon's rows are kept; a new test feeds a report whose second project's key and name carry the first one's as their prefix and renders the session output at 60 cells, asserting each identity stands whole on one row with its own state on the row below. With the old single-line form restored the new test fails on exactly that break (rows show `... gen 1 task paused term` / `inal-e2e-second ...`); with the fix it passes. The task's unit tests (135: tests.test_idle_session, tests.test_project, tests.test_questions) pass, and the whole-session project-mode proof (tests.test_release_audit_session, 14 tests) passes.\n\nReal-terminal evidence (the specification's named scenarios, not part of the task test command), against the real engine with the installed client: no_project, project_unfiltered, project_command, folder_project, no_inheritance, question_pick, question_typed, question_multi and question_list all pass — including the three no-project steps (each project's own state unfiltered; a change of one project appears for that project while the other's state stays; the other project's own change appears too) and the folder/command filtering steps.\n\nDocumentation: the README's description of the unfiltered mode now states that the daemon's own rows are kept, and the changelog records the corrected behaviour. No test reads either document.",
     "last_failure": {
