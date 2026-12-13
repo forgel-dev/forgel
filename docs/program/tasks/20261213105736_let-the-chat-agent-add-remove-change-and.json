@@ -1,0 +1,658 @@
+{
+  "id": "20261213105736_let-the-chat-agent-add-remove-change-and",
+  "title": "Let the chat agent add, remove, change and move roadmap items",
+  "spec": "docs/program/specs/20261213105736_let-the-chat-agent-add-remove-change-and.md",
+  "summary": "The owner can change what later releases contain without touching a running release: the chat agent adds, removes, changes and moves roadmap items on request, and the roadmap it later reads and plans from reflects that change.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Roadmap content edits",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Edits leave the running work untouched",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "The answer states what changed",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Only the owner changes the roadmap",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_roadmap_edits"
+  ],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "The language-model service the chat agent consults",
+      "interface": "The engine hands the service the conversation together with the current roadmap and reads back the agent's decision about which roadmap action (add, remove, change, move) to apply. Only that request/response shape is relied on; transport, provider and credentials are behind the boundary, so a deterministic in-process double implements the same call and returns a fixed decision per test.",
+      "docs": "Repository instruction files only: AGENTS.md (Guardrails, End-to-End Verification Rules, Project Rules) and FORGEL.md (D-113, Runtime Process Model). The dependency itself is documented as '—' in the task, so no provider-side API document is used or assumed.",
+      "mode": "stub",
+      "evidence": "AGENTS.md, Guardrails: 'Do not start external services or cloud resources in tests.' and 'Scenario replays (make scenario, make scenario-execute, forgel scenario) use the configured real model and spend tokens. They are outside make test and run only on an explicit request.' AGENTS.md, Project Rules: 'The orchestrator is deterministic; the LLM works only inside a step.' FORGEL.md, D-113: 'a transport error is retried a few times and only then reported as model unavailability.' Together these prove the model service is a genuinely external call that unit tests must not reach, so tests stand it in with a deterministic double; the roadmap action decision is the only part of the contract the task depends on.",
+      "stub": "from __future__ import annotations\n\nfrom dataclasses import dataclass, field\n\n\nclass ModelUnavailable(RuntimeError):\n    \"\"\"Raised when the model service cannot be reached.\n\n    The runtime retries a transport error a few times and only then reports\n    model unavailability (FORGEL.md, D-113); a double raises this instead of\n    making a network call.\n    \"\"\"\n\n\n@dataclass(frozen=True)\nclass RoadmapDecision:\n    \"\"\"The agent's decision about which roadmap action to apply.\"\"\"\n\n    action: str = \"none\"  # \"none\" | \"add\" | \"remove\" | \"change\" | \"move\"\n    item: str = \"\"\n    release: str = \"\"\n    changes: dict = field(default_factory=dict)\n\n\nclass StubRoadmapModel:\n    \"\"\"Deterministic stand-in for the language-model service.\n\n    The engine sends the conversation together with the current roadmap and\n    receives the decision about which roadmap action to apply. The stub records\n    the request it was given and returns the decision the test configured up\n    front, so no tokens are spent and no external service is started.\n    \"\"\"\n\n    def __init__(self, decision: RoadmapDecision | None = None) -> None:\n        self.decision = decision or RoadmapDecision()\n        self.calls: list[dict] = []\n\n    def decide(self, *, conversation: list[dict], roadmap: list[dict]) -> RoadmapDecision:\n        self.calls.append(\n            {\"conversation\": [dict(turn) for turn in conversation],\n             \"roadmap\": [dict(item) for item in roadmap]}\n        )\n        return self.decision\n\n\nclass UnavailableRoadmapModel:\n    \"\"\"Stand-in for an unreachable model service.\n\n    Always raises ModelUnavailable, so a test can assert the retry path and the\n    resulting model-unavailability report without a network call.\n    \"\"\"\n\n    def decide(self, *, conversation: list[dict], roadmap: list[dict]) -> RoadmapDecision:\n        raise ModelUnavailable(\"stub: model service unavailable\")"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T14:06:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T14:28:33+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "2026-12-13T14:06:22+00:00",
+  "finished_at": "2026-12-13T14:28:33+00:00",
+  "result": {
+    "summary": "The chat agent can now add, remove, change and move roadmap items on an owner instruction, and the roadmap it reads (the project's single product description) reflects each edit at once.\n\nWhat changed:\n- `src/forgel/product.py`: a deterministic `edit_roadmap` applies the four owner operations to the product description's roadmap and saves/commits that control artifact like the product agent does. Add appends or takes a named/1-based place; remove drops a release or a named piece of its functionality; change replaces the functionality wording; move takes a piece from a source release and appends it to the destination only. Every unnamed entry keeps its wording, order and release. A target matching nothing or several entries changes nothing and returns an answer asking the owner to name or choose it. An applied answer names the later release and functionality and states that no release was planned, started or published and no task was created. A roadmap entry whose title matches a release already in the release train is refused as started, so the running release's plan, tasks and stage are never touched. The product-agent guard now protects every roadmap item (not only sizing-recorded ones), so no agent changes the roadmap on its own. The product prompt and response schema state the owner-only rule and require every roadmap field to be echoed.\n- `src/forgel/agent.py`: the `roadmap` action is in the whitelist, described for the model (operations, arguments, placement, ambiguity asking, no planning/starting/task creation, and the rule to return the roadmap edit plus the running-work action in order when one instruction does both), with the owner-only rule stated and the classifier treating a roadmap instruction as a control instruction.\n- `src/forgel/chat.py`: the router executes the `roadmap` action by calling the product-layer edit and returns its answer.\n- `docs/engine-behaviour.md`: documents the owner-editable roadmap behavior and its review acceptance, in behavior terms only.\n- `tests/test_roadmap_edits.py`: 21 new tests covering add/placement, remove (release and functionality), change, move, preservation of unnamed entries, ambiguity and no-match (roadmap unchanged), unknown operation, started-release protection, no task/release change, read-back via the live work state, the product agent being refused, the action being offered and parsed, the full chat path applying an edit, and one instruction both editing the roadmap and acting on running work with the answer material naming both.\n\nTested with `python3 -m unittest tests.test_roadmap_edits` (21 tests) and targeted regression runs of `tests.test_product`, `tests.test_questions`, `tests.test_agent`, `tests.test_telegram`, `tests.test_work_state`, `tests.test_chat_runtime`, `tests.test_planner` and `tests.test_release_train` (all passing), plus `compileall` on `src` and `tests`. No end-to-end scope is declared for this task; the specification defers the real interactive proof to the closing task of the line.",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/agent.py",
+      "src/forgel/chat.py",
+      "src/forgel/product.py",
+      "tests/test_roadmap_edits.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "milestone",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_scope",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "product\\.",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def build_context",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "product",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "product.context\\|product_layer.context\\|from . import product",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "CommandRouter(",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_operation\\|def run_operation",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def list_releases",
+          "-A",
+          "30",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def commit_control",
+          "-A",
+          "40",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "milestones",
+          "tests/test_questions.py",
+          "tests/test_product.py",
+          "tests/test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_roadmap_change",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _plan_gaps",
+          "-A",
+          "60",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_wants_runtime",
+          "-A",
+          "40",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class ScriptedModelClient",
+          "-A",
+          "60",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "task_handover",
+          "-A",
+          "60",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "name == \"task_pause\"",
+          "-A",
+          "30",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "OPERATIONS =",
+          "-A",
+          "30",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def runtime_capabilities",
+          "-A",
+          "80",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "roadmap\\|release_replan\\|task_handover\\|action",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "README.md",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def pause_task",
+          "-A",
+          "30",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DRAIN_ACTIONS\\|DRAIN_RUNTIME_OPERATIONS",
+          "-A",
+          "15",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def save_release",
+          "-A",
+          "20",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def create_task",
+          "-A",
+          "45",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_work_state",
+          "tests.test_chat_runtime",
+          "tests.test_questions",
+          "tests.test_agent",
+          "tests.test_telegram"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_roadmap_edits"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_agent",
+          "tests.test_telegram",
+          "tests.test_work_state",
+          "tests.test_chat_runtime",
+          "tests.test_planner",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_replan",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_norm\\|_matches\\|_place_of\\|_take\\|_append\\|_untouched\\|_name_the_target\\|edit_roadmap",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_product",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "actions\\|release_resume\\|task_handover",
+          "docs/agent-context.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "planned",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR==1125 || NR==1126",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_product",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_work_state",
+          "tests.test_chat_runtime",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SimpleNamespace\\|TODO\\|FIXME",
+          "tests/test_roadmap_edits.py",
+          "src/forgel/product.py",
+          "src/forgel/chat.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 3.397s\n\nOK\n",
+    "assumptions": [
+      "A roadmap target is matched by exact title after case and whitespace normalization, then by unique substring; several matches count as ambiguous and nothing is applied.",
+      "A later release counts as already started when a release record in the release train carries the same title; such an entry is left untouched and the answer says so.",
+      "A piece of functionality is wording inside a later release's functionality text; a move removes that wording from the source and appends it to the destination, and the source keeps the rest.",
+      "The chat action carries structured arguments chosen by the chat agent (operation, title/release, functionality, source, destination, position); the product layer applies them deterministically and answers with what changed.",
+      "The edit is recorded in the existing product description and committed as a control artifact, exactly like the product agent's updates, so the chat agent, planner and auditor read it from that one description."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 100,
+      "estimated_input_tokens": 16593186,
+      "provider_input_tokens": 19481811,
+      "provider_output_tokens": 59358,
+      "cache_hit_tokens": 19268992,
+      "cache_miss_tokens": 212819,
+      "estimated_tokens": 224467,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1bcab41f8ff0ff9d99e53c48c5a6be648f03c3ee",
+      "head": "9252cffac54d70ea939a19869bc3161033d42c37",
+      "commit": "9252cffac54d70ea939a19869bc3161033d42c37",
+      "commits": [
+        "9252cffac54d70ea939a19869bc3161033d42c37"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_let-the-chat-agent-add-remove-change-and.md"
+  }
+}
