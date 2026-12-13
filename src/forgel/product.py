@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from . import conversation as conversation_store
 from . import questions as question_store
 from . import tasks
 from .artifacts import write_json, write_text
@@ -557,6 +558,23 @@ def refresh(
             )
         except ModelError as exc:
             raise ValueError(f"the product agent is unavailable: {exc}") from exc
+        page_before = conversation_store.page_request(raw)
+        if page_before is not None:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "Earlier conversation:\n"
+                        + conversation_store.page_reply(
+                            layout, page_before
+                        )
+                        + "\n\nReply with another page request or the "
+                        "complete product JSON now.",
+                    ),
+                ]
+            )
+            continue
         data: Mapping[str, Any] | None = None
         for item in reversed(json_objects(raw)):
             if "decisions" in item or "goal" in item:

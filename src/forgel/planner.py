@@ -860,6 +860,7 @@ def plan_project(
             )
     usage = UsageCounter(model_client)
     model_client = usage
+    from . import conversation as conversation_store
     repos = manifest_entries(layout)
     known = [str(entry["id"]) for entry in repos]
     default_repo = known[0] if len(known) == 1 else ""
@@ -887,6 +888,19 @@ def plan_project(
             raise PlanningError(
                 f"planner model call failed: {exc}"
             ) from exc
+        page_before = conversation_store.page_request(raw)
+        if page_before is not None:
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "Earlier conversation:\n"
+                    + conversation_store.page_reply(layout, page_before)
+                    + "\n\nReply with another page request or the final "
+                    "plan JSON object.",
+                )
+            )
+            continue
         objects = json_objects(raw)
         actions = [
             item

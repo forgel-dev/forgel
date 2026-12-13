@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .layout import ProjectLayout
+from .model_output import json_objects
 
 DB_NAME = "conversation.sqlite3"
 DIR_NAME = ".forgel"
@@ -356,6 +357,42 @@ def save_state(
         conn.close()
 
 
+def page_request(raw: str) -> int | None:
+    """The before_seq of a conversation page the model asked for."""
+
+    for item in reversed(json_objects(raw)):
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("action") or "") != "conversation_page":
+            continue
+        try:
+            return int(item.get("before_seq") or 0)
+        except (TypeError, ValueError):
+            return 0
+    return None
+
+
+def page_reply(
+    layout: ProjectLayout, before_seq: int, chars: int = PAGE_CHARS
+) -> str:
+    """One earlier page of the dialogue and how to ask for the next one."""
+
+    rows, first = page(layout, before_seq, chars)
+    if not rows:
+        return "No earlier messages."
+    text = "\n".join(
+        f"{str(row.get('role') or '')}: {str(row.get('text') or '')}"
+        for row in rows
+    )
+    if first:
+        text += (
+            "\n\nTo read the page before these messages, return "
+            '{"action": "conversation_page", '
+            f'"before_seq": {first}}}.'
+        )
+    return text
+
+
 def context(
     layout: ProjectLayout,
     chars: int = WINDOW_CHARS,
@@ -370,6 +407,7 @@ def context(
         parts.append("Session summary:\n" + summary)
     recent = dialogue(layout, chars=chars)
     if recent:
+        first_seq = int(recent[0].get("seq") or 0)
         parts.append(
             "Recent conversation:\n"
             + "\n".join(
@@ -378,4 +416,11 @@ def context(
                 for turn in recent
             )
         )
+        if first_seq:
+            parts.append(
+                "Earlier messages are available page by page. To read the "
+                "page before this window, return "
+                '{"action": "conversation_page", '
+                f'"before_seq": {first_seq}}}.'
+            )
     return "\n\n".join(parts)

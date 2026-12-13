@@ -1951,6 +1951,14 @@ class ProjectAgent:
                     f"{role.capitalize()}: {turn.get('text', '')}"
                 )
             parts.append("Recent conversation:\n" + "\n".join(lines))
+            first_seq = int(recent[0].get("seq") or 0)
+            if first_seq:
+                parts.append(
+                    "Earlier messages are available page by page. To read "
+                    "the page before this window, return "
+                    '{"action": "conversation_page", '
+                    f'"before_seq": {first_seq}}}.'
+                )
         return "\n\n".join(parts)
 
     def _compact_session(
@@ -2141,6 +2149,19 @@ class ProjectAgent:
                 )
                 return AgentResult(text=text, kind="error")
             objects = json_objects(raw)
+            page_before = conversation.page_request(raw)
+            if page_before is not None:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "Earlier conversation:\n"
+                        + conversation.page_reply(layout, page_before)
+                        + "\n\nContinue with another action or the final "
+                        "JSON answer.",
+                    )
+                )
+                continue
             actions = [
                 item
                 for item in objects

@@ -21,7 +21,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import tasks, watchdog
+from . import (
+    conversation as conversation_store,
+    tasks,
+    watchdog,
+)
 from .control_flow import CONTROLLER_OPERATIONS
 from .config import Settings
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
@@ -1014,6 +1018,21 @@ def decide(
             hit, miss = cache_tokens(usage)
             cache_hit += hit
             cache_miss += miss
+        page_before = conversation_store.page_request(raw)
+        if page_before is not None:
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "Earlier conversation:\n"
+                    + conversation_store.page_reply(
+                        layout, page_before
+                    )
+                    + "\n\nReply with another page request or the next "
+                    "decision JSON object.",
+                )
+            )
+            continue
         objects = json_objects(raw)
         parsed = objects[-1] if objects else None
         if not isinstance(parsed, dict):
