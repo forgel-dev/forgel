@@ -19,6 +19,7 @@ from forgel.client import maybe_dispatch
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
+from forgel.planner import PlanResult
 from forgel.program_manifest import set_entries
 from forgel.project_config import load_project_config
 from forgel.projects import create_project
@@ -384,6 +385,42 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "plan")
         self.assertEqual(data["plan"]["plan_id"], "plan-1")
         self.assertEqual(data["plan"]["status"], "done")
+
+    def test_the_sizing_statement_precedes_the_plan_reply(self) -> None:
+        planned = PlanResult(
+            plan_id="plan-sized",
+            goal="Add a health endpoint",
+            notes="One step.",
+            tasks=[
+                {
+                    "title": "Add a health endpoint",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
+            sizing_statement="Sizing: this request is one release.",
+        )
+        with patch(
+            "forgel.client_cli.plan_project", return_value=planned
+        ) as planning:
+            code, data, _ = self._call(
+                "plan",
+                "--project",
+                self.project_id,
+                "--goal",
+                "Add a health endpoint",
+                "--json",
+            )
+        self.assertEqual(code, 0, data)
+        self._assert_envelope(data)
+        self.assertEqual(
+            planning.call_args.args[3], "Add a health endpoint"
+        )
+        text = data["text"]
+        self.assertLess(
+            text.index("Sizing: this request is one release."),
+            text.index("Plan plan-sized"),
+        )
 
     def test_projects_json_lists_every_project(self) -> None:
         code, data, _ = self._call("projects", "--json")
