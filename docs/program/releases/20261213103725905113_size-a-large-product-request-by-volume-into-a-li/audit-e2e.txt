@@ -23,7 +23,7 @@ $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_
 [review] running
 [review] completed
 [qa] running
-[model] script mode: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-selfhost-e2e-2mlfpt1o/model-script.json does not exist
+[model] script mode: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-selfhost-e2e-hifliqc8/model-script.json does not exist
 [qa] completed
 [acceptance] running
 [acceptance] completed
@@ -37,7 +37,7 @@ $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_
 [done] completed
 === SELF-HOSTING E2E ===
 PASS a milestone was planned [1]
-PASS the daemon ran the task [['selfhost-8bf32f5c']]
+PASS the daemon ran the task [['selfhost-594a5d48']]
 PASS FORGEL_MODEL_MODE=script [script]
 PASS the task completed after its green review [done]
 PASS task QA passed [pass]
@@ -61,18 +61,18 @@ exit 0
 $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT E2E ===
-PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-73137982  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-73137982", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
+PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-b538ac3d  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-b538ac3d", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
 ]
-PASS the client selects the project [{"command": "use", "project": "client-e2e-73137982", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-73137982) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-73137982", "name": "client e2e"}}}
+PASS the client selects the project [{"command": "use", "project": "client-e2e-b538ac3d", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-b538ac3d) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-b538ac3d", "name": "client e2e"}}}
 ]
-PASS status carries the selected project [{"command": "status", "project": "client-e2e-73137982", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-73137982: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-73137982", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "tasks": [], "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}, "release": null}}
+PASS status carries the selected project [{"command": "status", "project": "client-e2e-b538ac3d", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-b538ac3d: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-b538ac3d", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "tasks": [], "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}, "release": null}}
 ]
-PASS the engine session points to the project [{"command": "session", "project": "client-e2e-73137982", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-73137982).", "error": "", "session": "local", "project": {"id": "client-e2e-73137982", "name": "client e2e"}, "questions": []}}
+PASS the engine session points to the project [{"command": "session", "project": "client-e2e-b538ac3d", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-b538ac3d).", "error": "", "session": "local", "project": {"id": "client-e2e-b538ac3d", "name": "client e2e"}, "questions": []}}
 ]
-PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-73137982", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
+PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-b538ac3d", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
 ]
-PASS the engine receives --project on status [status --project client-e2e-73137982 --json]
-PASS say sends --text and --project [say --text hello integration --project client-e2e-73137982 --json]
+PASS the engine receives --project on status [status --project client-e2e-b538ac3d --json]
+PASS say sends --text and --project [say --text hello integration --project client-e2e-b538ac3d --json]
 PASS client e2e is green
 
 $ env PYTHONPATH=src python tests/e2e/run_session_e2e.py
@@ -153,210 +153,53 @@ PASS terminal: one continuous session exercises the whole set in order [outcomes
 PASS session e2e is green
 
 $ env PYTHONPATH=src python tests/e2e/run_control_e2e.py
-exit 0
+exit 1
 $ env PYTHONPATH=src python tests/e2e/run_control_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CONTROL REPOSITORY E2E ===
-PASS the control repository is separate [/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-qe_5n2p1/probe-program]
+PASS the control repository is separate [/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-dz2x_c51/probe-program]
 PASS the working repository keeps its instructions
 PASS the control repository gets project instructions
 PASS both working repositories are in the program manifest
-PASS the plan is recorded
-PASS the task is accepted [done]
-PASS the control task exists
-PASS the reviewed feature has an internal alpha tag
-PASS the declared version is the internal alpha
-PASS the final version is not present before publication
-PASS the release is published
-PASS tests and ignored files keep their internal versions
-PASS the finalizer replaced the internal version
-PASS the control repository is clean and pushed
-PASS the task result names the internal version [{'version': '0.1.0-alpha.1', 'tag': 'v0.1.0-alpha.1', 'files': ['pyproject.toml'], 'push': {'status': 'pushed', 'branch': 'main', 'tag': 'v0.1.0-alpha.1'}, 'status': 'pushed'}]
-PASS control repository gate is green
-TMP /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-qe_5n2p1
+FAIL the driver did not crash [Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_control_e2e.py", line 304, in main
+    plan = plan_project(
+        settings, ledger, project, "Add a greeting.", client=client,
+        log=lambda _m: None,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/planner.py", line 826, in plan_project
+    raise PlanningError(
+    ...<5 lines>...
+    )
+forgel.planner.PlanningError: Model work is paused during DeepSeek peak hours (01:00-04:00 UTC, 06:00-10:00 UTC, weekdays). The window closes at 04:00 UTC (in 2h 51m); work resumes automatically. Override: /peak always or [models] peak_policy = "always".
+]
+FAIL the driver did not crash
+TMP /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-dz2x_c51
 
 $ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
 exit 1
 $ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-... judging: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message
-... judging: a status question is answered with the release, the task and the roadmap the engine held at that moment
-... judging: a question about the order in which control passes between agents is answered from the project's process description
-... judging: the owner's request to cancel a task is carried out and stated, and the task is no longer running
-... judging: the owner's request to change a task's requirements is carried out and stated, and the task holds the change
-... judging: the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there
-... judging: a roadmap change requested in the session appears on the roadmap of a later status answer
-... judging: the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature
-... judging: the owner's request to stop the release is carried out and stated, and the release is no longer running
-... judging: a compact request is accepted as one release and records no later release
-... judging: a request combining several unrelated compact features is accepted as one release instead of split
 === RELEASE SESSION E2E ===
 PASS the session runs as a real interactive session of the engine [the real session ran as another process's child with its input and output on a real terminal device (/dev/ttys069), with no provider credential]
-PASS a large request is answered with a sizing statement that names every release and what it covers, before any plan exists [0 release(s) and 0 task(s) existed when the statement arrived, completed; it named 3 of 3 releases with their functionality (598 characters): ['Add the command palette', 'Add the plugin marketplace', 'Add the sync service']]
-PASS the roadmap lists the later releases in order with what each covers, and the plan covers only the first release [roadmap in order: ['Add the plugin marketplace', 'Add the sync service']; release Add the command palette scoped to Add the command palette (1 of 3); every checked fact holds]
-PASS the running release makes real progress while the session stays open [task 20261213231637_add-the-command-palette was started by the runtime in a process of its own and the session stayed open]
-FAIL a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message [the reply to it was 'Your message is kept. The work in progress closes first, the' with task 20261213231637_add-the-command-palette running; that iteration ended with None and code 0, recording 'its result'; the message was still waiting then (1 kept whole: True) and the next iteration took it up (acted, whole: True), after which the next task started; not holding: the iteration recorded its own result]
-PASS a status question is answered with the release, the task and the roadmap the engine held at that moment [the answer named release 20261213231635678495_i-want-three-large-capabilities-added-to-the-too at stage planning, task 20261213231637_add-the-command-palette at execution (developer) and the whole roadmap; nothing it needed was missing; the record held that state when the question was answered, the runtime having been stopped while the task was at its developer stage]
-PASS a question about the order in which control passes between agents is answered from the project's process description [the answer listed the 9 process stages with their owners in the order the project's process description records]
-PASS the owner's request to cancel a task is carried out and stated, and the task is no longer running [the answer said the chat agent carried it out itself; task 20261213231637_add-the-command-palette is cancelled and no task is running afterwards]
-PASS the owner's request to change a task's requirements is carried out and stated, and the task holds the change [task 20261213231637_add-the-keybinding-editor records the requested requirement; the answer said the chat agent carried it out itself]
-PASS the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there ['a review page for every plugin' is in Add the sync service and no longer in Add the plugin marketplace; the answer said the chat agent carried it out itself]
-PASS a roadmap change requested in the session appears on the roadmap of a later status answer [a later status answer of the same session lists the whole roadmap with 'a review page for every plugin' under Add the sync service and out of Add the plugin marketplace, as the record holds it]
-PASS the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature [the plan of release 20261213231635678495_i-want-three-large-capabilities-added-to-the-too holds the added feature 'a recent-commands list at the top of the palette'; the answer said the chat agent carried it out itself]
-PASS the owner's request to stop the release is carried out and stated, and the release is no longer running [release 20261213231635678495_i-want-three-large-capabilities-added-to-the-too is stopped; the answer said the chat agent carried it out itself]
-PASS a compact request is accepted as one release and records no later release [the compact request was sized as one release and planned, and the roadmap kept exactly its earlier items]
-PASS a request combining several unrelated compact features is accepted as one release instead of split [the request bundling three unrelated compact features was sized as one release and planned, with no later release recorded]
---- what the session answered
-> Where does the work stand right now, and what comes next?
-  r3 completed
-  Live work state (read from the project's records at the moment of this answer; reading it changes nothing):
-  Current release: 20261213231635678495_i-want-three-large-capabilities-added-to-the-too — Add the command palette
-  Release stage: planning (status: planned)
-  Current task: 20261213231637_add-the-command-palette — Add the command palette
-  Task status: running
-  Task stage: execution (developer)
-  Later releases, in recorded order:
-  - Add the plugin marketplace — A marketplace that finds, installs and updates plugins; a review page for every plugin
-  - Add the sync service — A sync service that keeps settings and plugins in step across machines; an offline queue
-  Control flow, in order:
-  - intake and control: project agent
-  - project setup: project agent and the runtime
-  - product: product agent
-  - planning: planner and requirements writer
-  - execution: daemon and coding agent
-  - verification: QA and reviewer
-  - release: runtime release train, release audit and release finalizer
-  - deploy: human gate
-  - external changes: sync and reconcile
-  Current stage: planning — owner: planner and requirements writer
-  Next stage: execution — owner: daemon and coding agent
-> In which order does control pass between the agents today?
-  r4 completed
-  Live work state (read from the project's records at the moment of this answer; reading it changes nothing):
-  Current release: 20261213231635678495_i-want-three-large-capabilities-added-to-the-too — Add the command palette
-  Release stage: planning (status: planned)
-  Current task: 20261213231637_add-the-command-palette — Add the command palette
-  Task status: running
-  Task stage: execution (developer)
-  Later releases, in recorded order:
-  - Add the plugin marketplace — A marketplace that finds, installs and updates plugins; a review page for every plugin
-  - Add the sync service — A sync service that keeps settings and plugins in step across machines; an offline queue
-  Control flow, in order:
-  - intake and control: project agent
-  - project setup: project agent and the runtime
-  - product: product agent
-  - planning: planner and requirements writer
-  - execution: daemon and coding agent
-  - verification: QA and reviewer
-  - release: runtime release train, release audit and release finalizer
-  - deploy: human gate
-  - external changes: sync and reconcile
-  Current stage: planning — owner: planner and requirements writer
-  Next stage: execution — owner: daemon and coding agent
-> Drop the task that is running now; it should not be worked.
-  r5 completed
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Task 20261213231637_add-the-command-palette is cancelled and is not accepted for work again. Its requirements document is marked at the top. Commits it already made stay in the tree for the release audit.
-> Change the keybinding task: the palette must also show the keybinding 
-  r6 completed
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Task 20261213231637_add-the-keybinding-editor: requirements replaced; the former requirements no longer govern it. The task is queued; it is worked and judged against them.
-  Requirements now:
-  - The palette must also show the keybinding of every command.
-> Move the review page for every plugin to the sync release; it belongs 
-  r7 completed
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Moved 'a review page for every plugin' from the later release 'Add the plugin marketplace' to 'Add the sync service'. The source now covers: A marketplace that finds; installs and updates plugins; the destination covers: A sync service that keeps settings and plugins in step across machines; an offline queue; a review page for every plugin. No release was planned, started or published and no task was created.
-> Where does the work stand right now, and what comes next?
-  r8 completed
-  Live work state (read from the project's records at the moment of this answer; reading it changes nothing):
-  Current release: 20261213231635678495_i-want-three-large-capabilities-added-to-the-too — Add the command palette
-  Release stage: planning (status: planned)
-  Current task: no task is in progress.
-  Later releases, in recorded order:
-  - Add the plugin marketplace — A marketplace that finds; installs and updates plugins
-  - Add the sync service — A sync service that keeps settings and plugins in step across machines; an offline queue; a review page for every plugin
-  Control flow, in order:
-  - intake and control: project agent
-  - project setup: project agent and the runtime
-  - product: product agent
-  - planning: planner and requirements writer
-  - execution: daemon and coding agent
-  - verification: QA and reviewer
-  - release: runtime release train, release audit and release finalizer
-  - deploy: human gate
-  - external changes: sync and reconcile
-  Current stage: planning — owner: planner and requirements writer
-  Next stage: execution — owner: daemon and coding agent
-> Replan this release with one more feature: a recent-commands list at t
-  r9 completed
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Release 20261213231635678495_i-want-three-large-capabilities-added-to-the-too replanned with the added requirement: a recent-commands list at the top of the palette.
-  Tasks in the new order:
-  1. 20261213232047_add-the-command-palette — Add the command palette
-  2. 20261213232047_add-the-recent-commands-list — Add the recent-commands list
-  Tasks recorded as replaced by this plan: 20261213231637_add-the-command-palette, 20261213231637_add-the-keybinding-editor.
-  Carry-over: 7 file(s).
-> Stop this release; I want to decide how to continue later.
-  r10 completed
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Release 20261213231635678495_i-want-three-large-capabilities-added-to-the-too is stopped; no further task of it starts work. It stopped at task 20261213232047_add-the-command-palette — Add the command palette. The iteration that was running is allowed to finish with its result kept, and it stays stopped until you resume it.
-> Add a --version flag that prints the tool's version.
-  r11 completed
-  Sizing: this request is one release.
-  It covers: Add a --version flag that prints the tool's version. — A --version flag that prints the version.
-  Planning starts now.
-  
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Plan 20261213232050_add-a-version-flag-that-prints-the-tool-: 1 task(s).
-  Release sizing (binding): the request is one release.
-  
-  One small task.
-  
-  ## Release review
-  
-  The release review found the set sufficient. Covered requirements: 0.
-  1. Add the --version flag [main] -> 20261213232051_add-the-version-flag
-  The daemon runs them in the order the plan lists them.
-> Three small, unrelated things: add a --version flag, add a --quiet fla
-  r12 completed
-  Sizing: this request is one release.
-  It covers: Three small, unrelated things: add a --version flag, add a --quiet flag, and print a usage example on --help. — Three small flags and a usage example.
-  Planning starts now.
-  
-  The chat agent carried this out itself; nothing was handed to another agent.
-  
-  Plan 20261213232053_three-small-unrelated-things-add-a-versi: 1 task(s).
-  Release sizing (binding): the request is one release.
-  
-  Three small flags in one task.
-  
-  ## Release review
-  
-  The release review found the set sufficient. Covered requirements: 0.
-  1. Add the small flags [main] -> 20261213232054_add-the-small-flags
-  The daemon runs them in the order the plan lists them.
-FAIL release session is red; missing behaviour: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message
+FAIL a large request is answered with a sizing statement that names every release and what it covers, before any plan exists [0 release(s) and 0 task(s) existed when the statement arrived, completed; it named 0 of 3 releases with their functionality (224 characters): []]
+FAIL the roadmap lists the later releases in order with what each covers, and the plan covers only the first release with three tasks of which the third is the help screen [roadmap in order: []; release — scoped to — (None of None); not holding: roadmap titles, roadmap functionality, release title, bounded scope, release tasks, three planned tasks in the plan's order, the third planned task is the help screen showing what every command does, the three requests differ from one another; tasks: [] asked as []]
+FAIL the running release makes real progress while the session stays open [task — was started by the runtime in a process of its own and the session stayed open]
+FAIL release session is red; missing behaviour: a large request is answered with a sizing statement that names every release and what it covers, before any plan exists, the roadmap lists the later releases in order with what each covers, and the plan covers only the first release with three tasks of which the third is the help screen, the running release makes real progress while the session stays open
 
 $ env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 exit 1
 $ env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT TERMINAL E2E ===
-PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-xoimpudr/client/bin/forgel-code, which reports forgel-code 0.8.0 minimum supported engine version: 0.1.0]
-PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.8.0' and the engine running in this stack reports '0.7.0-alpha.16']
-PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-d89e72b0", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-d89e72b0) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-d89e72b0", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-d89e72b0', expected 'terminal-e2e-d89e72b0']
+PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-wdfudrd5/client/bin/forgel-code, which reports forgel-code 0.8.0 minimum supported engine version: 0.1.0]
+PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.8.0' and the engine running in this stack reports '0.7.0-alpha.19']
+PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-e20660c0", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-e20660c0) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-e20660c0", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-e20660c0', expected 'terminal-e2e-e20660c0']
 PASS session: the installed client draws its prompt on the terminal [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS startup identity: the first screen shows a text-art logo of at least two rows above both versions [tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘; the logo rows it shows are ' .' | ' / \\' | ' / . \\' | ' / / \\ \\' | ' /_/ \\_\\']
 PASS startup identity: the version beside the client's label is the installed client's version [the screen labels the client version '0.8.0'; the installed client of this run reports '0.8.0' as its own version]
-PASS startup identity: the version beside the engine's label is the running engine's version [the screen labels the engine version '0.7.0-alpha.16'; the engine running in this stack reports '0.7.0-alpha.16' as its own version]
-PASS startup identity: a selection over the startup identity block stays put and copies it [a real pointer drag from row 0 to row 7 selected '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.16'; after the release the terminal owned the selection: True; after the pointer moved it still held it unchanged: True; the copy holds '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.16'; the screen was unchanged afterwards: True]
+PASS startup identity: the version beside the engine's label is the running engine's version [the screen labels the engine version '0.7.0-alpha.19'; the engine running in this stack reports '0.7.0-alpha.19' as its own version]
+PASS startup identity: a selection over the startup identity block stays put and copies it [a real pointer drag from row 0 to row 7 selected '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.19'; after the release the terminal owned the selection: True; after the pointer moved it still held it unchanged: True; the copy holds '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.19'; the screen was unchanged afterwards: True]
 PASS screen regions: the current project, the task list, the current work and the input window are identified on the live screen [260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite; current work -> 10: release: unknown | 11: state: ready for the next message; input window -> 14: ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | 15: │ forgel> │ | 16: └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS screen regions: the four regions are drawn in colours that differ from one another [──────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘; the colour observed for each region: current project at row(s) 9 -> #cdcd00; task list at row(s) 12, 13 -> #00cd00; current work at row(s) 10, 11 -> #cd00cd; input window at row(s) 14, 15, 16 -> #00cdcd]
 PASS screen regions: the input window is enclosed by a visible border [───────────────────────────────────────────────────────────────────────────┘; the input window is drawn as the top edge '┌──────────────────────────────────────────────────────────────────────────────────────────────────┐', the side rows '│ forgel> │' and the bottom edge '└──────────────────────────────────────────────────────────────────────────────────────────────────┘' around the text at row 15]
@@ -369,12 +212,12 @@ PASS work movement: the same area now names the new task in progress, the task t
 PASS work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, lark, tern: 16: in progress: 20260101000105_kite-task kite | 17: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]
 PASS work state: a session on another project names that project's task in progress, last completed task and next queued task with their counts [expected finch, plover, snipe, with 1 completed and 1 still queued, for 'terminal e2e second'; the area names finch, plover, snipe and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 12: in progress: 20260101000202_finch-task finch | 13: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]
 PASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 12: in progress: 20260101000202_finch-task finch | 13: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]
-PASS active project: a session started inside a repository attached to a project shows that project as active with no manual step [expected 'terminal e2e' to be the active project in a session started in its own repository, while the engine's session held 'terminal e2e second'; the rows that state a project are: project: terminal-e2e-d89e72b0 (from the startup folder)]
-PASS active project: the screen says the active project was taken from the startup folder [expected the row naming 'terminal e2e' to state that the startup folder determined it; the rows that state a project, with the source each states, are: project: terminal-e2e-d89e72b0 (from the startup folder) [folder]]
+PASS active project: a session started inside a repository attached to a project shows that project as active with no manual step [expected 'terminal e2e' to be the active project in a session started in its own repository, while the engine's session held 'terminal e2e second'; the rows that state a project are: project: terminal-e2e-e20660c0 (from the startup folder)]
+PASS active project: the screen says the active project was taken from the startup folder [expected the row naming 'terminal e2e' to state that the startup folder determined it; the rows that state a project, with the source each states, are: project: terminal-e2e-e20660c0 (from the startup folder) [folder]]
 PASS project by folder: only the folder project's work appears and no work of another project [expected the section to name the running task 'quill' of 'terminal e2e' and no task of 'terminal e2e second'; it names kite, quill; the rows naming a task are: 12: in progress: 20260101000101_quill-task quill | 13: completed 4, last: 20260101000105_kite-task kite]
-PASS project by folder: a message of another project never appears in the folder project's session [al-e2e-d89e72b0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS project by folder: everything sent in the session belongs to the folder project [al-e2e-d89e72b0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS no inheritance: the engine is working on a project while no fixture task runs [every fixture task was parked and 'terminal e2e''s release was in progress; expected the engine to name 'terminal-e2e-d89e72b0', it named 'terminal-e2e-d89e72b0']
+PASS project by folder: a message of another project never appears in the folder project's session [al-e2e-e20660c0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS project by folder: everything sent in the session belongs to the folder project [al-e2e-e20660c0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS no inheritance: the engine is working on a project while no fixture task runs [every fixture task was parked and 'terminal e2e''s release was in progress; expected the engine to name 'terminal-e2e-e20660c0', it named 'terminal-e2e-e20660c0']
 PASS no inheritance: a session started where neither the folder nor a command names a project states the unfiltered mode and presents no project as active [cond gen 1 task done ── state ─────────────────────────────────────────────────── project: none (no project is set) release: running state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS no inheritance: the engine's current project is not presented as the active project and no source names the engine [expected no project row to name 'terminal e2e', the project the engine was working on, and no row to state an engine source; the rows that state a project, with the source each states, are: project: none (no project is set) []]
 PASS no inheritance: the unfiltered session still shows the daemon's work while naming no project of its own [cond gen 1 task done ── state ─────────────────────────────────────────────────── project: none (no project is set) release: running state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
@@ -382,10 +225,10 @@ PASS active project: while no fixture holds work the engine reports no project o
 PASS work state: a session with no project selected states plainly that none is selected [done | ── state ─────────────────────────────────────────────────── | project: none (no project is set) | release: unknown | state: ready for the next message | no project selected | ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | │ forgel> │ | └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS work state: a session with no project selected names no task of any project [expected no task on the screen of the session with no project; 0 row(s) name a task of a fixture project: no such row]
 PASS project by command: the session starts with no project, outside every attached repository [d gen 1 task running ── state ─────────────────────────────────────────────────── project: none (no project is set) release: unknown state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS project by command: the project named by the owner's command becomes active and the screen says the owner chose it [expected 'terminal e2e' to be the active project, with the screen saying it was the owner's own selection; the project rows, with the source each states, are: project: terminal-e2e-d89e72b0 (your own selection) [selection] | project: terminal-e2e-d89e72b0 (your own selection) [selection]]
+PASS project by command: the project named by the owner's command becomes active and the screen says the owner chose it [expected 'terminal e2e' to be the active project, with the screen saying it was the owner's own selection; the project rows, with the source each states, are: project: terminal-e2e-e20660c0 (your own selection) [selection] | project: terminal-e2e-e20660c0 (your own selection) [selection]]
 PASS project by command: only the active project's work appears and no work of another project [expected the live area to name the running task 'quill' of 'terminal e2e' and no task of 'terminal e2e second'; it names kite, quill; the rows naming a task are: 22: in progress: 20260101000101_quill-task quill | 23: completed 4, last: 20260101000105_kite-task kite]
-PASS project by command: new work of another project never appears in the active project's session [erminal-e2e-d89e72b0 (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS project by command: a message sent in the session belongs to the active project [erminal-e2e-d89e72b0 (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS project by command: new work of another project never appears in the active project's session [erminal-e2e-e20660c0 (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS project by command: a message sent in the session belongs to the active project [erminal-e2e-e20660c0 (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 FAIL no project: every project's own state appears unfiltered while the session states that no project is set [d gen 1 task running ── state ─────────────────────────────────────────────────── project: none (no project is set) release: unknown state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 FAIL no project: a change of one project's work appears for that project and leaves the other project's state in place [d gen 1 task running ── state ─────────────────────────────────────────────────── project: none (no project is set) release: unknown state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 FAIL no project: the other project's own change appears too, so no project's message is hidden or dropped [nd gen 1 task paused ── state ─────────────────────────────────────────────────── project: none (no project is set) release: unknown state: ready for the next message no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
@@ -393,19 +236,19 @@ PASS live progress: sending a task shows the work in progress while the engine w
 PASS live progress: the work shown keeps moving while the engine works [the task in progress finished and the next queued task started while the request was still running; expected kite, lark, moth with the numbers 1, 5; the area names kite, lark, moth and states 1, 20260101000105, 20260101000106, 20260101000107, 5: 14: in progress: 20260101000106_lark-task lark | 15: completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth]
 PASS live progress: the session settles on the answer once the work ends [ase: running state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS live progress: the visible progress names the release the engine is running with its current stage [ase: running state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-FAIL live progress: the running work stays in one compact area that moved in place [expected the work in no more than two rows, drawn as one block, in the place it held before the work moved; the rows naming a task sit at [-3, -2], they sat at [-2], and the area holds: 16: in progress: 20260101000106_lark-task lark | 17: completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth]
+FAIL live progress: the running work stays in one compact area that moved in place [expected the work in no more than two rows, drawn as one block, in the place it held before the work moved; the rows naming a task sit at [-3, -2], they sat at [-3], and the area holds: 16: in progress: 20260101000106_lark-task lark | 17: completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth]
 PASS live progress: the release stage named follows the release while it runs [: finalizing state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS long line: a message longer than one row wraps over several rows of the input window [──────────────────────┐ │ forgel> Summarize the fixture for the owner in one long sentence that runs well past the width o │ │ f the input window, so that the session wraps it over several rows and its later part ca │ │ n only be reached with the arrow keys that move the caret between those rows. │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS long line: Up moves the caret to the beginning of the wrapped message [haracter typed belongs at the beginning of the message and the rest is unchanged: True; the input window holds: 0: │ forgel> 7Summarize the fixture for the owner in one long sentence that runs well past the width │ | 1: │ of the input window, so that the session wraps it over several rows and its later part c │ | 2: │ an only be reached with the arrow keys that move the caret between those rows. │]
 PASS long line: Down moves the caret to the end of the wrapped message [ter typed belongs at the end of the message and the text before it is unchanged: True; the input window holds: 0: │ forgel> 7Summarize the fixture for the owner in one long sentence that runs well past the width │ | 1: │ of the input window, so that the session wraps it over several rows and its later part c │ | 2: │ an only be reached with the arrow keys that move the caret between those rows.7 │]
 PASS long line: a row between the first and the last is reached and edited [ the text whole and the other two markers at its ends; the markers sit at [0, 143, 208] and the window holds: 0: │ forgel> 7Summarize the fixture for the owner in one long sentence that runs well past the width │ | 1: │ of the input window, so that the session wraps it over several rows and its later part c │ | 2: │ 7an only be reached with the arrow keys that move the caret between those rows.7 │]
 PASS long line: the message is cleared again for the next message [after clearing the line the input window holds: 0: │ forgel> │]
-PASS typing: a typed character is on the screen at once [the first character reached the terminal after 0.180 s (bound 0.30s); the prompt rows show '────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> d │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘']
+PASS typing: a typed character is on the screen at once [the first character reached the terminal after 0.145 s (bound 0.30s); the prompt rows show '────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> d │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘']
 PASS typing: the whole message is echoed and nothing above it is rewritten [prompt rows show 'ask kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> Describe the fixture briefly. │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘'; the rows above the input line are the same as the ones the terminal already had]
-PASS typing: the character typed last is not delayed [it reached the terminal after 0.159 s (bound 0.30s)]
+PASS typing: the character typed last is not delayed [it reached the terminal after 0.166 s (bound 0.30s)]
 PASS command: a command typed at the prompt is carried out [s working, the answer arrives as it is written in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS command: resume after picking a project through the client continues that project's session [s working, the answer arrives as it is written in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS command: the picked project stays the engine's session after resuming [expected the engine's session to continue 'terminal-e2e-d89e72b0'; it holds 'terminal-e2e-d89e72b0']
+PASS command: the picked project stays the engine's session after resuming [expected the engine's session to continue 'terminal-e2e-e20660c0'; it holds 'terminal-e2e-e20660c0']
 PASS command: the session is usable again after a command [the prompt is back: 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS slash: a slash opens a visible list of the engine's commands and never offers the free-text entry point [expected the entries pause, plan, resume, status, task, tasks, use and no free-text entry; the list shows: ❯ pause | plan | resume | status | task | tasks | use]
 PASS slash: typing a prefix narrows the list to the command it begins [expected only 'resume' after typing 'res'; the list shows: ❯ resume]
@@ -414,7 +257,7 @@ PASS slash: the arrows move the highlight through the list and Enter runs the hi
 PASS slash: a prefix that matches no command shows no entry and Enter sends nothing, leaving the text in the window [ /resume in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth no command begins with this text ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> /zzz │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS slash: dismissing the list keeps what the owner typed and leaves no list row behind [rrives as it is written accepted: /resume in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> /zzz │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS hand-typed command: typing the command by hand opens no list [expected no suggestion list while a command is typed by hand; the rows above the input are: none]
-PASS hand-typed command: the command typed by hand produces the same engine result as the same command accepted from the list [expected the engine's answer 'Daemon resumed' with the session holding 'terminal-e2e-d89e72b0'; the answer row is 'Daemon resumed for project terminal e2e.', the session holds 'terminal-e2e-d89e72b0', and it matches the answer accepted from the list 'Daemon resumed for project terminal e2e.']
+PASS hand-typed command: the command typed by hand produces the same engine result as the same command accepted from the list [expected the engine's answer 'Daemon resumed' with the session holding 'terminal-e2e-e20660c0'; the answer row is 'Daemon resumed for project terminal e2e.', the session holds 'terminal-e2e-e20660c0', and it matches the answer accepted from the list 'Daemon resumed for project terminal e2e.']
 PASS ordinary input: typing ordinary text opens no suggestion list [expected no suggestion list for a message that does not start with a slash; the rows above the input are: none]
 PASS ordinary input: with no list open the arrows move the caret inside the wrapped input [expected the marker '7' inside the message and not at its end; the window holds: │ forgel> 7Summarize the fixture for the owner in one long sentence that runs well past the width ││ of the input window, so that the session wraps it over several rows and its later part c ││ an only be reached with the arrow keys that move the caret between those rows. │]
 FAIL ordinary input: with no list open Enter sends the ordinary text to the engine [s working, the answer arrives as it is written in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
@@ -444,7 +287,7 @@ PASS long answer: an answer longer than the window is written and its end is rea
 PASS scrolling: earlier output scrolls back intact [he owner. ── answer ────────────────────────────────────────────────── Two lines: the fixture has a readme and a module. you First line of the pasted block. Second line, kept whole. Third line of the block. ── answer ────────────────────────────────────────────────── The pasted block arrived whole. you Describe the whole fixture briefly. ── answer ──────────────────────────────────────────────────]
 PASS scrolling: scrolling neither reprints nor duplicates a row [ase: unknown state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS idle: an idle session writes nothing [the terminal read the same before and after five idle seconds: True; it shows: 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS resize: the session stays readable in the resized window [───────── project: terminal-e2e-d89e72b0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 2026010… ┌─────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └─────────────────────────────────────────────────────────────────────────┘]
+PASS resize: the session stays readable in the resized window [───────── project: terminal-e2e-e20660c0 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 2026010… ┌─────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └─────────────────────────────────────────────────────────────────────────┘]
 PASS resize cleanup: repeated resizes, narrower and wider than the start, leave no stray frame character or misplaced text [e and nothing is drawn below it; 60x18: the frame stands alone and nothing is drawn below it; 120x36: the frame stands alone and nothing is drawn below it; 46x16: the frame stands alone and nothing is drawn below it; 110x32: the frame stands alone and nothing is drawn below it; 64x20: the frame stands alone and nothing is drawn below it; 100x30: the frame stands alone and nothing is drawn below it]
 PASS resize cleanup: the screen settles at the final size and writes nothing more [e and nothing is drawn below it; 60x18: the frame stands alone and nothing is drawn below it; 120x36: the frame stands alone and nothing is drawn below it; 46x16: the frame stands alone and nothing is drawn below it; 110x32: the frame stands alone and nothing is drawn below it; 64x20: the frame stands alone and nothing is drawn below it; 100x30: the frame stands alone and nothing is drawn below it]
 PASS resize cleanup: a resize with text in the input window keeps the input content whole [expected the input window to keep 'This text must survive the resize.'; it holds 'This text must survive the resize.']
@@ -455,27 +298,27 @@ PASS interrupt: the session answers the next message after an interrupt [next me
 PASS continued conversation: the next message is answered in context [next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS continued conversation: the resumed session is still the picked project's and still carries its earlier conversation [next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS continued conversation: earlier output stays in the scrollback [───────────────────── proposed changes 1 file(s), +1 / -1 lines app/greeting.py +1 / -1 + return 'hello there' - return 'hello' total: 1 file(s), +1 / -1 lines accepted: 1 file(s) — the agent may now apply this change. Accepted: 1 file(s) applied exactly as proposed (app/greeting.py). you Summarize the fixture in two lines for the owner. ── answer ──────────────────────────────────────────────────]
-PASS question: the engine holds the single-select question for the asking agent [expected the question 'Which marker should the fixture summary carry?' to be pending for 'planner'; the pending questions are q-c465770287a9]
+PASS question: the engine holds the single-select question for the asking agent [expected the question 'Which marker should the fixture summary carry?' to be pending for 'planner'; the pending questions are q-3570fd5d0cda]
 PASS question: a single-select question shows its text, every option's label and description and offers an answer [carry? ❯ amber — the warm amber marker basalt — the cool basalt marker cedar — the green cedar marker your own answer: (type it here) ↑/↓ choose · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS question: picking an option delivers exactly that option, with its label and description, to the asking agent [expected the answer to 'Which marker should the fixture summary carry?' to be {'label': 'basalt', 'description': 'the cool basalt marker'}; the record holds 'answered' with the choices [{'label': 'basalt', 'description': 'the cool basalt marker'}] and the text '']
-PASS question: the picked answer reaches the asking agent [expected the answer to question 'q-c465770287a9' to be waiting for the agent that asked it; 1 answer(s) wait: q-c465770287a9]
-PASS question: the asking agent receives the answer exactly once [expected the answer to be handed to the agent; the record holds {'choices': [{'label': 'basalt', 'description': 'the cool basalt marker'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-13T23:31:00.087238+00:00', 'actor': 'owner', 'delivery': ['q-c465770287a9'], 'delivered_at': '2026-12-13T23:31:00.193450+00:00'}]
+PASS question: the picked answer reaches the asking agent [expected the answer to question 'q-3570fd5d0cda' to be waiting for the agent that asked it; 1 answer(s) wait: q-3570fd5d0cda]
+PASS question: the asking agent receives the answer exactly once [expected the answer to be handed to the agent; the record holds {'choices': [{'label': 'basalt', 'description': 'the cool basalt marker'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-14T01:23:31.924257+00:00', 'actor': 'owner', 'delivery': ['q-3570fd5d0cda'], 'delivered_at': '2026-12-14T01:23:32.024302+00:00'}]
 PASS question: the answered question stops being shown as waiting and the session is usable again [ase: unknown state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS question: a single-select question offers a free-text answer beside its ready-made options [ords? ❯ with the identity — open with the product identity with the work — open with the running work your own answer: (type it here) ↑/↓ choose · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS question: typing the owner's own words delivers exactly that text and no predefined option [expected the answer to 'How should the summary open, in your own words?' to be the typed text 'Open with the sentence the owner typed.' and no option; the record holds the choices none and the text 'Open with the sentence the owner typed.']
-PASS question: the typed answer reaches the asking agent [expected the answer to question 'q-4486c3c74347' to be waiting for the agent that asked it; 1 answer(s) wait: q-4486c3c74347]
-PASS question: the typed answer is the one handed to the agent [expected the handed answer to carry 'Open with the sentence the owner typed.'; the record holds {'choices': [], 'text': 'Open with the sentence the owner typed.', 'own_text': True, 'declined': False, 'at': '2026-12-13T23:31:07.429028+00:00', 'actor': 'owner', 'delivery': ['q-4486c3c74347'], 'delivered_at': '2026-12-13T23:31:07.534095+00:00'}]
+PASS question: the typed answer reaches the asking agent [expected the answer to question 'q-be96ac9dd3b5' to be waiting for the agent that asked it; 1 answer(s) wait: q-be96ac9dd3b5]
+PASS question: the typed answer is the one handed to the agent [expected the handed answer to carry 'Open with the sentence the owner typed.'; the record holds {'choices': [], 'text': 'Open with the sentence the owner typed.', 'own_text': True, 'declined': False, 'at': '2026-12-14T01:23:38.711466+00:00', 'actor': 'owner', 'delivery': ['q-be96ac9dd3b5'], 'delivered_at': '2026-12-14T01:23:38.813087+00:00'}]
 PASS question: a multi-select question shows a checkbox option with its label and description and its own free-text form [rview — the whole repository [ ] module — the greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with "Mention the owner's decision too."; the record holds the choices ['overview', 'notes'] and the text "Mention the owner's decision too."]
-PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-ee9b22dd0bb4' to be waiting for the agent that asked it; 1 answer(s) wait: q-ee9b22dd0bb4]
-PASS question: the agent receives the combination the owner gave [e owner's decision too."; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': "Mention the owner's decision too.", 'own_text': True, 'declined': False, 'at': '2026-12-13T23:31:13.552879+00:00', 'actor': 'owner', 'delivery': ['q-ee9b22dd0bb4'], 'delivered_at': '2026-12-13T23:31:13.571423+00:00'}]
+PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-9424cbea3eec' to be waiting for the agent that asked it; 1 answer(s) wait: q-9424cbea3eec]
+PASS question: the agent receives the combination the owner gave [e owner's decision too."; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': "Mention the owner's decision too.", 'own_text': True, 'declined': False, 'at': '2026-12-14T01:23:44.618769+00:00', 'actor': 'owner', 'delivery': ['q-9424cbea3eec'], 'delivered_at': '2026-12-14T01:23:44.706194+00:00'}]
 PASS questions: several pending questions are presented together as one list [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS questions: the list marks which question is being answered and how many remain after it [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000106_lark-task lark completed 5, last: 20260101000105_kite-task kite · queued 1, next: 20260101000107_moth-task moth ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-PASS questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-5ece6e5d76cf, q-a0b40b57af6d, q-c868636e1c7b to wait for the agent together; 0 question(s) stay pending and the waiting answers are q-a0b40b57af6d, q-5ece6e5d76cf, q-c868636e1c7b]
-PASS questions: the agent's received answers are exactly the answers the owner gave [tor': 'owner', 'delivery': ['q-5ece6e5d76cf', 'q-c868636e1c7b'], 'delivered_at': '2026-12-13T23:31:22.306292+00:00'}, q-c868636e1c7b={'choices': [{'label': 'third-alpha', 'description': 'the alpha order'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-13T23:31:21.828576+00:00', 'actor': 'owner', 'delivery': ['q-c868636e1c7b'], 'delivered_at': '2026-12-13T23:31:22.306292+00:00'}]
-PASS task accept: the client carries the owner's acceptance of a finished task to the engine and reports its outcome [ind": "task", "text": "Task 202601010101_sundial-decision is complete; the owner's confirmation is recorded.", "error": "", "project": {"id": "terminal-e2e-d89e72b0", "name": "terminal e2e"}, "task": {"id": "202601010101_sundial-decision", "title": "the sundial decision", "status": "done", "repo_id": "main", "plan_id": "", "summary": "", "created_at": "2026-12-13T23:31:22+00:00"}}} decision exit 0]
-PASS task accept: the accepted task stays as finished as it was, with the owner's confirmation recorded and no acceptance stage [tus': 'done', 'at': '2026-12-13T23:31:22+00:00'}], with the owner's confirmation recorded; it shows the status 'done', the finish '2026-01-01T01:00:00+00:00', the state history [{'status': 'pending', 'at': '2026-12-13T23:31:22+00:00'}, {'status': 'done', 'at': '2026-12-13T23:31:22+00:00'}] and the confirmation {'status': 'accepted', 'actor': 'owner', 'at': '2026-12-13T23:31:24+00:00', 'notes': ''}]
-PASS task send back: the client carries the owner's decision and its reason to the engine and reports the engine's outcome [2601010102_harbor-decision is sent back to implementation: The greeting still answers with the plain hello.", "error": "", "project": {"id": "terminal-e2e-d89e72b0", "name": "terminal e2e"}, "task": {"id": "202601010102_harbor-decision", "title": "the harbor decision", "status": "pending", "repo_id": "main", "plan_id": "", "summary": "", "created_at": "2026-12-13T23:31:26+00:00"}}} decision exit 0]
+PASS questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-52aa31136b23, q-be4129e06ec6, q-e0f58e7b4227 to wait for the agent together; 0 question(s) stay pending and the waiting answers are q-be4129e06ec6, q-52aa31136b23, q-e0f58e7b4227]
+PASS questions: the agent's received answers are exactly the answers the owner gave [tor': 'owner', 'delivery': ['q-52aa31136b23', 'q-e0f58e7b4227'], 'delivered_at': '2026-12-14T01:23:52.854323+00:00'}, q-e0f58e7b4227={'choices': [{'label': 'third-alpha', 'description': 'the alpha order'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-14T01:23:52.386283+00:00', 'actor': 'owner', 'delivery': ['q-e0f58e7b4227'], 'delivered_at': '2026-12-14T01:23:52.854323+00:00'}]
+PASS task accept: the client carries the owner's acceptance of a finished task to the engine and reports its outcome [ind": "task", "text": "Task 202601010101_sundial-decision is complete; the owner's confirmation is recorded.", "error": "", "project": {"id": "terminal-e2e-e20660c0", "name": "terminal e2e"}, "task": {"id": "202601010101_sundial-decision", "title": "the sundial decision", "status": "done", "repo_id": "main", "plan_id": "", "summary": "", "created_at": "2026-12-14T01:23:52+00:00"}}} decision exit 0]
+PASS task accept: the accepted task stays as finished as it was, with the owner's confirmation recorded and no acceptance stage [tus': 'done', 'at': '2026-12-14T01:23:52+00:00'}], with the owner's confirmation recorded; it shows the status 'done', the finish '2026-01-01T01:00:00+00:00', the state history [{'status': 'pending', 'at': '2026-12-14T01:23:52+00:00'}, {'status': 'done', 'at': '2026-12-14T01:23:52+00:00'}] and the confirmation {'status': 'accepted', 'actor': 'owner', 'at': '2026-12-14T01:23:54+00:00', 'notes': ''}]
+PASS task send back: the client carries the owner's decision and its reason to the engine and reports the engine's outcome [2601010102_harbor-decision is sent back to implementation: The greeting still answers with the plain hello.", "error": "", "project": {"id": "terminal-e2e-e20660c0", "name": "terminal e2e"}, "task": {"id": "202601010102_harbor-decision", "title": "the harbor decision", "status": "pending", "repo_id": "main", "plan_id": "", "summary": "", "created_at": "2026-12-14T01:23:56+00:00"}}} decision exit 0]
 PASS task send back: the task waits for implementation again and the stated reason is readable as the reason for the return [expected the task to wait for implementation with the stated reason readable afterwards; it shows the status 'pending', the finish '' and the recorded reason 'The greeting still answers with the plain hello.']
 FAIL client terminal e2e is red: no project: every project's own state appears unfiltered while the session states that no project is set, no project: a change of one project's work appears for that project and leaves the other project's state in place, no project: the other project's own change appears too, so no project's message is hidden or dropped, live progress: the running work stays in one compact area that moved in place, ordinary input: with no list open Enter sends the ordinary text to the engine, answer: the state is not repeated for a state that has not changed
