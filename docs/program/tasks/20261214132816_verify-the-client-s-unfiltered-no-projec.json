@@ -1,0 +1,103 @@
+{
+  "id": "20261214132816_verify-the-client-s-unfiltered-no-projec",
+  "title": "Verify the client's unfiltered no-project mode on a real terminal",
+  "spec": "docs/program/specs/20261214132816_verify-the-client-s-unfiltered-no-projec.md",
+  "summary": "When no project is set for the Forgel Code session, neither by the startup folder nor by a command, the session shows the daemon's work for every project it holds, unfiltered and attributed to no project of its own, and never presents one project's work under another project's name. The project's real-terminal verification of that client exercises this mode and the project-scoped mode, and fails when either stops holding; it no longer requires the removed behaviour in which a session with no project named no task at all.",
+  "requirements": [
+    "A session of the installed interactive client started on a real terminal where neither the working folder nor a command names a project shows the work the daemon holds for every project; nothing is filtered out of that session and no project's work is withheld from it.",
+    "In that same session the screen names no project of its own, each item of work shown is attributed to the project it actually belongs to, and no project's work is ever presented under another project's name.",
+    "No expectation of the real-terminal verification requires a session with no project set to show no task at all; that expectation is removed, and a no-project session that shows the work of every project leaves the verification passing.",
+    "A session whose project is set by the startup folder and a session whose project is set by the owner's command each show only that project's work, and no task of another project appears in either.",
+    "The real-terminal verification fails when either mode stops holding: when a no-project session withholds any project's work or attributes it to a project of its own, and when a project-scoped session shows work of another project.",
+    "The real-terminal verification keeps failing, as it does today, when a session started outside every repository attached to a project inherits the project the engine is running."
+  ],
+  "acceptance": [
+    "The declared real-terminal verification of the installed client passes an observation in which a session started where neither the folder nor a command names a project shows the work the daemon holds for every project, with none filtered out.",
+    "In that same observation the session names no project of its own and every item of work shown carries the name of the project it belongs to, with no item carrying another project's name.",
+    "No step of the verification requires a session with no project set to show no task at all, and such a session showing the work of every project leaves the verification passing.",
+    "The declared real-terminal verification passes observations in which a session with its project set by the startup folder and a session with its project set by the owner's command each show only that project's work, with no task of another project shown.",
+    "The declared real-terminal verification reports a failed outcome when a no-project session withholds any project's work or attributes it to a project of its own, and when a project-scoped session shows work of another project.",
+    "The declared real-terminal verification still reports a failed outcome when a session started outside every repository attached to a project inherits the project the engine is running."
+  ],
+  "work_packages": [
+    {
+      "title": "Unfiltered no-project mode on the real terminal",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Removed superseded expectation and project-scoped mode",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Regression failure and the retained no-inheritance check",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Xvfb virtual X display",
+      "interface": "Start a private virtual X display with the local `Xvfb` executable and run the real terminal emulator on that display.",
+      "docs": "tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "tests/e2e/README.md states the verification runs on 'a private X display (`Xvfb`), a real terminal emulator (`xterm`) on it'; the verification starts this private display for the terminal emulator.",
+      "stub": ""
+    },
+    {
+      "name": "xterm terminal emulator",
+      "interface": "Launch the installed client inside the local `xterm` executable on the private Xvfb display, deliver real terminal input events, and read back the screen and clipboard through xterm's selection/clipboard.",
+      "docs": "tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "tests/e2e/README.md states the real terminal emulator is `xterm` and that 'the screen and each row are read back through the terminal's own selection, and a copy is read back from the clipboard the terminal filled'.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T13:28:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T14:19:50+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T13:28:16+00:00",
+  "started_at": "2026-12-14T14:19:50+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
