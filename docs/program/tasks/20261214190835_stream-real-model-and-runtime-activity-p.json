@@ -119,7 +119,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,15 @@
     {
       "status": "failed",
       "at": "2026-12-14T19:09:20+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:10:49+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "2026-12-14T19:08:40+00:00",
-  "finished_at": "2026-12-14T19:09:20+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "The task specification docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md is a placeholder, not a contract: Functional Requirements, Acceptance Criteria, Constraints, Work Packages, Non-Goals and End-to-end Scope are all \"None stated\", and its Outcome explicitly says \"The owner decides this task's scope before it can be implemented.\" The task record confirms the same (requirements: [], acceptance: []), and its recorded blocker is a failed dependency-scout model call (\"the watchdog stopped the call ... parked in a socket poll\") — a tooling/watchdog failure, not an owner product question. The release review of plan 20261214184801_deliver-live-uninterrupted-visibility-of already recorded this exact defect: task 0 must be re-specified because tasks 1 and 6 depend on the engine-side emission of real model/runtime actions plus task status and release stage transitions (D-066). No code was changed; guessing the engine-side event protocol without requirements would invent scope and risk a wrong full-cycle implementation. Exact decision needed: retry the requirements writer for this task so it produces real functional requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; then the coding agent can implement the engine-side activity stream to that contract.",
     "plan_note": "the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.",
@@ -210,10 +214,15 @@
       "commit": "",
       "commits": []
     },
-    "failure": {
+    "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.md",
+    "spec_rework_count": 1,
+    "feedback": [
+      "The specification was rewritten after an invalid check: The task's requirements document states no behaviour at all: its outcome says the owner must decide the scope first, and goals, functional requirements, acceptance criteria, constraints, non-goals and end-to-end scope are all empty, so neither the implementation nor its verification has a contract. This is a document defect, not an open product question: the recorded cause was a failed analysis run and the owner's request for this release already defines what is wanted, so the rewritten document must decide these details itself and leave no open alternative and no pending owner decision. State the behaviour the engine must deliver as observable outcomes: while a product request and its release are active, work progress must be reported continuously as it happens — the actual actions the models and the runtime take at every stage, each task's status changes, and each release stage transition, from the moment the request is submitted until the release completes — so a consumer of the engine can follow the work live without asking for status and without repeatedly polling; when a project scope is set, the reported work must be attributed to that project and other projects' work must not be presented as belonging to it; when no project scope is set, the reporting is unfiltered. Include concrete acceptance criteria that an ordinary reader can judge from the repository's tests or from observation, and declare the end-to-end scope that proves the reporting in a real interactive session on the full product stack rather than through stubs or simulated input. Every statement must describe only observable behaviour and outcomes — no interface, contract, endpoint, request or response format, schema, command, file, identifier, tool, provider or runtime step, and no instruction to commit, tag or publish.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
+    ],
+    "last_failure": {
       "kind": "agent",
-      "message": "The task specification docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md is a placeholder, not a contract: Functional Requirements, Acceptance Criteria, Constraints, Work Packages, Non-Goals and End-to-end Scope are all \"None stated\", and its Outcome explicitly says \"The owner decides this task's scope before it can be implemented.\" The task record confirms the same (requirements: [], acceptance: []), and its recorded blocker is a failed dependency-scout model call (\"the watchdog stopped the call ... parked in a socket poll\") — a tooling/watchdog failure, not an owner product question. The release review of plan 20261214184801_deliver-live-uninterrupted-visibility-of already recorded this exact defect: task 0 must be re-specified because tasks 1 and 6 depend on the engine-side emission of real model/runtime actions plus task status and release stage transitions (D-066). No code was changed; guessing the engine-side event protocol without requirements would invent scope and risk a wrong full-cycle implementation. Exact decision needed: retry the requirements writer for this task so it produces real functional requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; then the coding agent can implement the engine-side activity stream to that contract."
-    },
-    "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.md"
+      "message": "The task's requirements document states no behaviour at all: its outcome says the owner must decide the scope first, and goals, functional requirements, acceptance criteria, constraints, non-goals and end-to-end scope are all empty, so neither the implementation nor its verification has a contract. This is a document defect, not an open product question: the recorded cause was a failed analysis run and the owner's request for this release already defines what is wanted, so the rewritten document must decide these details itself and leave no open alternative and no pending owner decision. State the behaviour the engine must deliver as observable outcomes: while a product request and its release are active, work progress must be reported continuously as it happens — the actual actions the models and the runtime take at every stage, each task's status changes, and each release stage transition, from the moment the request is submitted until the release completes — so a consumer of the engine can follow the work live without asking for status and without repeatedly polling; when a project scope is set, the reported work must be attributed to that project and other projects' work must not be presented as belonging to it; when no project scope is set, the reporting is unfiltered. Include concrete acceptance criteria that an ordinary reader can judge from the repository's tests or from observation, and declare the end-to-end scope that proves the reporting in a real interactive session on the full product stack rather than through stubs or simulated input. Every statement must describe only observable behaviour and outcomes — no interface, contract, endpoint, request or response format, schema, command, file, identifier, tool, provider or runtime step, and no instruction to commit, tag or publish."
+    }
   }
 }
