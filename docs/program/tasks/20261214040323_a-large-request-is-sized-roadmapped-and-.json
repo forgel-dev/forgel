@@ -46,7 +46,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e.ReleaseSessionFixtureTest"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -57,7 +62,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -66,11 +71,577 @@
     {
       "status": "running",
       "at": "2026-12-14T04:39:39+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T04:47:32+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
   "started_at": "2026-12-14T04:39:39+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-14T04:47:32+00:00",
+  "result": {
+    "summary": "Made the real interactive session gate, which carries this task's acceptance, produce and prove the sizing decision, the roadmap of later releases, the first-release plan and the ordered progress of its tasks.\n\nThe engine behaviour required here (volume sizing before any plan, the roadmap of later releases, planning only the first release, tasks run in order with visible stage movement, compact and multi-feature requests kept as one release) is already implemented and unit-proven in this release. The audit's requirement gap came from the session gate itself: the fixture project was adopted without a project config, so adoption wrote the provider profile's default `off_peak` peak policy into it. That project policy outranks the run's `always` setting, so whenever the provider's peak window was open the session's first planning call was refused with a peak-pause message, and the run never reached the sizing statement, roadmap, plan or progress steps.\n\nChanges:\n- `tests/e2e/run_release_session_e2e.py`: the fixture now ships its own project config with `peak_policy = \"always\"` (the answers come from the local bridge, not a provider), so adoption keeps it and the session is never held by the provider schedule. The sizing step still snapshots the project before the planner is released, proving no release and no task existed when the statement arrived, and it now judges the owner's whole answer (which may arrive in several pieces) instead of only its first piece.\n- `tests/test_e2e.py`: three unit tests guard the fixture: it declares the never-pausing policy, that policy outranks an off-peak runtime setting, and it survives real adoption of the fixture.\n\nEvidence: `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` exits 0 with every judged step PASS — the large request is answered with a 3-of-3 release sizing statement while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, and the three tasks are worked one after another with the session open. The full `tests.test_e2e` module (29 tests) passes.",
+    "files_changed": [
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "src/forgel",
+          "--include=*.py",
+          "-l"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/product.py",
+          "src/forgel/complexity.py",
+          "src/forgel/planner.py",
+          "src/forgel/chat.py",
+          "src/forgel/runtime_model.py",
+          "tests/test_product.py",
+          "tests/test_complexity.py",
+          "tests/test_roadmap_edits.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "src/forgel/planner.py",
+          "src/forgel/chat.py",
+          "src/forgel/agent.py",
+          "src/forgel/release_train.py",
+          "src/forgel/work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-40",
+          "--grep=roadmap"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/e2e/scripted_responder.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "roadmap\\|sizing\\|size\\|split\\|later release\\|compact",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|^SCENARIO\\|^STEPS\\|scenario",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/tasks/20261214040323_a-large-request-is-sized-roadmapped-and-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "python3",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "PEAK_POLICY\\|peak_policy\\|peak_hours\\|peak",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5b28100"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "New product request:\\|sizing one new product request",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "sizing",
+          "src/forgel/chat.py",
+          "src/forgel/planner.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def current_sizing",
+          "-A",
+          "40",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "product_agent",
+          "src/forgel/config.py",
+          "src/forgel/daemon_config.py",
+          "src/forgel/project_config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def announce\\|\"event\": \"text\"\\|event.*text",
+          "src/forgel/live.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "TEXT\\|text\\|outcome\\|announce",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel.toml\\|write_project_config\\|ensure_project_config\\|model_peak_policy",
+          "src/forgel/adopt.py",
+          "src/forgel/project_config.py",
+          "src/forgel/repo_init.py",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel.toml\\|peak\\|PEAK",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/e2e/run_session_e2e.py",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "on_text\\|stream",
+          "src/forgel/agent.py",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "announce",
+          "tests/test_planner.py",
+          "tests/test_product.py",
+          "tests/test_chat_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class \\|def test_",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,40p",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def detect",
+          "-A",
+          "40",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "def control",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "render_project_config\\|forgel.toml",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest",
+          "tests.test_e2e.ReleaseSessionPlanTest",
+          "tests.test_e2e.ReleaseSessionResultTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "tests/test_e2e.py",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "--",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionFixtureTest"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...\n----------------------------------------------------------------------\nRan 3 tests in 1.044s\n\nOK\n",
+    "assumptions": [
+      "The sizing, roadmap, first-release planning and ordered task execution required by the task are already implemented in the repository by earlier tasks of this release; the gap this task closes is that the real interactive session gate was stopped before those steps by the project's provider peak-hours default.",
+      "The general rule that no declared end-to-end gate whose model answers are supplied locally is stopped by the provider's peak policy is the scope of the sibling task of the same release; this change only pins the policy in this gate's own fixture.",
+      "The sizing proof keeps its timing evidence: the project record is read when the owner first sees the answer, while the planner is still held, so the snapshot shows no release and no task for the request."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 94,
+      "estimated_input_tokens": 10793752,
+      "provider_input_tokens": 13029209,
+      "provider_output_tokens": 45354,
+      "cache_hit_tokens": 12872064,
+      "cache_miss_tokens": 157145,
+      "estimated_tokens": 161175,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "Acceptance criteria AC-1..AC-4: \"Check: the real interactive session end-to-end run declared for this task\"",
+        "problem": "The task record declares no end-to-end command (`e2e` is empty) and the specification's End-to-end Scope section is empty, so the acceptance names a run that is not declared for the task and cannot be selected by the task's own gates; the only run that carries the behaviour is the repository's release-session gate.",
+        "proposal": "Declare the release-session end-to-end command for the task, or reword the acceptance to name the repository's declared gate that proves it."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "5b281008d50deaf0cf11768af1554f6a1c9fe00c",
+      "head": "2bc60850bfb43a318781f3fa1c281d9f6c4a4303",
+      "commit": "2bc60850bfb43a318781f3fa1c281d9f6c4a4303",
+      "commits": [
+        "2bc60850bfb43a318781f3fa1c281d9f6c4a4303"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.md"
+  },
   "request": ""
 }
