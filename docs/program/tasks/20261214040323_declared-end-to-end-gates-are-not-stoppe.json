@@ -36,7 +36,18 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_model",
+    "tests.test_planner",
+    "tests.test_daemon",
+    "tests.test_console",
+    "tests.test_telegram",
+    "tests.test_client",
+    "tests.test_e2e"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -47,7 +58,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -56,11 +67,450 @@
     {
       "status": "running",
       "at": "2026-12-14T04:56:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T05:35:43+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
   "started_at": "2026-12-14T04:56:30+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-14T05:35:43+00:00",
+  "result": {
+    "summary": "The peak-hours pause now applies only to work whose answers must come from the model provider, so declared end-to-end runs answered from outside the product execute their steps and report a verdict instead of aborting on the pause.\n\nEngine: `src/forgel/model.py` gains `answers_supplied_locally(client, environ)` and an `answers_local` marker on model clients (live provider client False, scripted/bridge True, forwarded through the usage counter and the watcher, documented on the `ModelClient` contract). Every gate site consults it: planning (`planner.plan_project`), the daemon (task start defer and step gate, the project client gate, the run-once message boundary), the console wait, the chat free-text path and the client `say` path. Live work keeps exactly the previous defer, per-step gate and paused message.\n\nDeclared e2e gates now run *with* the pause in effect instead of disabling it: the self-hosting gate lost its `_force_always_peak` rewrite (with the whole run inside a peak window), the control gate configures the provider's own policy with a full-day window, and the client, session, release-session and real-terminal gates no longer write `peak_policy = \"always\"` into their fixtures or child environments. Each gate still records every judged step and only goes green when at least one step ran and all passed, so a step that did not execute is red.\n\nDocs state the behavior (`docs/engine-behaviour.md`, `docs/deploy.md`, `PLAN.md` §7.16).\n\nTests: added a model-level test class for the answer-source decision; a control-side test that the daemon starts locally answered work while the pause holds; locally-answered counterparts for planning, console wait, chat free text and `forgel say`; and kept the live counter-examples (planning, daemon deferral, chat hold, `say` queueing, console wait) asserting the paused state. The e2e fixture tests were rewritten so a fixture that switches the pause off for its project is now the failure.\n\nVerified: the task unit command (279 tests) is green, and I ran the declared gates locally — self-hosting, control, session, client and release-session green with the pause in effect (confirmed `should_defer('off_peak', now, '0-24')` was True during the runs). The real-terminal gate has two failing checks (\"ordinary input: with no list open Enter sends the ordinary text\", \"answer: the state is not repeated\") that also fail when the pause is disabled, so they are pre-existing client-screen/input behaviour excluded by this task's non-goals; a third (\"live progress: compact area moved in place\") is a flaky position check that passed on re-run.",
+    "files_changed": [
+      "PLAN.md",
+      "docs/deploy.md",
+      "docs/engine-behaviour.md",
+      "src/forgel/chat.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/console.py",
+      "src/forgel/daemon.py",
+      "src/forgel/model.py",
+      "src/forgel/planner.py",
+      "tests/e2e/run_client_e2e.py",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/run_control_e2e.py",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/e2e/run_self_hosting_e2e.py",
+      "tests/e2e/run_session_e2e.py",
+      "tests/test_client.py",
+      "tests/test_console.py",
+      "tests/test_daemon.py",
+      "tests/test_e2e.py",
+      "tests/test_model.py",
+      "tests/test_planner.py",
+      "tests/test_telegram.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_daemon",
+          "tests.test_telegram",
+          "tests.test_console",
+          "tests.test_e2e",
+          "tests.test_model",
+          "tests.test_model_adapters",
+          "tests.test_client"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model.LocalAnswersTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_peak_hours_defer_planning",
+          "tests.test_planner.PlannerTest.test_locally_answered_planning_runs_while_the_pause_holds",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon.DaemonTest.test_locally_answered_work_runs_while_the_pause_holds",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon.DaemonTest.test_locally_answered_work_runs_while_the_pause_holds",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_console",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_telegram.SelectionAndAgentTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCLITest.test_say_answers_while_the_peak_pause_holds",
+          "tests.test_client.ClientCLITest.test_say_keeps_a_request_that_needs_the_provider_itself",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_say_answers_while_the_peak_pause_holds",
+          "tests.test_client.ClientCommandsTest.test_say_keeps_a_request_that_needs_the_provider_itself",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_telegram.SelectionAndAgentTest",
+          "tests.test_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_planner",
+          "tests.test_model",
+          "tests.test_model_adapters",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_doctor",
+          "tests.test_live",
+          "tests.test_questions",
+          "tests.test_pending_messages",
+          "tests.test_progress"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "from forgel import model_adapters as m; from datetime import datetime, timezone; now=datetime.now(timezone.utc); print(now.isoformat(), now.weekday(), m.should_defer('off_peak', now, '0-24'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil,sys;print([(n, shutil.which(n)) for n in ('Xvfb','xterm','xdotool','xclip')])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=no_project,live_progress,ordinary_input,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress,ordinary_input,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress,ordinary_input,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config",
+          "tests.test_cli",
+          "tests.test_orchestrator",
+          "tests.test_release_train",
+          "tests.test_coding_agent",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_planner.PlannerTest.test_peak_hours_defer_planning",
+          "tests.test_planner.PlannerTest.test_locally_answered_planning_runs_while_the_pause_holds",
+          "tests.test_daemon.DaemonTest.test_peak_hours_defer_model_work",
+          "tests.test_daemon.DaemonTest.test_locally_answered_work_runs_while_the_pause_holds",
+          "tests.test_console.ConsoleTest.test_peak_wait_is_none_for_locally_answered_work",
+          "tests.test_telegram.SelectionAndAgentTest.test_peak_hours_hold_free_text",
+          "tests.test_telegram.SelectionAndAgentTest.test_locally_answered_free_text_is_not_held_by_the_pause",
+          "tests.test_client.ClientCommandsTest.test_say_answers_while_the_peak_pause_holds",
+          "tests.test_client.ClientCommandsTest.test_say_keeps_a_request_that_needs_the_provider_itself",
+          "tests.test_e2e.ReleaseSessionFixtureTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_planner",
+          "tests.test_daemon",
+          "tests.test_console",
+          "tests.test_telegram",
+          "tests.test_client",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_console",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_planner",
+          "tests.test_daemon",
+          "tests.test_console",
+          "tests.test_telegram",
+          "tests.test_client",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..............................................................................................................................................[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n..............................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpt95zcp7k/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpt95zcp7k/model-script.json does not exist\n.........[spec] task 1/1: writing\n[plan] client-3a0565f2: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261214053424_broken-change is not complete (failed); its state is unchanged\n.error: task 20261214053424_add-a-health-endpoint needs --notes with the reason it is sent back\n.........................................\n----------------------------------------------------------------------\nRan 279 tests in 46.191s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "assumptions": [
+      "\"Answers supplied from outside the product\" covers the scripted, file-bridge and external-subagent model modes and any client that marks its answers as supplied locally; a provider client and the default live mode keep the pause unchanged.",
+      "The declared e2e gates were moved from a policy that switched the pause off to the provider's own policy with a full-day window, so they exercise the required state; this is harness configuration, not a change to the product's pause schedule.",
+      "By the provider's published schedule weekends are always off-peak, so a real-clock run cannot be inside a pause then; the pause case itself is pinned deterministically by unit tests that force the deferral.",
+      "Two checks of the real-terminal client gate fail on this machine with and without the pause in effect and concern the terminal client's rendering and Enter handling, which the task's non-goals exclude; they were left untouched."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 163,
+      "estimated_input_tokens": 16123258,
+      "provider_input_tokens": 21982181,
+      "provider_output_tokens": 74960,
+      "cache_hit_tokens": 21824256,
+      "cache_miss_tokens": 157925,
+      "estimated_tokens": 164166,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_fixture_project_never_pauses_model_work",
+        "reason": "replaced",
+        "replacement": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_fixture_project_keeps_the_provider_policy (the fixture must no longer switch the pause off; the engine's own rule keeps the locally answered run going)"
+      },
+      {
+        "test": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_fixture_project_policy_overrides_an_off_peak_runtime",
+        "reason": "replaced",
+        "replacement": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_fixture_project_policy_overrides_the_runtime_setting (the project's own policy now stays off_peak instead of forcing always)"
+      },
+      {
+        "test": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_adopted_fixture_project_never_pauses_model_work",
+        "reason": "replaced",
+        "replacement": "tests/test_e2e.py::ReleaseSessionFixtureTest::test_the_adopted_fixture_project_keeps_the_provider_policy (an adopted fixture now keeps the provider's policy while the run still executes)"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3c964bc3b8cd13922b280bbb60859260464ac3e3",
+      "head": "08574ea1321335d380bd2481bd5c46764ab1af05",
+      "commit": "08574ea1321335d380bd2481bd5c46764ab1af05",
+      "commits": [
+        "08574ea1321335d380bd2481bd5c46764ab1af05"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214040323_declared-end-to-end-gates-are-not-stoppe.md"
+  },
   "request": ""
 }
