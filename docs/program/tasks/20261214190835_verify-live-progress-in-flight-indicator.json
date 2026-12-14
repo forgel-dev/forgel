@@ -1,0 +1,112 @@
+{
+  "id": "20261214190835_verify-live-progress-in-flight-indicator",
+  "title": "Verify live progress, in-flight indicator, resize, bounded startup and task list in a real terminal",
+  "spec": "docs/program/specs/20261214190835_verify-live-progress-in-flight-indicator.md",
+  "summary": "Extend the real-terminal end-to-end scenario so it runs the real client against the real engine in an interactive terminal session (no stubs, no simulated input) and covers: continuous live progress with status/stage transitions from submission onward, the persistent in-flight action indicator, clean redraw across resizes, bounded startup history, and the structured task list with detail shown only for a selected task; the check fails on regression. Needed because the owner requires real-terminal evidence for all five fixes.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Real-terminal verification of the terminal client on the full product stack",
+      "requirements": [
+        0,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        0,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Continuous live visibility of runtime and model work and the in-flight action indicator",
+      "requirements": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Clean screen: resize redraw and bounded startup history",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Structured task list and detail for the selected task",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Local container runtime hosting the isolated end-to-end stack",
+      "interface": "Start and run the real engine and real terminal client as local services of the isolated end-to-end stack; use the environment-provided container runtime without installing or replacing it.",
+      "docs": "FORGEL.md (D-112), AGENTS.md (End-to-End Verification Rules), environment.yaml",
+      "mode": "direct",
+      "evidence": "FORGEL.md D-112 requires end-to-end verification on the real product stack and states that production services and integral parts from sibling repositories run locally in the e2e stack. AGENTS.md End-to-End Verification Rules repeats that such services run locally as part of the end-to-end stack. The specification states the local container runtime is already provided by the environment and must not be installed or replaced by this task.",
+      "stub": ""
+    },
+    {
+      "name": "Real terminal session environment",
+      "interface": "Run the real interactive terminal client in a real terminal session that accepts typed input, supports live resize while content is drawn, and allows the displayed terminal output to be observed and captured.",
+      "docs": "FORGEL.md (D-112), AGENTS.md (End-to-End Verification Rules), owner's end-to-end verification decision",
+      "mode": "direct",
+      "evidence": "FORGEL.md D-112 defines end-to-end verification as a real interactive console session and prohibits stubs, fake screens, recorded transcripts, simulated input or bypassing the product UI. AGENTS.md End-to-End Verification Rules likewise requires an interactive console product to be exercised as a real interactive session. The specification explicitly requires typing into, resizing and capturing a real terminal session with no stubs or simulated input.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued)."
+  }
+}
