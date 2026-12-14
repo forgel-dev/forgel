@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -75,11 +75,15 @@
     {
       "status": "running",
       "at": "2026-12-14T05:35:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T05:37:40+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
   "started_at": "2026-12-14T04:56:30+00:00",
-  "finished_at": "2026-12-14T05:35:43+00:00",
+  "finished_at": "2026-12-14T05:37:40+00:00",
   "result": {
     "summary": "The peak-hours pause now applies only to work whose answers must come from the model provider, so declared end-to-end runs answered from outside the product execute their steps and report a verdict instead of aborting on the pause.\n\nEngine: `src/forgel/model.py` gains `answers_supplied_locally(client, environ)` and an `answers_local` marker on model clients (live provider client False, scripted/bridge True, forwarded through the usage counter and the watcher, documented on the `ModelClient` contract). Every gate site consults it: planning (`planner.plan_project`), the daemon (task start defer and step gate, the project client gate, the run-once message boundary), the console wait, the chat free-text path and the client `say` path. Live work keeps exactly the previous defer, per-step gate and paused message.\n\nDeclared e2e gates now run *with* the pause in effect instead of disabling it: the self-hosting gate lost its `_force_always_peak` rewrite (with the whole run inside a peak window), the control gate configures the provider's own policy with a full-day window, and the client, session, release-session and real-terminal gates no longer write `peak_policy = \"always\"` into their fixtures or child environments. Each gate still records every judged step and only goes green when at least one step ran and all passed, so a step that did not execute is red.\n\nDocs state the behavior (`docs/engine-behaviour.md`, `docs/deploy.md`, `PLAN.md` §7.16).\n\nTests: added a model-level test class for the answer-source decision; a control-side test that the daemon starts locally answered work while the pause holds; locally-answered counterparts for planning, console wait, chat free text and `forgel say`; and kept the live counter-examples (planning, daemon deferral, chat hold, `say` queueing, console wait) asserting the paused state. The e2e fixture tests were rewritten so a fixture that switches the pause off for its project is now the failure.\n\nVerified: the task unit command (279 tests) is green, and I ran the declared gates locally — self-hosting, control, session, client and release-session green with the pause in effect (confirmed `should_defer('off_peak', now, '0-24')` was True during the runs). The real-terminal gate has two failing checks (\"ordinary input: with no list open Enter sends the ordinary text\", \"answer: the state is not repeated\") that also fail when the pause is disabled, so they are pre-existing client-screen/input behaviour excluded by this task's non-goals; a third (\"live progress: compact area moved in place\") is a flaky position check that passed on re-run.",
     "files_changed": [
@@ -609,6 +613,15 @@
         "tag": "v0.7.0-alpha.21"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
