@@ -3,9 +3,109 @@
   "title": "Stream real model and runtime activity plus state transitions to the client",
   "spec": "docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md",
   "summary": "The engine continuously emits, for an active request and release, the actual actions taken by the models and runtime at every stage together with task status changes and release stage transitions, attributed to the project scope when one is set, so the client can show them without polling. Needed because the client cannot display actions the engine never reports.",
-  "requirements": [],
-  "acceptance": [],
-  "work_packages": [],
+  "requirements": [
+    "R1 [Live activity]: While a product request is being handled and its release runs, the engine reports, as the work happens and without being asked, the actual actions the models take at every stage of the work and the runtime steps taken between and around them, from submission through the stages of the release to its completion, so a follower can tell live what is being done.",
+    "R2 [Live activity]: Reporting begins no later than the moment the request is accepted for work and continues through every stage until the release completes or its work is stopped, with no interval in which work happens while nothing is reported.",
+    "R3 [Live activity]: Each reported item says which actor acted — a model role or the runtime — which stage of the work it belongs to, what was done and how it ended, including failure and retry, so a follower understands the step without asking for explanation.",
+    "R4 [Live activity]: While one action takes a long time, reporting continues with on-going progress so a follower can distinguish work still in progress from work that has stalled.",
+    "R5 [State transitions]: Every change of a task's status is reported as it happens, naming the task and the new status, covering entry into implementation, verification, review, failure, retry, cancellation and completion.",
+    "R6 [State transitions]: Every movement of a release from one stage of the release process to the next is reported as it happens, naming the stage entered.",
+    "R7 [State transitions]: Reported actions and transitions appear in the order in which they occurred, and the same action or transition is never reported twice within the same run.",
+    "R8 [Project attribution]: Reported work is attributed to the project it belongs to; when a project scope is set, that project's work is attributed to it and work of another project is never presented as belonging to it.",
+    "R9 [Project attribution]: When no project scope is set, all reported work is presented unfiltered — nothing is hidden, and nothing is attributed to a project it does not belong to.",
+    "R10 [Delivery]: Reported work reaches a follower as it happens, without the follower requesting status and without repeated asking; a follower that never asks still learns every step and every transition, and none of that is obtainable only by asking.",
+    "R11 [Delivery]: A follower that begins following while work is already running learns the recent sequence of actions and the current stage, task and status without waiting for the next action to occur.",
+    "R12 [Delivery]: Reporting never alters the work: task outcomes, verification verdicts and the release result are the same whether or not anything follows the reporting, and a follower that stops, fails or re-attaches never stops, delays, retries or otherwise changes the running work.",
+    "R13 [Delivery]: What is reported never contradicts the engine's own recorded state; a follower that attaches, detaches and attaches again always sees a report consistent with the recorded task and release state.",
+    "R14 [Real session]: In a real interactive terminal session on the full product stack, a request run to completion shows the actions of the models and the runtime at every stage, together with task status changes and release stage transitions, continuously and without the owner asking for status.",
+    "R15 [Real session]: The real-session check is treated as a gate: if that continuous unprompted reporting stops, is obtainable only by asking, or attributes work to the wrong project, the check fails rather than passing on stand-in content or simulated input."
+  ],
+  "acceptance": [
+    "A1 [Live activity]: A request run through a complete release reports, while the work proceeds and with no status request from a follower, the model actions at each stage and the runtime steps between them, including at least a planning action, a change to the product's code, a verification action, a review action and the release steps. Judged by the repository's own checks.",
+    "A2 [Live activity]: A run in which a model action fails and is retried reports the failure and the retry as they happen. Judged by the repository's own checks.",
+    "A3 [Live activity]: During one long-running action, work in progress continues to be reported, so a follower sees the work still going rather than stalled. Judged by the repository's own checks.",
+    "A4 [Live activity]: Reporting covers every stage from submission to completion or stop, with no stage in which work happens while nothing is reported. Judged by the repository's own checks and by review of stage coverage.",
+    "A5 [State transitions]: Every task status change in a run appears as a reported transition naming the task and its new status. Judged by the repository's own checks.",
+    "A6 [State transitions]: Every release stage transition in a run appears as a reported transition naming the stage entered. Judged by the repository's own checks.",
+    "A7 [State transitions]: Reported actions and transitions appear in the order they occurred and none is reported twice within a run. Judged by the repository's own checks.",
+    "A8 [Project attribution]: With a project scope set, that project's work is reported as that project's and another project's work is not presented as belonging to it. Judged by the repository's own checks.",
+    "A9 [Project attribution]: With no project scope set, work belonging to more than one project is reported unfiltered. Judged by the repository's own checks.",
+    "A10 [Project attribution]: Work belonging to one project is never reported as another project's, including work done while a different project is the scoped one. Judged by the repository's own checks.",
+    "A11 [Delivery]: A follower that never asks for status still receives every reported action and transition as it happens. Judged by the repository's own checks and by observation in the real interactive session.",
+    "A12 [Delivery]: A follower attaching during a running release learns the recent sequence of actions and the current stage without waiting for the next action. Judged by the repository's own checks.",
+    "A13 [Delivery]: Task outcomes, verification verdicts and the release result are the same whether or not a follower consumes the report, and a follower that stops or fails never stops, delays or alters the work. Judged by the repository's own checks.",
+    "A14 [Delivery]: At any moment the engine's recorded task and release state agrees with what was last reported, so attaching, detaching and re-attaching a follower never shows a state contradicting the report. Judged by the repository's own checks.",
+    "A15 [Real session]: In a real interactive terminal session on the full product stack, submitting a request and letting the release progress shows continuously and unprompted the actions of the models and the runtime at every stage with task status changes and release stage transitions; the check fails if the report stops or is obtainable only by asking. Judged by the real interactive session on the full product stack.",
+    "A16 [Real session]: In that real session, a project-scoped run presents only the scoped project's work as its own and a run with no project scope presents reported work unfiltered, without the owner asking for status in either case. Judged by the real interactive session and by review of the evidence that the real client in a real terminal was exercised."
+  ],
+  "work_packages": [
+    {
+      "title": "Live activity reporting",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Task status and release stage transitions",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Project attribution and unfiltered reporting",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Live delivery, non-intrusiveness and state consistency",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Real interactive session gate",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        14,
+        15
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
