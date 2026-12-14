@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,11 +106,15 @@
     {
       "status": "running",
       "at": "2026-12-14T14:29:01+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T14:29:38+00:00"
     }
   ],
   "created_at": "2026-12-14T13:28:16+00:00",
   "started_at": "2026-12-14T14:19:50+00:00",
-  "finished_at": "2026-12-14T14:29:00+00:00",
+  "finished_at": "2026-12-14T14:29:38+00:00",
   "result": {
     "summary": "Updated the installed-client real-terminal verification to judge the recorded project modes and removed the superseded no-task expectation.\n\nChanges:\n- Added pure helpers in tests/e2e/run_client_terminal_e2e.py to read the newest unfiltered project list by project segment, check that every daemon project appears with its own name and state and no other project's identifier, check that a no-project screen states no project is set and names no project as its own, and check that a project-scoped screen carries only its own project's work.\n- Rewrote the `no_project` scenario to hold live work in both fixture projects with distinct states, start the installed client outside every attached repository with no engine session project, read the daemon's projects, and judge that every project's work is shown unfiltered, none withheld, no project is named as the session's own, and each item is attributed to its real project. The old expectation that a no-project session names no task was removed.\n- Strengthened the `project_unfiltered` scenario to use the same no-own-project and attribution judgements across each work-state change.\n- Tightened the `project_command` scenario to judge the whole screen for another project's work, including after another project's new work starts; the `folder_project` and `no_inheritance` checks remain in force.\n- Added tests/test_client_terminal_project_modes.py proving the judgements pass correct no-project and project-scoped observations (including a no-project screen showing task work) and fail when a project is withheld, misattributed, named as the session's own, or another project's task appears in a scoped session.\n- Updated tests/e2e/README.md and the gate docstring to describe the unfiltered, attributed no-project observation.\n\nTests run:\n- python3 -m unittest tests.test_client_terminal_project_modes tests.test_client_terminal_behaviours tests.test_client_terminal_work_state tests.test_client_terminal_identity tests.test_client_terminal_resume tests.test_client_terminal_decisions (85 tests, OK)\n- python3 -m py_compile tests/e2e/run_client_terminal_e2e.py tests/test_client_terminal_project_modes.py",
     "files_changed": [
@@ -391,6 +395,15 @@
         "tag": "v0.7.0-alpha.22"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
