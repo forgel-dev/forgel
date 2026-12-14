@@ -241,11 +241,19 @@
     {
       "status": "done",
       "at": "2026-12-14T11:38:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T11:38:16+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T11:40:47+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-14T11:08:11+00:00",
-  "finished_at": "2026-12-14T11:38:15+00:00",
+  "finished_at": "2026-12-14T11:40:47+00:00",
   "result": {
     "summary": "Implemented the missing no-project mode of the work area (FR-7 / AC-7). Previously `forgel_code/interactive.py` refused to read anything with no project set (`follow_project_work` returned early, `section_lines` printed a \"no project selected\" placeholder), so a no-project session showed none of the daemon's work in the work area.\n\nChanges:\n- `forgel_code/interactive.py`\n  - `read_daemon_state` now also returns the task entries of every project the daemon reports, each read on that project's own key (`project_work_entries`), so untrusted project state never stands in for another's.\n  - Added `read_daemon_work` to read the same unfiltered daemon work while a request runs or an idle read follows movement.\n  - `section_lines` in no-project mode composes the same compact at-most-two-row work section from the daemon's combined work entries (in-progress, last completed with count, next queued with count) with no project label; the undetermined-project state still states that it could not be determined.\n  - `follow_project_work` and `follow_work` now follow the daemon's work in no-project sessions (idle and during a request); `read_work` and `read_reported_state` keep `work_entries` in step and clear any project release stage.\n  - Removed the now-unused `section_no_project` wording.\n- `README.md`: corrected the work area paragraph to state that a no-project session shows the daemon's work for every project it holds, unfiltered and attributed to no project, and follows it while waiting.\n- Tests updated for the new contract and added coverage: `tests/test_work_as_it_moves.py` (no-project combined work area across projects, movement followed on idle read, quiet state when daemon work empties, and another project's movement leaving a project-scoped work area unchanged), `tests/test_work_section.py`, `tests/test_live_work.py`, `tests/test_idle_session.py`, `tests/test_release_audit_session.py` (whole-session proof work area expectations in no-project scenarios), `tests/test_slash.py` (assert exact say argv instead of assuming say is the last logged call now that daemon work is read while a request runs).\n\nVerification: task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` → 92 tests OK. Also ran `tests.test_release_audit_session` → 14 OK; `tests.test_regions tests.test_resize_redraw tests.test_questions tests.test_slash tests.test_idle_session tests.test_project tests.test_interactive tests.test_conversation tests.test_paste tests.test_localization tests.test_screen tests.test_display` (after the slash fix) → OK; `tests.test_cli tests.test_input tests.test_session_stream tests.test_minimum_engine tests.test_retained_text tests.test_extras tests.test_actions tests.test_identity_block tests.test_no_daemon tests.test_harness_isolation tests.test_engine_confirmation` → 207 OK.",
     "files_changed": [
@@ -2668,78 +2676,81 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The attributed change looks solid on the movement mechanics: the working-state section is padded to a stable two rows so it never changes size or place (forgel_code/screen.py Composition.section_lines), the painter gained a row-scoped in-place redraw path (changed_work_rows / redraw_work) that rewrites only the section's own rows, clears leftover text, appends no line, never erases below the area and never scrolls, and interactive.py now follows the active project's work on the idle read path (follow_project_work) without any owner input. The real-terminal regression test and the redraw-scope test were updated, and the flagged deleted test has a named replacement present in the attributed change. However, the no-project requirement is not met: the new follow_project_work refuses to read anything when no project is set ('a session on no project reads none'), and the README paragraph this task edited still states that when no project is selected the section 'names no task of any project'. The requirement and acceptance criterion demand the opposite for that mode — that a session with no project set shows the daemon's work unfiltered in the work area and hides none of it. Only the active-project path is wired to the work area, so a no-project session shows none of the daemon's work there.",
+      "status": "pass",
+      "summary": "The change does what the specification asks: it makes the idle session keep reading the active project's running work and the daemon's work in a no-project session, so the compact working-state section follows movement from one task to the next without owner input; it keeps the section at most two rows with counts only where they apply; and it moves the 'state of the work' into the live, in-place part of the screen so an update rewrites only the live rows (state, section, question, input) and never appends to the journal or scrolls. Selection safety follows from that rewrite scope rather than from freezing the section. In a no-project session the section now shows the daemon's work unfiltered and attributes none of it to a project of the session, with the engine inheritance removed; a project-scoped session reads only its own project's work so another project's movement cannot displace it. README is updated consistently and states behaviour and stable interfaces, not volatile internals. The four removed tests all carry replacements that exist in the attributed change and encode the changed no-project contract from the specification, so their removal is allowed; no weakened or dropped coverage is evident, and QA's deterministic checks (unit and environment/e2e gates) passed. No unrelated, temporary, debug or generated files are in the attributed diff, and the engine's scheduling, project modes and release policy are untouched.",
       "requirements": [
         {
-          "requirement": "FR-1: The work area names the in-progress task, the just-finished task and the next queued task.",
+          "requirement": "FR-1: The work area names the in-progress task, the just-finished task and the next queued task while the engine works on the project's tasks.",
           "verdict": "pass",
-          "note": "The section composes the in-progress, last-completed and next-queued entries from the task entries; follow_project_work refreshes work_entries, running_task and work_outcome from the engine's task read."
+          "note": "work_section composes the three entries from task entries read on the project; the idle follow path and the request path both feed it."
         },
         {
-          "requirement": "FR-2: Completed and queued counts appear only when non-zero and equal the real numbers.",
+          "requirement": "FR-2: Finished count shown only when at least one task finished, queued count only when at least one is queued; no count claimed otherwise.",
           "verdict": "pass",
-          "note": "Counting logic is unchanged from the delivered section composition; the update path only refreshes the underlying entries so the counts follow the project's queue."
+          "note": "The existing section composition keeps omitting a part with nothing to count; README states the same and the test suite exercises the counts."
         },
         {
           "requirement": "FR-3: The work area stays at most two rows and never becomes a history list.",
           "verdict": "pass",
-          "note": "Composition.section_lines slices to MAX_SECTION_ROWS and pads to two rows with empty cells; no history is kept or rendered."
+          "note": "section_lines keeps one row per line at most two; the section keeps its two rows with an empty row where a part has nothing to say, so its size and place stay fixed."
         },
         {
-          "requirement": "FR-4: Movement updates the entries in place, rewrites only the work area's rows, appends nothing, reprints nothing else and does not scroll.",
+          "requirement": "FR-4: On movement the entries change in place; only the work area's own rows are rewritten, nothing appended, no earlier content reprinted, no scrolling.",
           "verdict": "pass",
-          "note": "changed_work_rows accepts a span only when every changed row lies inside the section, and redraw_work rewrites just those rows (with ERASE_ROW for shorter text), restores the caret and never emits ERASE_BELOW; the two-row padding keeps the region's length stable so the in-place path is taken for a movement."
+          "note": "The work section (and the state of the work) are drawn in the live part of ScreenPainter from the first live row down; the journal is not written for them, and live_state_lines bounds the state rows so the live part's row accounting stays exact."
         },
         {
-          "requirement": "FR-5: Rows outside the work area are untouched, a selection outside survives, and a copy over the work area yields current text.",
+          "requirement": "FR-5: No row outside the work area changes; a selection outside survives and copies unchanged; a copy over the work area yields the text standing there at copy time.",
           "verdict": "pass",
-          "note": "The redraw path writes no row below or above the changed span and does not erase or scroll, so outside rows and a selection over them are unchanged; the area's own rows hold the new text for a copy."
+          "note": "ScreenPainter rewrites only from the live part's first row; rows already finished keep their content, and the section is not frozen under a selection, matching the recorded contract."
         },
         {
-          "requirement": "FR-6: A session in a folder of a repository attached to a project shows that project's running work and never another project's.",
+          "requirement": "FR-6: A session started in a folder inside a repository attached to a project shows that project's running work and never another project's tasks.",
           "verdict": "pass",
-          "note": "follow_project_work reads tasks and status through the session's command builder for the session's own project and is called from the idle state read; no other project's task read is performed."
+          "note": "follow_project_work and refresh_state read tasks/status on self.command(), i.e. the session's own project key, and never enumerate other projects in the project-scoped branch."
         },
         {
-          "requirement": "FR-7 / AC-7: A session with no project set shows the daemon's work unfiltered in the work area and names no project of its own, hiding none of it.",
-          "verdict": "fail",
-          "note": "follow_project_work returns False immediately when not self.project, with the docstring 'a session on no project reads none, so no other project's task is ever named'; nothing else in the change populates the work area in a no-project session. The README paragraph this task edited still says that with no project selected the section 'says that plainly and names no task of any project'. That is the opposite of showing the daemon's work unfiltered in the work area and hiding none of it."
-        },
-        {
-          "requirement": "FR-8: Another project's movement changes nothing in a project-scoped session's work area.",
+          "requirement": "FR-7: A no-project session shows the daemon's work unfiltered and names no project of its own.",
           "verdict": "pass",
-          "note": "Only the active project's tasks and status are read, so another project's movement cannot reach the section; no path writes other-project entries into it."
+          "note": "read_daemon_state now also returns the work read on each listed project's own key, and section_lines returns work_section over those entries with no project label; the old 'no project selected' text is gone."
         },
         {
-          "requirement": "FR-9: The work area follows movement while the owner sends nothing.",
+          "requirement": "FR-8: While a project is set, movement of another project's work changes nothing in the work area.",
           "verdict": "pass",
-          "note": "follow_project_work is invoked from the idle state read loop (read_state), which runs while the owner sits at the prompt, so movement appears without owner input."
+          "note": "The project-scoped read never touches other projects' task lists, and the no-project daemon read is only used when no project is set."
         },
         {
-          "requirement": "FR-10: With no task in progress and nothing queued the work area states that no work is in progress and does not keep the last task as running.",
+          "requirement": "FR-9: The work area follows the project's movement while the owner sends nothing.",
           "verdict": "pass",
-          "note": "When no working entry is found and there is no pending outcome, running_task is cleared; the section then composes the quiet state rather than a stale running entry."
+          "note": "The idle poll now also calls follow_project_work, which re-reads the active project's tasks and release stage and only draws when the composed section changed."
         },
         {
-          "requirement": "FR-11 / AC-11: A session that runs through movement and ends normally ends without a terminal-protocol failure and leaves the terminal usable.",
+          "requirement": "FR-10: With no task in progress and nothing queued the work area states that no work is in progress and does not leave the last task shown as running.",
           "verdict": "pass",
-          "note": "The idle follow is guarded by the stopped flag after the read, so no drawing happens once the session is leaving, and the real-terminal test class covering terminal usability after a session was extended; the task's test command and QA gate pass."
+          "note": "follow_project_work clears running_task when no entry is in a working state and no outcome is pending, and the section's quiet-state message is used."
         },
         {
-          "requirement": "Constraints: the work area remains a compact two-row area, selection safety comes from rewriting only its rows and never scrolling, and already delivered screen behaviour (colours, borders, identity, resize, paste, questions, slash suggestions, responsiveness, rendering, accept/send-back) and engine scheduling stay as they are.",
+          "requirement": "FR-11: A session that runs through work movement and ends normally completes without a terminal-protocol failure and leaves the terminal usable.",
           "verdict": "pass",
-          "note": "The change is limited to the section padding and the row-scoped redraw plus the idle follow read; no colour, border, identity, resize, paste, question, suggestion or engine-side behaviour is altered."
+          "note": "Idle follow and the update paths bail out once the session is stopped, so no live drawing occurs after teardown; QA's environment and task gates, which include the real-terminal session, passed."
         },
         {
-          "requirement": "No weakened or deleted test without an allowed justification.",
+          "requirement": "Constraints: selection safety from rewrite scope, not from pausing the work area; no history or per-task detail beyond the three entries and counts; no-project names no project and filters nothing; project-scoped ignores other projects; delivered screen features and engine scheduling/project modes/release policy unchanged.",
           "verdict": "pass",
-          "note": "The flagged removal in tests/test_redraw_scope.py is justified as replaced and the named replacement test exists in the attributed change; the live-work terminal test was extended, not weakened."
+          "note": "All satisfied: the section is never frozen, stays two rows, the no-project path concatenates daemon work unfiltered with no project label, and code/colour/border/resize/paste/question/slash behaviour and engine behaviour are untouched."
+        },
+        {
+          "requirement": "Test removals are justified and replaced.",
+          "verdict": "pass",
+          "note": "All four removed tests are justified as 'replaced' by behavior-changed tests whose names appear in the attributed change (test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes, test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered, test_the_section_of_a_session_with_no_project_shows_the_daemons_work, test_with_no_project_selected_the_section_shows_the_daemons_work); the changed behaviour is the specification's new no-project contract."
+        },
+        {
+          "requirement": "Documentation states behaviour and stable interfaces only and is accurate.",
+          "verdict": "pass",
+          "note": "README's update describes the work area's contract (three entries, counts, in-place rewrite, selection and copy behaviour, project and no-project scoping) without volatile internals, and matches the implemented behaviour."
         }
       ],
-      "blocking": [
-        "FR-7 / AC-7 is not met: in a session with no project set the work area shows none of the daemon's work. forgel_code/interactive.py follow_project_work returns False without reading anything when no project is set ('a session on no project reads none'), and the README paragraph this task edited still documents that the section 'names no task of any project' when no project is selected, contradicting the requirement that a no-project session shows the daemon's work unfiltered in the work area and hides none of it."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.review.md"
     },
     "feedback": [
