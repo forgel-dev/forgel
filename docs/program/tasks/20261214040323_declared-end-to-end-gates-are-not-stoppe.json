@@ -1,0 +1,66 @@
+{
+  "id": "20261214040323_declared-end-to-end-gates-are-not-stoppe",
+  "title": "Declared end-to-end gates are not stopped by the provider's peak-hours policy",
+  "spec": "docs/program/specs/20261214040323_declared-end-to-end-gates-are-not-stoppe.md",
+  "summary": "An end-to-end run whose model answers are supplied from outside the product completes all its steps and reports a verdict; the model provider's peak-hours pause never stops such a run before its steps.",
+  "requirements": [
+    "A declared end-to-end verification run whose model answers are supplied from outside the product executes every step of its scenario and ends with a verdict.",
+    "The model provider's peak-hours pause never holds, delays or aborts such a run before its steps are executed.",
+    "The record of such a run names the steps that executed and the resulting verdict, so a step that was skipped or aborted shows as a failure and never as a pass.",
+    "Work whose answers must come from the model provider itself remains subject to the peak-hours pause exactly as before, and runs that are held report that paused state instead of a verdict.",
+    "The same behaviour holds for the verification of the product's control side and for every other declared end-to-end verification run whose model answers are supplied locally."
+  ],
+  "acceptance": [
+    "With the peak-hours pause in effect and model answers supplied from outside the product, the end-to-end verification of the product's control side executes its steps and reports pass or fail instead of aborting on the pause.",
+    "Every other declared end-to-end verification run whose model answers are supplied locally also executes its steps and reports its verdict while the pause is in effect.",
+    "The record of such a run names the steps that executed and the verdict, and a skipped or aborted step is visible as a failure rather than a pass.",
+    "A run that needs live model answers while the pause is in effect reports the paused state and no verdict, exactly as before."
+  ],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T04:03:23+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T04:56:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T04:03:23+00:00",
+  "started_at": "2026-12-14T04:56:30+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
