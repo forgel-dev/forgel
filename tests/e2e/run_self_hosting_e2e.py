@@ -17,9 +17,12 @@ outcome; and the settled project starts no work of its own afterwards. The
 gate is red when a stage repeats, when the cycle returns to its first stage, or
 when a settled project starts new work by itself.
 
-No network, Docker daemon, cloud resources or provider model are touched. The
-temporary home and fixture repository are removed on exit, and the exit code
-is non-zero when any gate is red.
+No network, Docker daemon, cloud resources or provider model are touched: every
+answer of the run is supplied from outside the product. The provider's
+peak-hours pause stays in effect for the whole run and the run must still
+execute its steps: the pause protects paid model work, and this run spends
+nothing at the provider. The temporary home and fixture repository are removed
+on exit, and the exit code is non-zero when any gate is red.
 """
 
 from __future__ import annotations
@@ -227,20 +230,6 @@ def _make_fixture(root: Path) -> None:
     raise GateError(f"the fixture is not a git repository: {root}")
 
 
-def _force_always_peak(layout: ProjectLayout) -> None:
-    """Keep the smoke deterministic: never defer for DeepSeek peak pricing."""
-
-    path = layout.control / "forgel.toml"
-    if not path.exists():
-        return
-    text = path.read_text(encoding="utf-8")
-    if 'peak_policy = "off_peak"' in text:
-        path.write_text(
-            text.replace('peak_policy = "off_peak"', 'peak_policy = "always"'),
-            encoding="utf-8",
-        )
-
-
 def _responses() -> list[str]:
     return [
         json.dumps(PLAN),
@@ -287,7 +276,6 @@ def run_task_gate(
     if project is None:
         raise GateError("the adopted project is missing from the ledger")
     layout = ProjectLayout.detect(project["workspace"])
-    _force_always_peak(layout)
 
     plan = plan_project(
         settings,
@@ -472,7 +460,10 @@ def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
         jurisdiction_path=ROOT / "jurisdiction",
         qa_runtime="local",
         sandbox="local",
-        peak_policy="always",
+        # The provider's pause is in effect for the whole run; the answers of
+        # this run come from outside the product, so no step may be held.
+        peak_policy="off_peak",
+        peak_hours="0-24",
         task_qa=True,
         task_review=True,
     )

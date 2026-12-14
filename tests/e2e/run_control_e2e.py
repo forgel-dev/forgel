@@ -8,6 +8,11 @@ release audit, the version finalizer and publication. Everything is local: the
 model is scripted, every remote is a bare folder, and the temporary tree is
 printed so it can be inspected.
 
+Every answer of this run is supplied from outside the product, so the
+provider's peak-hours pause is in effect for the whole run and must not hold
+any of it: the steps execute and the run reports a pass or a fail, never an
+abort on the pause.
+
 The gate fails on the first assertion that does not hold.
 """
 
@@ -225,7 +230,10 @@ def main() -> int:
         jurisdiction_path=ROOT / "jurisdiction",
         qa_runtime="local",
         sandbox="local",
-        peak_policy="always",
+        # The provider's pause is in effect for the whole run; the answers of
+        # this run come from outside the product, so no step may be held.
+        peak_policy="off_peak",
+        peak_hours="0-24",
         task_qa=True,
         task_review=True,
     )

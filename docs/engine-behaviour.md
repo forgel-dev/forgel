@@ -189,6 +189,16 @@ running checks the policy before its next step: inside a window it waits for
 the window to close and then continues; the task is not interrupted and its
 state is not changed.
 
+**Work that spends nothing at the provider.** The policy guards paid model
+spending, so it holds only work that needs the provider's own answers. A run
+whose model answers are supplied from outside the product — a scripted run, a
+run driven through the file bridge or by an external subagent — executes every
+step of its scenario and finishes with its own pass or fail verdict while a
+peak window is open: no step is held, delayed or aborted, and a step that did
+not execute is a failure in the run's record, never a pass. A run that does
+need the provider's answers reports the paused state instead of a verdict,
+exactly as before.
+
 **Retries.** A task that failed is retried on its own schedule, and each later
 attempt waits longer than the one before. The time of the next attempt is
 visible in the task's own record. The schedule is not a way out of a pause: a

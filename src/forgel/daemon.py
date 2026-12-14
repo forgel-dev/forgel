@@ -41,7 +41,12 @@ from .config import Settings
 from .control import is_paused
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import ModelClient, build_model_client, project_model_name
+from .model import (
+    ModelClient,
+    answers_supplied_locally,
+    build_model_client,
+    project_model_name,
+)
 from .model_profiles import adapter_for
 from .orchestrator import Orchestrator
 from .release_train import (
@@ -1222,7 +1227,8 @@ def _run_task(
         project_model_name(layout.control)
     )
     policy = model_adapters.project_policy(settings, layout.control)
-    if adapter.defer(policy, settings.peak_hours):
+    local_answers = answers_supplied_locally(client)
+    if not local_answers and adapter.defer(policy, settings.peak_hours):
         log(
             f"[daemon] {project['id']}: "
             + adapter.defer_message(
@@ -1252,8 +1258,10 @@ def _run_task(
         )
         log(f"[daemon] {project['id']}: task {task_id} paused before start")
         return True
-    step_gate = adapter.step_gate(
-        policy, settings.peak_hours, log=log
+    step_gate = (
+        None
+        if local_answers
+        else adapter.step_gate(policy, settings.peak_hours, log=log)
     )
     if client is None:
         model = build_model_client(
@@ -1506,7 +1514,11 @@ def _project_client(
         project_model_name(layout.control)
     )
     policy = model_adapters.project_policy(settings, layout.control)
-    gate = adapter.step_gate(policy, settings.peak_hours, log=log)
+    gate = (
+        None
+        if answers_supplied_locally(client)
+        else adapter.step_gate(policy, settings.peak_hours, log=log)
+    )
     if client is None:
         return build_model_client(settings.home, log=log, gate=gate)
     set_gate = getattr(client, "set_gate", None)
@@ -1607,7 +1619,10 @@ def run_once(
         layout = ProjectLayout.detect(project["workspace"])
         adapter = adapter_for(project_model_name(layout.control))
         policy = model_adapters.project_policy(settings, layout.control)
-        if not adapter.defer(policy, settings.peak_hours):
+        held = not answers_supplied_locally(client) and adapter.defer(
+            policy, settings.peak_hours
+        )
+        if not held:
             # The boundary of the previous working cycle: nothing is running
             # for this project now, so its result is recorded and the owner's
             # messages are decided against it before new work begins.

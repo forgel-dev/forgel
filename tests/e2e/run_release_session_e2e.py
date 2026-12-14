@@ -932,7 +932,11 @@ def _child_environment(home: Path) -> dict[str, str]:
         {
             "FORGEL_MODEL_MODE": "bridge",
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
-            "FORGEL_PEAK_POLICY": "always",
+            # The provider's pause is in effect for the whole run; every answer
+            # comes through the bridge, outside the product, so no step may be
+            # held.
+            "FORGEL_PEAK_POLICY": "off_peak",
+            "FORGEL_PEAK_HOURS": "0-24",
             "FORGEL_MODEL_API_KEY": "",
             # Every planned task is proven the way the runtime proves work: its
             # own checks run and its independent review gives its verdict.
@@ -1141,11 +1145,11 @@ def _fixture(root: Path) -> None:
         encoding="utf-8",
     )
     # The answers of this run come from the local bridge, not from a provider,
-    # so the project's own policy must never hold the session's model work
-    # until the provider's off-peak window opens. A project adopted without
-    # this file would carry the provider's own default policy.
+    # so the project keeps the provider's own policy and the engine's own rule
+    # must keep the run going: no step is held for a run that spends nothing at
+    # the provider.
     (root / "forgel.toml").write_text(
-        render_project_config("tool", model_peak_policy="always"),
+        render_project_config("tool"),
         encoding="utf-8",
     )
     _git(root, "init", "-q", "-b", "main")
@@ -1251,7 +1255,9 @@ def prove(steps: Steps) -> None:
         jurisdiction_path=ROOT / "jurisdiction",
         qa_runtime="local",
         sandbox="local",
-        peak_policy="always",
+        # The provider's pause is in effect; every answer of this run comes
+        # from outside the product, so no step may be held.
+        peak_policy="off_peak",
     )
     ledger = Ledger(settings.db_path)
     bridge: Bridge | None = None

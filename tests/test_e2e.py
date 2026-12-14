@@ -788,24 +788,24 @@ class ReleaseSessionUnexercisedStepTest(unittest.TestCase):
 
 
 class ReleaseSessionFixtureTest(unittest.TestCase):
-    """The session's own project never pauses model work by the clock.
+    """The session's own project keeps the provider's peak policy.
 
-    The run's answers come from the local bridge, so the project's peak policy
-    is the only thing that could hold planning until the provider's off-peak
-    window opens; the fixture must state that the work is never paused.
+    The run's answers come from the local bridge, outside the product, so the
+    engine's own rule keeps the run going while the pause protects paid work.
+    The fixture must not switch the pause off for the whole project.
     """
 
     def setUp(self) -> None:
         self.driver = _driver("run_release_session_e2e")
 
-    def test_the_fixture_project_never_pauses_model_work(self) -> None:
+    def test_the_fixture_project_keeps_the_provider_policy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "fixture"
             self.driver._fixture(root)
             config = load_project_config(root)
-            self.assertEqual(config.models.peak_policy, "always")
+            self.assertEqual(config.models.peak_policy, "off_peak")
 
-    def test_the_fixture_project_policy_overrides_an_off_peak_runtime(
+    def test_the_fixture_project_policy_overrides_the_runtime_setting(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -816,11 +816,11 @@ class ReleaseSessionFixtureTest(unittest.TestCase):
                 registry_path=REPO_ROOT / "registry" / "recipes.json",
                 templates_path=REPO_ROOT / "src" / "forgel" / "templates",
                 jurisdiction_path=REPO_ROOT / "jurisdiction",
-                peak_policy="off_peak",
+                peak_policy="always",
             )
-            self.assertEqual(project_policy(settings, root), "always")
+            self.assertEqual(project_policy(settings, root), "off_peak")
 
-    def test_the_adopted_fixture_project_never_pauses_model_work(self) -> None:
+    def test_the_adopted_fixture_project_keeps_the_provider_policy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             fixture = home / "fixture"
@@ -847,9 +847,9 @@ class ReleaseSessionFixtureTest(unittest.TestCase):
                 self.assertIsNotNone(project)
                 layout = ProjectLayout.detect(project["workspace"])
                 config = load_project_config(layout.control)
-                self.assertEqual(config.models.peak_policy, "always")
+                self.assertEqual(config.models.peak_policy, "off_peak")
                 self.assertEqual(
-                    project_policy(settings, layout.control), "always"
+                    project_policy(settings, layout.control), "off_peak"
                 )
             finally:
                 ledger.close()

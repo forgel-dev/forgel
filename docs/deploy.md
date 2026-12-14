@@ -249,9 +249,11 @@ and point the project at them, or wait for a dedicated services sandbox.
 - SSH keys, the provider key and the GitHub App key are the valuable assets;
   rotate them if the laptop or server is compromised.
 - Autonomous model work defaults to DeepSeek off-peak hours, when the rate is
-  half the peak rate. In a peak window the daemon holds model-using work, and
-  a task that is already running waits before its next model step; both
-  resume automatically when the window closes. Set
+  half the peak rate. In a peak window the daemon holds the work that needs the
+  provider's own answers, and a task that is already running waits before its
+  next paid model step; both resume automatically when the window closes. A run
+  whose answers are supplied from outside the product spends nothing at the
+  provider and is never held. Set
   `FORGEL_PEAK_POLICY=always` in `.env.deploy` to allow peak rates, and
   `FORGEL_PEAK_HOURS` to override the windows.
   `FORGEL_TIMEZONE` makes `/peak` show local times.

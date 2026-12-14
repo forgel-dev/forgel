@@ -883,6 +883,45 @@ class ConsoleTest(unittest.TestCase):
     def test_peak_wait_is_none_without_pending_work(self) -> None:
         self.assertIsNone(_peak_wait(self.settings, self.ledger))
 
+    def test_peak_wait_is_none_for_locally_answered_work(self) -> None:
+        from forgel.program_manifest import set_entries
+
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "Local answers",
+            "A brief.",
+            mode="brownfield",
+        )
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project_id)["workspace"]
+        )
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        create_task(layout, "Do it", ["Do it"], ["It is done"], repo_id="main")
+        # The pause is in effect, but every answer comes from outside the
+        # product, so nothing waits for the cheap window.
+        with patch(
+            "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+        ):
+            self.assertIsNone(
+                _peak_wait(
+                    self.settings, self.ledger, ScriptedModelClient([])
+                )
+            )
+            with patch.dict(os.environ, {"FORGEL_MODEL_MODE": "bridge"}):
+                self.assertIsNone(_peak_wait(self.settings, self.ledger))
+
     def test_quit_and_eof_end_the_console(self) -> None:
         text = self._run(["/quit"])
         self.assertIn("Bye.", text)

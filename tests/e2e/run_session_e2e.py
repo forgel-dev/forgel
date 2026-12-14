@@ -298,7 +298,11 @@ class Engine:
             {
                 "FORGEL_MODEL_MODE": "bridge",
                 "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
-                "FORGEL_PEAK_POLICY": "always",
+                # The provider's pause is in effect for the whole run; every
+                # answer comes through the bridge, outside the product, so no
+                # step may be held.
+                "FORGEL_PEAK_POLICY": "off_peak",
+                "FORGEL_PEAK_HOURS": "0-24",
                 "FORGEL_MODEL_API_KEY": "",
                 "PYTHONIOENCODING": "utf-8",
                 "PYTHONPATH": path,
@@ -624,7 +628,9 @@ def _prepare(home: Path) -> tuple[Ledger, str, Path]:
         jurisdiction_path=ROOT / "jurisdiction",
         qa_runtime="local",
         sandbox="local",
-        peak_policy="always",
+        # The provider's pause is in effect; every answer of this run comes
+        # from outside the product, so no step may be held.
+        peak_policy="off_peak",
     )
     ledger = Ledger(settings.db_path)
     project_id = create_project(
@@ -641,7 +647,7 @@ def _prepare(home: Path) -> tuple[Ledger, str, Path]:
     (repo / "notes.txt").write_text(NOTES_BEFORE, encoding="utf-8")
     write_text(
         layout.control / "forgel.toml",
-        render_project_config("session e2e", model_peak_policy="always"),
+        render_project_config("session e2e"),
     )
     return ledger, project_id, repo
 

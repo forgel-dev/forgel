@@ -801,6 +801,52 @@ class DaemonTest(unittest.TestCase):
             self.assertEqual(stored["status"], "pending")
             self.assertTrue(any("paused" in line for line in logs))
 
+    def test_locally_answered_work_runs_while_the_pause_holds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Local answers",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            task = create_task(
+                layout,
+                "Do the work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+            )
+            logs: list[str] = []
+            # Every answer comes from the scripted client, outside the
+            # product, so the pause must not hold the task before its steps.
+            with (
+                patch(
+                    "forgel.model_adapters.DeepSeekAdapter.defer",
+                    return_value=True,
+                ),
+                patch("forgel.daemon.handle_failure") as failed,
+            ):
+                processed = run_once(
+                    settings,
+                    ledger,
+                    log=logs.append,
+                    client=ScriptedModelClient([]),
+                )
+            self.assertEqual(processed, [project_id])
+            # The task was started instead of being held before its steps.
+            self.assertTrue(failed.called)
+            stored = get_task(layout, task["id"])
+            assert stored is not None
+            self.assertNotEqual(stored["status"], "pending")
+            self.assertFalse(any("paused" in line for line in logs))
+
     def test_a_paused_engine_starts_no_new_work(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             settings = self._settings(tmp)

@@ -1150,7 +1150,7 @@ def prepare_project(
         subprocess.run(command, cwd=str(repo), check=False, capture_output=True)
     write_text(
         layout.control / "forgel.toml",
-        render_project_config(name, model_peak_policy="always"),
+        render_project_config(name),
     )
     return project_id, layout, repo, seed_work(layout, prefix, work)
 
@@ -1165,7 +1165,9 @@ def prepare(home: Path) -> Fixture:
         jurisdiction_path=ROOT / "jurisdiction",
         qa_runtime="local",
         sandbox="local",
-        peak_policy="always",
+        # The provider's pause is in effect; every answer of this run comes
+        # from outside the product, so no step may be held.
+        peak_policy="off_peak",
     )
     ledger = Ledger(settings.db_path)
     selected, selected_layout, repo, selected_tasks = prepare_project(
@@ -1207,7 +1209,11 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
             "FORGEL_CODE_HOME": str(home / "client-home"),
             "FORGEL_CODE_NO_DAEMON": "1",
-            "FORGEL_PEAK_POLICY": "always",
+            # The provider's pause is in effect for the whole run; every answer
+            # comes through the bridge, outside the product, so no step may be
+            # held.
+            "FORGEL_PEAK_POLICY": "off_peak",
+            "FORGEL_PEAK_HOURS": "0-24",
             "PYTHONPATH": str(ROOT / "src"),
             "PYTHONIOENCODING": "utf-8",
         }

@@ -131,7 +131,9 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             jurisdiction_path=ROOT / "jurisdiction",
             qa_runtime="local",
             sandbox="local",
-            peak_policy="always",
+            # The provider's pause is in effect; every answer of this run is
+            # supplied from outside the product, so no step may be held.
+            peak_policy="off_peak",
         )
         ledger = Ledger(settings.db_path)
         try:
@@ -152,9 +154,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             (repo / "README.md").write_text("fixture\n", encoding="utf-8")
             write_text(
                 layout.control / "forgel.toml",
-                render_project_config(
-                    "client e2e", model_peak_policy="always"
-                ),
+                render_project_config("client e2e"),
             )
         finally:
             ledger.close()
@@ -182,6 +182,11 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 "FORGEL_CODE_HOME": str(client_home),
                 "FORGEL_CODE_NO_DAEMON": "1",
                 "FORGEL_TEST_ARGV": str(argv_log),
+                # The provider's pause is in effect for the whole run; every
+                # answer comes from the local script, outside the product, so
+                # no step may be held.
+                "FORGEL_PEAK_POLICY": "off_peak",
+                "FORGEL_PEAK_HOURS": "0-24",
                 "PYTHONPATH": os.pathsep.join(
                     [str(ROOT / "src"), str(client_root)]
                 ),

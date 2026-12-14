@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -1816,12 +1817,33 @@ class PlannerTest(unittest.TestCase):
             self._plan(payload, max_tasks=2)
 
     def test_peak_hours_defer_planning(self) -> None:
+        # Planning that needs the provider's own answers is held: no client is
+        # supplied, so the run has no answers from outside the product.
+        with (
+            patch.dict(os.environ, {"FORGEL_MODEL_MODE": "auto"}),
+            patch(
+                "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+            ),
+        ):
+            with self.assertRaises(PlanningError) as ctx:
+                plan_project(
+                    self.settings,
+                    self.ledger,
+                    self.project,
+                    "Bring the project to M1",
+                    log=lambda _m: None,
+                )
+        self.assertIn("paused", str(ctx.exception))
+
+    def test_locally_answered_planning_runs_while_the_pause_holds(self) -> None:
+        # The answers come from a script, outside the product, so no provider
+        # budget is at stake and the plan is written instead of held.
         with patch(
             "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
         ):
-            with self.assertRaises(PlanningError) as ctx:
-                self._plan()
-        self.assertIn("paused", str(ctx.exception))
+            result = self._plan()
+        self.assertTrue(result.tasks)
+        self.assertEqual(len(result.tasks), 2)
 
 
     def test_planner_retries_after_tool_markup(self) -> None:

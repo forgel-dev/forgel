@@ -2246,7 +2246,7 @@ class CommandRouter:
         if isinstance(project, Reply):
             return project
         layout = ProjectLayout.detect(project["workspace"])
-        from .model import project_model_name
+        from .model import answers_supplied_locally, project_model_name
 
         adapter = adapter_for(
             project_model_name(layout.control)
@@ -2254,7 +2254,9 @@ class CommandRouter:
         policy = model_adapters.project_policy(
             self.settings, layout.control
         )
-        if adapter.defer(policy, self.settings.peak_hours):
+        if not answers_supplied_locally(
+            getattr(self.agent, "client", None)
+        ) and adapter.defer(policy, self.settings.peak_hours):
             return Reply(
                 adapter.defer_message(
                     policy,

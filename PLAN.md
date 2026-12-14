@@ -1218,7 +1218,12 @@ DeepSeek charges double during its peak windows. Autonomous work defaults to
 off-peak: `FORGEL_PEAK_POLICY=off_peak` (or `[models] peak_policy`) holds a
 model-using task when it starts inside a peak window, and a free-text request
 gets an explanation of when the window closes instead of a model call. The
-daemon keeps the task pending; no work is lost.
+daemon keeps the task pending; no work is lost. The policy guards paid model
+spending, so it applies only to work that needs the provider's own answers: a
+run whose answers are supplied from outside the product — a scripted run, a
+run driven through the file bridge or by an external subagent — executes every
+step of its scenario and reports its own verdict while a peak window is open,
+and a step that did not execute is a failure in its record, never a pass.
 
 The windows are DeepSeek's published schedule: 01:00–04:00 and 06:00–10:00
 UTC on weekdays, weekends off-peak. `FORGEL_PEAK_HOURS=1-4,6-10` overrides

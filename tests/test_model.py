@@ -18,9 +18,12 @@ from forgel.model import (
     ModelMessage,
     ModelUnavailable,
     OpenAICompatibleClient,
+    ScriptedModelClient,
     UsageCounter,
+    answers_supplied_locally,
     build_model_client,
 )
+from forgel.watchdog import WatchedModelClient
 
 
 class _Response:
@@ -803,6 +806,52 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
                 watch=False,
             )
             self.assertIsInstance(raw, BridgeModelClient)
+
+
+class LocalAnswersTest(unittest.TestCase):
+    """Whether a run asks the provider for its answers.
+
+    The provider's spending schedule applies only to work the provider
+    answers itself: a run whose answers are supplied from outside the product
+    spends nothing there.
+    """
+
+    def test_a_scripted_run_supplies_its_answers_locally(self) -> None:
+        self.assertTrue(answers_supplied_locally(ScriptedModelClient([])))
+
+    def test_a_bridged_run_supplies_its_answers_locally(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(
+                answers_supplied_locally(BridgeModelClient(Path(tmp)))
+            )
+
+    def test_a_provider_client_is_live_work(self) -> None:
+        client = OpenAICompatibleClient(
+            ModelConfig(base_url="https://example.invalid", api_key="k")
+        )
+        with patch.dict(os.environ, {"FORGEL_MODEL_MODE": "auto"}):
+            self.assertFalse(answers_supplied_locally(client))
+
+    def test_the_answering_mode_is_read_from_the_environment(self) -> None:
+        for mode in ("script", "bridge", "subagent"):
+            with patch.dict(os.environ, {"FORGEL_MODEL_MODE": mode}):
+                self.assertTrue(answers_supplied_locally(), mode)
+        for mode in ("auto", "off"):
+            with patch.dict(os.environ, {"FORGEL_MODEL_MODE": mode}):
+                self.assertFalse(answers_supplied_locally(), mode)
+
+    def test_a_watched_client_keeps_the_answers_of_the_client_it_wraps(
+        self,
+    ) -> None:
+        watched = WatchedModelClient(ScriptedModelClient([]))
+        self.assertTrue(answers_supplied_locally(watched))
+        live = WatchedModelClient(
+            OpenAICompatibleClient(
+                ModelConfig(base_url="https://example.invalid", api_key="k")
+            )
+        )
+        with patch.dict(os.environ, {"FORGEL_MODEL_MODE": "auto"}):
+            self.assertFalse(answers_supplied_locally(live))
 
 
 if __name__ == "__main__":

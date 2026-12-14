@@ -30,6 +30,10 @@ DEFAULT_MODEL = default_profile().default_model
 # How many times an answer that arrived but cannot be used is asked for
 # again before the engine gives up, whatever serves it.
 BRIDGE_ATTEMPTS = 3
+# Model modes whose answers come from outside the product: a scripted run, the
+# file bridge and the external subagent driver. None of them asks the model
+# provider, so none of them spends provider budget.
+LOCAL_ANSWER_MODES = frozenset({"script", "bridge", "subagent"})
 
 
 class ModelError(RuntimeError):
@@ -259,6 +263,13 @@ class ModelConfig:
 
 
 class ModelClient(Protocol):
+    """A client that answers one conversation turn.
+
+    ``answers_local = True`` marks a client whose answers are supplied from
+    outside the product; such a run spends nothing at the provider, so the
+    provider's spending schedule never holds it.
+    """
+
     def complete(
         self,
         messages: Sequence[ModelMessage],
@@ -268,6 +279,8 @@ class ModelClient(Protocol):
 
 class OpenAICompatibleClient:
     supports_tools = True
+    # This client asks the model provider itself, so its answers are paid work.
+    answers_local = False
 
     def __init__(
         self,
@@ -645,6 +658,8 @@ class BridgeModelClient:
     human. This keeps a local run from spending provider budget.
     """
 
+    answers_local = True
+
     def __init__(
         self,
         directory: Path,
@@ -912,6 +927,9 @@ class UsageCounter:
         self.supports_stream = bool(
             getattr(client, "supports_stream", False)
         )
+        self.answers_local = bool(
+            getattr(client, "answers_local", False)
+        )
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
@@ -969,6 +987,8 @@ class UsageCounter:
 
 class ScriptedModelClient:
     """Return canned responses and record the prompts for inspection."""
+
+    answers_local = True
 
     def __init__(
         self,
@@ -1083,6 +1103,26 @@ def _build_model_client(
             retry_backoff=tuple(backoff) or (1.0,),
         )
     )
+
+
+def answers_supplied_locally(
+    client: object | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> bool:
+    """Whether this run's model answers are supplied from outside the product.
+
+    A scripted run, a run driven through the file bridge and a run driven by an
+    external subagent take their answers from a driver, not from the model
+    provider, so they spend no provider budget. Work that needs the provider's
+    own answers is live work and stays subject to the provider's spending
+    schedule.
+    """
+
+    if client is not None and bool(getattr(client, "answers_local", False)):
+        return True
+    env = environ if environ is not None else os.environ
+    mode = env.get("FORGEL_MODEL_MODE", "auto").strip().lower()
+    return mode in LOCAL_ANSWER_MODES
 
 
 def build_model_client(

@@ -51,7 +51,11 @@ from .i18n import t as _t
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .live import LiveSession, LiveSessionError, open_session
-from .model import build_model_client, project_model_name
+from .model import (
+    answers_supplied_locally,
+    build_model_client,
+    project_model_name,
+)
 from .model_profiles import adapter_for
 from .outcome import handle_outcome
 from .planner import PlanningError, plan_project, plan_status
@@ -261,7 +265,10 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     layout = ProjectLayout.detect(project["workspace"])
     adapter = adapter_for(project_model_name(layout.control))
     policy = model_adapters.project_policy(settings, layout.control)
-    if adapter.defer(policy, settings.peak_hours):
+    held = not answers_supplied_locally() and adapter.defer(
+        policy, settings.peak_hours
+    )
+    if held:
         pending.queue_message(
             layout, str(project["id"]), str(key), actor, text
         )

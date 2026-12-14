@@ -40,6 +40,7 @@ from .model import (
     ModelError,
     ModelMessage,
     UsageCounter,
+    answers_supplied_locally,
     build_model_client,
     project_model_name,
 )
@@ -822,7 +823,8 @@ def plan_project(
         project_model_name(layout.control)
     )
     policy = model_adapters.project_policy(settings, layout.control)
-    if adapter.defer(policy, settings.peak_hours):
+    local_answers = answers_supplied_locally(client)
+    if not local_answers and adapter.defer(policy, settings.peak_hours):
         raise PlanningError(
             adapter.defer_message(
                 policy,
@@ -830,7 +832,11 @@ def plan_project(
                 tz_name=settings.timezone,
             )
         )
-    gate = adapter.step_gate(policy, settings.peak_hours, log=log)
+    gate = (
+        None
+        if local_answers
+        else adapter.step_gate(policy, settings.peak_hours, log=log)
+    )
     if client is None:
         model_client = build_model_client(
             settings.home, log=log, gate=gate

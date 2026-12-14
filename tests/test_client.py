@@ -875,6 +875,53 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["text"], "It is an app.")
         self.assertEqual(list_tasks(self.layout), [])
 
+    def test_say_answers_while_the_peak_pause_holds(self) -> None:
+        # The answers come from the local script, outside the product, so no
+        # provider budget is at stake and the pause must not queue the request.
+        self.env["FORGEL_PEAK_POLICY"] = "off_peak"
+        response = {"kind": "answer", "reply": "It is an app."}
+        (self.home / "model-script.json").write_text(
+            json.dumps({"responses": [json.dumps(response)]}),
+            encoding="utf-8",
+        )
+        with patch(
+            "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+        ):
+            code, data, _ = self._call(
+                "say",
+                "--project",
+                self.project_id,
+                "--text",
+                "what is this?",
+                "--json",
+            )
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data["kind"], "answer")
+        self.assertEqual(data["text"], "It is an app.")
+        self.assertFalse(data.get("queued"))
+        self.assertEqual(list_tasks(self.layout), [])
+
+    def test_say_keeps_a_request_that_needs_the_provider_itself(self) -> None:
+        # Work whose answers must come from the provider is still held: the
+        # request keeps its place and the answer reports the paused state.
+        self.env["FORGEL_PEAK_POLICY"] = "off_peak"
+        self.env["FORGEL_MODEL_MODE"] = "auto"
+        with patch(
+            "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+        ):
+            code, data, _ = self._call(
+                "say",
+                "--project",
+                self.project_id,
+                "--text",
+                "what is this?",
+                "--json",
+            )
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data["kind"], "answer")
+        self.assertTrue(data.get("queued"))
+        self.assertIn("peak", data["text"].lower())
+
     def test_say_reports_the_actions_of_a_streamed_request(self) -> None:
         repo = self.layout.repo_path("main")
         repo.mkdir(parents=True, exist_ok=True)

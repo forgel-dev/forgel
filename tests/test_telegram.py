@@ -37,6 +37,25 @@ from forgel.telegram import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+class _ProviderClient:
+    """A client whose answers come from the provider itself.
+
+    It is never called by a test that expects the peak pause to hold the
+    work, so a call means the pause did not hold.
+    """
+
+    answers_local = False
+    supports_tools = False
+    supports_stream = False
+
+    def __init__(self) -> None:
+        self.requests: list[object] = []
+
+    def complete(self, messages, model: str | None = None) -> str:
+        self.requests.append(messages)
+        raise AssertionError("live model work must not run while the pause holds")
+
+
 class FakeAPI:
     def __init__(self) -> None:
         self.sent: list[tuple[int, str, dict | None]] = []
@@ -986,17 +1005,39 @@ class SelectionAndAgentTest(unittest.TestCase):
         )
 
     def test_peak_hours_hold_free_text(self) -> None:
+        # Work that needs the provider's own answers is held by the pause.
+        client = _ProviderClient()
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        router = CommandRouter(self.settings, self.ledger, agent=agent)
+        project = self._project("Peak", "A brief.")
+        self.ledger.set_session(7, project)
+        with (
+            patch.dict(os.environ, {"FORGEL_MODEL_MODE": "auto"}),
+            patch(
+                "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+            ),
+        ):
+            reply = router.handle(7, "Build a page", "@tester")
+        self.assertIn("paused", reply.text)
+        self.assertEqual(client.requests, [])
+
+    def test_locally_answered_free_text_is_not_held_by_the_pause(self) -> None:
+        # The answer comes from outside the product, so no provider budget is
+        # at stake and the request runs while the pause holds.
         client = ScriptedModelClient(
-            ['{"kind": "answer", "reply": "should not run"}']
+            ['{"kind": "answer", "reply": "It is an app."}']
         )
         agent = ProjectAgent(self.settings, self.ledger, client)
         router = CommandRouter(self.settings, self.ledger, agent=agent)
         project = self._project("Peak", "A brief.")
         self.ledger.set_session(7, project)
-        with patch("forgel.model_adapters.DeepSeekAdapter.defer", return_value=True):
-            reply = router.handle(7, "Build a page", "@tester")
-        self.assertIn("paused", reply.text)
-        self.assertEqual(client.requests, [])
+        with patch(
+            "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
+        ):
+            reply = router.handle(7, "What is this?", "@tester")
+        self.assertNotIn("paused", reply.text)
+        self.assertIn("It is an app.", reply.text)
+        self.assertTrue(client.requests)
 
     def test_peak_command_shows_and_sets_the_policy(self) -> None:
         router = self._router()

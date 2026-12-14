@@ -50,7 +50,11 @@ from .i18n import t as _t
 from .language import detect as detect_language
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import build_model_client, project_model_name
+from .model import (
+    answers_supplied_locally,
+    build_model_client,
+    project_model_name,
+)
 from .model_profiles import adapter_for
 from .outcome import _Recorder
 from .planner import plan_status
@@ -749,10 +753,14 @@ WAIT_SLICE_SECONDS = 60.0
 
 
 def _peak_wait(
-    settings: Settings, ledger: Ledger
+    settings: Settings, ledger: Ledger, client: object | None = None
 ) -> tuple[float, datetime] | None:
     """Seconds until off-peak when a pending task is peak-deferred."""
 
+    if answers_supplied_locally(client):
+        # The run's answers come from outside the product, so no paid model
+        # work is waiting for the cheap window.
+        return None
     now = datetime.now(timezone.utc)
     boundaries: list[datetime] = []
     for project in ledger.list_projects():
@@ -899,7 +907,9 @@ def _drain_work(
             if processed:
                 continue
             retry_wait = next_retry_wait(ledger)
-            peak_wait = _peak_wait(settings, ledger)
+            peak_wait = _peak_wait(
+                settings, ledger, getattr(agent, "client", None)
+            )
             if retry_wait is None and peak_wait is None:
                 return answered
             if peak_wait is not None and (
