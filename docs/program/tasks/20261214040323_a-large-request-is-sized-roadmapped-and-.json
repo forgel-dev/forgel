@@ -1,0 +1,76 @@
+{
+  "id": "20261214040323_a-large-request-is-sized-roadmapped-and-",
+  "title": "A large request is sized, roadmapped and planned inside the real session",
+  "spec": "docs/program/specs/20261214040323_a-large-request-is-sized-roadmapped-and-.md",
+  "summary": "When the owner writes a large product request in the interactive session, the answer states before any plan exists whether the request is one release or several, naming every later release together with the functionality it covers, and records the later releases on the roadmap. Only the first release is planned, the plan holds the tasks of that release, the tasks run one after another while the session stays open, and the work visibly moves as they run.",
+  "requirements": [
+    "Sizing decision: before any plan exists, the answer to an owner's product request states whether the request is one release or several releases, and the statement is made before any release and any task exists for that request.",
+    "Sizing decision: when the request is several releases, the answer names every release and, for each later release, the functionality that release covers, and it states which release is being planned now.",
+    "Sizing decision: the split follows the volume of the work only; a relatively compact request stays one release, and work that genuinely needs several large iterations is split, regardless of how many unrelated features the request contains.",
+    "Sizing decision: when the volume estimate needs it, the sizing is supported by research the agent performs itself over the project's material and public sources, and the answer still states the decision and the releases it produced.",
+    "Roadmap and first release: the releases that follow the first one are recorded on the roadmap in order, each with the functionality it covers, and the roadmap can afterwards be read back showing exactly those releases.",
+    "Roadmap and first release: only the first release of a split request is planned; a later recorded release is neither planned nor turned into tasks at this point.",
+    "Roadmap and first release: the plan of the first release holds the tasks of that release, in the order the plan sets, and holds no task belonging to a later recorded release.",
+    "Running the first release: the planned tasks run one after another while the session stays open, each task starting only after the previous one has finished.",
+    "Running the first release: while the tasks run, the running release visibly makes progress in the session — the current task, its passage from one stage to the next and the release's movement through its tasks are observable without the owner asking to refresh anything.",
+    "Compact request: a compact request is answered as one release and records no later release, including a compact request that combines several unrelated features; in that case the plan holds the whole request's tasks."
+  ],
+  "acceptance": [
+    "Sizing decision: a large request answered in a real interactive session names, before any plan exists, every release it was split into and what each covers, with no release and no task yet existing for that request. Check: the real interactive session end-to-end run declared for this task.",
+    "Sizing decision: a compact request, and separately a compact request combining several unrelated features, is answered as one release and records no later release. Check: the real interactive session end-to-end run declared for this task.",
+    "Roadmap and first release: afterwards the roadmap lists the later releases in order with their functionality, while the plan covers only the first release and holds its tasks in the plan's order. Check: the real interactive session end-to-end run declared for this task, plus repository review of the recorded roadmap and plan of that session.",
+    "Running the first release: the planned tasks run one after another and the running release visibly makes progress while the session stays open. Check: the real interactive session end-to-end run declared for this task."
+  ],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T04:03:23+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T04:39:39+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T04:03:23+00:00",
+  "started_at": "2026-12-14T04:39:39+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
