@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-14T00:28:29+00:00
+- Finished: 2026-12-14T04:34:08+00:00
 
 ## Checks
 
@@ -14,11 +14,11 @@
 ## Output
 
 ```
-$ python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work
+$ python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo
 # cwd: /Users/okalistratov/Documents/sites/code
-..........................................................................
+...........................................................................................
 ----------------------------------------------------------------------
-Ran 74 tests in 87.799s
+Ran 91 tests in 104.402s
 
 OK
 
