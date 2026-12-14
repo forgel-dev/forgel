@@ -104,7 +104,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -197,13 +197,17 @@
     {
       "status": "done",
       "at": "2026-12-14T10:46:53+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-14T10:48:13+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-14T10:09:51+00:00",
-  "finished_at": "2026-12-14T10:46:53+00:00",
+  "finished_at": "2026-12-14T10:48:27+00:00",
   "result": {
-    "summary": "Reworked the screen layout so the work area follows the work in place without disturbing or reprinting the rest of the screen, and pinned the behaviour with real-terminal and unit tests.\n\nProduct change (`forgel_code/screen.py`):\n- Restored the state of the work to the journal, where it is written once per change and never rewritten: an update that changes only the work area (or that grows the journal) no longer redraws or re-emits the project, release and status rows, so an unchanged state is not shown again. The state-in-live-part experiment from the previous attempt (which re-emitted the state on every journal growth and forced a live-part redraw whenever the state changed) is removed.\n- The working-state section keeps its two rows whenever it says something, an absent part leaving its row empty, and a section with nothing to say takes no rows (as before). A change confined to the section is drawn in the section's own rows only: the cursor moves to the first changed row, rewrites those rows clearing their ends, and returns to the caret — no row above or below the area is written or erased and the screen does not scroll, so a selection outside the area stays put and a copy of the area's own rows is what stands there at that moment.\n- The previous attempt's rewrite of the delivered redraw-scope assertions was reverted; the delivered journal-state assertions are back.\n\nTests:\n- `tests/test_work_as_it_moves.py`: the state test now pins that each state is written once in the journal and not repeated; the real-terminal session additionally asserts that a movement writes neither the unchanged state row nor the project line; the no-project real-terminal session additionally asserts that when one project's work moves only that project's message is written while the other project's message stays where it stands.\n- `tests/test_redraw_scope.py` restored to the delivered version.\n\nVerification: the declared task command passes (91 tests, including both real-terminal pty sessions and the previously fragile `tests.test_prompt_echo` state-read case); the whole-session installed-client proof (`tests.test_release_audit_session`, 14 real pty tests) passes; and the neighbouring suites (regions, resize, questions, slash, idle session, session stream, paste, project, interactive, input, cli, minimum engine, retained text, extras, actions, conversation, identity block, localization, no daemon, harness isolation) pass. The main repository's own real-terminal e2e run against the real engine is outside this repository and could not be executed here; all client behaviour it exercises is covered by the restored delivered path and the added real-terminal assertions.",
+    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -1978,18 +1982,6 @@
         "replacement": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes"
       }
     ],
-    "spec_issues": [
-      {
-        "requirement": "Task contract: \"A selection the owner makes over the work area stays in place while the work moves, and the selected text can be copied as selected.\"",
-        "problem": "Contradicts FR-4, AC-3, the User Experience and the Risks, which require a selection outside the work area to survive and a copy of the work area's own rows to be whatever stands there at the moment of copying. A terminal client cannot observe the emulator's selection, so keeping the work area's text frozen under a selection would prevent the required in-place movement; the two statements cannot both hold.",
-        "proposal": "Replace the contract line with the wording already used in FR-4/AC-3: an update rewrites only the work area's own rows, so a selection outside the area stays and copies unchanged, while a copy of the area's own rows is whatever stands there when it is copied."
-      },
-      {
-        "requirement": "Specification section \"End-to-end Scope\"",
-        "problem": "The section is empty (\"—\") although the revision history (1.1.0 and 1.2.0) states that the end-to-end scope was filled with a real interactive terminal scenario and that simulators are rejected as evidence. The acceptance criteria therefore name no declared end-to-end scenario for this task.",
-        "proposal": "Fill End-to-end Scope with the real interactive terminal scenario of the delivered client against the real engine: a session started in an attached project's folder, work moving from one task to the next with the owner sending nothing, a selection outside the area surviving, a no-project session showing every project's work unfiltered, and a normal session end."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "f5c2c60378838a45ae5f951f42069924599832c9",
@@ -2124,7 +2116,14 @@
     },
     "attempts": 0,
     "rework_count": 3,
-    "failure": {}
+    "failure": {
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
+      "retryable": true
+    },
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ]
   },
   "request": ""
 }
