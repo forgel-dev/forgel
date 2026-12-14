@@ -108,7 +108,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_activity_stream"
+  ],
   "assumptions": [],
   "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
   "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
@@ -119,7 +124,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -136,15 +141,43 @@
     {
       "status": "pending",
       "at": "2026-12-14T19:10:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T19:10:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T19:42:24+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-14T19:10:57+00:00",
+  "finished_at": "2026-12-14T19:42:23+00:00",
   "result": {
-    "summary": "The task specification docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md is a placeholder, not a contract: Functional Requirements, Acceptance Criteria, Constraints, Work Packages, Non-Goals and End-to-end Scope are all \"None stated\", and its Outcome explicitly says \"The owner decides this task's scope before it can be implemented.\" The task record confirms the same (requirements: [], acceptance: []), and its recorded blocker is a failed dependency-scout model call (\"the watchdog stopped the call ... parked in a socket poll\") — a tooling/watchdog failure, not an owner product question. The release review of plan 20261214184801_deliver-live-uninterrupted-visibility-of already recorded this exact defect: task 0 must be re-specified because tasks 1 and 6 depend on the engine-side emission of real model/runtime actions plus task status and release stage transitions (D-066). No code was changed; guessing the engine-side event protocol without requirements would invent scope and risk a wrong full-cycle implementation. Exact decision needed: retry the requirements writer for this task so it produces real functional requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; then the coding agent can implement the engine-side activity stream to that contract.",
+    "summary": "Implemented engine-side live streaming of real model and runtime activity plus task status and release stage transitions.\n\n- Added a per-project activity journal (`activity.py`) written after the work's own record is updated, carrying actor (model role or runtime), stage, action, target, outcome detail, retry linkage and action id; reporting writes are fire-and-forget and can never raise into or wait on the work.\n- Extended the live progress watcher (`progress.py`) to stream ordered `activity` events and long-running `activity_progress` heartbeats alongside existing `progress` task-status/release-stage events, with project-scoped filtering, unfiltered all-project reporting, transition deduplication by history position, chronological ordering across actions and transitions, and recent-action plus current-state replay when a follower attaches mid-run.\n- Instrumented model actions across project agent, product agent, planner, requirements writer, release requirements gate, dependency scout, coding agent, completion finalizer, reviewer, controlling agent, release auditor and release finalizer, with failure and retry reporting in retry loops.\n- Instrumented runtime steps across request acceptance, task start, planning/queueing, research tool actions, coding tool actions, verification checks, review, internal prerelease assignment, push, audit, version finalization and repository publication, and reported every task status and release stage change after its record is written.\n- Updated live module/command contract docstrings and added `tests/test_activity_stream.py` covering planning, code change, verification, review, release audit/finalization, failure and retry, ongoing progress, task and release transitions, order/no duplicates, scoped and unscoped attribution, mid-run attach/detach/reattach consistency, and non-intrusive follower behavior.\n\nTested with `python3 -m unittest tests.test_activity_stream` and affected existing suites (progress, live, tasks, planner, specs, product, dependencies, task QA/review, coding agent, agent, controller, daemon, release train, prerelease, web tools, runtime ops), all passing.",
     "plan_note": "the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.",
-    "files_changed": [],
+    "files_changed": [
+      "src/forgel/activity.py",
+      "src/forgel/agent.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/coding_agent.py",
+      "src/forgel/controller.py",
+      "src/forgel/daemon.py",
+      "src/forgel/dependencies.py",
+      "src/forgel/live.py",
+      "src/forgel/planner.py",
+      "src/forgel/prerelease.py",
+      "src/forgel/product.py",
+      "src/forgel/progress.py",
+      "src/forgel/release_train.py",
+      "src/forgel/repo_tools.py",
+      "src/forgel/specs.py",
+      "src/forgel/task_qa.py",
+      "src/forgel/task_review.py",
+      "src/forgel/tasks.py",
+      "tests/test_activity_stream.py"
+    ],
     "commands": [
       {
         "command": [
@@ -187,32 +220,319 @@
           "docs/program/tasks"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "progress=",
+          "tests/test_live.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks",
+          "tests.test_prerelease",
+          "tests.test_dependencies",
+          "tests.test_product",
+          "tests.test_specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_qa",
+          "tests.test_task_review"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_controller",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream.StageActionsTest.test_coding_agent_code_change_is_reported_as_it_happens",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "tests.test_progress",
+          "tests.test_web_tools"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review",
+          "tests.test_planner",
+          "tests.test_dependencies",
+          "tests.test_product",
+          "tests.test_specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_task_review"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_repo_init",
+          "tests.test_registry",
+          "tests.test_escalation_routing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": "...............\n----------------------------------------------------------------------\nRan 15 tests in 10.312s\n\nOK\n",
+    "assumptions": [
+      "The activity stream extends the existing progress stream on `forgel live` (`activity` and `activity_progress` events alongside `progress`/`idle`) rather than adding a new transport, so existing consumers keep working.",
+      "The runtime journal lives in each project's `.forgel/` runtime state directory, outside product repositories and ignored by adopted linked repositories.",
+      "Recent-action replay on mid-run attach is bounded to the last 20 action records and ongoing-progress heartbeats for running actions are emitted at a 1-second cadence; the specification leaves granularity, volume and retention as implementation choices.",
+      "The specification declares no end-to-end command for this engine task; the real interactive terminal gate for the full client/engine stack is exercised by the release's terminal verification task."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 11,
-      "estimated_input_tokens": 538227,
-      "provider_input_tokens": 591513,
-      "provider_output_tokens": 4985,
-      "cache_hit_tokens": 522240,
-      "cache_miss_tokens": 69273,
-      "estimated_tokens": 76066,
+      "model_calls": 152,
+      "estimated_input_tokens": 34193917,
+      "provider_input_tokens": 44267736,
+      "provider_output_tokens": 178252,
+      "cache_hit_tokens": 43891072,
+      "cache_miss_tokens": 376664,
+      "estimated_tokens": 337574,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "9eaccdebc4b20aa22ba18343c2354969e2bfcf56",
-      "head": "9eaccdebc4b20aa22ba18343c2354969e2bfcf56",
-      "commit": "",
-      "commits": []
+      "base": "fdcd4f0bfdd76aef0b1544cf4ca91cf0b19764c9",
+      "head": "0506d44e6e7425bd913132e300905be86c81fa5e",
+      "commit": "0506d44e6e7425bd913132e300905be86c81fa5e",
+      "commits": [
+        "0506d44e6e7425bd913132e300905be86c81fa5e"
+      ]
     },
     "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.md",
     "spec_rework_count": 1,
@@ -223,6 +543,7 @@
     "last_failure": {
       "kind": "agent",
       "message": "The task's requirements document states no behaviour at all: its outcome says the owner must decide the scope first, and goals, functional requirements, acceptance criteria, constraints, non-goals and end-to-end scope are all empty, so neither the implementation nor its verification has a contract. This is a document defect, not an open product question: the recorded cause was a failed analysis run and the owner's request for this release already defines what is wanted, so the rewritten document must decide these details itself and leave no open alternative and no pending owner decision. State the behaviour the engine must deliver as observable outcomes: while a product request and its release are active, work progress must be reported continuously as it happens — the actual actions the models and the runtime take at every stage, each task's status changes, and each release stage transition, from the moment the request is submitted until the release completes — so a consumer of the engine can follow the work live without asking for status and without repeatedly polling; when a project scope is set, the reported work must be attributed to that project and other projects' work must not be presented as belonging to it; when no project scope is set, the reporting is unfiltered. Include concrete acceptance criteria that an ordinary reader can judge from the repository's tests or from observation, and declare the end-to-end scope that proves the reporting in a real interactive session on the full product stack rather than through stubs or simulated input. Every statement must describe only observable behaviour and outcomes — no interface, contract, endpoint, request or response format, schema, command, file, identifier, tool, provider or runtime step, and no instruction to commit, tag or publish."
-    }
+    },
+    "failure": {}
   }
 }
