@@ -127,22 +127,27 @@ one:
    sizing that was taken and with every resulting release named together with
    the functionality it covers;
 2. the roadmap of the split request listing the later releases in order with
-   their functionality, and the plan covering only the first release;
+   their functionality, and the plan covering only the first release — a plan
+   holding three tasks, the third adding a help screen that shows what every
+   command does and the first two asking for work different from it and from
+   each other;
 3. the release worked by the runtime in a process of its own while the session
    stays open;
 4. a message the owner writes while that iteration runs: the session keeps it
    whole, the iteration finishes with its own recorded result and its cycle ends
    by itself, the whole message is still waiting afterwards and the next
    iteration takes it up before the release goes on;
-5. a status question answered with the current release and its stage, the
+5. each of the three planned tasks followed to the end of its life: the task
+   completing through its own checks and its independent review, the tasks
+   taken in the order the release's own queue decides and none of them chosen,
+   skipped or cancelled by the run;
+6. the release still running after the second planned task and taking up the
+   third, so it does not end with the second;
+7. a status question answered with the current release and its stage, the
    current task and its stage and the roadmap, matching the state the project
    recorded at the moment of the answer;
-6. a question about the order in which control passes between the agents
+8. a question about the order in which control passes between the agents
    answered from the project's process description;
-7. the owner's request to cancel a task, carried out by the chat agent and
-   stated as carried out, with the task no longer running afterwards;
-8. the owner's request to change a task's requirements, carried out and stated,
-   with the task's requirements holding the change;
 9. the owner's request to move an item to a later release, carried out and
    stated, with the roadmap holding it in the later release and no longer in
    its earlier place;
@@ -151,15 +156,23 @@ one:
     one, and the task state of that moment;
 11. the owner's request to replan the release with an added feature, carried out
     and stated, with the release's plan holding the feature;
-12. the owner's request to stop the release, carried out and stated, with the
+12. the owner's request to cancel a task the release runs, carried out by the
+    chat agent and stated as carried out, with the task no longer running
+    afterwards;
+13. the owner's request to change a task's requirements, carried out and stated,
+    with the task's requirements holding the change;
+14. the owner's request to stop the release, carried out and stated, with the
     release no longer running;
-13. a compact request, and a request bundling several unrelated compact
+15. a compact request, and a request bundling several unrelated compact
     features, each sized as one release and planned with no later release
     recorded.
 
 Every step names what was expected and what was observed. A step that cannot be
 exercised counts as a failure and never as a skip, and one failed step leaves
-the session red, naming the behaviour that is missing.
+the session red, naming the behaviour that is missing. A run in which one of the
+three planned tasks does not reach completion — including a run whose record
+ends the release with the second task — is reported as that failure, naming the
+behaviour that is missing, and no step of the three is ever reported as skipped.
 
 ## Client terminal gate
 

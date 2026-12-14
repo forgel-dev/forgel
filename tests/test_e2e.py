@@ -571,6 +571,102 @@ class ReleaseSessionResultTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertNotIn("what the session answered", output)
 
+    def test_a_run_that_stops_after_the_second_task_is_red(self) -> None:
+        code, output = self._report(
+            [
+                (
+                    "the first planned task completes through its own checks "
+                    "and its independent review",
+                    True,
+                    "",
+                ),
+                (
+                    "the second planned task completes through its own checks "
+                    "and its independent review",
+                    True,
+                    "",
+                ),
+                (
+                    "the release keeps running after the second planned task "
+                    "and takes up the third instead of ending with the second",
+                    False,
+                    "the release was stopped after the second task",
+                ),
+                (
+                    "the third planned task, the help screen showing what every "
+                    "command does, completes through its own checks and its "
+                    "independent review after the second",
+                    False,
+                    "task help-screen is pending",
+                ),
+            ]
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("FAIL the release keeps running after the second", output)
+        self.assertIn("FAIL the third planned task", output)
+        self.assertIn("the release keeps running after the second", output)
+        self.assertIn("the third planned task", output)
+        self.assertNotIn("SKIPPED", output)
+        self.assertNotIn("release session e2e is green", output)
+
+
+class ReleaseSessionPlanTest(unittest.TestCase):
+    """The scenario's plan holds the three tasks it follows to completion."""
+
+    def setUp(self) -> None:
+        self.driver = _driver("run_release_session_e2e")
+
+    def test_the_plan_holds_three_tasks_and_the_third_is_the_help_screen(
+        self,
+    ) -> None:
+        tasks = self.driver.FIRST_PLAN["tasks"]
+        self.assertEqual(len(tasks), 3)
+        self.assertEqual(tasks[2]["title"], "Add the help screen")
+        self.assertIn("every command does", tasks[2]["summary"])
+        requests = [task["summary"] for task in tasks]
+        self.assertEqual(len(set(requests)), 3)
+        self.assertNotIn("every command does", requests[0])
+        self.assertNotIn("every command does", requests[1])
+
+    def test_each_planned_task_answers_with_its_own_work(self) -> None:
+        planned = self.driver.PLANNED
+        self.assertEqual(
+            [item["title"] for item in planned],
+            [task["title"] for task in self.driver.FIRST_PLAN["tasks"]],
+        )
+        for key in ("file", "content", "summary"):
+            values = [item[key] for item in planned]
+            self.assertEqual(len(set(values)), 3, f"each task has its own {key}")
+
+    def test_the_review_verdict_covers_every_acceptance_criterion(self) -> None:
+        prompt = (
+            "Task specification (`docs/program/specs/x.md`):\n"
+            "# Task Spec\n\n## Acceptance Criteria\n\n"
+            "- The tool offers the help screen.\n"
+            "- Every command is described.\n\n## Work Packages\n\n- one\n"
+        )
+        verdict = self.driver._review_verdict(prompt)
+        self.assertEqual(verdict["verdict"], "pass")
+        self.assertEqual(verdict["blocking"], [])
+        self.assertEqual(
+            [item["requirement"] for item in verdict["requirements"]],
+            [
+                "The tool offers the help screen.",
+                "Every command is described.",
+            ],
+        )
+
+    def test_a_re_asked_verdict_covers_the_criteria_it_is_asked_for(self) -> None:
+        verdict = self.driver._review_verdict(
+            "The verdict must cover every acceptance criterion: 3 criteria, "
+            "1 covered. Return one requirement entry per criterion."
+        )
+        self.assertEqual(len(verdict["requirements"]), 3)
+        self.assertTrue(
+            all(item["verdict"] == "pass" for item in verdict["requirements"])
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()

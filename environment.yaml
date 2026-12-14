@@ -18,7 +18,9 @@
 # internal alpha version, the audit, the version finalizer and publication. The
 # fifth proves the whole release behaviour in one interactive session of the real
 # engine: the sizing of a large request and the roadmap it records, the plan of the
-# first release only, the live answers about the running work and the process, the
+# first release only, its three planned tasks worked to completion through their own
+# checks and their independent reviews with the release still running after the
+# second, the live answers about the running work and the process, the
 # owner's requests to cancel a task, change its requirements, move a roadmap item,
 # replan and stop the release, and a message kept while an iteration runs and taken
 # at the next one. The sixth installs the client of the same repository and drives

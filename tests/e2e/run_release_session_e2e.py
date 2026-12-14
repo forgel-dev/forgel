@@ -14,11 +14,13 @@ the runtime while the session stays open; a message written while an iteration
 runs, kept by the session and taken at the next iteration after that iteration
 completes and records its own result; a status question and a question about the
 order in which control passes between agents, answered from the state the engine
-held at the moment of the answer; the owner's requests to cancel a task, to
-change a task's requirements, to move a roadmap item to a later release, to
-replan the release and to stop it, each carried out and stated as such; and two
-compact requests, one of them bundling several unrelated features, each sized as
-one release.
+held at the moment of the answer; each of the plan's three tasks worked to
+completion through its own checks and its independent review, the release still
+running after the second and taking up the third; the owner's requests to cancel
+a task, to change a task's requirements, to move a roadmap item to a later
+release, to replan the release and to stop it, each carried out and stated as
+such; and two compact requests, one of them bundling several unrelated
+features, each sized as one release.
 
 Every judged step names what was expected and what was observed. A step that
 cannot be exercised counts as a failure, never as a skip, and one failed step
@@ -154,22 +156,48 @@ SIZING_MULTI = {
     },
     "reason": "Three compact features that fit one release together.",
 }
+# The three tasks the first release is planned with, in the order the plan
+# records them. The first two ask for work different from each other and from
+# the third, which adds the help screen telling the owner what every command
+# does. Each entry is what the model answers for that task's work: its own
+# file, its own summary and the checks that task runs.
+PLANNED = (
+    {
+        "title": "Add the command palette",
+        "request": "List and run every command from one palette.",
+        "file": "palette.py",
+        "content": "COMMANDS = ['open', 'save']\n",
+        "summary": "Added the command palette.",
+    },
+    {
+        "title": "Add the keybinding editor",
+        "request": "Edit the keybinding of every command.",
+        "file": "keybindings.py",
+        "content": "KEYBINDINGS = {'open': 'ctrl+o'}\n",
+        "summary": "Added the keybinding editor.",
+    },
+    {
+        "title": "Add the help screen",
+        "request": "Show what every command does.",
+        "file": "help.py",
+        "content": "HELP = {'open': 'Open a file'}\n",
+        "summary": "Added the help screen.",
+    },
+)
+TASK_TEST_COMMAND = ["python", "-c", "print('ok')"]
+# The release states in which a release is finished instead of going on.
+ENDED_RELEASE_STATUSES = {"released", "tagged", "stopped", "cancelled"}
 FIRST_PLAN = {
     "notes": "The first release of a split request.",
     "repositories": [],
     "tasks": [
         {
-            "title": "Add the command palette",
-            "summary": "List and run every command from one palette.",
+            "title": item["title"],
+            "summary": item["request"],
             "repo_id": "main",
             "depends_on": [],
-        },
-        {
-            "title": "Add the keybinding editor",
-            "summary": "Edit the keybinding of every command.",
-            "repo_id": "main",
-            "depends_on": [],
-        },
+        }
+        for item in PLANNED
     ],
 }
 REPLAN_PLAN = {
@@ -242,6 +270,7 @@ PLANNER_MARKER = "You are Forgel's planner for exactly one project."
 SPEC_MARKER = "You are Forgel's requirements writer for exactly one"
 GATE_MARKER = "You are Forgel's release requirements gate"
 CODING_MARKER = "You are Forgel's coding agent for exactly one repository."
+REVIEW_MARKER = "You are an independent reviewer."
 COMPLETION_MARKER = "You are the completion step, not the coding agent"
 REQUEST_MARKER = "You maintain the recorded product request for one milestone"
 
@@ -470,6 +499,7 @@ def _known_title(prompt: str) -> str:
     for title in (
         "Add the command palette",
         "Add the keybinding editor",
+        "Add the help screen",
         "Add the recent-commands list",
         "Add the --version flag",
         "Add the small flags",
@@ -477,6 +507,59 @@ def _known_title(prompt: str) -> str:
         if title in prompt:
             return title
     return "the task"
+
+
+def _acceptance_items(prompt: str) -> list[str]:
+    """The acceptance criteria the review prompt states, one per criterion."""
+
+    body = _section(prompt, "## Acceptance", "\n## ")
+    if not body:
+        body = _section(prompt, "Acceptance criteria:\n", "\n\n")
+    items = [
+        line.strip()[2:].strip()
+        for line in body.splitlines()
+        if line.strip().startswith("- ")
+    ]
+    return [item for item in items if "see the task specification" not in item]
+
+
+def _required_criteria(prompt: str) -> int:
+    """How many criteria a re-asked verdict must cover, when it was re-asked."""
+
+    body = _section(
+        prompt, "must cover every acceptance criterion: ", " criteria"
+    )
+    try:
+        return int(body.strip())
+    except ValueError:
+        return 0
+
+
+def _review_verdict(prompt: str) -> dict[str, Any]:
+    """The reviewer's verdict: a pass covering every acceptance criterion."""
+
+    items = _acceptance_items(prompt)
+    required = _required_criteria(prompt)
+    while len(items) < required:
+        items.append(f"Acceptance criterion {len(items) + 1} of the task")
+    if not items:
+        items = ["the task's acceptance criteria"]
+    return {
+        "verdict": "pass",
+        "summary": (
+            "The task's own change meets its requirements and its checks "
+            "passed."
+        ),
+        "requirements": [
+            {
+                "requirement": item,
+                "verdict": "pass",
+                "note": "met by the task's own change",
+            }
+            for item in items
+        ],
+        "blocking": [],
+    }
 
 
 class Bridge(threading.Thread):
@@ -488,9 +571,15 @@ class Bridge(threading.Thread):
         self.layout = layout
         self.prompts: list[str] = []
         self.systems: list[str] = []
-        self.coding_calls = 0
         self.coding_started = False
-        self.coding_gate = threading.Event()
+        # The three planned tasks, by task id, as the plan recorded them: only
+        # their work is answered, so the release's own queue decides what runs.
+        self.planned: dict[str, dict[str, Any]] = {}
+        # Each planned task's first turn waits for the driver, so the run
+        # observes the release taking every task up before it is worked.
+        self.holds: dict[str, threading.Event] = {
+            item["title"]: threading.Event() for item in PLANNED
+        }
         self.unhandled: list[str] = []
         self.failures: list[str] = []
         self._stop = threading.Event()
@@ -522,7 +611,8 @@ class Bridge(threading.Thread):
     def stop(self) -> None:
         self._stop.set()
         self.planner_gate.set()
-        self.coding_gate.set()
+        for hold in self.holds.values():
+            hold.set()
 
     def _guard(self, name: str, request: dict[str, Any]) -> None:
         try:
@@ -591,35 +681,47 @@ class Bridge(threading.Thread):
                 self.planner_gate.wait(timeout=300)
             return _json(self._plan(prompt))
         if CODING_MARKER in system:
-            # The first task's iteration does its own work and finishes; every
-            # later task is left waiting for the model, so the release keeps a
-            # task at work while the owner speaks to the session.
-            self.coding_calls += 1
-            if self.coding_calls == 1:
-                # The iteration stays at its first turn until the owner has
-                # written, so the message really arrives while it runs.
-                self.coding_started = True
-                self.coding_gate.wait(timeout=600)
-                return _json(
-                    {
-                        "action": "write_file",
-                        "path": "palette.py",
-                        "content": "COMMANDS = ['open', 'save']\n",
-                    }
-                )
-            if self.coding_calls == 2:
-                return _json(
-                    {
-                        "action": "done",
-                        "summary": "Added the command palette of the first task.",
-                    }
-                )
-            return None
+            return self._coding()
+        if REVIEW_MARKER in system:
+            return _json(_review_verdict(prompt))
         if COMPLETION_MARKER in system:
             return _json(self._completion(prompt))
         if REQUEST_MARKER in system:
             return _json(REFRESHED_REQUEST)
         return None
+
+    def _coding(self) -> str | None:
+        """Do the planned tasks' work; leave every other task for the model."""
+
+        running = _running(recorded(self.layout()))
+        item = self.planned.get(str((running or {}).get("id") or ""))
+        if item is None:
+            return None
+        # The task stays at its first turn until the driver lets it go on, so
+        # the run sees the release take the task up before it is worked.
+        hold = self.holds.get(item["title"])
+        if hold is not None and not hold.is_set():
+            self.coding_started = True
+            hold.wait(timeout=600)
+        target = self.layout().repo_path("main") / str(item["file"])
+        if target.exists():
+            # Its work is in place: a resumed task reports it as its own
+            # result instead of writing it a second time.
+            return _json(
+                {
+                    "action": "done",
+                    "summary": item["summary"],
+                    "files": [item["file"]],
+                    "test_command": list(TASK_TEST_COMMAND),
+                }
+            )
+        return _json(
+            {
+                "action": "write_file",
+                "path": item["file"],
+                "content": item["content"],
+            }
+        )
 
     def _completion(self, prompt: str) -> dict[str, Any]:
         """Decide every uncommitted candidate: all of them are committed."""
@@ -786,9 +888,9 @@ def _child_environment(home: Path) -> dict[str, str]:
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
             "FORGEL_PEAK_POLICY": "always",
             "FORGEL_MODEL_API_KEY": "",
-            # The task's own verification runs; the separate review stage is
-            # not part of this proof and its verdict is not what is judged.
-            "FORGEL_TASK_REVIEW": "0",
+            # Every planned task is proven the way the runtime proves work: its
+            # own checks run and its independent review gives its verdict.
+            "FORGEL_TASK_REVIEW": "1",
             "PYTHONIOENCODING": "utf-8",
             "PYTHONPATH": path,
         }
@@ -1102,6 +1204,8 @@ def prove(steps: Steps) -> None:
     session: Session | None = None
     runtimes: list[subprocess.Popen[bytes]] = []
     runtime_logs: list[Any] = []
+    # The iteration still working the third planned task while it is followed.
+    cycle: list[subprocess.Popen[bytes]] = []
     try:
         adopted = adopt_repository(
             settings, ledger, str(fixture), brief="A small local tool.", name="tool"
@@ -1180,12 +1284,21 @@ def prove(steps: Steps) -> None:
         # 2. The roadmap and the plan confined to the first release.
         after_plan = recorded(layout)
         release = _latest_release(after_plan)
+        release_id = str((release or {}).get("id") or "")
         scope = (release or {}).get("scope") or {}
         scoped = scope.get("release") or {}
         roadmap_titles = [item["title"] for item in after_plan["roadmap"]]
-        tasks_recorded = [
-            str(task.get("title") or "")
-            for task in _release_tasks(after_plan, str((release or {}).get("id")))
+        planned_in_order = sorted(
+            _release_tasks(after_plan, release_id),
+            key=lambda task: (
+                int(task.get("order") or 0),
+                str(task.get("id") or ""),
+            ),
+        )
+        planned_ids = [str(task.get("id") or "") for task in planned_in_order]
+        tasks_recorded = [str(task.get("title") or "") for task in planned_in_order]
+        requests_recorded = [
+            str(task.get("summary") or "") for task in planned_in_order
         ]
         facts = {
             "roadmap titles": roadmap_titles
@@ -1202,17 +1315,41 @@ def prove(steps: Steps) -> None:
                 and scoped.get("count") == 3
             ),
             "release tasks": release is not None
-            and bool(_release_tasks(after_plan, str(release["id"]))),
-            "plan backlog": sorted(tasks_recorded)
-            == sorted(["Add the command palette", "Add the keybinding editor"]),
+            and bool(planned_in_order),
+            "three planned tasks in the plan's order": tasks_recorded
+            == [item["title"] for item in PLANNED],
+            "the third planned task is the help screen showing what every "
+            "command does": len(requests_recorded) == 3
+            and tasks_recorded[2] == PLANNED[2]["title"]
+            and "every command does" in requests_recorded[2],
+            "the three requests differ from one another": len(
+                set(requests_recorded)
+            )
+            == len(requests_recorded)
+            == 3,
             "no later release in the plan": not any(
                 title in " ".join(tasks_recorded)
                 for title in (SECOND_RELEASE["title"], THIRD_RELEASE["title"])
             ),
         }
+        # Only the three tasks this plan recorded are worked by the run's own
+        # answers; the release's queue still decides which of them runs when.
+        bridge.planned = {}
+        for item in PLANNED:
+            recorded_task = next(
+                (
+                    task
+                    for task in planned_in_order
+                    if str(task.get("title") or "") == item["title"]
+                ),
+                None,
+            )
+            if recorded_task is not None:
+                bridge.planned[str(recorded_task["id"])] = item
         steps.judge(
             "the roadmap lists the later releases in order with what each "
-            "covers, and the plan covers only the first release",
+            "covers, and the plan covers only the first release with three "
+            "tasks of which the third is the help screen",
             all(facts.values()),
             f"roadmap in order: {roadmap_titles}; release "
             f"{release['title'] if release else '—'} scoped to "
@@ -1223,8 +1360,8 @@ def prove(steps: Steps) -> None:
                 if all(facts.values())
                 else "not holding: "
                 + ", ".join(key for key, ok in facts.items() if not ok)
-                + f"; tasks: {tasks_recorded}"
-            ),
+            )
+            + f"; tasks: {tasks_recorded} asked as {requests_recorded}",
         )
 
         # 3. The runtime works the release in a process of its own.
@@ -1264,6 +1401,62 @@ def prove(steps: Steps) -> None:
         if running is None:
             return
 
+        def task_record(task_id: str) -> dict[str, Any]:
+            """The project's own record of one task, as it stands now."""
+
+            return next(
+                (
+                    task
+                    for task in recorded(layout)["tasks"]
+                    if str(task.get("id") or "") == task_id
+                ),
+                {},
+            )
+
+        def completion_facts(task_id: str) -> tuple[dict[str, bool], str]:
+            """What the record says about one task's own checks and review."""
+
+            task = task_record(task_id)
+            result = dict(task.get("result") or {})
+            qa = dict(result.get("qa") or {})
+            review = dict(result.get("review") or {})
+            checks = [
+                item
+                for item in (qa.get("checks") or [])
+                if str(item.get("verdict") or "") in {"pass", "fail"}
+            ]
+            facts = {
+                "the task reached completion": str(task.get("status")) == "done",
+                "its own checks ran and passed": str(qa.get("status")) == "pass"
+                and bool(checks)
+                and all(str(item.get("verdict")) == "pass" for item in checks),
+                "its independent review passed": str(review.get("status"))
+                == "pass",
+            }
+            detail = (
+                f"task {task_id} ({task.get('title') or '—'}) is "
+                f"{task.get('status') or 'missing'}; its own checks are "
+                f"{qa.get('status') or 'not run'} "
+                f"({[item.get('verdict') for item in checks] or 'none'}); "
+                f"its independent review is {review.get('status') or 'not run'}"
+            )
+            return facts, detail
+
+        def settle(process: subprocess.Popen[bytes]) -> None:
+            """Let an iteration end by itself, then stop it if it does not."""
+
+            try:
+                process.wait(timeout=60)
+                return
+            except subprocess.TimeoutExpired:
+                pass
+            _interrupt(process)
+            try:
+                process.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=60)
+
         # 4. A message written while that iteration runs, and the iteration's
         #    own result arriving whole.
         def kept_step() -> tuple[bool, str]:
@@ -1272,7 +1465,7 @@ def prove(steps: Steps) -> None:
             kept_request = session.request(STATUS_REQUEST)
             kept_outcome = session.outcome(kept_request)
             kept_reply = session.log_text(kept_request)
-            bridge.coding_gate.set()
+            bridge.holds[PLANNED[0]["title"]].set()
             during = recorded(layout)
             held = next(
                 (
@@ -1363,7 +1556,27 @@ def prove(steps: Steps) -> None:
             kept_step,
         )
 
-        # 5. A status question answered from the state of the moment.
+        # 5. The plan's first task, followed to the end of its life.
+        def completed_step(index: int) -> tuple[bool, str]:
+            facts, detail = completion_facts(planned_ids[index])
+            return (
+                all(facts.values()),
+                detail
+                + (
+                    ""
+                    if all(facts.values())
+                    else "; not holding: "
+                    + ", ".join(key for key, ok in facts.items() if not ok)
+                ),
+            )
+
+        steps.run(
+            "the first planned task completes through its own checks and its "
+            "independent review",
+            lambda: completed_step(0),
+        )
+
+        # 6. A status question answered from the state of the moment.
         def status_step() -> tuple[bool, str]:
             _request, said, outcome = ask(STATUS_REQUEST)
             now = recorded(layout)
@@ -1413,7 +1626,7 @@ def prove(steps: Steps) -> None:
             status_step,
         )
 
-        # 6. The order in which control passes between the agents.
+        # 7. The order in which control passes between the agents.
         def control_step() -> tuple[bool, str]:
             _request, said, outcome = ask(CONTROL_REQUEST)
             flow = ["Control flow, in order:"]
@@ -1434,61 +1647,127 @@ def prove(steps: Steps) -> None:
             control_step,
         )
 
-        # 7. The owner's request to cancel the running task.
-        def cancel_step() -> tuple[bool, str]:
-            target = _running(recorded(layout))
-            assert target is not None
-            _request, said, outcome = ask(CANCEL_REQUEST)
-            after = recorded(layout)
-            stored = next(
-                (task for task in after["tasks"] if task["id"] == target["id"]),
+        # 8. The plan's second task, followed to the end of its life.
+        def second_task_step() -> tuple[bool, str]:
+            bridge.holds[PLANNED[1]["title"]].set()
+            process = start_runtime()
+            settled = _wait_for(
+                lambda: str(task_record(planned_ids[1]).get("status"))
+                in {"done", "failed"},
+                420,
+            )
+            if not settled:
+                _interrupt(process)
+            settle(process)
+            return completed_step(1)
+
+        steps.run(
+            "the second planned task completes through its own checks and its "
+            "independent review",
+            second_task_step,
+        )
+
+        # 9. The release going on past the second task and taking up the third.
+        def release_continues_step() -> tuple[bool, str]:
+            third_id = planned_ids[2]
+            before = recorded(layout)
+            before_release = next(
+                (
+                    item
+                    for item in before["releases"]
+                    if str(item.get("id") or "") == release_id
+                ),
                 {},
             )
+            before_third = task_record(third_id)
+            process = start_runtime()
+            cycle.append(process)
+            taken = _wait_for(
+                lambda: str(task_record(third_id).get("status")) == "running",
+                420,
+            )
+            third = task_record(third_id)
+            second = task_record(planned_ids[1])
+            during_release = next(
+                (
+                    item
+                    for item in recorded(layout)["releases"]
+                    if str(item.get("id") or "") == release_id
+                ),
+                {},
+            )
+            facts = {
+                "the release had not ended with the second task": str(
+                    before_release.get("status") or ""
+                )
+                not in ENDED_RELEASE_STATUSES,
+                "the release still held the third task as work to do": str(
+                    before_third.get("status") or ""
+                )
+                == "pending",
+                "the release took the third task up": bool(taken)
+                and str(third.get("status")) == "running",
+                "the release had not ended while it took the third task up": str(
+                    during_release.get("status") or ""
+                )
+                not in ENDED_RELEASE_STATUSES,
+                "the third task started only after the second finished": bool(
+                    third.get("started_at")
+                )
+                and bool(second.get("finished_at"))
+                and str(third.get("started_at")) >= str(second.get("finished_at")),
+                "the first two tasks stayed complete": all(
+                    str(task_record(task_id).get("status")) == "done"
+                    for task_id in planned_ids[:2]
+                ),
+            }
             return (
-                outcome["outcome"] == "completed"
-                and "carried this out itself" in said
-                and "nothing was handed to another agent" in said
-                and str(stored.get("status")) == "cancelled"
-                and _running(after) is None,
-                f"the answer said the chat agent carried it out itself; task "
-                f"{target['id']} is {stored.get('status')} and no task is "
-                "running afterwards",
+                all(facts.values()),
+                f"after the second task, the third was "
+                f"{before_third.get('status') or 'missing'} as the release's next "
+                f"work; the release was "
+                f"{before_release.get('status') or 'missing'} rather than ended, "
+                f"and the runtime took the third task up "
+                f"({third.get('status') or 'not started'}"
+                f" at {third.get('started_at') or '—'}, after the second "
+                f"finished at {second.get('finished_at') or '—'}), with the "
+                f"release then {during_release.get('status') or 'missing'}"
+                + (
+                    ""
+                    if all(facts.values())
+                    else "; not holding: "
+                    + ", ".join(key for key, ok in facts.items() if not ok)
+                ),
             )
 
         steps.run(
-            "the owner's request to cancel a task is carried out and stated, "
-            "and the task is no longer running",
-            cancel_step,
+            "the release keeps running after the second planned task and takes "
+            "up the third instead of ending with the second",
+            release_continues_step,
         )
 
-        # 8. The owner's request to change what a task must do.
-        def respec_step() -> tuple[bool, str]:
-            target = _pending(recorded(layout))
-            assert target is not None
-            _request, said, outcome = ask(RESPEC_TASK_REQUEST)
-            after = recorded(layout)
-            stored = next(
-                (task for task in after["tasks"] if task["id"] == target["id"]),
-                {},
+        # 10. The plan's third task, the help screen, to the end of its life.
+        def third_task_step() -> tuple[bool, str]:
+            bridge.holds[PLANNED[2]["title"]].set()
+            settled = _wait_for(
+                lambda: str(task_record(planned_ids[2]).get("status"))
+                in {"done", "failed"},
+                420,
             )
-            requirements = [
-                str(item) for item in stored.get("requirements") or []
-            ]
-            return (
-                outcome["outcome"] == "completed"
-                and "carried this out itself" in said
-                and any(RESPEC_CHANGE in item for item in requirements),
-                f"task {target['id']} records the requested requirement; the "
-                f"answer said the chat agent carried it out itself",
-            )
+            if cycle:
+                if not settled:
+                    _interrupt(cycle[0])
+                settle(cycle[0])
+            return completed_step(2)
 
         steps.run(
-            "the owner's request to change a task's requirements is carried out "
-            "and stated, and the task holds the change",
-            respec_step,
+            "the third planned task, the help screen showing what every command "
+            "does, completes through its own checks and its independent review "
+            "after the second",
+            third_task_step,
         )
 
-        # 9. The owner's request to move a roadmap item to a later release.
+        # 11. The owner's request to move a roadmap item to a later release.
         def move_step() -> tuple[bool, str]:
             before = recorded(layout)["roadmap"]
             source = next(
@@ -1518,7 +1797,7 @@ def prove(steps: Steps) -> None:
             move_step,
         )
 
-        # 10. The changed roadmap visible in a later status answer of the session.
+        # 12. The changed roadmap visible in a later status answer of the session.
         def roadmap_status_step() -> tuple[bool, str]:
             _request, said, outcome = ask(STATUS_REQUEST)
             now = recorded(layout)
@@ -1581,7 +1860,7 @@ def prove(steps: Steps) -> None:
             roadmap_status_step,
         )
 
-        # 11. The owner's request to replan the release with an added feature.
+        # 13. The owner's request to replan the release with an added feature.
         def replan_step() -> tuple[bool, str]:
             current = _latest_release(recorded(layout))
             assert current is not None
@@ -1623,7 +1902,72 @@ def prove(steps: Steps) -> None:
             replan_step,
         )
 
-        # 12. The owner's request to stop the work on the release.
+        # 14. The owner's request to cancel the task the release runs.
+        def cancel_step() -> tuple[bool, str]:
+            # The replan left the release work to do again: its own queue takes
+            # the first of it up, and the owner drops the task it runs.
+            process = start_runtime()
+            target = _wait_for(lambda: _running(recorded(layout)), 420)
+            if target is None:
+                settle(process)
+                return (
+                    False,
+                    "the release started no task for the owner to cancel after "
+                    "the replan",
+                )
+            _interrupt(process)
+            settle(process)
+            _request, said, outcome = ask(CANCEL_REQUEST)
+            after = recorded(layout)
+            stored = next(
+                (task for task in after["tasks"] if task["id"] == target["id"]),
+                {},
+            )
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and "nothing was handed to another agent" in said
+                and str(stored.get("status")) == "cancelled"
+                and _running(after) is None,
+                f"the answer said the chat agent carried it out itself; task "
+                f"{target['id']} is {stored.get('status')} and no task is "
+                "running afterwards",
+            )
+
+        steps.run(
+            "the owner's request to cancel a task is carried out and stated, "
+            "and the task is no longer running",
+            cancel_step,
+        )
+
+        # 15. The owner's request to change what a task must do.
+        def respec_step() -> tuple[bool, str]:
+            target = _pending(recorded(layout))
+            assert target is not None
+            _request, said, outcome = ask(RESPEC_TASK_REQUEST)
+            after = recorded(layout)
+            stored = next(
+                (task for task in after["tasks"] if task["id"] == target["id"]),
+                {},
+            )
+            requirements = [
+                str(item) for item in stored.get("requirements") or []
+            ]
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and any(RESPEC_CHANGE in item for item in requirements),
+                f"task {target['id']} records the requested requirement; the "
+                f"answer said the chat agent carried it out itself",
+            )
+
+        steps.run(
+            "the owner's request to change a task's requirements is carried out "
+            "and stated, and the task holds the change",
+            respec_step,
+        )
+
+        # 16. The owner's request to stop the work on the release.
         def stop_step() -> tuple[bool, str]:
             current = _latest_release(recorded(layout))
             assert current is not None
@@ -1650,7 +1994,7 @@ def prove(steps: Steps) -> None:
             stop_step,
         )
 
-        # 13. A compact request is one release, with no later release recorded.
+        # 17. A compact request is one release, with no later release recorded.
         def compact_step() -> tuple[bool, str]:
             before = recorded(layout)
             _request, _said, outcome = ask(COMPACT_REQUEST)
@@ -1676,7 +2020,7 @@ def prove(steps: Steps) -> None:
             compact_step,
         )
 
-        # 14. Several unrelated compact features are one release too.
+        # 18. Several unrelated compact features are one release too.
         def multi_step() -> tuple[bool, str]:
             before = recorded(layout)
             _request, _said, outcome = ask(MULTI_REQUEST)
