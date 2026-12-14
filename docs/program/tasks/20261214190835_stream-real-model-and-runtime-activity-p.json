@@ -1,0 +1,119 @@
+{
+  "id": "20261214190835_stream-real-model-and-runtime-activity-p",
+  "title": "Stream real model and runtime activity plus state transitions to the client",
+  "spec": "docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md",
+  "summary": "The engine continuously emits, for an active request and release, the actual actions taken by the models and runtime at every stage together with task status changes and release stage transitions, attributed to the project scope when one is set, so the client can show them without polling. Needed because the client cannot display actions the engine never reports.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T19:08:40+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-14T19:09:20+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "2026-12-14T19:08:40+00:00",
+  "finished_at": "2026-12-14T19:09:20+00:00",
+  "result": {
+    "summary": "The task specification docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md is a placeholder, not a contract: Functional Requirements, Acceptance Criteria, Constraints, Work Packages, Non-Goals and End-to-end Scope are all \"None stated\", and its Outcome explicitly says \"The owner decides this task's scope before it can be implemented.\" The task record confirms the same (requirements: [], acceptance: []), and its recorded blocker is a failed dependency-scout model call (\"the watchdog stopped the call ... parked in a socket poll\") — a tooling/watchdog failure, not an owner product question. The release review of plan 20261214184801_deliver-live-uninterrupted-visibility-of already recorded this exact defect: task 0 must be re-specified because tasks 1 and 6 depend on the engine-side emission of real model/runtime actions plus task status and release stage transitions (D-066). No code was changed; guessing the engine-side event protocol without requirements would invent scope and risk a wrong full-cycle implementation. Exact decision needed: retry the requirements writer for this task so it produces real functional requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; then the coding agent can implement the engine-side activity stream to that contract.",
+    "plan_note": "the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.",
+    "files_changed": [],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 11,
+      "estimated_input_tokens": 538227,
+      "provider_input_tokens": 591513,
+      "provider_output_tokens": 4985,
+      "cache_hit_tokens": 522240,
+      "cache_miss_tokens": 69273,
+      "estimated_tokens": 76066,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9eaccdebc4b20aa22ba18343c2354969e2bfcf56",
+      "head": "9eaccdebc4b20aa22ba18343c2354969e2bfcf56",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "agent",
+      "message": "The task specification docs/program/specs/20261214190835_stream-real-model-and-runtime-activity-p.md is a placeholder, not a contract: Functional Requirements, Acceptance Criteria, Constraints, Work Packages, Non-Goals and End-to-end Scope are all \"None stated\", and its Outcome explicitly says \"The owner decides this task's scope before it can be implemented.\" The task record confirms the same (requirements: [], acceptance: []), and its recorded blocker is a failed dependency-scout model call (\"the watchdog stopped the call ... parked in a socket poll\") — a tooling/watchdog failure, not an owner product question. The release review of plan 20261214184801_deliver-live-uninterrupted-visibility-of already recorded this exact defect: task 0 must be re-specified because tasks 1 and 6 depend on the engine-side emission of real model/runtime actions plus task status and release stage transitions (D-066). No code was changed; guessing the engine-side event protocol without requirements would invent scope and risk a wrong full-cycle implementation. Exact decision needed: retry the requirements writer for this task so it produces real functional requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; then the coding agent can implement the engine-side activity stream to that contract."
+    },
+    "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.md"
+  }
+}
