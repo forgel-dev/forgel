@@ -23,24 +23,47 @@
   ],
   "work_packages": [
     {
-      "title": "All requirements",
+      "title": "Sizing a request by volume before planning",
       "requirements": [
         0,
         1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9
+        2
       ],
       "acceptance": [
         0,
         1,
-        2,
+        2
+      ]
+    },
+    {
+      "title": "Roadmap of later releases and only the first release planned",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
         3
+      ]
+    },
+    {
+      "title": "Bounded release scope for the planner and the auditor",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Running and visibly moving work demonstrated in the real session",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6
       ]
     }
   ],
