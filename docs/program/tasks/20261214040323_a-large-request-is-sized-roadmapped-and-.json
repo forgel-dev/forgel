@@ -73,6 +73,8 @@
     "python3",
     "-m",
     "unittest",
+    "tests.test_e2e.ReleaseSessionScopeTest",
+    "tests.test_e2e.ReleaseSessionUnexercisedStepTest",
     "tests.test_e2e.ReleaseSessionFixtureTest"
   ],
   "assumptions": [],
@@ -85,7 +87,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,13 +108,21 @@
     {
       "status": "pending",
       "at": "2026-12-14T04:48:43+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T04:48:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T04:53:38+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-14T04:48:49+00:00",
+  "finished_at": "2026-12-14T04:53:37+00:00",
   "result": {
-    "summary": "Made the real interactive session gate, which carries this task's acceptance, produce and prove the sizing decision, the roadmap of later releases, the first-release plan and the ordered progress of its tasks.\n\nThe engine behaviour required here (volume sizing before any plan, the roadmap of later releases, planning only the first release, tasks run in order with visible stage movement, compact and multi-feature requests kept as one release) is already implemented and unit-proven in this release. The audit's requirement gap came from the session gate itself: the fixture project was adopted without a project config, so adoption wrote the provider profile's default `off_peak` peak policy into it. That project policy outranks the run's `always` setting, so whenever the provider's peak window was open the session's first planning call was refused with a peak-pause message, and the run never reached the sizing statement, roadmap, plan or progress steps.\n\nChanges:\n- `tests/e2e/run_release_session_e2e.py`: the fixture now ships its own project config with `peak_policy = \"always\"` (the answers come from the local bridge, not a provider), so adoption keeps it and the session is never held by the provider schedule. The sizing step still snapshots the project before the planner is released, proving no release and no task existed when the statement arrived, and it now judges the owner's whole answer (which may arrive in several pieces) instead of only its first piece.\n- `tests/test_e2e.py`: three unit tests guard the fixture: it declares the never-pausing policy, that policy outranks an off-peak runtime setting, and it survives real adoption of the fixture.\n\nEvidence: `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` exits 0 with every judged step PASS — the large request is answered with a 3-of-3 release sizing statement while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, and the three tasks are worked one after another with the session open. The full `tests.test_e2e` module (29 tests) passes.",
+    "summary": "Implemented the rewritten specification's new part inside the real interactive session gate that carries this task's acceptance.\n\nWhat this attempt changed:\n- `tests/e2e/run_release_session_e2e.py`: the session now judges a separate step for the bounded-scope requirement (FR-6 / AC-5) right after the plan step. A new pure helper `scope_facts` compares (a) the bounded scope the engine's release audit reads for the session's split release — obtained from the engine's own product record (`product.release_scope`) on the live fixture project — with the first release and the roadmap's later releases in recorded order, and (b) the plan document the engine recorded for that release, whose \"Release scope\" section must state exactly that scope and must not be the whole recorded request. The step runs with `steps.run`, so a scope it cannot exercise is a failure that names the missing behaviour, never a skip. The module docstring lists the new judged step.\n- `tests/test_e2e.py`: `ReleaseSessionScopeTest` guards the judgement (the first release holds for both the plan and the audit; a plan stating the whole request fails; an audit scope of the whole request fails; a later release cannot stand in for the first), and `ReleaseSessionUnexercisedStepTest` guards that a step which raises is recorded as a failure naming it rather than as a skip (FR-9).\n\nVerification:\n- `python3 -m unittest tests.test_e2e` — 34 tests OK (the whole changed module, including the three fixture tests from the earlier attempt).\n- `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — exit 0, every judged step PASS: the sizing statement names 3 of 3 releases while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, the new step confirms the plan and the release audit of that release work from its own bounded scope and the roadmap, the three planned tasks are worked one after another with the session open, the release continues after the second and takes up the third, and both compact requests stay one release.\n- `python3 -m compileall -q -x templates src tests` (the repository's lint gate) — exit 0.\n\nThe engine behaviour for sizing, roadmap recording, planning only the first release and running its tasks in order was already present and unit-proven in this release; the fixture project-config fix that unblocked the session in the earlier attempt is already committed, so this attempt only added the bounded-scope judgement and its unit guards.",
     "files_changed": [
       "tests/e2e/run_release_session_e2e.py",
       "tests/test_e2e.py"
@@ -632,36 +642,383 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "c12828e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "e887534"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "e887534",
+          "--",
+          "docs/program/specs/20261214040323_a-large-request-is-sized-roadmapped-and-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "roadmap",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "audit",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "src/forgel/planner.py",
+          "src/forgel/work_state.py",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "d8ed598",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "peak_policy\\|ReleaseSessionFixtureTest",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "bounded\\|roadmap\\|first release\\|later release",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "bounded scope\\|bounded release\\|bounded_scope",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "a-large-request-is-sized\\|20261214040323_a-large",
+          "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Finding\\|finding\\|requirement_gap\\|peak",
+          "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|judge(",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "sized, roadmapped\\|sizing statement\\|real interactive session",
+          "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/coverage.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "audit",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "",
+          "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "spec_issue\\|spec issue\\|respec\\|Spec issue",
+          "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^    def ",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "plan.md",
+          "src/forgel/release_train.py",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Steps\\|run_release_session_e2e",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionScopeTest",
+          "tests.test_e2e.ReleaseSessionUnexercisedStepTest",
+          "tests.test_e2e.ReleaseSessionFixtureTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release_session\\|release session\\|run_release",
+          "tests/e2e/README.md",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionScopeTest",
+          "tests.test_e2e.ReleaseSessionUnexercisedStepTest",
+          "tests.test_e2e.ReleaseSessionFixtureTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionScopeTest",
+          "tests.test_e2e.ReleaseSessionUnexercisedStepTest",
+          "tests.test_e2e.ReleaseSessionFixtureTest"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...\n----------------------------------------------------------------------\nRan 3 tests in 1.044s\n\nOK\n",
+    "test_output": "........\n----------------------------------------------------------------------\nRan 8 tests in 1.158s\n\nOK\n",
     "assumptions": [
-      "The sizing, roadmap, first-release planning and ordered task execution required by the task are already implemented in the repository by earlier tasks of this release; the gap this task closes is that the real interactive session gate was stopped before those steps by the project's provider peak-hours default.",
-      "The general rule that no declared end-to-end gate whose model answers are supplied locally is stopped by the provider's peak policy is the scope of the sibling task of the same release; this change only pins the policy in this gate's own fixture.",
-      "The sizing proof keeps its timing evidence: the project record is read when the owner first sees the answer, while the planner is still held, so the snapshot shows no release and no task for the request."
+      "The auditor half of the bounded-scope requirement is judged in the session through the scope the engine's release audit reads for the release (the product record's bounded scope, the first input the audit builds its judgement from); the audit's own judgement code belongs to the already-finished sibling task of this release, so the gate does not run a full release audit inside the session.",
+      "The new judged step belongs to the same real interactive session and the same fixture project as the other steps, so the bounded scope is observed on the session's own record rather than on a constructed one."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 94,
-      "estimated_input_tokens": 10793752,
-      "provider_input_tokens": 13029209,
-      "provider_output_tokens": 45354,
-      "cache_hit_tokens": 12872064,
-      "cache_miss_tokens": 157145,
-      "estimated_tokens": 161175,
+      "model_calls": 150,
+      "estimated_input_tokens": 15298258,
+      "provider_input_tokens": 18557622,
+      "provider_output_tokens": 77004,
+      "cache_hit_tokens": 18289024,
+      "cache_miss_tokens": 268598,
+      "estimated_tokens": 117880,
       "state": ""
     },
     "test_removals": [],
     "escalated": [],
     "git": {
-      "base": "5b281008d50deaf0cf11768af1554f6a1c9fe00c",
-      "head": "2bc60850bfb43a318781f3fa1c281d9f6c4a4303",
-      "commit": "2bc60850bfb43a318781f3fa1c281d9f6c4a4303",
+      "base": "c12828e5bbf8d1df172dd146ae432fdf5030723e",
+      "head": "253f78f243aec88a06ae8783575998ed09d3f433",
+      "commit": "253f78f243aec88a06ae8783575998ed09d3f433",
       "commits": [
-        "2bc60850bfb43a318781f3fa1c281d9f6c4a4303"
+        "2bc60850bfb43a318781f3fa1c281d9f6c4a4303",
+        "253f78f243aec88a06ae8783575998ed09d3f433"
       ]
     },
     "report": "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.md",
@@ -675,7 +1032,9 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1
+    "manual_retries": 1,
+    "spec_issues": [],
+    "failure": {}
   },
   "request": ""
 }

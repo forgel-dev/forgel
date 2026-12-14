@@ -3,8 +3,8 @@
 - Task: `20261214040323_a-large-request-is-sized-roadmapped-and-`
 - Status: `done`
 - Repository: `main`
-- Steps: 94
-- Finished: 2026-12-14T04:47:32+00:00
+- Steps: 150
+- Finished: 2026-12-14T04:53:37+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The sizing, roadmap, first-release planning and ordered task execution required by the task are already implemented in the repository by earlier tasks of this release; the gap this task closes is that the real interactive session gate was stopped before those steps by the project's provider peak-hours default.
-- The general rule that no declared end-to-end gate whose model answers are supplied locally is stopped by the provider's peak policy is the scope of the sibling task of the same release; this change only pins the policy in this gate's own fixture.
-- The sizing proof keeps its timing evidence: the project record is read when the owner first sees the answer, while the planner is still held, so the snapshot shows no release and no task for the request.
+- The auditor half of the bounded-scope requirement is judged in the session through the scope the engine's release audit reads for the release (the product record's bounded scope, the first input the audit builds its judgement from); the audit's own judgement code belongs to the already-finished sibling task of this release, so the gate does not run a full release audit inside the session.
+- The new judged step belongs to the same real interactive session and the same fixture project as the other steps, so the bounded scope is observed on the session's own record rather than on a constructed one.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 94
-- Estimated input tokens (all calls): 10793752
-- Provider input/output tokens: 13029209 / 45354
-- Provider cache hit/miss tokens: 12872064 / 157145
-- Estimated prompt at the end: 161175 tokens
+- Model calls: 150
+- Estimated input tokens (all calls): 15298258
+- Provider input/output tokens: 18557622 / 77004
+- Provider cache hit/miss tokens: 18289024 / 268598
+- Estimated prompt at the end: 117880 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261214040323_a-large-request-is-sized-roadmapped-and-.md`)
@@ -55,7 +54,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-14T04:40:06+00:00 |
+| Created | 2026-12-14T04:48:34+00:00 |
 | Source | Plan `` |
 | Author | Forgel requirements writer |
 
@@ -65,17 +64,17 @@
 
 ## Overview
 
-Forgel currently answers every owner request as if it were one release. A request whose volume genuinely needs several large iterations therefore produces a single oversized plan, there is no record anywhere of the releases that were not planned yet, and nothing in the real interactive session proves that the sizing decision happens before a plan exists, that only the first release is planned and that its tasks then run in order while the session stays open.
+Forgel still treats a large product request as one release and one plan. Inside the real interactive session the owner gets no statement of how large the request is, no record of the releases that would follow the first, and no visible sign that the planned work is actually running and moving. A big request therefore either becomes one oversized plan or loses the releases it will need, and once a plan exists the owner cannot see the running work advance from task to task.
 
-**Outcome:** In a real interactive session, a large product request is answered before any plan exists with an explicit sizing decision that names every release the request was split into and the functionality each covers; the later releases are recorded on the roadmap in order, while only the first release is planned and the plan holds that release's tasks in the plan's order. The planned tasks run one after another while the session stays open and the running release visibly makes progress. A compact request — including one that combines several unrelated features — is answered as one release and records no later release.
+**Outcome:** When the owner writes a large product request in the real interactive session, the answer states before any plan of that request exists whether it is one release or several, names every later release together with the functionality each covers, and records the later releases on the roadmap. Only the first release is planned; the plan holds the tasks of that release and no task of a later one. Those tasks run one after another in the order the release's own queue decides while the session stays open, and the work is visibly moving from one task to the next. A compact request, including one bundling several unrelated compact features, stays a single planned release with no later releases recorded.
 
 ## Product Intent
 
-The owner wants Forgel to stop treating every request as one release. A request that genuinely needs several large iterations must be cut by volume into a sequence of releases held on a roadmap, with only the first planned now, and the sizing must be visible in the client the owner actually uses, so an oversized plan cannot silently appear again.
+Forgel must stop treating every request as one release: a request that genuinely needs several large iterations is cut, before planning, into a sequence of releases held on a living roadmap, with only the first release planned now, and the work of that release is carried out and visibly moves while the owner's interactive session stays open.
 
 ## User Experience
 
-The owner writes a large request as usual. The answer comes back before any plan appears: Forgel states whether the request is one release or several, and for several it names each release and what it covers, saying which one is being planned now. The owner then sees the later releases on the roadmap in order, sees a plan that holds only the first release's tasks, and, while the session stays open, sees those tasks run one after another with the release progressing in front of them.
+The owner writes a large request as usual. Before any plan appears, Forgel answers with the sizing it took: either the request is one release and planning starts, or it is several releases, the first of which is planned and the rest appear as named later releases with the functionality they cover, readable on the roadmap while work runs. The owner sees the plan of the first release only. Then, without closing the session or restating anything, the owner watches the planned tasks being worked one after another in the release's own order, sees the release continue after a task completes and take up the next one, and sees the state advance instead of freezing at one result. A small request, or a request bundling several small unrelated features, simply becomes one planned release with nothing recorded for later.
 
 ## Roadmap
 
@@ -83,78 +82,88 @@ The owner writes a large request as usual. The answer comes back before any plan
 
 ## Goals
 
-- A large request is answered by volume before any plan exists, as one release or as several named releases with the functionality each covers.
-- The later releases stay available on the roadmap in order, and only the first release is planned.
-- The first release's tasks run one after another while the session stays open, with the release visibly progressing.
-- A compact request, including one combining several unrelated features, stays a single release with nothing recorded as a later release.
+- A large request is sized by volume before any plan of it exists, and the owner is told the result.
+- The later releases of a split request stay on a roadmap naming the functionality each covers.
+- Only the first release is planned, with its own tasks, and the planner and auditor judge it by its own bounded scope.
+- The planned tasks run and the work visibly moves while the owner's session stays open.
+- The whole behaviour is demonstrated in one real interactive session and fails when any part of it is missing.
 
 ## Non-Goals
 
 - Starting a later roadmap release automatically once the first one is published
-- Letting an agent add, remove, change or reorder roadmap items without an owner decision
-- Answering owner status questions about the running release, the running task and the order in which control passes between agents — that capability belongs to another task of the same release
-- Handling an owner message that arrives during a running iteration on the next iteration of the main loop — that belongs to another task of the same release
-- The chat agent's actions of cancelling a task, changing a task's requirements, replanning a release, stopping a release and editing the roadmap — those belong to other tasks of the same release
-- Making the release auditor judge a release against its own bounded scope and the roadmap — that belongs to the auditor-side task of the same release
-- Replacing the agent question mechanism, the project modes, the command surface or the terminal-behaviour decisions already recorded
+- Letting any agent add, remove, reorder or change roadmap items without an owner decision
+- The chat agent answering status questions about the running work and performing the owner's change requests while work runs; those behaviours belong to the sibling tasks of this release
+- Replacing the recorded agent question mechanism, the project modes, the command surface or the terminal behaviour
 - Changing the release version or tag policy
+- Turning a request into a roadmap because it contains several independent work streams rather than because of its volume
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | Before planning, the product agent estimates the volume of work and decides whether the request goes to the planner as one release or is split into several. | docs/program/decisions.md D-053 (owner message, item 1) |
-| — | The product agent has access to the full repository-reading toolset and to web search and web fetch so it can research when the volume estimate needs it. | docs/program/decisions.md D-054 (owner message, item 1) |
-| — | The split is decided by the volume of work and not by the number of independent work streams: a relatively compact request stays one release, and one release may contain several unrelated features. | docs/program/decisions.md D-055 (owner message, item 1) |
-| — | Only the first release of a split request is handed to the planner; every later release is recorded on the roadmap with its own set of functionality. | docs/program/decisions.md D-056 (owner message, item 1) |
-| — | The agents that work with the owner's decisions, the planner and the auditor, must know the new behaviour and account for the bounded volume of one release, instead of working from the owner's full request. | docs/program/decisions.md D-057 (owner message, item 1) |
-| — | The project keeps one binding product description — goal, stacks, repository responsibilities, recorded product decisions and an optional roadmap — which reaches the planner, coder, reviewer and auditor. | FORGEL.md / AGENTS.md, decision D-119 |
+| — | Before planning, the product agent estimates the volume of work and decides whether the request goes to the planner as one release or is split into several. | D-053 — owner message, item 1 |
+| — | The product agent has access to the full repository-reading toolset and to web search and web fetch so it can research when the volume estimate needs it. | D-054 — owner message, item 1 |
+| — | The split is decided by the volume of work and not by the number of independent work streams: a relatively compact request stays one release, and one release may contain several unrelated features. | D-055 — owner message, item 1 |
+| — | Only the first release of a split request is handed to the planner; every later release is recorded on the roadmap with its own set of functionality. | D-056 — owner message, item 1 |
+| — | The agents that work with the owner's decisions, the planner and the auditor, must know the new behaviour and account for the bounded volume of one release, instead of working from the owner's full request. | D-057 — owner message, item 1 |
+| — | End-to-end verification is the real user experience on the full product stack, an interactive console product is verified as a real interactive session, and a skipped end-to-end check is never a pass. | D-112 and FORGEL.md End-to-End Verification Rules |
 
 ## Functional Requirements
 
-- **FR-1**: Sizing decision: before any plan exists, the answer to an owner's product request states whether the request is one release or several releases, and the statement is made before any release and any task exists for that request.
-- **FR-2**: Sizing decision: when the request is several releases, the answer names every release and, for each later release, the functionality that release covers, and it states which release is being planned now.
-- **FR-3**: Sizing decision: the split follows the volume of the work only; a relatively compact request stays one release, and work that genuinely needs several large iterations is split, regardless of how many unrelated features the request contains.
-- **FR-4**: Sizing decision: when the volume estimate needs it, the sizing is supported by research the agent performs itself over the project's material and public sources, and the answer still states the decision and the releases it produced.
-- **FR-5**: Roadmap and first release: the releases that follow the first one are recorded on the roadmap in order, each with the functionality it covers, and the roadmap can afterwards be read back showing exactly those releases.
-- **FR-6**: Roadmap and first release: only the first release of a split request is planned; a later recorded release is neither planned nor turned into tasks at this point.
-- **FR-7**: Roadmap and first release: the plan of the first release holds the tasks of that release, in the order the plan sets, and holds no task belonging to a later recorded release.
-- **FR-8**: Running the first release: the planned tasks run one after another while the session stays open, each task starting only after the previous one has finished.
-- **FR-9**: Running the first release: while the tasks run, the running release visibly makes progress in the session — the current task, its passage from one stage to the next and the release's movement through its tasks are observable without the owner asking to refresh anything.
-- **FR-10**: Compact request: a compact request is answered as one release and records no later release, including a compact request that combines several unrelated features; in that case the plan holds the whole request's tasks.
+- **FR-1**: Before any plan of a new product request exists, the answer given to the owner states whether the request is handled as a single release or split into several releases.
+- **FR-2**: The split is decided by the volume of work only: a relatively compact request stays one release even when it bundles several unrelated features, and only work that genuinely needs several large iterations is split into several releases.
+- **FR-3**: When the volume estimate needs research, the sizing is made with the project's sources and public information available to be read, and the stated decision reflects what that research showed rather than the wording of the request alone.
+- **FR-4**: When a request is split, every later release of it is recorded on the roadmap in order, each naming the functionality it covers, and the roadmap is readable as a working tool while the work runs.
+- **FR-5**: Of a split request only the first release is planned, and the resulting plan holds the tasks of that release and no task of any later release.
+- **FR-6**: The plan and the release audit of a split request judge the first release against its own scope and the roadmap, never against the owner's full request.
+- **FR-7**: The planned tasks of the first release are taken one after another in the order the release's own queue decides, and none of them is chosen, skipped or cancelled by the run itself.
+- **FR-8**: While the release runs, the observed state in the session advances from one task to the next, the release continues after a completed task and takes up the next planned task, and the session is not restarted to observe this.
+- **FR-9**: The whole behaviour of this task is demonstrated in one real interactive session against the real engine, and a step that cannot be exercised counts as a failure naming the missing behaviour rather than as a skip.
 
 ## User Stories
 
-- As the owner, I want a large request sized before any plan exists so that I get a sequence of realistic releases instead of one plan that cannot fit.
-- As the owner, I want to be told, in the answer itself, which releases my request was split into and what each covers, so that I know what comes later without opening anything else.
-- As the owner, I want the later releases kept on a roadmap in order so that what comes next is visible instead of lost in one oversized plan.
-- As the owner, I want the current release's tasks to run in order and to see the release progress while I keep the session open, so that I do not have to guess whether anything is happening.
-- As the owner, I want a compact request — even one with several unrelated features — to stay one release, so that small work is not fragmented into roadmaps.
+- As the owner, I want a large request sized before planning so that I get a sequence of realistic releases instead of one plan that cannot fit.
+- As the owner, I want the sizing decision stated to me so that I know why my request became one release or several.
+- As the owner, I want the later releases of my request recorded with the functionality each covers so that I can see what comes next.
+- As the owner, I want only the first release planned so that the plan in front of me has a bounded, deliverable scope.
+- As the owner, I want the planned work to run while my session stays open and to see it move from task to task so that I know the release is progressing rather than stalled.
+- As the owner, I want a small request, even one with several unrelated parts, to stay a single planned release so that sizing does not multiply my work.
 
 ## Acceptance Criteria
 
-- **AC-1**: Sizing decision: a large request answered in a real interactive session names, before any plan exists, every release it was split into and what each covers, with no release and no task yet existing for that request. Check: the real interactive session end-to-end run declared for this task.
-- **AC-2**: Sizing decision: a compact request, and separately a compact request combining several unrelated features, is answered as one release and records no later release. Check: the real interactive session end-to-end run declared for this task.
-- **AC-3**: Roadmap and first release: afterwards the roadmap lists the later releases in order with their functionality, while the plan covers only the first release and holds its tasks in the plan's order. Check: the real interactive session end-to-end run declared for this task, plus repository review of the recorded roadmap and plan of that session.
-- **AC-4**: Running the first release: the planned tasks run one after another and the running release visibly makes progress while the session stays open. Check: the real interactive session end-to-end run declared for this task.
+- **AC-1**: A request of compact volume reaches planning as one release and nothing is recorded for a later release.
+- **AC-2**: A request that bundles several unrelated compact features reaches planning as one release and nothing is recorded for a later release.
+- **AC-3**: A request whose volume needs several large iterations is answered, before any plan of it exists, with the sizing that was taken and with every resulting release named together with the functionality it covers.
+- **AC-4**: For that split request the roadmap lists the later releases in order with their functionality, and the plan covers only the first release, holding its tasks and no task of a later release.
+- **AC-5**: The plan and the release audit of the split request judge the first release against its own scope and the roadmap rather than against the owner's full request, as judged by review of the plan and of the audit report.
+- **AC-6**: In the same session the planned tasks are taken in the order the release's own queue decides, the release continues after the second planned task and takes up the third, and no task is chosen, skipped or cancelled by the run.
+- **AC-7**: The release is worked while the session stays open and the observed state advances from one task to the next without the session being restarted, so the work is visibly moving rather than reported once at the end.
 
 ## Work Packages
 
-### 1. All requirements
-- Sizing decision: before any plan exists, the answer to an owner's product request states whether the request is one release or several releases, and the statement is made before any release and any task exists for that request.
-- Sizing decision: when the request is several releases, the answer names every release and, for each later release, the functionality that release covers, and it states which release is being planned now.
-- Sizing decision: the split follows the volume of the work only; a relatively compact request stays one release, and work that genuinely needs several large iterations is split, regardless of how many unrelated features the request contains.
-- Sizing decision: when the volume estimate needs it, the sizing is supported by research the agent performs itself over the project's material and public sources, and the answer still states the decision and the releases it produced.
-- Roadmap and first release: the releases that follow the first one are recorded on the roadmap in order, each with the functionality it covers, and the roadmap can afterwards be read back showing exactly those releases.
-- Roadmap and first release: only the first release of a split request is planned; a later recorded release is neither planned nor turned into tasks at this point.
-- Roadmap and first release: the plan of the first release holds the tasks of that release, in the order the plan sets, and holds no task belonging to a later recorded release.
-- Running the first release: the planned tasks run one after another while the session stays open, each task starting only after the previous one has finished.
-- Running the first release: while the tasks run, the running release visibly makes progress in the session — the current task, its passage from one stage to the next and the release's movement through its tasks are observable without the owner asking to refresh anything.
-- Compact request: a compact request is answered as one release and records no later release, including a compact request that combines several unrelated features; in that case the plan holds the whole request's tasks.
-- Sizing decision: a large request answered in a real interactive session names, before any plan exists, every release it was split into and what each covers, with no release and no task yet existing for that request. Check: the real interactive session end-to-end run declared for this task.
-- Sizing decision: a compact request, and separately a compact request combining several unrelated features, is answered as one release and records no later release. Check: the real interactive session end-to-end run declared for this task.
-- Roadmap and first release: afterwards the roadmap lists the later releases in order with their functionality, while the plan covers only the first release and holds its tasks in the plan's order. Check: the real interactive session end-to-end run declared for this task, plus repository review of the recorded roadmap and plan of that session.
-- Running the first release: the planned tasks run one after another and the running release visibly makes progress while the session stays open. Check: the real interactive session end-to-end run declared for this task.
+### 1. Sizing a request by volume before planning
+- Before any plan of a new product request exists, the answer given to the owner states whether the request is handled as a single release or split into several releases.
+- The split is decided by the volume of work only: a relatively compact request stays one release even when it bundles several unrelated features, and only work that genuinely needs several large iterations is split into several releases.
+- When the volume estimate needs research, the sizing is made with the project's sources and public information available to be read, and the stated decision reflects what that research showed rather than the wording of the request alone.
+- A request of compact volume reaches planning as one release and nothing is recorded for a later release.
+- A request that bundles several unrelated compact features reaches planning as one release and nothing is recorded for a later release.
+- A request whose volume needs several large iterations is answered, before any plan of it exists, with the sizing that was taken and with every resulting release named together with the functionality it covers.
+
+### 2. Roadmap of later releases and only the first release planned
+- When a request is split, every later release of it is recorded on the roadmap in order, each naming the functionality it covers, and the roadmap is readable as a working tool while the work runs.
+- Of a split request only the first release is planned, and the resulting plan holds the tasks of that release and no task of any later release.
+- For that split request the roadmap lists the later releases in order with their functionality, and the plan covers only the first release, holding its tasks and no task of a later release.
+
+### 3. Bounded release scope for the planner and the auditor
+- The plan and the release audit of a split request judge the first release against its own scope and the roadmap, never against the owner's full request.
+- The plan and the release audit of the split request judge the first release against its own scope and the roadmap rather than against the owner's full request, as judged by review of the plan and of the audit report.
+
+### 4. Running and visibly moving work demonstrated in the real session
+- The planned tasks of the first release are taken one after another in the order the release's own queue decides, and none of them is chosen, skipped or cancelled by the run itself.
+- While the release runs, the observed state in the session advances from one task to the next, the release continues after a completed task and takes up the next planned task, and the session is not restarted to observe this.
+- The whole behaviour of this task is demonstrated in one real interactive session against the real engine, and a step that cannot be exercised counts as a failure naming the missing behaviour rather than as a skip.
+- In the same session the planned tasks are taken in the order the release's own queue decides, the release continues after the second planned task and takes up the third, and no task is chosen, skipped or cancelled by the run.
+- The release is worked while the session stays open and the observed state advances from one task to the next without the session being restarted, so the work is visibly moving rather than reported once at the end.
 
 ## End-to-end Scope
 
@@ -162,30 +171,29 @@ The owner writes a large request as usual. The answer comes back before any plan
 
 ## Scope Boundaries
 
-- Stating the sizing decision of a request before any plan exists, inside the real interactive session
-- Naming every release of a split request together with the functionality each covers
-- Recording the later releases of a split request on the roadmap, in order, with their functionality
-- Planning only the first release of a split request, so the plan holds that release's tasks in the plan's order
-- Running the planned tasks one after another while the session stays open
-- Showing the running release making visible progress while those tasks run
-- Answering a compact request as one release, including a request that combines several unrelated compact features
+- Sizing a new product request by volume before any plan of it exists, and stating that sizing to the owner in the real interactive session
+- Recording the later releases of a split request, in order, each naming the functionality it covers, on the roadmap
+- Planning only the first release of a split request, with the plan holding that release's tasks
+- Reading the roadmap while the release runs
+- The planner and the release auditor judging a split release against its own bounded scope and the roadmap
+- Running the planned tasks of the first release one after another while the session stays open, in the order the release's own queue decides
+- The work visibly moving in the session as those tasks run
+- Demonstrating the whole behaviour in one real interactive session against the real engine
 - Starting a later roadmap release automatically once the first one is published
-- Letting an agent add, remove, change or reorder roadmap items without an owner decision
-- Answering owner status questions about the running release, the running task and the order in which control passes between agents — that capability belongs to another task of the same release
-- Handling an owner message that arrives during a running iteration on the next iteration of the main loop — that belongs to another task of the same release
-- The chat agent's actions of cancelling a task, changing a task's requirements, replanning a release, stopping a release and editing the roadmap — those belong to other tasks of the same release
-- Making the release auditor judge a release against its own bounded scope and the roadmap — that belongs to the auditor-side task of the same release
-- Replacing the agent question mechanism, the project modes, the command surface or the terminal-behaviour decisions already recorded
+- Letting any agent add, remove, reorder or change roadmap items without an owner decision
+- The chat agent answering status questions about the running work and performing the owner's change requests while work runs; those behaviours belong to the sibling tasks of this release
+- Replacing the recorded agent question mechanism, the project modes, the command surface or the terminal behaviour
 - Changing the release version or tag policy
+- Turning a request into a roadmap because it contains several independent work streams rather than because of its volume
 
 ## Risks
 
-- Estimating volume too conservatively turns every request into a roadmap and starves the planner; estimating too generously recreates exactly the oversized releases this request removes.
-- A roadmap that drifts from the owner's real priorities becomes decoration instead of a working tool, especially once later tasks allow the owner to edit it.
-- If the sizing decision is produced after planning has already started, the central promise of this task — state the decision before any plan exists — is silently lost while everything else still looks correct.
-- A real interactive session can be shown to produce a roadmap and a plan yet fail to show a running release making visible progress within the duration of one run; without that observation the progress criterion is unproven.
-- The auditor-side bounded-volume awareness is delivered by a sibling task; if that task does not land in the same release, a split release can be audited against the owner's full request even though this task is complete.
-- Splitting a request only because it contains several unrelated features would directly contradict the recorded decision that the split follows volume.
+- Estimating volume too conservatively turns every request into a roadmap and starves planning; estimating too generously recreates the oversized releases this task removes.
+- Splitting a request only because it has several work streams would contradict the recorded volume-only rule.
+- A roadmap that drifts from the owner's real priorities becomes decoration instead of a working tool.
+- If a step of the real interactive verification is allowed to pass without being exercised, the acceptance of this task stops meaning anything.
+- The same interactive verification also covers behaviour owned by sibling tasks of this release, so a failing run may name a missing behaviour outside this task; the task reports that honestly instead of narrowing the verification.
+- A plan that quietly carries a later release's work would look sufficient while contradicting the bounded-release rule; the review of the plan and of the audit is what catches it.
 
 ## Open Questions
 
@@ -193,37 +201,40 @@ The owner writes a large request as usual. The answer comes back before any plan
 
 ## Assumptions
 
-- This task is one of several the release was cut into; the remaining capabilities of the same owner request (bounded-volume awareness for the auditor, owner roadmap editing, live status answers, next-iteration handling, chat actions on the running work) are delivered by sibling tasks of the same release and are not re-implemented here.
-- The sizing decision is delivered as an ordinary answer in the session the owner already uses, not as a separate surface.
-- The roadmap is kept among the project's own artifacts so the owner and the chat agent read the same version, as the product description permits.
-- When the first release of a split request is published, Forgel stops and reports the roadmap; bringing the next release forward stays the owner's decision.
-- The sizing answer states the decision and, when the request is split, names the releases and what each covers; it does not enumerate the tasks of later releases.
-- The observable progress of a running release is the task currently being worked on and its movement through stages, not a percentage or a time estimate.
+- The declared real interactive session verification drives the product's own session against the real engine and the real runtime loop, so the behaviour observed there is the user's real experience.
+- The sizing answer states the decision and, when the request is split, names the releases and what each covers, so the owner never has to ask what was decided.
+- After the first release of a split request is published, Forgel stops and reports the roadmap; starting the next release stays the owner's decision.
+- The roadmap is kept as part of the project's own history, so the owner and the agents read one version of it.
+- A compact request containing several unrelated features is the normal single-release case and is not a reason to record a roadmap.
+- Status answers and the owner's change requests during running work are proven by the sibling tasks of the same release and are not duplicated here.
 
 ## Related Documents
 
-- PLAN.md
-- FORGEL.md
-- AGENTS.md
 - docs/program/decisions.md
 - docs/program/state.md
 
 ## Revision History
 
-- 1.0.0 — initial specification for the task that sizes a large request, records the later releases on the roadmap and plans only the first release inside the real interactive session.
+- 1.0.0 — 2026-12-13 — Initial request recorded.
+- 1.1.0 — 2026-12-13 — Declared the real interactive session verification for this task and tied acceptance to it instead of an undeclared run.
+- 1.2.0 — 2026-12-13 — Grouped requirements and acceptance into four cohesive work packages of at most four acceptance criteria each.
+- 1.3.0 — 2026-12-13 — Gave every work package an explicit title and kept the requirements, acceptance and verification unchanged.
 
 
 ## Summary
 
-Made the real interactive session gate, which carries this task's acceptance, produce and prove the sizing decision, the roadmap of later releases, the first-release plan and the ordered progress of its tasks.
+Implemented the rewritten specification's new part inside the real interactive session gate that carries this task's acceptance.
 
-The engine behaviour required here (volume sizing before any plan, the roadmap of later releases, planning only the first release, tasks run in order with visible stage movement, compact and multi-feature requests kept as one release) is already implemented and unit-proven in this release. The audit's requirement gap came from the session gate itself: the fixture project was adopted without a project config, so adoption wrote the provider profile's default `off_peak` peak policy into it. That project policy outranks the run's `always` setting, so whenever the provider's peak window was open the session's first planning call was refused with a peak-pause message, and the run never reached the sizing statement, roadmap, plan or progress steps.
+What this attempt changed:
+- `tests/e2e/run_release_session_e2e.py`: the session now judges a separate step for the bounded-scope requirement (FR-6 / AC-5) right after the plan step. A new pure helper `scope_facts` compares (a) the bounded scope the engine's release audit reads for the session's split release — obtained from the engine's own product record (`product.release_scope`) on the live fixture project — with the first release and the roadmap's later releases in recorded order, and (b) the plan document the engine recorded for that release, whose "Release scope" section must state exactly that scope and must not be the whole recorded request. The step runs with `steps.run`, so a scope it cannot exercise is a failure that names the missing behaviour, never a skip. The module docstring lists the new judged step.
+- `tests/test_e2e.py`: `ReleaseSessionScopeTest` guards the judgement (the first release holds for both the plan and the audit; a plan stating the whole request fails; an audit scope of the whole request fails; a later release cannot stand in for the first), and `ReleaseSessionUnexercisedStepTest` guards that a step which raises is recorded as a failure naming it rather than as a skip (FR-9).
 
-Changes:
-- `tests/e2e/run_release_session_e2e.py`: the fixture now ships its own project config with `peak_policy = "always"` (the answers come from the local bridge, not a provider), so adoption keeps it and the session is never held by the provider schedule. The sizing step still snapshots the project before the planner is released, proving no release and no task existed when the statement arrived, and it now judges the owner's whole answer (which may arrive in several pieces) instead of only its first piece.
-- `tests/test_e2e.py`: three unit tests guard the fixture: it declares the never-pausing policy, that policy outranks an off-peak runtime setting, and it survives real adoption of the fixture.
+Verification:
+- `python3 -m unittest tests.test_e2e` — 34 tests OK (the whole changed module, including the three fixture tests from the earlier attempt).
+- `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — exit 0, every judged step PASS: the sizing statement names 3 of 3 releases while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, the new step confirms the plan and the release audit of that release work from its own bounded scope and the roadmap, the three planned tasks are worked one after another with the session open, the release continues after the second and takes up the third, and both compact requests stay one release.
+- `python3 -m compileall -q -x templates src tests` (the repository's lint gate) — exit 0.
 
-Evidence: `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` exits 0 with every judged step PASS — the large request is answered with a 3-of-3 release sizing statement while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, and the three tasks are worked one after another with the session open. The full `tests.test_e2e` module (29 tests) passes.
+The engine behaviour for sizing, roadmap recording, planning only the first release and running its tasks in order was already present and unit-proven in this release; the fixture project-config fix that unblocked the session in the earlier attempt is already committed, so this attempt only added the bounded-scope judgement and its unit guards.
 
 ## Files Changed
 
@@ -286,13 +297,49 @@ Evidence: `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` exit
 - `["python3", "-m", "unittest", "tests.test_e2e.ReleaseSessionFixtureTest"]` → exit 0
 - `["git", "diff", "--", "tests/e2e/run_release_session_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_e2e.ReleaseSessionFixtureTest"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "--stat", "c12828e"]` → exit 0
+- `["git", "show", "--stat", "e887534"]` → exit 0
+- `["git", "show", "e887534", "--", "docs/program/specs/20261214040323_a-large-request-is-sized-roadmapped-and-.md"]` → exit 0
+- `["ls", "src/forgel"]` → exit 0
+- `["grep", "-rln", "roadmap", "src/forgel"]` → exit 0
+- `["grep", "-rln", "audit", "src/forgel", "--include=*.py"]` → exit 0
+- `["grep", "-rn", "roadmap", "src/forgel/planner.py", "src/forgel/work_state.py", "src/forgel/release_train.py"]` → exit 0
+- `["git", "show", "d8ed598", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "tests/e2e/run_release_session_e2e.py", "tests/test_e2e.py"]` → exit 0
+- `["grep", "-n", "peak_policy\\|ReleaseSessionFixtureTest", "tests/e2e/run_release_session_e2e.py", "tests/test_e2e.py"]` → exit 0
+- `["grep", "-n", "bounded\\|roadmap\\|first release\\|later release", "src/forgel/planner.py"]` → exit 0
+- `["grep", "-rn", "bounded scope\\|bounded release\\|bounded_scope", "src/forgel", "--include=*.py"]` → exit 0
+- `["grep", "-n", "a-large-request-is-sized\\|20261214040323_a-large", "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md"]` → exit 1
+- `["grep", "-n", "Finding\\|finding\\|requirement_gap\\|peak", "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["grep", "-n", "def \\|judge(", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["grep", "-n", "sized, roadmapped\\|sizing statement\\|real interactive session", "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/coverage.md"]` → exit 0
+- `["grep", "-rn", "audit", "tests/e2e/run_release_session_e2e.py", "tests/test_e2e.py"]` → exit 0
+- `["grep", "-c", "", "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "spec_issue\\|spec issue\\|respec\\|Spec issue", "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "^def \\|^    def ", "src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "plan.md", "src/forgel/release_train.py", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["grep", "-rn", "Steps\\|run_release_session_e2e", "tests/test_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_e2e.ReleaseSessionScopeTest", "tests.test_e2e.ReleaseSessionUnexercisedStepTest", "tests.test_e2e.ReleaseSessionFixtureTest", "-v"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_e2e", "-v"]` → exit 0
+- `["grep", "-n", "-A", "6", "^lint:", "Makefile"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "--", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["git", "diff", "--", "tests/test_e2e.py"]` → exit 0
+- `["grep", "-n", "release_session\\|release session\\|run_release", "tests/e2e/README.md", "docs/engine-behaviour.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_e2e.ReleaseSessionScopeTest", "tests.test_e2e.ReleaseSessionUnexercisedStepTest", "tests.test_e2e.ReleaseSessionFixtureTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_e2e.ReleaseSessionScopeTest", "tests.test_e2e.ReleaseSessionUnexercisedStepTest", "tests.test_e2e.ReleaseSessionFixtureTest"]` → exit 0
 
 ## Final Test Output
 
 ```
-...
+........
 ----------------------------------------------------------------------
-Ran 3 tests in 1.044s
+Ran 8 tests in 1.158s
 
 OK
 
@@ -300,118 +347,75 @@ OK
 
 ## Actions
 
-- list_files — Understand engine layout before implementing sizing/roadmap behavior.
-- list_files — See program artifacts layout.
-- bash: ls src/forgel && echo --- && ls src/forgel/tests 2>/dev/null | head && echo --- && ls tests | head -50 — Get the real engine module and test layout.
-- run: ['ls', 'src/forgel'] — List engine modules.
-- run: ['ls', 'tests'] — List test modules.
-- run: ['grep', '-rn', 'roadmap', 'src/forgel', '--include=*.py', '-l'] — Locate roadmap implementation.
-- run: ['wc', '-l', 'src/forgel/product.py', 'src/forgel/complexity.py', 'src/forgel/planner.py', 'src/forgel/chat.py', 'src/forgel/runtime_model.py', 'tests/test_product.py', 'tests/test_complexity.py', 'tests/test_roadmap_edits.py'] — Gauge file sizes before reading.
-- run: ['grep', '-rn', 'roadmap', 'src/forgel/product.py'] — Find roadmap functions in product.py.
-- run: ['grep', '-rn', 'roadmap', 'src/forgel/planner.py', 'src/forgel/chat.py', 'src/forgel/agent.py', 'src/forgel/release_train.py', 'src/forgel/work_state.py'] — Find roadmap usage in the other modules.
-- run: ['wc', '-l', 'docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl'] — Check whether an earlier attempt exists for this task.
-- run: ['git', 'log', '--oneline', '-15'] — See recent commits in this release to know what is already implemented.
-- run: ['ls', 'tests/e2e'] — List e2e tests.
-- run: ['git', 'log', '--oneline', '-40', '--grep=roadmap'] — Find prior roadmap-related work.
-- run: ['ls', 'docs/program/specs'] — List specs of the current release.
-- run: ['wc', '-l', 'tests/e2e/run_release_session_e2e.py', 'tests/e2e/scripted_responder.py'] — Size the e2e scripts.
-- run: ['grep', '-n', 'roadmap\\|sizing\\|size\\|split\\|later release\\|compact', 'tests/e2e/run_release_session_e2e.py'] — Check e2e coverage for sizing and roadmap.
-- run: ['grep', '-n', 'def \\|^SCENARIO\\|^STEPS\\|scenario', 'tests/e2e/run_release_session_e2e.py'] — Outline the e2e script.
-- read_file: docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl — Check for prior attempts in this task transcript.
-- read_file: docs/program/specs/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md — Compare the sibling e2e spec with this task.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the e2e header and scenario description.
-- run: ['ls', 'docs/program/releases'] — Find current release plan record.
-- run: ['ls', 'docs/program/tasks'] — List task records of the release.
-- run: ['ls', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li'] — Inspect the current release record directory.
-- run: ['cat', 'docs/program/tasks/20261214040323_a-large-request-is-sized-roadmapped-and-.json'] — Read this task's record.
-- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/plan.md — Read the release plan to see task ordering and which release tasks exist.
-- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md — Read the audit findings that created this task.
-- run: ['cat', 'environment.yaml'] — Read the declared e2e gates and commands.
-- run: ['env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_release_session_e2e.py'] — Reproduce the audit's failing real interactive session gate.
-- run: ['python3', '--version'] — Find the Python interpreter available in the sandbox.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Run the release-session e2e with the available interpreter.
-- read_file: docs/program/specs/20261214040323_declared-end-to-end-gates-are-not-stoppe.md — Check the sibling task's scope to see whether the session failure shares its cause.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the scripted responder and bridge setup.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the child environment of the session e2e.
-- run: ['grep', '-rn', 'PEAK_POLICY\\|peak_policy\\|peak_hours\\|peak', 'src/forgel', '--include=*.py'] — Understand the peak-hours policy used by e2e child processes.
-- run: ['git', 'show', '--stat', '5b28100'] — See what the latest spec commit changed.
-- run: ['git', 'status', '--porcelain'] — Know the current working tree state before editing.
-- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit-e2e.txt — Read the recorded audit e2e output for the failure detail.
-- read_file: tests/e2e/run_release_session_e2e.py — Read step 1-3 of the session e2e to see how the sizing answer is judged.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the scripted sizing answers to match the audit's 224-character statement.
-- run: ['grep', '-rn', 'New product request:\\|sizing one new product request', 'src/forgel'] — Find the sizing prompt construction.
-- read_file: src/forgel/product.py — Read the sizing prompt construction and its inputs.
-- read_file: tests/e2e/run_release_session_e2e.py — Read _section to understand how the request is extracted from the prompt.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the scripted agent answers to identify the 224-character statement.
-- read_file: src/forgel/product.py — Read the sizing statement rendering the session shows.
-- run: ['grep', '-rn', 'sizing', 'src/forgel/chat.py', 'src/forgel/planner.py', 'src/forgel/agent.py'] — Find where sizing is performed and reported in the chat/agent flow.
-- read_file: src/forgel/planner.py — Read the planner's sizing handoff and announcement.
-- run: ['grep', '-n', 'def current_sizing', '-A', '40', 'src/forgel/product.py'] — Read current_sizing.
-- read_file: src/forgel/chat.py — Read the chat plan action and its sizing announcement.
-- run: ['grep', '-n', 'product_agent', 'src/forgel/config.py', 'src/forgel/daemon_config.py', 'src/forgel/project_config.py'] — Find the product agent default setting.
-- run: ['python3', '-c', 'import sys; sys.path.insert(0,\'src\'); from forgel import product; import json; d=json.load(open(\'test.json\')) if False else None; print(len(product.sizing_statement({\'kind\':\'one_release\',\'releases\':[{\'title\':"Add a --version flag that prints the tool\'s version.",\'functionality\':\'A --version flag that prints the version.\'}]})), repr(product.sizing_statement({\'kind\':\'one_release\',\'releases\':[{\'title\':"Add a --version flag that prints the tool\'s version.",\'functionality\':\'A --version flag that prints the version.\'}]})))'] — Compute the rendered one-release sizing length to match the audit's 224 characters.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the session take/answer helpers to see how text events are collected.
-- run: ['grep', '-rn', 'def announce\\|"event": "text"\\|event.*text', 'src/forgel/live.py', 'src/forgel/console.py'] — Find how live emits answer text pieces.
-- read_file: src/forgel/live.py — Read how the live session emits answer text pieces.
-- run: ['grep', '-n', 'TEXT\\|text\\|outcome\\|announce', 'src/forgel/live.py'] — Outline live event emission.
-- read_file: src/forgel/live.py — Read answer/announce/text emission details.
-- read_file: src/forgel/live.py — Read how the live session handles an owner message and who announces the sizing.
-- read_file: src/forgel/planner.py — Read the peak gate placement in planning relative to sizing.
-- read_file: src/forgel/model_adapters.py — Read policy resolution precedence.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the fixture setup and adoption.
-- run: ['grep', '-rn', 'forgel.toml\\|write_project_config\\|ensure_project_config\\|model_peak_policy', 'src/forgel/adopt.py', 'src/forgel/project_config.py', 'src/forgel/repo_init.py', 'src/forgel/layout.py'] — Find how the adopted project's peak policy is written.
-- read_file: src/forgel/project_config.py — Read the default project config values including the peak policy.
-- read_file: src/forgel/adopt.py — Read how adoption writes forgel.toml.
-- run: ['grep', '-n', 'forgel.toml\\|peak\\|PEAK', 'tests/e2e/run_release_session_e2e.py', 'tests/e2e/run_session_e2e.py', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/run_control_e2e.py'] — See how the other e2e gates avoid the peak policy.
-- read_file: tests/test_e2e_policy.py — See existing e2e policy tests to add a fitting unit test.
-- run: ['grep', '-n', 'on_text\\|stream', 'src/forgel/agent.py', 'src/forgel/model.py'] — See when the agent streams text pieces to the session.
-- read_file: src/forgel/agent.py — Check whether the control agent streams text to the session before the sizing statement.
-- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/coverage.md — Read the audit's requirement coverage for the session behaviour.
-- run: ['grep', '-rn', 'announce', 'tests/test_planner.py', 'tests/test_product.py', 'tests/test_chat_runtime.py'] — Check unit coverage of the sizing announcement order.
-- read_file: tests/test_planner.py — Read the existing sizing-announcement unit test.
-- run: ['grep', '-n', 'class \\|def test_', 'tests/test_e2e.py'] — See existing e2e unit test structure.
-- run: ['sed', '-n', '1,40p', 'tests/test_e2e.py'] — Read the head of the e2e unit test module.
-- read_file: tests/test_e2e.py — Read the release-session test class style to extend it.
-- read_file: src/forgel/project_config.py — Check render_project_config's signature.
-- read_file: tests/e2e/run_session_e2e.py — See how the sibling session e2e pins the peak policy.
-- run: ['grep', '-n', 'def detect', '-A', '40', 'src/forgel/layout.py'] — Understand the layout of an adopted local repository.
-- run: ["grep", "-n", "def control", "-A", "20", "src/forgel/layout.py"] — Find where the control directory is for the adopted fixture.
-- run: ['grep', '-n', '-A', '20', 'def control', 'src/forgel/layout.py'] — Find where the control directory is for the adopted fixture.
-- read_file: src/forgel/model_adapters.py — Read the DeepSeek adapter's defer to build an accurate test.
-- read_file: tests/e2e/run_release_session_e2e.py — Prepare the exact fixture text to edit.
-- edit_file: tests/e2e/run_release_session_e2e.py — Import the project config renderer for the fixture.
-- edit_file: tests/e2e/run_release_session_e2e.py — Pin the fixture project's peak policy so the real session is never paused by the provider schedule.
-- edit_file: tests/test_e2e.py — Import the project config helpers the new test needs.
-- edit_file: tests/test_e2e.py — Anchor the insertion of the new fixture test class.
-- edit_file: tests/test_e2e.py — Add unit tests that guard the session fixture's peak policy.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionFixtureTest', '-v'] — Run the new fixture tests.
-- edit_file: tests/test_e2e.py — Supply the required Settings paths.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionFixtureTest', '-v'] — Re-run the new fixture tests.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Re-run the real interactive session gate after pinning the fixture's peak policy.
-- run: ['grep', '-rn', 'render_project_config\\|forgel.toml', 'src/forgel'] — Confirm no other adoption path overwrites a pre-existing project config.
-- read_file: tests/test_e2e.py — Read the new test class to extend it with the real adoption.
-- edit_file: tests/test_e2e.py — Prove the fixture's policy survives adoption, which is the actual failure path.
-- edit_file: tests/test_e2e.py — Import the adoption entry point used by the new test.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionFixtureTest', '-v'] — Run the fixture tests including the real adoption.
-- run: ['git', 'diff', '--', 'tests/e2e/run_release_session_e2e.py', 'tests/test_e2e.py'] — Review the exact change set.
-- edit_file: tests/test_e2e.py — Drop the redundant standalone policy test before finalizing.
-- read_file: tests/test_e2e.py — Inspect the duplicated test text and fix it.
-- edit_file: tests/test_e2e.py — Remove the duplicate test definition, leaving one of each.
-- read_file: tests/test_e2e.py — Verify the class now holds each test once.
-- edit_file: tests/test_e2e.py — Collapse the three copies into one test method.
-- read_file: tests/test_e2e.py — Verify the class is now clean.
-- edit_file: tests/test_e2e.py — Keep the imports alphabetical.
-- edit_file: tests/test_e2e.py — Use the usual two blank lines before the class.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionFixtureTest', 'tests.test_e2e.ReleaseSessionPlanTest', 'tests.test_e2e.ReleaseSessionResultTest', '-v'] — Run the release-session unit tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e', '-v'] — Run the whole e2e unit test module I changed.
-- read_file: tests/e2e/run_release_session_e2e.py — Read step 1 exactly to make the statement check read the whole answer.
-- edit_file: tests/e2e/run_release_session_e2e.py — Judge the sizing statement on the owner's whole answer instead of its first piece.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Re-run the real interactive session gate with the whole-answer sizing check.
-- read_file: docs/program/tasks/20261214040323_declared-end-to-end-gates-are-not-stoppe.json — Check the sibling task's scope to avoid overlapping work.
-- run: ['grep', '-n', '-A', '6', '^lint:', 'Makefile'] — See the repository's lint target.
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'tests/test_e2e.py', 'tests/e2e/run_release_session_e2e.py'] — Check the changed files compile cleanly.
-- read_file: src/forgel/product.py — Confirm the sizing prompt decides by volume and keeps compact requests whole.
-- run: ['git', 'diff', '--stat', '--', 'tests/e2e/run_release_session_e2e.py', 'tests/test_e2e.py'] — Confirm the final change set size.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionFixtureTest'] — Final run of the added tests.
-- read_file: tests/e2e/run_release_session_e2e.py — Read the compact-request steps to see whether the plan is asserted.
-- run: ['git', 'diff', '--', 'tests/e2e/run_release_session_e2e.py'] — Final review of the e2e change.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain && echo --- && git log --oneline -8 — inspect current working state before continuing
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && wc -l tests/e2e/run_release_session_e2e.py tests/test_e2e.py src/forgel/product.py src/forgel/planner.py — size the relevant files
+- run: ['git', 'status', '--porcelain'] — see the working tree state
+- run: ['git', 'log', '--oneline', '-6'] — see recent commits
+- run: ['git', 'show', '--stat', 'c12828e'] — see what the previous attempt committed
+- run: ['git', 'show', '--stat', 'e887534'] — see what the spec rewrite changed
+- run: ['git', 'show', 'e887534', '--', 'docs/program/specs/20261214040323_a-large-request-is-sized-roadmapped-and-.md'] — see exactly what the rewritten spec changed
+- run: ['ls', 'src/forgel'] — list engine modules
+- run: ['grep', '-rln', 'roadmap', 'src/forgel'] — find roadmap usage in the engine
+- run: ['grep', '-rln', 'audit', 'src/forgel', '--include=*.py'] — find the release audit implementation
+- run: ['grep', '-rn', 'roadmap', 'src/forgel/planner.py', 'src/forgel/work_state.py', 'src/forgel/release_train.py'] — see how the planner and release train use the roadmap
+- read_file: src/forgel/release_train.py
+- run: ['git', 'show', 'd8ed598', '--stat'] — see which files the previous attempt produced
+- read_file: docs/program/tasks/20261214040323_declared-end-to-end-gates-are-not-stoppe.json
+- run: ['git', 'log', '--oneline', '-3', '--', 'tests/e2e/run_release_session_e2e.py', 'tests/test_e2e.py'] — see when the e2e files were last committed
+- run: ['grep', '-n', 'peak_policy\\|ReleaseSessionFixtureTest', 'tests/e2e/run_release_session_e2e.py', 'tests/test_e2e.py'] — check whether the previous attempt edits are present in the tree
+- run: ['grep', '-n', 'bounded\\|roadmap\\|first release\\|later release', 'src/forgel/planner.py'] — see planner bounded-scope handling
+- run: ['grep', '-rn', 'bounded scope\\|bounded release\\|bounded_scope', 'src/forgel', '--include=*.py'] — find all bounded-scope handling in the engine
+- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/plan.md
+- run: ['grep', '-n', 'a-large-request-is-sized\\|20261214040323_a-large', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md'] — find the audit finding about this task
+- run: ['grep', '-n', 'Finding\\|finding\\|requirement_gap\\|peak', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md'] — locate audit findings
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — run the real interactive session gate that carries this task's acceptance
+- run: ['grep', '-n', 'def \\|judge(', 'tests/e2e/run_release_session_e2e.py'] — outline the session gate script
+- read_file: tests/e2e/run_release_session_e2e.py
+- run: ['grep', '-n', 'sized, roadmapped\\|sizing statement\\|real interactive session', 'docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/coverage.md'] — see the audit's coverage rows for this task's behaviour
+- run: ['grep', '-rn', 'audit', 'tests/e2e/run_release_session_e2e.py', 'tests/test_e2e.py'] — check whether the gate exercises the release audit
+- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md
+- run: ['grep', '-c', '', 'docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl'] — size the transcript
+- run: ['grep', '-n', 'spec_issue\\|spec issue\\|respec\\|Spec issue', 'docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.transcript.jsonl'] — find the recorded spec issue
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/release.json
+- read_file: src/forgel/planner.py
+- read_file: src/forgel/planner.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: src/forgel/product.py
+- read_file: src/forgel/release_train.py
+- read_file: src/forgel/release_train.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- run: ['grep', '-n', '^def \\|^    def ', 'src/forgel/release_train.py'] — list release_train's public and private functions
+- read_file: src/forgel/release_train.py
+- read_file: src/forgel/product.py
+- run: ['grep', '-n', 'plan.md', 'src/forgel/release_train.py', 'tests/e2e/run_release_session_e2e.py'] — find where the plan document is written and read
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- run: ['grep', '-rn', 'Steps\\|run_release_session_e2e', 'tests/test_e2e.py'] — see how tests/test_e2e.py references the gate
+- read_file: tests/test_e2e.py
+- read_file: tests/test_e2e.py
+- read_file: tests/test_e2e.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: src/forgel/release_train.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- edit_file: tests/e2e/run_release_session_e2e.py — the gate judges the bounded scope of the split release through the engine's own product record API
+- read_file: tests/e2e/run_release_session_e2e.py
+- edit_file: tests/e2e/run_release_session_e2e.py — add the pure judgement the new session step uses, so it can be unit-tested
+- read_file: tests/e2e/run_release_session_e2e.py
+- edit_file: tests/e2e/run_release_session_e2e.py — judge the bounded-scope requirement inside the real session
+- edit_file: tests/e2e/run_release_session_e2e.py — keep the gate's description of its judged steps accurate
+- read_file: tests/test_e2e.py
+- edit_file: tests/test_e2e.py — unit-test the new bounded-scope judgement and the never-a-skip rule
+- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionScopeTest', 'tests.test_e2e.ReleaseSessionUnexercisedStepTest', 'tests.test_e2e.ReleaseSessionFixtureTest', '-v'] — run the new and guarded unit tests
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — prove the new bounded-scope step inside the real interactive session
+- run: ['python3', '-m', 'unittest', 'tests.test_e2e', '-v'] — run the whole changed test module
+- run: ['grep', '-n', '-A', '6', '^lint:', 'Makefile'] — see the lint command before running it
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — the repository's lint gate is a byte-compile of the tree
+- run: ['git', 'diff', '--stat'] — confirm only my two files changed by this attempt
+- run: ['git', 'diff', '--', 'tests/e2e/run_release_session_e2e.py'] — review the gate change
+- run: ['git', 'diff', '--', 'tests/test_e2e.py'] — review the unit test change
+- run: ['grep', '-n', 'release_session\\|release session\\|run_release', 'tests/e2e/README.md', 'docs/engine-behaviour.md'] — check whether docs describe the session gate's steps and would now be stale
+- read_file: tests/e2e/README.md
+- run: ['python3', '-m', 'unittest', 'tests.test_e2e.ReleaseSessionScopeTest', 'tests.test_e2e.ReleaseSessionUnexercisedStepTest', 'tests.test_e2e.ReleaseSessionFixtureTest'] — final run of the tests this change adds and guards
