@@ -69,3 +69,9 @@ Product decisions explicitly stated by the user. They are binding requirements: 
 | D-063 | The chat agent determines the action a request needs and can call it directly or hand control to another agent. | Owner message, item 2 |
 | D-064 | The owner may ask, while work runs, for actions related or unrelated to the current release: add or remove functionality, cancel or change a specific task, add to or correct their own requirements, stop the work on a release, and add to or change the plans for later releases. | Owner message, item 2 |
 | D-065 | The chat agent needs the ability to cancel a task, to change a task's requirements, to replan a release with the new requirements, to stop the work on a release and to update the roadmap; some of this already works and the rest must be added. | Owner message, item 2 |
+| D-066 | The client must show real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, continuously from request submission to release completion, without the owner asking. | Current message, item 1 |
+| D-067 | Window resize must leave no frame artifacts; the input border must redraw cleanly. | Current message, item 2 |
+| D-068 | On start the displayed history must be limited and must not fill the terminal. | Current message, item 3 |
+| D-069 | The task list view must show a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task in a structured view. | Current message, item 4 |
+| D-070 | The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen. | Current message, item 5 |
+| D-071 | Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence. | Earlier decisions D-019, D-020, D-051 |

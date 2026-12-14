@@ -431,10 +431,51 @@
       "decision": "The chat agent needs the ability to cancel a task, to change a task's requirements, to replan a release with the new requirements, to stop the work on a release and to update the roadmap; some of this already works and the rest must be added.",
       "source": "Owner message, item 2",
       "supersedes": ""
+    },
+    {
+      "id": "D-066",
+      "decision": "The client must show real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, continuously from request submission to release completion, without the owner asking.",
+      "source": "Current message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-067",
+      "decision": "Window resize must leave no frame artifacts; the input border must redraw cleanly.",
+      "source": "Current message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-068",
+      "decision": "On start the displayed history must be limited and must not fill the terminal.",
+      "source": "Current message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-069",
+      "decision": "The task list view must show a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task in a structured view.",
+      "source": "Current message, item 4",
+      "supersedes": ""
+    },
+    {
+      "id": "D-070",
+      "decision": "The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen.",
+      "source": "Current message, item 5",
+      "supersedes": ""
+    },
+    {
+      "id": "D-071",
+      "decision": "Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence.",
+      "source": "Earlier decisions D-019, D-020, D-051",
+      "supersedes": ""
     }
   ],
   "roadmap": {
     "milestones": []
   },
-  "request_digest": "d8b6eec752dd0867f11f7b08083e19d237518422388f4fd00a7c4e283b2c536e"
+  "sizing": {
+    "kind": "",
+    "request_digest": "",
+    "releases": []
+  },
+  "request_digest": "805c83e2a29108a4a593eb6828711923d468231a33eed9398918c39446a2080b"
 }
