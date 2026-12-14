@@ -133,13 +133,25 @@
     {
       "status": "done",
       "at": "2026-12-13T22:35:09+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T23:34:22+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T00:07:16+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T00:27:01+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
-  "started_at": "2026-12-13T22:05:41+00:00",
-  "finished_at": "2026-12-13T22:35:09+00:00",
+  "started_at": "2026-12-14T00:07:16+00:00",
+  "finished_at": "2026-12-14T00:27:01+00:00",
   "result": {
-    "summary": "The work area now moves in place by rewriting only its own rows, and its behaviour is proven by tests.\n\nWhat this attempt changed on top of the inherited state:\n- `forgel_code/screen.py`: a change that stays inside the working-state section is drawn in the section's own rows — the cursor goes to the first changed row, each changed row is written and cleared to its end, and the cursor returns to where the owner is typing. No row above or below it is written, nothing is erased below it and the screen does not scroll, so text outside the work area (the conversation and the input window) is untouched and a selection over it is not disturbed, while a copy of the section's rows is what stands there at the moment of copying. A key move inside the input window is unaffected. The painter's contract docstring states this.\n- `tests/test_work_as_it_moves.py`: the movement test now asserts that every row written lies inside the work area, that no row outside it changed, that the input window is untouched and that the screen did not scroll; new tests prove that the work area copies as what stands there now (the replaced rows are gone from the screen and the current rows read once each), that an update while the owner has typed and moved the caret writes only the work area and leaves the input window and the caret in place, that a session started in a folder attached to a project names it active and reads only its work, and that a session with no project names none, reads no project's work and shows the daemon's own report unfiltered (the stand-in daemon now reports work of its own).\n- `tests/test_work_section.py`, `tests/test_live_work.py`: their two movement tests now assert the stronger guarantee — the rows written during a move lie inside the section's rows (they previously only bounded where the erase started).\n- `README.md`: states that an update which changes only the section writes only those rows, and that a selection outside it stays and copies unchanged.\n\nInherited from the earlier attempt (already in the change set): the read the session makes while the owner waits follows the active project's work, and the state of the work stands once in the live part instead of being written again beside itself.\n\nVerification: `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work` — 72 tests pass. The neighbouring suites (screen, regions, display, resize, questions, slash, interactive, idle session, session stream, actions, conversation, prompt echo, input, no daemon, cli, paste, project, identity block, minimum engine, harness isolation, proposal, localization, release-audit session) were run and pass. Additionally, and outside the reported test command, I drove the real client in a real xterm under Xvfb over a stand-in engine: while the owner sent nothing a finishing task and the starting one changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; the bytes the movement wrote were the two section rows only (no erase below, no row above); a selection made over the journal before the movement copied the same text after it; the client left with exit status 0. The probe was temporary and is not part of the change.",
+    "summary": "Made the live work area keep a stable two-row place so work that moves is always drawn in its own rows, and proved the reviewer's three terminal steps with a real pseudo-terminal test.\n\nWhat changed in this attempt:\n- `forgel_code/screen.py`: `Composition.section_lines` now always returns the work area's two rows, leaving a part with nothing to say as an empty row. Previously the section could be one row and then two, so when a count appeared the live part grew, the client took the full-redraw path (`ERASE_BELOW`) and rewrote the input window and rows outside the work area. With a stable height the in-place path always applies: a real-terminal probe showed the one-row-to-two-row movement now writes only the section's two rows (cursor up, each row + erase-to-end, cursor back), with no erase-below, no input-window write and no scroll.\n- `tests/test_work_as_it_moves.py`: added `test_a_part_that_appears_keeps_the_work_area_in_its_place`, which asserts the work area keeps the same row span when a completed/queued count appears, that no row outside it changes, nothing below is erased and the screen does not scroll. Added `RealTerminalWorkTest`, which starts the real client on a real pseudo-terminal with a stand-in engine and checks, in one interactive session: ordinary typed text plus Enter reaches the engine as exactly that text (`say --text \"a plain message\" --project acme`), an unchanged state writes zero bytes over three seconds of idle reads, a running/queued work area moves to the next running task with the just-finished and next queued task and counts writing only the work area's rows (no `\\x1b[J`, no input frame, no prompt, no bare newline), and the session exits 0 on end-of-input.\n- `tests/test_work_section.py`, `tests/test_live_work.py`: their screen-layout helpers now recognise the work area's reserved empty row (the row still belongs to the area even when it says nothing). No tests were removed or weakened; the assertions on the drawn rows are unchanged.\n- `README.md`: states that the section keeps its two rows, an absent part leaving its row empty, so the area never changes size or place as the work moves.\n\nVerification: the task test command (`tests.test_work_as_it_moves`, `tests.test_redraw_scope`, `tests.test_work_section`, `tests.test_live_work`) passes: 74 tests. The neighbouring suites were also run and pass: screen, display, regions, resize, questions, slash, interactive, idle session, session stream, paste (including its real-terminal test), release audit session, project and minimum engine. A temporary real-terminal probe (removed) confirmed the previously failing count-appearance movement now writes only the two work-area rows.\n\nNote on the reviewer's named e2e: `tests/e2e/run_client_terminal_e2e.py` is in repository main's e2e folder, which this task's repository (`code`) does not contain, so it could not be run here. Its ordinary-input, unchanged-state and live-progress steps are mirrored by the new real-pseudo-terminal test in this repository, and the product defect behind the live-progress reflow is fixed.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -861,27 +873,258 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "run_client_terminal_e2e",
+          "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real_check.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real_check.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real_check.py",
+          "--no-project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          "tests/test_live_work.py",
+          "        index = top - 1\n        section_rows = []\n        while index >= 0 and rows[index].startswith(SECTION_PREFIXES):\n            section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[: index + 1], section_rows, input_row",
+          "        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (\n            rows[index] == \"\" or rows[index].startswith(SECTION_PREFIXES)\n        ):\n            if rows[index].startswith(SECTION_PREFIXES):\n                section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[: index + 1], section_rows, input_row"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          "tests/test_work_section.py",
+          "        index = top - 1\n        section_rows = []\n        while index >= 0 and is_section_row(rows[index]):\n            section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[:index + 1], section_rows, input_row",
+          "        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (rows[index] == \"\" or is_section_row(rows[index])):\n            if is_section_row(rows[index]):\n                section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[:index + 1], section_rows, input_row"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          "tests/test_work_as_it_moves.py",
+          "        index = top - 1\n        section_rows = []\n        while index >= 0 and rows[index].startswith(SECTION_PREFIXES):\n            section_rows.insert(0, rows[index])\n            index -= 1",
+          "        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (\n            rows[index] == \"\" or rows[index].startswith(SECTION_PREFIXES)\n        ):\n            if rows[index].startswith(SECTION_PREFIXES):\n                section_rows.insert(0, rows[index])\n            index -= 1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          "tests/test_work_as_it_moves.py",
+          "    def section_span(self) -> tuple:\n        \"\"\"The first and the last row the work area takes, as row numbers.\"\"\"\n        rows = self.screen_rows()\n        indexes = [\n            index for index, row in enumerate(rows)\n            if row.startswith(SECTION_PREFIXES)\n        ]\n        if not indexes:\n            return (len(rows), len(rows))\n        return (indexes[0], indexes[-1] + 1)",
+          "    def section_span(self) -> tuple:\n        \"\"\"The first and the last row the work area takes, as row numbers.\n\n        The work area keeps its two rows above the input window, so the rows it\n        takes are the two that end where the input window begins, whether or\n        not the part each row says anything is empty.\n        \"\"\"\n        rows = self.screen_rows()\n        top = len(rows) - 1\n        while top >= 0 and not rows[top].startswith(screen.INPUT_TOP_LEFT):\n            top -= 1\n        if top < 0:\n            return (len(rows), len(rows))\n        return (max(0, top - screen.MAX_SECTION_ROWS), top)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/extend_tests.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place",
+          "tests.test_work_as_it_moves.RealTerminalWorkTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_display",
+          "tests.test_regions",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_interactive",
+          "tests.test_idle_session",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_minimum_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          "README.md",
+          "only watching — those same rows are updated in place: the task now in progress,\nthe newly last completed task and the new next task with their counts. An\nupdate that changes only the section writes only those rows: no line is added,",
+          "only watching — those same rows are updated in place: the task now in progress,\nthe newly last completed task and the new next task with their counts. The\nsection keeps its two rows even when a part has nothing to say, that row staying\nempty, so the area never changes size or place as the work moves. An update that\nchanges only the section writes only those rows: no line is added,"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/patch.py",
+          ".tmp_probe/real_check.py",
+          "                        {\"id\": \"t-1\", \"state\": \"running\", \"title\": \"first\"},\n                        {\"id\": \"t-2\", \"state\": \"ready\", \"title\": \"second\"},\n                    ],",
+          "                        {\"id\": \"t-1\", \"state\": \"running\", \"title\": \"first\"},\n                    ],"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real_check.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/startup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalWorkTest",
+          "tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place",
+          "tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_only_the_rows_of_the_work_area",
+          "tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "........................................................................\n----------------------------------------------------------------------\nRan 72 tests in 72.235s\n\nOK\n",
+    "test_output": "..........................................................................\n----------------------------------------------------------------------\nRan 74 tests in 81.066s\n\nOK\n",
     "assumptions": [
-      "The work area is the working-state section of at most two rows; the state of the work, the conversation and the input window are outside it, as the specification's assumptions state.",
-      "The just-finished task is the most recently finished task of the engine's reported task list and the next queued task is the first not-started one, derived from what the engine reports.",
-      "The specification declares no end-to-end scope, so the task is proven by unit tests; the real terminal was exercised by hand with a temporary probe (real xterm under Xvfb) and nothing from it remains in the repository.",
-      "The rewritten specification's selection term is implemented as written: text outside the work area is never written, so a selection over it survives and copies unchanged, and a copy of the work area's own rows is what stands there at the moment of copying. The earlier wording that a selection over the work area itself is frozen is not part of this specification."
+      "The work area reserves its two rows even when one part has nothing to say: the absent part leaves its row empty, so its size and place never change as work moves and no zero count is shown.",
+      "The real-terminal acceptance check named by the reviewer lives in repository main's e2e folder, outside this task repository; this repository's real pseudo-terminal test mirrors its ordinary-input, unchanged-state and live-progress steps as available evidence.",
+      "Question and suggestion rows stand outside the work area and are unaffected by this change."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 276,
-      "estimated_input_tokens": 37770419,
-      "provider_input_tokens": 51702967,
-      "provider_output_tokens": 199749,
-      "cache_hit_tokens": 51383936,
-      "cache_miss_tokens": 319031,
-      "estimated_tokens": 142217,
+      "model_calls": 378,
+      "estimated_input_tokens": 46365393,
+      "provider_input_tokens": 63095111,
+      "provider_output_tokens": 259577,
+      "cache_hit_tokens": 62673408,
+      "cache_miss_tokens": 421703,
+      "estimated_tokens": 115313,
       "state": ""
     },
     "test_removals": [
@@ -894,12 +1137,13 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
-      "head": "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
-      "commit": "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
+      "base": "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
+      "head": "b1fea3101ee602f227e31489d60595c2a97edd22",
+      "commit": "b1fea3101ee602f227e31489d60595c2a97edd22",
       "commits": [
         "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
-        "3ba701d0977a6703106387c6d9794a6a6b28c2d9"
+        "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
+        "b1fea3101ee602f227e31489d60595c2a97edd22"
       ]
     },
     "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md",
@@ -991,8 +1235,9 @@
       "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.review.md"
     },
     "feedback": [
-      "The specification was rewritten after an invalid check: The specification is self-contradictory and has no end-to-end scope. (1) FR-3/AC-1 require the work area to change in place as the work moves, including the idle read that follows the active project's task and release state, while FR-4/AC-2 require a selection made over that same area to hold and copy unchanged until it is released; a terminal client cannot observe the terminal emulator's selection, so it has no way to know a selection exists, and if the text stays unchanged the work area has not moved. State the selection behaviour in terms a real terminal actually exhibits: an update rewrites only the work area's own rows, changes no row outside the area and never scrolls the screen, so a selection over any text outside the area is untouched and copies unchanged, and the copy of the area's own two rows is whatever stands there at the moment of copying. Drop the assumption that the visible text of the work area is frozen under a selection. (2) Fill in the End-to-end Scope section with a real interactive terminal scenario that proves the delivered behaviour — the work area moving from one task to the next while the owner sends nothing, a selection outside the area surviving the movement and the screen not scrolling — run through the real client's terminal handling, not through a simulated screen. Reject simulators as acceptance evidence for this task and keep the already delivered real-terminal rules (D-019, D-020, D-051) in force. (3) Keep the rest of the task as it is: the work area's running, just-finished and next queued task with counts in at most two rows, the active-project-only content, the folder-selected project, the no-project mode showing everything unfiltered, and the normal completion.",
-      "Implement the new specification. Do not change code only to satisfy the old check."
+      "With no suggestion list open, pressing Enter on ordinary typed text must send exactly that text to the engine, as it did before this change.",
+      "A state that has not changed must not be printed again, and the live-work area must keep its compact size and its place on the screen as the work moves.",
+      "The real terminal check tests/e2e/run_client_terminal_e2e.py must run green, including its ordinary-input, unchanged-state and live-progress steps."
     ],
     "spec_rework_count": 1,
     "last_failure": {
@@ -1000,7 +1245,6 @@
       "message": "The specification is self-contradictory and has no end-to-end scope. (1) FR-3/AC-1 require the work area to change in place as the work moves, including the idle read that follows the active project's task and release state, while FR-4/AC-2 require a selection made over that same area to hold and copy unchanged until it is released; a terminal client cannot observe the terminal emulator's selection, so it has no way to know a selection exists, and if the text stays unchanged the work area has not moved. State the selection behaviour in terms a real terminal actually exhibits: an update rewrites only the work area's own rows, changes no row outside the area and never scrolls the screen, so a selection over any text outside the area is untouched and copies unchanged, and the copy of the area's own two rows is whatever stands there at the moment of copying. Drop the assumption that the visible text of the work area is frozen under a selection. (2) Fill in the End-to-end Scope section with a real interactive terminal scenario that proves the delivered behaviour — the work area moving from one task to the next while the owner sends nothing, a selection outside the area surviving the movement and the screen not scrolling — run through the real client's terminal handling, not through a simulated screen. Reject simulators as acceptance evidence for this task and keep the already delivered real-terminal rules (D-019, D-020, D-051) in force. (3) Keep the rest of the task as it is: the work area's running, just-finished and next queued task with counts in at most two rows, the active-project-only content, the folder-selected project, the no-project mode showing everything unfiltered, and the normal completion.",
       "retryable": false
     },
-    "failure": {},
     "push": {
       "status": "pushed",
       "repo": "code",
@@ -1013,7 +1257,10 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   },
   "request": ""
 }
