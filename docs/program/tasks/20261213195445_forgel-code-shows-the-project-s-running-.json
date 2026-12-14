@@ -4,26 +4,34 @@
   "spec": "docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md",
   "summary": "While the engine's work on a project moves, the client's work area names the task now in progress, the task that has just finished and the next queued task with their counts, in place and without reprinting history; a session started in a repository attached to a project shows that project's running work and none of another project's, and a session with no project shows the daemon's work without naming a project of its own. The terminal session completes without a terminal-protocol failure.",
   "requirements": [
-    "While the engine works on a project, the client's work area names the task now in progress, the most recently completed task and the next queued task of that project, and states how many tasks are completed and how many remain queued whenever there are any.",
-    "The work area occupies no more than two rows of the screen and replaces what it shows in place as the work moves; it never appends a growing list of earlier tasks.",
-    "When a task finishes and the next one begins while the session stays open, the work area shows the newly running task, the just-finished task and the next queued task with the updated completed and remaining counts, at the same place on the screen.",
-    "A selection the owner makes over the work area stays in place while the work moves, and the selected text can be copied as selected.",
-    "The task information in the work area covers only the active project's work; a task of another project never appears there.",
-    "A session started inside a folder that belongs to a repository attached to a project names that project as active and shows that project's running work.",
-    "A session started where neither the folder nor a command names a project names no active project and hides nothing: everything the daemon sends is shown, and none of it is attributed to a project of the client's own.",
-    "Updates to the work area never reprint earlier output, never scroll the screen and never change text outside the area.",
-    "A session that ends closes as a normal completion, and the run is reported as a normal completion rather than as a terminal failure."
+    "While the engine works on the project's tasks, the client's work area names the task now in progress, the task that has just finished and the next task waiting in the project's queue.",
+    "The work area shows the count of finished tasks when at least one task has finished and the count of tasks still queued when at least one task is still queued; when there are none of either, the corresponding count is not claimed.",
+    "The work area stays the small dedicated screen section already required, of at most two rows, and never becomes a list of the whole history of finished tasks.",
+    "When one task finishes and the next starts, the work area's entries change in place: the finished task becomes the just-finished entry, the next queued task becomes the in-progress entry and the following queued task becomes the next-queued entry; the update rewrites only the work area's own rows, appends no new line for the movement, reprints neither earlier content nor the rest of the screen, and does not scroll the screen.",
+    "An update changes no row outside the work area, so a selection made outside the area stays and copies unchanged, while a copy taken over the work area's own rows is whatever stands there at the moment of copying.",
+    "A session started in a folder that lies inside a repository attached to a project shows that project's running work in the work area and never another project's tasks.",
+    "A session in which no project is set, neither by the folder nor by a choice, shows the daemon's work unfiltered in the work area and names no project of its own; it neither filters the daemon's work for a project nor presents that work as belonging to a project the session is not attached to.",
+    "While a project is set, movement of another project's work changes nothing in the work area and never displaces the set project's own entries.",
+    "The work area follows the project's movement while the owner sends nothing during the running session.",
+    "When the project has no task in progress and nothing queued, the work area states that no work is in progress and does not keep the last task presented as running.",
+    "An interactive session that runs through work movement and ends normally completes without a terminal-protocol failure, and the terminal is left in its normal usable state afterwards."
   ],
   "acceptance": [
-    "When a task finishes and the next one starts while the session stays open, the work area names the new task in progress, the just-finished task and the next queued task, with the updated completed and remaining counts, at the same place on the screen.",
-    "In a real interactive terminal session, a selection made over the work area stays in place while the work moves, and the selected text is copied unchanged.",
-    "A session started inside a repository attached to a project names that project as active and shows only that project's running work.",
-    "A session started where neither the folder nor a command names a project names no active project and still shows the daemon's work.",
-    "The session ends as a normal completion, with no terminal failure reported and with no output reprinted outside the work area."
+    "In the real interactive terminal session with project work running, the work area names the task in progress, the task that has just finished and the next queued task inside the compact section of at most two rows, and shows no list of earlier tasks.",
+    "In the same session, the completed count appears only when at least one task has finished and equals the number finished; the queued count appears only when at least one task is still queued and equals the number queued; when there are none of either, no count is claimed.",
+    "After work moves from a finished task to the next one, the work area shows the finished task as just-finished, the new task as in progress and the following queued task as next, at the same place on the screen, with nothing appended, no earlier content reprinted and no scrolling of the screen.",
+    "An update rewrites only the work area's own rows: the earlier conversation, the input window and every other screen region keep their content and position, the screen does not scroll, and a selection made outside the work area survives the update and copies unchanged.",
+    "A copy taken over the work area's own rows yields the text standing there at the moment of copying, including when the work moves while the selection stands over the area.",
+    "A session started in a folder of a repository attached to a project shows that project's running work and none of another project's, including while another project's work is moving.",
+    "A session with no project set shows the daemon's work unfiltered in the work area and names no project of its own, hiding none of the daemon's work behind a project filter and presenting none of it under a project name.",
+    "While another project's work moves, the work area of a project-scoped session keeps showing the set project's entries unchanged.",
+    "With the owner sending nothing, the work area follows the movement from one task to the next within the same session.",
+    "When the project has no task in progress and nothing queued, the work area states that no work is in progress rather than leaving the last task shown as running.",
+    "In the real interactive terminal session, a session that runs through work movement and ends normally finishes without a terminal-protocol failure, and afterwards the terminal accepts typed input and shows characters and the shell prompt as before; this run exercises the real client's terminal handling against the real engine, with only the external model's answers supplied locally."
   ],
   "work_packages": [
     {
-      "title": "Compact work area with running, last finished and next queued task and their counts",
+      "title": "Compact work area with running, just-finished and next queued task and their counts",
       "requirements": [
         0,
         1,
@@ -49,7 +57,7 @@
       ]
     },
     {
-      "title": "Project-scoped work area, other project's movement and no-project work area",
+      "title": "Project-scoped work area, another project's movement and no-project work area",
       "requirements": [
         5,
         6,
@@ -73,7 +81,16 @@
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    "The work area changes in place and rewrites only its own rows; it never changes a row outside the area and never scrolls the screen.",
+    "Selection safety follows from rewriting only the area's own rows and never scrolling, never from pausing the work area while a selection is present.",
+    "The work area remains at most two rows and never becomes a history list or scrollback of past tasks.",
+    "In a no-project session no project is named and no daemon work is filtered out.",
+    "The project-scoped session shows only its set project's running work and ignores another project's movement.",
+    "End-to-end verification is a real interactive terminal session on the full product stack; no simulator, fake screen or recorded transcript is evidence.",
+    "Already delivered screen colours, borders, identity block, resize handling, paste behaviour, agent questions, slash commands, input responsiveness, markdown and diff rendering, and task accept/send-back remain as they are.",
+    "The engine's work order, task scheduling, project modes and release policy are unchanged."
+  ],
   "repo_id": "code",
   "test_command": [
     "python3",
@@ -91,16 +108,7 @@
   "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [
-    {
-      "name": "Real terminal emulator on a virtual display",
-      "interface": "An interactive terminal session hosting the client: a VT screen, real key input, mouse selection and clipboard, used as the verification surface.",
-      "docs": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html ; project stack: Real terminal (Xvfb + xterm)",
-      "mode": "",
-      "evidence": "",
-      "stub": ""
-    }
-  ],
+  "external_dependencies": [],
   "e2e": [],
   "language": "",
   "carry_over": {},
