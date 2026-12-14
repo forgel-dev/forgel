@@ -87,7 +87,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -120,11 +120,15 @@
     {
       "status": "running",
       "at": "2026-12-14T04:53:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T04:56:18+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
   "started_at": "2026-12-14T04:48:49+00:00",
-  "finished_at": "2026-12-14T04:53:37+00:00",
+  "finished_at": "2026-12-14T04:56:18+00:00",
   "result": {
     "summary": "Implemented the rewritten specification's new part inside the real interactive session gate that carries this task's acceptance.\n\nWhat this attempt changed:\n- `tests/e2e/run_release_session_e2e.py`: the session now judges a separate step for the bounded-scope requirement (FR-6 / AC-5) right after the plan step. A new pure helper `scope_facts` compares (a) the bounded scope the engine's release audit reads for the session's split release — obtained from the engine's own product record (`product.release_scope`) on the live fixture project — with the first release and the roadmap's later releases in recorded order, and (b) the plan document the engine recorded for that release, whose \"Release scope\" section must state exactly that scope and must not be the whole recorded request. The step runs with `steps.run`, so a scope it cannot exercise is a failure that names the missing behaviour, never a skip. The module docstring lists the new judged step.\n- `tests/test_e2e.py`: `ReleaseSessionScopeTest` guards the judgement (the first release holds for both the plan and the audit; a plan stating the whole request fails; an audit scope of the whole request fails; a later release cannot stand in for the first), and `ReleaseSessionUnexercisedStepTest` guards that a step which raises is recorded as a failure naming it rather than as a skip (FR-9).\n\nVerification:\n- `python3 -m unittest tests.test_e2e` — 34 tests OK (the whole changed module, including the three fixture tests from the earlier attempt).\n- `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — exit 0, every judged step PASS: the sizing statement names 3 of 3 releases while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, the new step confirms the plan and the release audit of that release work from its own bounded scope and the roadmap, the three planned tasks are worked one after another with the session open, the release continues after the second and takes up the third, and both compact requests stay one release.\n- `python3 -m compileall -q -x templates src tests` (the repository's lint gate) — exit 0.\n\nThe engine behaviour for sizing, roadmap recording, planning only the first release and running its tasks in order was already present and unit-proven in this release; the fixture project-config fix that unblocked the session in the earlier attempt is already committed, so this attempt only added the bounded-scope judgement and its unit guards.",
     "files_changed": [
@@ -1148,6 +1152,15 @@
         "tag": "v0.7.0-alpha.20"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
