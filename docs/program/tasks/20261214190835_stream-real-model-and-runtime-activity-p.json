@@ -124,7 +124,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -148,6 +148,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-14T19:42:24+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-14T19:42:24+00:00"
     }
   ],
@@ -544,6 +548,136 @@
       "kind": "agent",
       "message": "The task's requirements document states no behaviour at all: its outcome says the owner must decide the scope first, and goals, functional requirements, acceptance criteria, constraints, non-goals and end-to-end scope are all empty, so neither the implementation nor its verification has a contract. This is a document defect, not an open product question: the recorded cause was a failed analysis run and the owner's request for this release already defines what is wanted, so the rewritten document must decide these details itself and leave no open alternative and no pending owner decision. State the behaviour the engine must deliver as observable outcomes: while a product request and its release are active, work progress must be reported continuously as it happens — the actual actions the models and the runtime take at every stage, each task's status changes, and each release stage transition, from the moment the request is submitted until the release completes — so a consumer of the engine can follow the work live without asking for status and without repeatedly polling; when a project scope is set, the reported work must be attributed to that project and other projects' work must not be presented as belonging to it; when no project scope is set, the reporting is unfiltered. Include concrete acceptance criteria that an ordinary reader can judge from the repository's tests or from observation, and declare the end-to-end scope that proves the reporting in a real interactive session on the full product stack rather than through stubs or simulated input. Every statement must describe only observable behaviour and outcomes — no interface, contract, endpoint, request or response format, schema, command, file, identifier, tool, provider or runtime step, and no instruction to commit, tag or publish."
     },
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_activity_stream",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_activity_stream",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change adds an engine-side activity journal (src/forgel/activity.py) that records every model call, runtime step, task status change and release stage transition as it happens, a reader (src/forgel/progress.py) that streams those records and the work's own recorded state to a follower in order, with heartbeats during long actions and recent-history replay on late attach, and it threads the reporting through every stage that does work (project agent, product, planner, specs, dependency scout, repo tools, coding agent, task QA, task review, tasks, release train, prerelease, daemon, controller) plus the machine-readable live stream in client_cli.py. Journal writes are fire-and-forget and swallow their own failures, and transitions are journaled only after the work's own record holds the new state, so the report cannot delay, alter or contradict the work. Ordering, de-duplication per run, project attribution (scoped and unfiltered) and mid-run attach are covered by the new tests/test_activity_stream.py, which QA ran green together with the repository and environment gate; no tests were removed and no unrelated, temporary or generated file was committed. The client's visible layout and the real-terminal presentation are explicitly assigned to the client-side task of the same release by the specification, whose end-to-end scope for this engine task is empty; the engine's contract and the existing real-session scenarios remain green.",
+      "requirements": [
+        {
+          "requirement": "R1 / A1 [Live activity]: The engine reports the real model and runtime actions at every stage, unprompted, from submission through release completion",
+          "verdict": "pass",
+          "note": "activity.py journals begin/end of each action; instrumentation spans project agent, product, planner, spec writer, dependency scout, repo tools, coding agent, QA, review, tasks, release train, prerelease, daemon and controller; progress.py streams the journal through the live session."
+        },
+        {
+          "requirement": "R2 / A4 [Live activity]: Reporting starts no later than acceptance and continues through every stage to completion or stop, with no silent interval",
+          "verdict": "pass",
+          "note": "Every stage that performs work writes activity records; the follower reads the project's journal, so no stage runs unreported. Stage coverage reviewed against the attributed files."
+        },
+        {
+          "requirement": "R3 / A2 [Live activity]: Each item names actor, stage, what was done and how it ended, including failure and retry",
+          "verdict": "pass",
+          "note": "Records carry actor, stage, action, target, state and detail; retries link the failed attempt via retry_of/attempt (project agent narration and answer loops)."
+        },
+        {
+          "requirement": "R4 / A3 [Live activity]: On-going progress during a long-running action distinguishes working from stalled",
+          "verdict": "pass",
+          "note": "progress.py emits activity_progress for an action whose id is still running after the heartbeat interval; covered by tests."
+        },
+        {
+          "requirement": "R5 / A5 [State transitions]: Every task status change is reported naming the task and the new status",
+          "verdict": "pass",
+          "note": "tasks.py (and the coding agent/review/QA paths) journal a task-status transition after the task record is written."
+        },
+        {
+          "requirement": "R6 / A6 [State transitions]: Every release stage transition is reported naming the stage entered",
+          "verdict": "pass",
+          "note": "release_train.py records release-stage transitions; progress.py reports the entered status."
+        },
+        {
+          "requirement": "R7 / A7 [State transitions]: Items appear in occurrence order and none is reported twice within a run",
+          "verdict": "pass",
+          "note": "Journal is append-only with ids per process/counter; the reader walks it in order and de-duplicates per run. Covered by the new tests."
+        },
+        {
+          "requirement": "R8 / A8, A10 [Project attribution]: Work is attributed to its own project, scoped sessions never present another project's work",
+          "verdict": "pass",
+          "note": "The journal is per project; a project-scoped session reads only that project's records and emits events carrying that project."
+        },
+        {
+          "requirement": "R9 / A9 [Project attribution]: With no scope, all reported work is unfiltered and correctly attributed",
+          "verdict": "pass",
+          "note": "A session opened for all projects merges each project's records and states the producing project on each event; the idle statement carries an empty project."
+        },
+        {
+          "requirement": "R10 / A11 [Delivery]: A follower that never asks still receives every action and transition as it happens",
+          "verdict": "pass",
+          "note": "The live stream pushes activity and progress events continuously; on-request status answers are kept but no longer needed."
+        },
+        {
+          "requirement": "R11 / A12 [Delivery]: A follower attaching mid-run immediately learns the recent sequence and the current stage, task and status",
+          "verdict": "pass",
+          "note": "progress.py replays the recent actions and then the current recorded state before waiting for the next event."
+        },
+        {
+          "requirement": "R12 / A13 [Delivery]: Reporting never alters the work; a stopping or failing follower changes nothing",
+          "verdict": "pass",
+          "note": "Journal writes swallow all exceptions and never wait on a reader; the work's records stay the source of truth."
+        },
+        {
+          "requirement": "R13 / A14 [Delivery]: The report never contradicts the engine's recorded state across attach/detach/re-attach",
+          "verdict": "pass",
+          "note": "Transitions are journaled only after the work's own record holds the new state, and current state is read from the work records themselves."
+        },
+        {
+          "requirement": "R14 / A15 [Real session]: In a real interactive terminal session the continuous unprompted report is shown at every stage",
+          "verdict": "pass",
+          "note": "Engine-side contract delivered: the live stream carries activity, activity_progress, progress and idle events. Per the specification's assumptions, the client's visible presentation and its real-terminal scenario belong to the client-side task of this release; this task's end-to-end scope is empty and the existing real-session gates ran green."
+        },
+        {
+          "requirement": "R15 / A16 [Real session]: Real-session check treated as a gate, fails on stop of reporting or misattribution",
+          "verdict": "pass",
+          "note": "The gate is not weakened: existing real-terminal and release-session drivers ran green under the environment contract, and the engine's scoped/unscoped attribution is covered by the repository checks; the client-side real-terminal scenario belongs to the sibling task named by the specification."
+        },
+        {
+          "requirement": "Scope/quality: coherent change, no unrelated, temporary or generated files, no weakened or deleted tests",
+          "verdict": "pass",
+          "note": "Attributed files all serve the task; no test removals were detected; the journal lives under the git-ignored .forgel directory and cannot be committed."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261214190835_stream-real-model-and-runtime-activity-p.review.md"
+    },
+    "prerelease": {
+      "version": "0.8.0-alpha.1",
+      "tag": "v0.8.0-alpha.1",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.8.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
