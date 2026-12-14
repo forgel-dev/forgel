@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -98,11 +98,19 @@
     {
       "status": "done",
       "at": "2026-12-14T04:47:32+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-14T04:48:35+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-14T04:48:43+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
-  "started_at": "2026-12-14T04:39:39+00:00",
-  "finished_at": "2026-12-14T04:47:32+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Made the real interactive session gate, which carries this task's acceptance, produce and prove the sizing decision, the roadmap of later releases, the first-release plan and the ordered progress of its tasks.\n\nThe engine behaviour required here (volume sizing before any plan, the roadmap of later releases, planning only the first release, tasks run in order with visible stage movement, compact and multi-feature requests kept as one release) is already implemented and unit-proven in this release. The audit's requirement gap came from the session gate itself: the fixture project was adopted without a project config, so adoption wrote the provider profile's default `off_peak` peak policy into it. That project policy outranks the run's `always` setting, so whenever the provider's peak window was open the session's first planning call was refused with a peak-pause message, and the run never reached the sizing statement, roadmap, plan or progress steps.\n\nChanges:\n- `tests/e2e/run_release_session_e2e.py`: the fixture now ships its own project config with `peak_policy = \"always\"` (the answers come from the local bridge, not a provider), so adoption keeps it and the session is never held by the provider schedule. The sizing step still snapshots the project before the planner is released, proving no release and no task existed when the statement arrived, and it now judges the owner's whole answer (which may arrive in several pieces) instead of only its first piece.\n- `tests/test_e2e.py`: three unit tests guard the fixture: it declares the never-pausing policy, that policy outranks an off-peak runtime setting, and it survives real adoption of the fixture.\n\nEvidence: `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` exits 0 with every judged step PASS — the large request is answered with a 3-of-3 release sizing statement while 0 releases and 0 tasks exist, the roadmap holds the two later releases in order with their functionality, the plan covers only the first release with its three tasks in plan order, and the three tasks are worked one after another with the session open. The full `tests.test_e2e` module (29 tests) passes.",
     "files_changed": [
@@ -647,13 +655,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "Acceptance criteria AC-1..AC-4: \"Check: the real interactive session end-to-end run declared for this task\"",
-        "problem": "The task record declares no end-to-end command (`e2e` is empty) and the specification's End-to-end Scope section is empty, so the acceptance names a run that is not declared for the task and cannot be selected by the task's own gates; the only run that carries the behaviour is the repository's release-session gate.",
-        "proposal": "Declare the release-session end-to-end command for the task, or reword the acceptance to name the repository's declared gate that proves it."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "5b281008d50deaf0cf11768af1554f6a1c9fe00c",
@@ -663,8 +664,18 @@
         "2bc60850bfb43a318781f3fa1c281d9f6c4a4303"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.md"
+    "report": "docs/program/agent/20261214040323_a-large-request-is-sized-roadmapped-and-.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1
   },
   "request": ""
 }
