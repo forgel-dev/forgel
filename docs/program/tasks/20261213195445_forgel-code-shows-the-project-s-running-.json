@@ -112,7 +112,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -233,19 +233,30 @@
     {
       "status": "pending",
       "at": "2026-12-14T11:08:05+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T11:08:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T11:38:16+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-14T11:08:11+00:00",
+  "finished_at": "2026-12-14T11:38:15+00:00",
   "result": {
-    "summary": "The implementation was already present and committed from earlier attempts; this attempt made no further code changes. I inspected the tree and verified the work against the task requirements and the reviewer feedback: the work area names the in-progress, just-finished and next-queued tasks with conditional counts in a fixed two-row section, updates in place by rewriting only its own rows, follows project work while the owner types nothing, stays project-scoped for a folder-attached session, shows every project's work unfiltered with \"project: none (no project is set)\" in a no-project session, restores the quiet state when nothing runs or queues, and sessions end normally without terminal-protocol failure. Evidence: the task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` ran 91 tests OK (including the real-terminal pseudo-terminal runs for ordinary input, no-project mode, in-place movement and normal exit); `tests.test_release_audit_session` ran 14 tests OK; `tests.test_paste` ran 48 OK; `tests.test_conversation` and `tests.test_project` ran 80 OK; the working tree has no uncommitted changes.; task review failed",
+    "summary": "Implemented the missing no-project mode of the work area (FR-7 / AC-7). Previously `forgel_code/interactive.py` refused to read anything with no project set (`follow_project_work` returned early, `section_lines` printed a \"no project selected\" placeholder), so a no-project session showed none of the daemon's work in the work area.\n\nChanges:\n- `forgel_code/interactive.py`\n  - `read_daemon_state` now also returns the task entries of every project the daemon reports, each read on that project's own key (`project_work_entries`), so untrusted project state never stands in for another's.\n  - Added `read_daemon_work` to read the same unfiltered daemon work while a request runs or an idle read follows movement.\n  - `section_lines` in no-project mode composes the same compact at-most-two-row work section from the daemon's combined work entries (in-progress, last completed with count, next queued with count) with no project label; the undetermined-project state still states that it could not be determined.\n  - `follow_project_work` and `follow_work` now follow the daemon's work in no-project sessions (idle and during a request); `read_work` and `read_reported_state` keep `work_entries` in step and clear any project release stage.\n  - Removed the now-unused `section_no_project` wording.\n- `README.md`: corrected the work area paragraph to state that a no-project session shows the daemon's work for every project it holds, unfiltered and attributed to no project, and follows it while waiting.\n- Tests updated for the new contract and added coverage: `tests/test_work_as_it_moves.py` (no-project combined work area across projects, movement followed on idle read, quiet state when daemon work empties, and another project's movement leaving a project-scoped work area unchanged), `tests/test_work_section.py`, `tests/test_live_work.py`, `tests/test_idle_session.py`, `tests/test_release_audit_session.py` (whole-session proof work area expectations in no-project scenarios), `tests/test_slash.py` (assert exact say argv instead of assuming say is the last logged call now that daemon work is read while a request runs).\n\nVerification: task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` → 92 tests OK. Also ran `tests.test_release_audit_session` → 14 OK; `tests.test_regions tests.test_resize_redraw tests.test_questions tests.test_slash tests.test_idle_session tests.test_project tests.test_interactive tests.test_conversation tests.test_paste tests.test_localization tests.test_screen tests.test_display` (after the slash fix) → OK; `tests.test_cli tests.test_input tests.test_session_stream tests.test_minimum_engine tests.test_retained_text tests.test_extras tests.test_actions tests.test_identity_block tests.test_no_daemon tests.test_harness_isolation tests.test_engine_confirmation` → 207 OK.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
       "forgel_code/screen.py",
+      "tests/test_idle_session.py",
       "tests/test_live_work.py",
       "tests/test_redraw_scope.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_slash.py",
       "tests/test_work_as_it_moves.py",
       "tests/test_work_section.py"
     ],
@@ -2329,22 +2340,265 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "projects",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--format=%h %s",
+          "9c9efe7..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "feac7d0",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "feac7d0:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "9c9efe7",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "9c9efe7",
+          "HEAD",
+          "--",
+          "tests/test_work_section.py",
+          "tests/test_live_work.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B2",
+          "-A12",
+          "def listing_entries",
+          "forgel_code/screen.py",
+          "forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_interactive",
+          "tests.test_live_work",
+          "tests.test_work_as_it_moves.MovingWorkTest",
+          "tests.test_work_as_it_moves.StateInPlaceTest",
+          "tests.test_work_as_it_moves.EndingTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_resize_redraw",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_interactive",
+          "tests.test_conversation",
+          "tests.test_paste",
+          "tests.test_localization",
+          "tests.test_screen",
+          "tests.test_display"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_work_as_it_moves.MovingWorkTest",
+          "tests.test_work_section",
+          "tests.test_live_work.RunningWorkTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_input",
+          "tests.test_session_stream",
+          "tests.test_minimum_engine",
+          "tests.test_retained_text",
+          "tests.test_extras",
+          "tests.test_actions",
+          "tests.test_identity_block",
+          "tests.test_no_daemon",
+          "tests.test_harness_isolation",
+          "tests.test_engine_confirmation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........................................................................................\n----------------------------------------------------------------------\nRan 91 tests in 110.755s\n\nOK\n",
-    "assumptions": [],
+    "test_output": "............................................................................................\n----------------------------------------------------------------------\nRan 92 tests in 121.798s\n\nOK\n",
+    "assumptions": [
+      "In a no-project session the work area aggregates the task entries of every project the daemon reports (each read on its own key) into the same compact three-entry/two-count section, with no project label; the existing unfiltered per-project daemon messages in the journal remain as recorded by D-052.",
+      "Daemon work is followed in a no-project session both on the idle read and while a request runs, using the same polling interval already used for the active project.",
+      "A no-project session with no daemon work states that no task is in progress, nothing is completed and nothing is queued; the former 'no project selected' work-area placeholder is removed because the session's project identity is already stated in the state area.",
+      "Request failure/interruption outcomes are not shown in the work area of a no-project session; its section always reflects the daemon's task state."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 612,
-      "estimated_input_tokens": 72726940,
-      "provider_input_tokens": 98254026,
-      "provider_output_tokens": 438268,
-      "cache_hit_tokens": 97198720,
-      "cache_miss_tokens": 1055306,
-      "estimated_tokens": 103951,
+      "model_calls": 660,
+      "estimated_input_tokens": 80717291,
+      "provider_input_tokens": 108217465,
+      "provider_output_tokens": 513982,
+      "cache_hit_tokens": 106972544,
+      "cache_miss_tokens": 1244921,
+      "estimated_tokens": 213889,
       "state": ""
     },
     "test_removals": [
@@ -2352,19 +2606,35 @@
         "test": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_written_once_per_change",
         "reason": "replaced",
         "replacement": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes"
+      },
+      {
+        "test": "tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_names_no_task_and_reads_no_project",
+        "reason": "replaced",
+        "replacement": "test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered"
+      },
+      {
+        "test": "tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_names_no_task",
+        "reason": "replaced",
+        "replacement": "test_the_section_of_a_session_with_no_project_shows_the_daemons_work"
+      },
+      {
+        "test": "tests.test_work_section.OpeningScreenTest.test_with_no_project_selected_the_section_names_no_task",
+        "reason": "replaced",
+        "replacement": "test_with_no_project_selected_the_section_shows_the_daemons_work"
       }
     ],
     "escalated": [],
     "git": {
       "base": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
-      "head": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
-      "commit": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
+      "head": "254e835989017cc4e477052acbc95639aecb6c8a",
+      "commit": "254e835989017cc4e477052acbc95639aecb6c8a",
       "commits": [
         "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
         "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
         "b1fea3101ee602f227e31489d60595c2a97edd22",
         "f5c2c60378838a45ae5f951f42069924599832c9",
-        "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb"
+        "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
+        "254e835989017cc4e477052acbc95639aecb6c8a"
       ]
     },
     "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md",
@@ -2500,7 +2770,8 @@
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
     ],
     "manual_retries": 1,
-    "spec_issues": []
+    "spec_issues": [],
+    "failure": {}
   },
   "request": ""
 }
