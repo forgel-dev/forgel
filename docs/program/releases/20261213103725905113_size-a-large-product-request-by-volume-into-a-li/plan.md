@@ -31,11 +31,12 @@ Size a large product request by volume into a living roadmap of releases, plan o
 - `20261213195445_forgel-code-shows-the-project-s-running-` — Forgel Code shows the project's running work as it moves (code, done)
 - `20261213220541_keep-the-watchdog-s-judgement-reachable-` — Keep the watchdog's judgement reachable and compare each progress run on its own record (main, done)
 - `20261214000716_plan-a-third-task-in-the-real-release-se` — Plan a third task in the real release-session end-to-end scenario (main, done)
-- `20261214040323_a-large-request-is-sized-roadmapped-and-` — A large request is sized, roadmapped and planned inside the real session (main, pending)
-- `20261214040323_declared-end-to-end-gates-are-not-stoppe` — Declared end-to-end gates are not stopped by the provider's peak-hours policy (main, pending)
+- `20261214040323_a-large-request-is-sized-roadmapped-and-` — A large request is sized, roadmapped and planned inside the real session (main, done)
+- `20261214040323_declared-end-to-end-gates-are-not-stoppe` — Declared end-to-end gates are not stopped by the provider's peak-hours policy (main, done)
+- `20261214132816_verify-the-client-s-unfiltered-no-projec` — Verify the client's unfiltered no-project mode on a real terminal (main, pending)
 
 ## Audit
 
-- Rounds: 3
+- Rounds: 6
 - Verdict: fail
 - Report: `docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md`

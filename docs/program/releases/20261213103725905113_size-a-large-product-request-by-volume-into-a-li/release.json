@@ -15,6 +15,7 @@
     "20261214000716_plan-a-third-task-in-the-real-release-se",
     "20261214040323_a-large-request-is-sized-roadmapped-and-",
     "20261214040323_declared-end-to-end-gates-are-not-stoppe",
+    "20261214132816_verify-the-client-s-unfiltered-no-projec",
     "20261213105736_size-a-new-product-request-by-volume-bef",
     "20261213105736_record-the-later-releases-of-a-split-req",
     "20261213105736_make-the-planner-and-the-release-auditor",
@@ -40,9 +41,9 @@
     }
   },
   "audit": {
-    "rounds": 3,
+    "rounds": 6,
     "verdict": "fail",
-    "summary": "The release cannot ship. The engine unit suite is green (1573 tests OK) and the engine-side work for sizing, roadmap recording, roadmap editing, live work state, the mid-cycle message queue and the chat actions passed their own reviews with unit proof. But three of the end-to-end gates the runtime ran for this audit exit non-zero. The release-session gate fails on its first required step: a large request answered in the real interactive session names 0 of 3 releases, the roadmap stays empty, the plan holds 0 tasks and the running release makes no progress, so the core owner requirement (split by volume, roadmap of later releases, only the first release planned) is not demonstrably delivered. The client-terminal gate fails on the compact work area (its rows move from [-3] to [-3,-2]), on the state being written again for an unchanged state, on Enter no longer sending ordinary text, and on the no-project mode no longer showing every project's unfiltered daemon messages — the last two are regressions of behaviour the owner had already accepted for a published release. The code repository's unit suite also fails: tests/test_prompt_echo.py expects the idle state once and finds it zero times, matching the state-area rework. The control-repository gate aborts because planning is refused by the model provider's peak-hour pause, so that declared gate produced no verdict. The recorded requirement coverage still claims PASS for the release-session steps; it is corrected below.",
+    "summary": "The roadmap/real-time release itself is largely delivered and its own gate is green: unit suites exit 0 (main 1592 tests OK, code 1049 tests OK) and the declared e2e gates for self-hosting, client, session, control and the new run_release_session_e2e.py all pass, showing sizing before a plan, the roadmap with only the first release planned, bounded planning/audit scope, a message taken at the next iteration, truthful status/control answers, and cancel/respec/replan/stop/roadmap actions. The blocking problem is the other repository: the installed client's real interactive terminal gate (tests/e2e/run_client_terminal_e2e.py) exits 1 with dozens of failures after this release's client changes — input content lost after a resize and after a paste, no slash suggestion list, typing not echoed whole, the work area changing from one row to two as work moves, region colours not observed, selections over the screen no longer stable, another project's task shown in a project-scoped session, and the driver crashing with QuestionNotFound. In addition the same gate still asserts the superseded rule that a session with no project names no task at all, which contradicts D-047/D-052 and must be replaced by a check of the delivered unfiltered mode. The release therefore ships with a required real-terminal verification red and unverified, so shipping would regress previously delivered terminal behaviour.",
     "report": "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md",
     "task_ids": [
       "20261213105736_give-the-chat-agent-live-state-about-the",
@@ -57,7 +58,9 @@
       "20261213195445_a-continuing-forgel-code-session-keeps-i",
       "20261213195445_forgel-code-shows-the-project-s-running-",
       "20261213220541_keep-the-watchdog-s-judgement-reachable-",
-      "20261214000716_plan-a-third-task-in-the-real-release-se"
+      "20261214000716_plan-a-third-task-in-the-real-release-se",
+      "20261214040323_a-large-request-is-sized-roadmapped-and-",
+      "20261214040323_declared-end-to-end-gates-are-not-stoppe"
     ],
     "revisions": {
       "20261213105736_give-the-chat-agent-live-state-about-the": "done|e4ea78cee40ea0d5d3d32cf964c904fb8bd51581|0",
@@ -70,11 +73,13 @@
       "20261213105736_size-a-new-product-request-by-volume-bef": "done|59364b0b506a674c681baf5f86d292477e98fac1|0",
       "20261213181012_attribute-a-task-s-reviewed-change-to-it": "done|ab5ad35dfb35afdb3314d2962c0bce1707ec097f|0",
       "20261213195445_a-continuing-forgel-code-session-keeps-i": "done|feac7d0e8b0a0f3502d73090558ab20e6e7ff66c|0",
-      "20261213195445_forgel-code-shows-the-project-s-running-": "done|b1fea3101ee602f227e31489d60595c2a97edd22|0",
+      "20261213195445_forgel-code-shows-the-project-s-running-": "done|254e835989017cc4e477052acbc95639aecb6c8a|0",
       "20261213220541_keep-the-watchdog-s-judgement-reachable-": "done|7818cc425cadb3dab0f3732354f628f78eb2d65c|0",
-      "20261214000716_plan-a-third-task-in-the-real-release-se": "done|c6004b096ac31a1cdfdff116d36aa662d51ee93d|0"
+      "20261214000716_plan-a-third-task-in-the-real-release-se": "done|c6004b096ac31a1cdfdff116d36aa662d51ee93d|0",
+      "20261214040323_a-large-request-is-sized-roadmapped-and-": "done|253f78f243aec88a06ae8783575998ed09d3f433|0",
+      "20261214040323_declared-end-to-end-gates-are-not-stoppe": "done|08574ea1321335d380bd2481bd5c46764ab1af05|0"
     },
-    "at": "2026-12-14T04:03:22+00:00",
+    "at": "2026-12-14T13:28:15+00:00",
     "phase": "done",
     "errors": 0,
     "findings": [
@@ -82,85 +87,39 @@
         "kind": "code_defect",
         "severity": "critical",
         "repo_id": "code",
-        "issue": "The client repository's unit suite fails: tests/test_prompt_echo.py expects the idle state to appear once and the screen shows it zero times after the state area was turned into a replaced live row.",
-        "behavior": "A state read that finds the same state still shows the state on the screen; after the change it is gone.",
         "task_id": "20261213195445_forgel-code-shows-the-project-s-running-",
-        "evidence": "python3 -m unittest discover -s tests in /Users/okalistratov/Documents/sites/code exits 1: FAIL test_prompt_echo.PromptEchoTest.test_a_state_read_that_finds_the_same_state_writes_nothing, tests/test_prompt_echo.py:216, AssertionError: 0 != 1 for self.screen.text().count('state: idle'); ran 1046 tests, FAILED (failures=1). The same task moved the state into the replaced live part of forgel_code/screen.py.",
-        "suggestion": "Keep the state row visible where it stands and keep its existing single appearance when nothing changed.",
+        "issue": "The client changes of task 10 leave the installed client's real interactive terminal session broken: the declared terminal gate exits 1 with dozens of failures across input, paste, slash suggestions, typing, selection, region colours, the live work area and project-scoped work.",
+        "evidence": "e2e run: tests/e2e/run_client_terminal_e2e.py exit 1. Sample failures: 'resize cleanup: a resize with text in the input window keeps the input content whole' (window holds ''), 'paste: the pasted block still waits in the input window after the paste' (holds ['']), 'multi-line input: the message is written over the rows of the input window' (window held 0:), 'slash: a slash opens a visible list of the engine's commands' (no row), 'long line: Up/Down moves the caret' (window holds only the frame), 'typing: the whole message is echoed and nothing above it is rewritten', 'live progress: the running work stays in one compact area that moved in place' (rows at [-3] before, [-3,-2] after), 'project by command: only the active project's work appears' (names finch, quill), 'screen regions: the four regions are drawn in colours that differ' (colour not observed), 'startup identity: a selection over the startup identity block stays put and copies it' (screen was unchanged afterwards: False), 'driver crashed: QuestionNotFound: no question with id q-9b712a34c139'; most observed screens also merge the state rows into 'release: unknown state: ready for the next message'. The release's only client code changes are forgel_code/screen.py (two-row padding in section_lines; new changed_work_rows/redraw_work in-place redraw using UP_ROW/DOWN_ROW and ERASE_ROW) and forgel_code/interactive.py (follow_project_work, read_daemon_work, work_entries for the unfiltered mode).",
+        "suggestion": "Restore the client's real terminal session to the behaviour the previous release delivered and keep the new work area in place while it moves.",
         "action": "rework",
         "feedback": [
-          "The client unit suite must pass again: tests/test_prompt_echo.py's state-read case now finds 'state: idle' zero times because the state moved into the replaced live area.",
-          "The state of the work must still be shown once, in its own row, when a read finds the same state — the replaced live row must not swallow it."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "critical",
-        "repo_id": "code",
-        "issue": "The real-terminal gate for the compact work area is red: the section does not keep its place as the work moves and an unchanged state is written again.",
-        "behavior": "While the work moves, the two-row work section jumps by a row and a state that has not changed is redrawn, instead of the same rows being replaced in place without reprinting.",
-        "task_id": "20261213195445_forgel-code-shows-the-project-s-running-",
-        "evidence": "tests/e2e/run_client_terminal_e2e.py exit 1: FAIL 'live progress: the running work stays in one compact area that moved in place' — rows naming a task sat at [-3] before the work moved and at [-3, -2] after; FAIL 'answer: the state is not repeated for a state that has not changed'.",
-        "suggestion": "The work area keeps the same two rows at the same screen position, and an unchanged state produces no new write.",
-        "action": "rework",
-        "task_id_note": "",
-        "feedback": [
-          "The work section must occupy the same rows at the same place before and after a task finishes and the next one starts; currently it grows from one task row to two and shifts.",
-          "A state read that finds the same state must not draw the state again in the real session."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "critical",
-        "repo_id": "code",
-        "issue": "Two behaviours released earlier regressed in the real-terminal gate: Enter with no suggestion list no longer sends ordinary text, and the no-project session no longer shows the daemon's unfiltered messages of other projects.",
-        "behavior": "With no suggestion list open, pressing Enter leaves the typed message in the input window and nothing reaches the engine; and a session with no project set shows only 'project: none (no project is set)' instead of every project's state as unfiltered messages, hiding other projects' work the owner explicitly asked to see (D-052).",
-        "task_id": "20261213195445_forgel-code-shows-the-project-s-running-",
-        "evidence": "tests/e2e/run_client_terminal_e2e.py exit 1: FAIL 'ordinary input: with no list open Enter sends the ordinary text to the engine'; FAIL 'no project: every project's own state appears unfiltered while the session states that no project is set'; FAIL 'no project: a change of one project's work appears for that project and leaves the other project's state in place'; FAIL 'no project: the other project's own change appears too, so no project's message is hidden or dropped'.",
-        "suggestion": "Ordinary Enter sends the typed message, and a session with no project keeps showing every project's own daemon messages without inventing an active project.",
-        "action": "rework",
-        "feedback": [
-          "Ordinary input: with no suggestion list open, Enter must send the typed text to the engine and clear the input window — currently the text stays and nothing is sent.",
-          "No-project mode must show every project's own state unfiltered, as the owner's decision D-052 requires; the session must not hide other projects' work or present 'none set' instead of the reported projects."
+          "The declared real-terminal gate run_client_terminal_e2e.py exits 1 after this task's client change; make the installed client green again on a real terminal.",
+          "The input window must keep its content and the caret through a window resize and after a pasted block: today the gate observes the window empty ('') after a resize and [''] after a paste, and typed text and long wrapped lines are not echoed whole.",
+          "The slash suggestion list does not appear at all ('the list shows: no row'); typing a command by hand and accepting the highlighted entry must work again without breaking ordinary arrow and Enter behaviour.",
+          "The work area must not change height or place while work moves: the gate sees it on one row at [-3] before the move and on two rows at [-3,-2] after it; the two-row layout must be stable from the moment the section exists.",
+          "A session with a project set (by folder or by command) must show only that project's work: the gate observed another project's task ('finch') beside the selected project's task.",
+          "A session with no project set must show every project's work unfiltered: the no-project checks fail although D-047/D-052 require the unfiltered mode.",
+          "An in-place update must leave the rest of the screen and its selections intact: the gate reports the four screen regions' colours as not observed and a selection over the startup identity block not stable.",
+          "The run ends with 'driver crashed: QuestionNotFound', so the waiting-question scenario must work again.",
+          "The no-project failures include one check that still demands the superseded rule (no task named at all); that stale expectation is handled by a separate finding, so judge it apart from the regressions above."
         ]
       },
       {
         "kind": "requirement_gap",
-        "severity": "critical",
-        "repo_id": "main",
-        "issue": "In a real interactive session a large request is answered without a sizing statement and no roadmap, plan or release progress appears, so the release's central behaviour is not delivered end to end.",
-        "behavior": "The owner writes a large request and is told, before any plan exists, whether it is one release or several, with every later release named together with what it covers; only the first release is then planned, its tasks run in order, and the work moves while the session stays open. Today the answer names no release, the roadmap stays empty, the plan holds no task and the running release makes no progress.",
-        "evidence": "tests/e2e/run_release_session_e2e.py exit 1: FAIL 'a large request is answered with a sizing statement that names every release and what it covers, before any plan exists' — 0 releases and 0 tasks existed, 0 of 3 releases named, 224-character answer; FAIL 'the roadmap lists the later releases in order ...' — roadmap [], release scoped to nothing, tasks []; FAIL 'the running release makes real progress while the session stays open' — task never started.",
-        "suggestion": "The real session must produce the sizing statement, the roadmap of later releases and a first-release plan whose tasks actually run.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "A large request is sized, roadmapped and planned inside the real session",
-          "request": "When the owner writes a large product request in the interactive session, the answer states before any plan exists whether the request is one release or several, naming every later release together with the functionality it covers, and records the later releases on the roadmap. Only the first release is planned, the plan holds the tasks of that release, the tasks run one after another while the session stays open, and the work visibly moves as they run.",
-          "acceptance": [
-            "A large request answered in a real interactive session names, before any plan exists, every release it was split into and what each covers, with no release and no task yet existing.",
-            "The roadmap afterwards lists those later releases in order with their functionality, while the plan covers only the first release and holds its tasks in the plan's order.",
-            "The planned tasks run one after another and the running release visibly makes progress while the session stays open.",
-            "A compact request, including one combining several unrelated features, is answered as one release and records no later release."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The control-repository end-to-end command exits non-zero because planning is refused by the model provider's peak-hour pause during the audit run, so that declared gate produced no verdict.",
-        "behavior": "A declared end-to-end gate must complete and report its steps when the model's answers are supplied locally; today it aborts before its steps with a peak-hours pause error and no verdict is produced.",
-        "evidence": "tests/e2e/run_control_e2e.py exit 1: 'FAIL the driver did not crash' — forgel.planner.PlanningError: Model work is paused during DeepSeek peak hours (01:00-04:00 UTC, 06:00-10:00 UTC, weekdays). The window closes at 04:00 UTC; override /peak always or [models] peak_policy = \"always\".",
-        "suggestion": "End-to-end runs whose model answers come from the local bridge must not be stopped by the provider's peak-hours policy.",
+        "issue": "The declared real-terminal verification of the client is red because it still requires the superseded no-project rule (naming no task at all), so the unfiltered no-project mode decided in D-047/D-052 has no passing real-terminal verification.",
+        "behavior": "With no project set — neither by the startup folder nor by a command — the installed client on a real terminal shows the daemon's work for every project it holds, unfiltered and attributed to no project of its own, and the project's real-terminal verification checks that mode and fails on regression instead of demanding the removed rule.",
+        "evidence": "e2e: tests/e2e/run_client_terminal_e2e.py exit 1 — FAIL 'work state: a session with no project selected names no task of any project' [expected no task on the screen of the session with no project; 1 row(s) name a task of a fixture project: 20: completed 7, last: 20260101000202_finch-task finch], while task 10 removed the old 'no project selected' section and D-047/D-052 replaced that rule. Coverage row for D-039/D-047/D-052 is marked NOT VERIFIED.",
+        "suggestion": "Bring the real-terminal check in line with the accepted project modes and prove the unfiltered mode there.",
         "action": "new_task",
         "task": {
-          "title": "Declared end-to-end gates are not stopped by the provider's peak-hours policy",
-          "request": "An end-to-end run whose model answers are supplied from outside the product completes all its steps and reports a verdict; the model provider's peak-hours pause never stops such a run before its steps.",
+          "title": "Verify the client's unfiltered no-project mode on a real terminal",
+          "request": "When no project is set for the Forgel Code session, neither by the startup folder nor by a command, the session shows the daemon's work for every project it holds, unfiltered and attributed to no project of its own, and never presents one project's work under another project's name. The project's real-terminal verification of that client exercises this mode and the project-scoped mode, and fails when either stops holding; it no longer requires the removed behaviour in which a session with no project named no task at all.",
           "acceptance": [
-            "The control-repository end-to-end gate runs its steps and reports pass or fail instead of aborting on a peak-hours pause.",
-            "The same holds for every other declared end-to-end gate whose model answers are supplied locally."
+            "In the declared real-terminal run of the installed client, a session started where neither the folder nor a command names a project shows the work of every project the daemon holds, unfiltered, and names no project of its own.",
+            "In the same run, a session with a project set by the folder or by the owner's command shows only that project's work and no task of another project.",
+            "The real-terminal run fails when either mode regresses, and no step of it demands that a session with no project set name no task at all."
           ],
           "repo_id": "main"
         }
@@ -168,15 +127,15 @@
     ],
     "coverage": [
       {
-        "requirement": "D-053 / FR-1 / AC-1 — before planning, the product agent sizes the request by volume and states one release or several",
+        "requirement": "D-053 / FR-1 / AC-1 — before any plan exists the product agent sizes a request by volume and states one release or several",
         "tasks": [
-          7
+          7,
+          13
         ],
         "acceptance": [
-          "A compact request produces a one-release statement and names no later release.",
-          "A request that needs several large iterations produces a sizing statement naming every release and what it covers before any plan exists."
+          "A compact request produces a one-release statement and names no later release.; A request that needs several large iterations produces a sizing statement naming every release and what it covers before any plan exists."
         ],
-        "evidence": "Task 7 review passed and its unit tests pass (248 tests OK), but the real-session proof is red: run_release_session_e2e.py FAIL 'a large request is answered with a sizing statement that names every release and what it covers, before any plan exists' — it named 0 of 3 releases in a 224-character answer."
+        "evidence": "task 7 review (sizing machinery, repository-reading and web tools, statement on every owner surface), 248 tests OK; run_release_session_e2e.py exit 0: PASS 'a large request is answered with a sizing statement that names every release and what it covers, before any plan exists' — 0 releases and 0 tasks existed when the statement arrived."
       },
       {
         "requirement": "D-054 / FR-2 — the product agent researches with repository reading and web search/fetch when the volume estimate needs it",
@@ -186,52 +145,55 @@
         "acceptance": [
           "A request whose volume cannot be judged from its own text is sized after the product agent read the material it needed, without asking the owner."
         ],
-        "evidence": "Task 7 review names the repository-reading and web research tools wired into sizing; tests/test_product.py and tests/test_planner.py in its recorded test run; main unit suite green (1573 tests OK)."
+        "evidence": "task 7 review names the repository-reading and web research tools wired into sizing; tests/test_product.py and tests/test_planner.py in its run; engine unit suite exit 0 (1592 tests OK)."
       },
       {
         "requirement": "D-055 / FR-3 / AC-3 — the split follows volume, never the number of independent work streams",
         "tasks": [
-          7
+          7,
+          5
         ],
         "acceptance": [
           "A request bundling several unrelated but compact features produces a one-release statement instead of a split."
         ],
-        "evidence": "Task 7 review and unit tests only; the corresponding real-session step was never reached because the gate failed on its first step."
+        "evidence": "run_release_session_e2e.py exit 0: PASS 'a request combining several unrelated compact features is accepted as one release instead of split' and PASS 'a compact request is accepted as one release and records no later release'."
       },
       {
         "requirement": "D-056 / FR-4 / FR-5 / AC-2 — only the first release is planned; every later release is on the roadmap with its functionality",
         "tasks": [
           6,
-          7
+          7,
+          13
         ],
         "acceptance": [
-          "For a request sized as several releases, planning covers the first release only and later releases are recorded with their functionality.",
-          "The roadmap shows each later release in order with what it covers."
+          "For a request sized as several releases, planning covers the first release only and later releases are recorded with their functionality.; The roadmap shows each later release in order with what it covers."
         ],
-        "evidence": "Task 6 review (_record_releases appends later releases with functionality; re-sizing replaces instead of duplicating) and 68 unit tests OK; the real-session step is red: run_release_session_e2e.py FAIL 'the roadmap lists the later releases in order with what each covers, and the plan covers only the first release with three tasks of which the third is the help screen' — roadmap [], release scoped to nothing, tasks []."
+        "evidence": "task 6 review (_record_releases appends later releases with functionality; re-sizing replaces instead of duplicating), 68 tests OK; run_release_session_e2e.py exit 0: PASS roadmap ['Add the plugin marketplace', 'Add the sync service'] with the plan covering only the first release's three tasks."
       },
       {
         "requirement": "D-057 / FR-6 / AC-4 — planner and release auditor work from the bounded release and the roadmap, not the owner's full request",
         "tasks": [
-          4
+          4,
+          13
         ],
         "acceptance": [
           "The plan of a split request covers only the release being planned and states which release it covers; its audit judges that bounded scope and never reports a later roadmap release as missing."
         ],
-        "evidence": "Task 4 review (release_scope/scope_statement, scope-driven planning path, audit prompt rewritten to bounded scope) with 168 tests OK."
+        "evidence": "task 4 review (release_scope/scope_statement, scope-driven planning, audit prompt reworked), 168 tests OK; run_release_session_e2e.py exit 0: PASS 'the plan and the audit of the split release judge it by its own scope and the roadmap, not by the owner's whole request'; task 13 added the bounded-scope step and its negative checks (8 tests OK)."
       },
       {
-        "requirement": "D-058 / D-064 / FR-7 / AC-5 — the roadmap is living: the owner adds, removes, changes and moves items",
+        "requirement": "D-058 / FR-7 / AC-5 — the roadmap is living: the owner adds, removes, changes and moves items",
         "tasks": [
-          2
+          2,
+          5
         ],
         "acceptance": [
           "On the owner's instruction functionality is added, removed, changed and moved between later releases; entries not named keep wording, order and release."
         ],
-        "evidence": "Task 2 review (roadmap action, add/remove/change/move, ambiguity and started-release guards) with 21 tests OK; the real-session roadmap-edit steps were not reached (gate red on earlier steps)."
+        "evidence": "task 2 review (add/remove/change/move action with ambiguity and started-release guards), 21 tests OK; run_release_session_e2e.py exit 0: PASS the move to a later release and PASS the change appearing on the roadmap of a later status answer."
       },
       {
-        "requirement": "D-059 / FR-8 — the chat agent reads the roadmap as an operative working tool",
+        "requirement": "D-059 / FR-8 — the chat agent reads the roadmap as an operative working tool and answers about it",
         "tasks": [
           0,
           2
@@ -239,59 +201,86 @@
         "acceptance": [
           "The chat agent answers questions about the roadmap and about the releases it holds."
         ],
-        "evidence": "Task 0 review (work_state renders later releases from the product record at prompt build) with 19 tests OK; task 2 grants edit access; no real-session status answer reached."
+        "evidence": "task 0 review (work_state renders later releases at prompt build), 19 tests OK; task 2 grants owner-instructed edit access; run_release_session_e2e.py exit 0 lists the whole roadmap in the status answer."
       },
       {
         "requirement": "D-060 / FR-9 / FR-17 / AC-6 — at any moment the owner gets the current release and stage, the current task and stage, and the roadmap, truthful at that moment",
         "tasks": [
-          0
+          0,
+          3,
+          5
         ],
         "acceptance": [
           "A status question while a release runs is answered with the release, its stage, the task and its stage, and the roadmap, matching the record at that moment."
         ],
-        "evidence": "Task 0 review with 19 tests OK (state recomputed on every context build, reads only); the release-session status step was not reached because the gate failed earlier."
+        "evidence": "run_release_session_e2e.py exit 0: PASS 'a status question is answered with the release, the task and the roadmap the engine held at that moment'; task 0 review, 19 tests OK."
       },
       {
         "requirement": "D-062 / AC-7 — the chat agent knows the order in which control passes between agents and answers about it",
         "tasks": [
-          0
+          0,
+          5
         ],
         "acceptance": [
           "A question about how work moves between stages is answered consistently with the process the project actually runs."
         ],
-        "evidence": "Task 0 review: work_state renders the code-owned PROCESS from runtime_model; engine unit tests green. Real-session step not reached."
+        "evidence": "run_release_session_e2e.py exit 0: PASS 'a question about the order in which control passes between agents is answered from the project's process description' (9 stages with owners); task 0 review."
       },
       {
         "requirement": "D-061 / FR-11 / AC-9 — an owner message during a running iteration is kept whole, acted on at the next iteration, and the running iteration finishes with its own result",
         "tasks": [
-          1
+          1,
+          5
         ],
         "acceptance": [
           "The running iteration completes with its own result, the message is kept whole and taken up at the next cycle boundary in arrival order, exactly once."
         ],
-        "evidence": "Task 1 review (durable per-project waiting queue, claim-before-act, take-up through the shared router) with 55 tests OK; the real-session step is not proven — run_release_session_e2e.py is red before reaching it."
+        "evidence": "task 1 review, 55 tests in tests/test_pending_messages.py OK; run_release_session_e2e.py exit 0: PASS 'a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message'."
       },
       {
-        "requirement": "D-063 / D-065 / FR-10 / FR-12..FR-16 / AC-8 — the chat agent cancels a task, changes its requirements, replans the release, stops the release and updates the roadmap, stating whether it acted or handed control",
+        "requirement": "D-063 / D-064 / D-065 / FR-10 / FR-12..FR-16 / AC-8 — the chat agent cancels a task, changes its requirements, replans the release, stops the release and updates the roadmap, stating whether it acted or handed control",
         "tasks": [
           2,
-          3
+          3,
+          5
         ],
         "acceptance": [
           "Cancel, requirement change, replan, stop and roadmap update are carried out or handed over, the answer says which, and the running work afterwards reflects it."
         ],
-        "evidence": "Task 3 review (release_stop end to end, respec replace semantics, answers naming the action and resulting state) with 349 tests OK, plus task 2; real-session proof absent (gate red)."
+        "evidence": "task 3 review (release_stop end to end, respec replace semantics, answers naming the action and resulting state), 349 tests OK plus task 2's 21; run_release_session_e2e.py exit 0: PASS replan, cancel, requirement change and release stop, each with the answer stating it was carried out."
       },
       {
-        "requirement": "AC-10 / milestone — the whole behaviour is proven in a real interactive session against the real engine",
+        "requirement": "AC-10 / the goal — the whole behaviour is proven in one real interactive session against the real engine, and the check fails on regression",
         "tasks": [
           5,
-          12
+          12,
+          13
         ],
         "acceptance": [
           "Sizing, roadmap, a truthful status answer, a performed or handed-over action and an untouched running iteration are shown in one real interactive session, and the check fails when any of it stops holding."
         ],
-        "evidence": "run_release_session_e2e.py exit 1: FAIL on the sizing statement, FAIL on roadmap + first-release plan, FAIL on the running release making progress; only 'the session runs as a real interactive session of the engine' passes."
+        "evidence": "run_release_session_e2e.py exit 0 with every step PASS, including three planned tasks each reaching done through their own checks and independent review and the release continuing past the second (tasks 12, 13)."
+      },
+      {
+        "requirement": "Release tooling: a task is reviewed for its own commits only, and the watchdog judgement and the progress comparison stay reachable",
+        "tasks": [
+          8,
+          11
+        ],
+        "acceptance": [
+          "A task whose own changes have another task's work recorded between them is reviewed for its own changes only.; A watched command that outlives the observed threshold is judged even when no process sample has landed, and two runs of the same work in one project are compared on their own output."
+        ],
+        "evidence": "task 8 review with tests/test_task_review_own_change.py (8 tests OK); task 11 review (bounded evidence collection, fallback to the watched process, per-run history slice) with 57 tests OK; whole engine unit suite exit 0 (1592 tests OK)."
+      },
+      {
+        "requirement": "Declared end-to-end gates whose model answers are supplied locally run to their verdict inside the provider's peak-hours window; only work needing the provider's own answers is held",
+        "tasks": [
+          14
+        ],
+        "acceptance": [
+          "With the peak-hours pause in effect and model answers supplied from outside the product, the declared end-to-end runs execute their steps and report pass or fail instead of aborting on the pause.; A run that needs live model answers while the pause is in effect reports the paused state and no verdict."
+        ],
+        "evidence": "task 14 review (single answers_supplied_locally predicate honoured at every peak decision point); self-hosting, client, session, control and release-session gates exit 0 under an always-open peak window."
       },
       {
         "requirement": "Forgel Code keeps one conversation: the next message is answered inside the session's dialogue, across a restart, with the owner's text unaltered",
@@ -299,86 +288,29 @@
           9
         ],
         "acceptance": [
-          "A second message in the same session is answered with the earlier question and answer in context.",
-          "After a restart the earlier turns are shown again and the next message is answered from them.",
-          "A message of several lines arrives whole."
+          "A second message in the same session is answered with the earlier question and answer in context.; After a restart the earlier turns are shown again and the next message is answered from them.; A message of several lines arrives whole."
         ],
-        "evidence": "Task 9 review (composed() carries earlier turns with actions and decisions; bounded carriage never shortens the message) with 25 tests OK; client terminal e2e steps PASS ('continued conversation: the next message is answered in context', 'the resumed session ... still carries its earlier conversation', 'multi-line input: a message of several lines reaches the engine whole') — but the gate command itself exits 1."
+        "evidence": "task 9 review (composed() carries earlier turns with actions and decisions; message never shortened), 25 tests OK; run_session_e2e.py exit 0 (pipes and real terminal): PASS conversation survives a restart, PASS message after restart answered in earlier context, PASS multi-line request unaltered; code unit suite exit 0 (1049 tests OK)."
       },
       {
-        "requirement": "Forgel Code shows the project's running work as it moves, in a compact area that updates in place",
+        "requirement": "Forgel Code shows the project's running work as it moves in a compact area of at most two rows, and with no project set it shows every project's work unfiltered (D-039, D-047/D-052)",
         "tasks": [
           10
         ],
         "acceptance": [
-          "A finished task and the next started one are shown with updated counts at the same place on screen, the area taking no more than two rows.",
-          "A session without a project shows the daemon's work unfiltered.",
-          "The session ends as a normal completion with no terminal failure."
+          "When a task finishes and the next starts while the session stays open, the work area names the new task in progress, the just-finished task and the next queued task with updated counts, at the same place on the screen.; A selection over the work area stays put while the work moves.; A session with no project set shows the work of every project unfiltered."
         ],
-        "evidence": "Task 10 review claims the at-most-two-row section and work-area-only redraw with 74 unit tests OK, but run_client_terminal_e2e.py exit 1: FAIL 'live progress: the running work stays in one compact area that moved in place' (rows sat at [-3] before and [-3, -2] after) and FAIL 'answer: the state is not repeated for a state that has not changed'."
+        "evidence": "NOT VERIFIED: tests/e2e/run_client_terminal_e2e.py exit 1 — FAIL 'live progress: the running work stays in one compact area that moved in place' (rows at [-3] before, [-3,-2] after), FAIL 'project by command: only the active project's work appears and no work of another project' (names finch, quill), FAIL 'no project: every project's own state appears unfiltered…' and its two follow-ups, FAIL 'work state: a session with no project selected names no task of any project' (the gate still demands the superseded rule), FAIL 'live progress: sending a task shows the work in progress', FAIL 'answer: the state is not repeated for a state that has not changed'. Task 10 review passed with 92 unit tests OK, but the unit suite does not cover the failing real-terminal behaviour."
       },
       {
-        "requirement": "Forgel Code's accepted no-project mode: daemon messages are shown unfiltered when no project is set",
+        "requirement": "Forgel Code is delivered as an installed, versioned copy and reports its own and the engine's version at startup",
         "tasks": [
           10
         ],
         "acceptance": [
-          "A session started where neither the folder nor a command names a project shows every project's own state unfiltered, so no project's message is hidden or dropped."
+          "A launched client is an installed, versioned copy whose startup screen shows its own version and the running engine's version."
         ],
-        "evidence": "Owner decision D-052 (two project modes, no engine inheritance, unfiltered when nothing is set). run_client_terminal_e2e.py exit 1: FAIL on all three 'no project' steps — the session shows 'project: none (no project is set)' and none of the other projects' work."
-      },
-      {
-        "requirement": "Forgel Code's ordinary keyboard and input behaviour keeps working: with no suggestion list open, Enter sends the typed text",
-        "tasks": [
-          10
-        ],
-        "acceptance": [
-          "With no list open Enter sends the ordinary text to the engine."
-        ],
-        "evidence": "run_client_terminal_e2e.py exit 1: FAIL 'ordinary input: with no list open Enter sends the ordinary text to the engine' — the text stayed in the input window and nothing reached the engine."
-      },
-      {
-        "requirement": "Forgel Code is installed as a versioned copy and reports its own and the engine's version",
-        "tasks": [
-          9,
-          10
-        ],
-        "acceptance": [
-          "The installed client and the running engine report their own versions without a provider credential."
-        ],
-        "evidence": "run_client_terminal_e2e.py PASS 'installed copy: the launched client is an installed, versioned copy' (forgel-code 0.8.0, minimum engine 0.1.0) and PASS 'identity source ...' (client 0.8.0, engine 0.7.0-alpha.19)."
-      },
-      {
-        "requirement": "Parallel change kept and reviewed: a task is reviewed and reported only for its own commits' change",
-        "tasks": [
-          8
-        ],
-        "acceptance": [
-          "Interleaved commits of other tasks never appear in a task's reviewed change, file list or report, and a task with no work of its own is reviewed for an empty change."
-        ],
-        "evidence": "Task 8 review (own_change in src/forgel/task_review.py, coding agent report uses the own file list, empty-change statement) with 8 new tests OK; main unit suite green."
-      },
-      {
-        "requirement": "Parallel change kept and reviewed: a watched command is judged even under slow evidence collection, and each progress run is compared on its own record",
-        "tasks": [
-          11
-        ],
-        "acceptance": [
-          "A watched command that outlives the observed threshold receives a verdict even when no sample has landed, and the watch stays in force until the verdict.",
-          "Two independent runs of the same work in one project are compared on what each produced, with every existing assertion still holding."
-        ],
-        "evidence": "Task 11 review (bounded deadline-joined evidence collection, fallback to the watched process, lock renewal before the judge, progress comparison read from each run's own stream) with 57 tests OK; main unit suite green (1573 tests OK)."
-      },
-      {
-        "requirement": "Release-level gates: every declared program end-to-end command and every repository unit suite is green",
-        "tasks": [
-          5,
-          12
-        ],
-        "acceptance": [
-          "The runtime's audit run of each declared unit suite and end-to-end command exits zero."
-        ],
-        "evidence": "Main units exit 0 (1573 tests OK); code units exit 1 (FAILED, failures=1); run_self_hosting_e2e.py, run_client_e2e.py and run_session_e2e.py exit 0; run_control_e2e.py exit 1 (PlanningError: model work paused during peak hours); run_release_session_e2e.py exit 1; run_client_terminal_e2e.py exit 1."
+        "evidence": "run_client_terminal_e2e.py: PASS 'installed copy' (forgel-code 0.8.0), PASS startup identity client version, PASS startup identity engine version (0.7.0-alpha.21, internal alpha as required before publication) — the same run nevertheless exits 1 on other steps."
       }
     ]
   },

@@ -5,23 +5,23 @@ $ python3 -m unittest discover -s tests
 ..............................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmptkvzxkq7/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmptkvzxkq7/model-script.json does not exist
-.......[spec] task 1/1: writing
-[plan] client-e6e1d1e1: 1 task(s) recorded and queued
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp23c8asnt/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp23c8asnt/model-script.json does not exist
+.........[spec] task 1/1: writing
+[plan] client-ea490907: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261214004117_broken-change is not complete (failed); its state is unchanged
-.error: task 20261214004117_add-a-health-endpoint needs --notes with the reason it is sent back
-...........................................................................................................................................................................................................................................[agent] 20261214004151_inspect-and-finish: context handoff to session 2 (~9212/3072 tokens)
-[agent] 20261214004203_record-the-handoff: context handoff to session 2 (~5450/3072 tokens)
-[agent] 20261214004203_record-the-handoff: context handoff to session 3 (~9707/3072 tokens)
-........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpap643l9a/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpap643l9a/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa324nqlg/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa324nqlg/private'
+.................error: task 20261214114159_broken-change is not complete (failed); its state is unchanged
+.error: task 20261214114159_add-a-health-endpoint needs --notes with the reason it is sent back
+............................................................................................................................................................................................................................................[agent] 20261214114253_inspect-and-finish: context handoff to session 2 (~9212/3072 tokens)
+[agent] 20261214114308_record-the-handoff: context handoff to session 2 (~5450/3072 tokens)
+[agent] 20261214114308_record-the-handoff: context handoff to session 3 (~9707/3072 tokens)
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqdj1sbhj/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqdj1sbhj/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4x8zxbxc/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4x8zxbxc/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-9e46f6db: 1 task(s) recorded and queued
-.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+[plan] proposals-dbc5447e: 1 task(s) recorded and queued
+........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1573 tests in 620.646s
+Ran 1592 tests in 767.292s
 
 OK
 [intake] running
@@ -451,7 +451,7 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-fcee238c: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-4c081edd: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -625,20 +625,11 @@ OK
 [approval] awaiting staging approval (pending)
 
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F............................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-FAIL: test_a_state_read_that_finds_the_same_state_writes_nothing (test_prompt_echo.PromptEchoTest.test_a_state_read_that_finds_the_same_state_writes_nothing)
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_prompt_echo.py", line 216, in test_a_state_read_that_finds_the_same_state_writes_nothing
-    self.assertEqual(self.screen.text().count("state: idle"), 1)
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 0 != 1
+Ran 1049 tests in 1484.643s
 
-----------------------------------------------------------------------
-Ran 1046 tests in 1000.070s
-
-FAILED (failures=1)
+OK
