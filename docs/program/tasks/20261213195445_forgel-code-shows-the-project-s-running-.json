@@ -23,51 +23,53 @@
   ],
   "work_packages": [
     {
-      "title": "Work area content and counts",
+      "title": "Compact work area with running, last finished and next queued task and their counts",
       "requirements": [
-        0
-      ],
-      "acceptance": [
-        0
-      ]
-    },
-    {
-      "title": "In-place movement that leaves the rest of the screen alone",
-      "requirements": [
+        0,
         1,
         2
       ],
       "acceptance": [
+        0,
         1
       ]
     },
     {
-      "title": "Selection and copy across a work-area update",
+      "title": "In-place movement of the work area, selection and copy, and following movement without input",
       "requirements": [
-        3
-      ],
-      "acceptance": [
-        2
-      ]
-    },
-    {
-      "title": "Project scope: folder-selected project and no project",
-      "requirements": [
-        4,
-        5
-      ],
-      "acceptance": [
         3,
-        4
+        4,
+        8
+      ],
+      "acceptance": [
+        2,
+        3,
+        4,
+        8
       ]
     },
     {
-      "title": "Session ends normally",
+      "title": "Project-scoped work area, other project's movement and no-project work area",
       "requirements": [
-        6
+        5,
+        6,
+        7
       ],
       "acceptance": [
-        5
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Quiet state and a normal session end",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
       ]
     }
   ],
@@ -89,7 +91,16 @@
   "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Real terminal emulator on a virtual display",
+      "interface": "An interactive terminal session hosting the client: a VT screen, real key input, mouse selection and clipboard, used as the verification surface.",
+      "docs": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html ; project stack: Real terminal (Xvfb + xterm)",
+      "mode": "",
+      "evidence": "",
+      "stub": ""
+    }
+  ],
   "e2e": [],
   "language": "",
   "carry_over": {},
