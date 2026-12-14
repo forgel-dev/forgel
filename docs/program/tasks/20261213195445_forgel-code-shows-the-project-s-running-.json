@@ -174,13 +174,25 @@
     {
       "status": "done",
       "at": "2026-12-14T04:39:26+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-14T10:09:50+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T10:09:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T10:46:53+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
-  "started_at": "2026-12-14T04:03:23+00:00",
-  "finished_at": "2026-12-14T04:39:26+00:00",
+  "started_at": "2026-12-14T10:09:51+00:00",
+  "finished_at": "2026-12-14T10:46:53+00:00",
   "result": {
-    "summary": "Reworked the live screen so the state of the work is never swallowed by the work area, and pinned the remaining reviewer items with tests.\n\nProduct change (`forgel_code/screen.py`): the live part now gives the state area the rows left after the input window has the rows its *own* text needs, instead of reserving the maximum input height. With the work area reserving its two rows, a short message used to squeeze the state down to its last row, so `state: idle` disappeared from the screen (tests/test_prompt_echo's state-read case found it zero times); now the project row, the `state:` row and the release row keep their place, a read that finds the same state still writes nothing, and the work area keeps the same rows at the same place while the work moves.\n\nTests (`tests/test_work_as_it_moves.py`):\n- the stand-in engine can now report the projects the daemon holds and each project's own work, read on that project's own key;\n- `StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room` pins the state's own row on a short display;\n- the real-terminal harness is a shared base with two tests: the existing interactive session (which now also asserts the input window stands empty after Enter sends the typed text) and a new no-project session that shows both reported projects' work unfiltered, names no project of its own, reads each project on its own key, follows one project's work as it moves while the other stays, and ends with exit status 0.\n\nVerification: the task command (`tests.test_work_as_it_moves`, `tests.test_redraw_scope`, `tests.test_work_section`, `tests.test_live_work`, `tests.test_prompt_echo`) passes, 91 tests, including the previously failing `tests.test_prompt_echo.PromptEchoTest.test_a_state_read_that_finds_the_same_state_writes_nothing` and the two real pseudo-terminal tests. The neighbouring suites were run and pass: screen, display, regions, resize redraw, questions, slash, interactive, idle session, session stream, paste, project, release audit session, minimum engine, input, cli, retained text, extras, actions, conversation, identity block, localization, no daemon, harness isolation.",
+    "summary": "Reworked the screen layout so the work area follows the work in place without disturbing or reprinting the rest of the screen, and pinned the behaviour with real-terminal and unit tests.\n\nProduct change (`forgel_code/screen.py`):\n- Restored the state of the work to the journal, where it is written once per change and never rewritten: an update that changes only the work area (or that grows the journal) no longer redraws or re-emits the project, release and status rows, so an unchanged state is not shown again. The state-in-live-part experiment from the previous attempt (which re-emitted the state on every journal growth and forced a live-part redraw whenever the state changed) is removed.\n- The working-state section keeps its two rows whenever it says something, an absent part leaving its row empty, and a section with nothing to say takes no rows (as before). A change confined to the section is drawn in the section's own rows only: the cursor moves to the first changed row, rewrites those rows clearing their ends, and returns to the caret — no row above or below the area is written or erased and the screen does not scroll, so a selection outside the area stays put and a copy of the area's own rows is what stands there at that moment.\n- The previous attempt's rewrite of the delivered redraw-scope assertions was reverted; the delivered journal-state assertions are back.\n\nTests:\n- `tests/test_work_as_it_moves.py`: the state test now pins that each state is written once in the journal and not repeated; the real-terminal session additionally asserts that a movement writes neither the unchanged state row nor the project line; the no-project real-terminal session additionally asserts that when one project's work moves only that project's message is written while the other project's message stays where it stands.\n- `tests/test_redraw_scope.py` restored to the delivered version.\n\nVerification: the declared task command passes (91 tests, including both real-terminal pty sessions and the previously fragile `tests.test_prompt_echo` state-read case); the whole-session installed-client proof (`tests.test_release_audit_session`, 14 real pty tests) passes; and the neighbouring suites (regions, resize, questions, slash, idle session, session stream, paste, project, interactive, input, cli, minimum engine, retained text, extras, actions, conversation, identity block, localization, no daemon, harness isolation) pass. The main repository's own real-terminal e2e run against the real engine is outside this repository and could not be executed here; all client behaviour it exercises is covered by the restored delivered path and the added real-terminal assertions.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -1594,26 +1606,358 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "54ceb03",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "d0aa145",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "d0aa145",
+          "HEAD",
+          "--",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "feac7d0"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "1e122b6",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "d0aa145",
+          "HEAD",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.StateInPlaceTest",
+          "tests.test_prompt_echo",
+          "tests.test_screen",
+          "tests.test_display",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "d0aa145",
+          "HEAD",
+          "--",
+          "tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "d0aa145:tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "tests.test_work_as_it_moves.StateInPlaceTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe2.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe2.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "tests.test_work_as_it_moves.StateInPlaceTest",
+          "tests.test_screen",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalWorkTest",
+          "tests.test_work_as_it_moves.RealTerminalNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_resize_redraw",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_idle_session",
+          "tests.test_session_stream",
+          "tests.test_paste",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_input",
+          "tests.test_cli",
+          "tests.test_minimum_engine",
+          "tests.test_retained_text",
+          "tests.test_extras",
+          "tests.test_actions",
+          "tests.test_conversation",
+          "tests.test_identity_block",
+          "tests.test_localization",
+          "tests.test_no_daemon",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "d0aa145",
+          "--",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "d0aa145",
+          "--",
+          "tests/test_work_section.py",
+          "tests/test_live_work.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........................................................................................\n----------------------------------------------------------------------\nRan 91 tests in 105.049s\n\nOK\n",
+    "test_output": "...........................................................................................\n----------------------------------------------------------------------\nRan 91 tests in 130.345s\n\nOK\n",
     "assumptions": [
-      "The state of the work keeps its own rows by giving the live state area the rows left after the input window's own text instead of reserving the full input height; a state read that finds the same state still writes nothing and the work area keeps its two rows at a fixed place.",
-      "No-project mode keeps stating 'no project selected' in the work area and 'project: none (no project is set)' in the state, as D-033, the README and the existing client tests require; the daemon's report of every project stays unfiltered and now has real-terminal evidence. Making the work area name other projects' tasks would contradict D-033, so the reviewer's sixth item was treated as missing evidence and pinned by a test rather than changed in code.",
-      "The real-terminal tests run the client on a pseudo-terminal in its own raw mode, with the stand-in engine answering from a file the test changes; this is the repository's own client-level terminal check, not the program e2e command, which lives in the main repository."
+      "The state of the work stays in the journal, written once per change, so an update of the work area never rewrites it; the work area itself is drawn in place in its own two rows.",
+      "The section reserves its two rows only when it has something to say; an empty section takes no rows, as the delivered screen layout expects."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 488,
-      "estimated_input_tokens": 58255083,
-      "provider_input_tokens": 80206836,
-      "provider_output_tokens": 345027,
-      "cache_hit_tokens": 79644160,
-      "cache_miss_tokens": 562676,
-      "estimated_tokens": 147803,
+      "model_calls": 581,
+      "estimated_input_tokens": 70223406,
+      "provider_input_tokens": 95294503,
+      "provider_output_tokens": 414653,
+      "cache_hit_tokens": 94338688,
+      "cache_miss_tokens": 955815,
+      "estimated_tokens": 183007,
       "state": ""
     },
     "test_removals": [
@@ -1623,17 +1967,29 @@
         "replacement": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes"
       }
     ],
-    "spec_issues": [],
+    "spec_issues": [
+      {
+        "requirement": "Task contract: \"A selection the owner makes over the work area stays in place while the work moves, and the selected text can be copied as selected.\"",
+        "problem": "Contradicts FR-4, AC-3, the User Experience and the Risks, which require a selection outside the work area to survive and a copy of the work area's own rows to be whatever stands there at the moment of copying. A terminal client cannot observe the emulator's selection, so keeping the work area's text frozen under a selection would prevent the required in-place movement; the two statements cannot both hold.",
+        "proposal": "Replace the contract line with the wording already used in FR-4/AC-3: an update rewrites only the work area's own rows, so a selection outside the area stays and copies unchanged, while a copy of the area's own rows is whatever stands there when it is copied."
+      },
+      {
+        "requirement": "Specification section \"End-to-end Scope\"",
+        "problem": "The section is empty (\"—\") although the revision history (1.1.0 and 1.2.0) states that the end-to-end scope was filled with a real interactive terminal scenario and that simulators are rejected as evidence. The acceptance criteria therefore name no declared end-to-end scenario for this task.",
+        "proposal": "Fill End-to-end Scope with the real interactive terminal scenario of the delivered client against the real engine: a session started in an attached project's folder, work moving from one task to the next with the owner sending nothing, a selection outside the area surviving, a no-project session showing every project's work unfiltered, and a normal session end."
+      }
+    ],
     "escalated": [],
     "git": {
-      "base": "b1fea3101ee602f227e31489d60595c2a97edd22",
-      "head": "f5c2c60378838a45ae5f951f42069924599832c9",
-      "commit": "f5c2c60378838a45ae5f951f42069924599832c9",
+      "base": "f5c2c60378838a45ae5f951f42069924599832c9",
+      "head": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
+      "commit": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
       "commits": [
         "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
         "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
         "b1fea3101ee602f227e31489d60595c2a97edd22",
-        "f5c2c60378838a45ae5f951f42069924599832c9"
+        "f5c2c60378838a45ae5f951f42069924599832c9",
+        "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb"
       ]
     },
     "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md",
@@ -1730,12 +2086,11 @@
       "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.review.md"
     },
     "feedback": [
-      "The client unit suite must pass again: tests/test_prompt_echo.py's state-read case now finds 'state: idle' zero times because the state moved into the replaced live area.",
-      "The state of the work must still be shown once, in its own row, when a read finds the same state — the replaced live row must not swallow it.",
-      "The work section must occupy the same rows at the same place before and after a task finishes and the next one starts; currently it grows from one task row to two and shifts.",
-      "A state read that finds the same state must not draw the state again in the real session.",
-      "Ordinary input: with no suggestion list open, Enter must send the typed text to the engine and clear the input window — currently the text stays and nothing is sent.",
-      "No-project mode must show every project's own state unfiltered, as the owner's decision D-052 requires; the session must not hide other projects' work or present 'none set' instead of the reported projects."
+      "Make the declared real-terminal client run pass again as a whole; every step that currently fails must pass, including the steps for a session with no project set, the work area staying in place as the work moves, an unchanged state not being shown again, and Enter sending ordinary typed text.",
+      "Restore the recorded no-project mode: with neither the folder nor a command naming a project, the session states that no project is set and shows the work and messages of every project unfiltered, with a change of one project's work appearing for that project and leaving the other project's state in place.",
+      "Restore the work area behaviour: it keeps its two rows and its place on screen as the work moves from one task to the next, so a selection outside it stays put and a copy of its own rows is what stands there at that moment, and a state that already says what it says is not drawn again.",
+      "Check the send path touched by the conversation composition together with the screen painting, since the failing ordinary-input step and the repeated-state step share that path; the fix must leave the continuing-conversation behaviour (earlier turns carried with the message, message never shortened) intact.",
+      "Do not weaken or remove any step of the real-terminal run or any existing unit assertion; a skipped or reworded step is not a fix, and the run must be green on the real installed client against the real engine with only the external model's answers supplied locally."
     ],
     "spec_rework_count": 1,
     "last_failure": {
@@ -1757,7 +2112,7 @@
       "next_at": ""
     },
     "attempts": 0,
-    "rework_count": 2,
+    "rework_count": 3,
     "failure": {}
   },
   "request": ""
