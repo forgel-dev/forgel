@@ -21,8 +21,9 @@ input window, the compact working-state area of the selected project on the
 first screen, the same area following the work while that session stays open,
 the area of a second project the session is started on, a project taken from the
 startup folder, a session started where neither the folder nor a command names a
-project and no project inherited from the engine, a project set by the owner's
-command, every project's messages shown unfiltered with none set, a sent message
+project showing every project's work unfiltered with no project inherited from
+the engine, a project set by the owner's command, every project's messages shown
+unfiltered with none set, a sent message
 whose work and release are followed while the engine works, a message longer
 than one row navigated with Up and Down, typing a message, entering a command
 through the slash suggestion list with arrows and Enter and the same command
@@ -511,6 +512,176 @@ BORDER_CHARS = frozenset(
 )
 
 
+def same_state(stated: str, wanted: str) -> bool:
+    """Whether a state read off the wrapped list is the wanted state.
+
+    A wrap may fall on the space between two words, so the words are
+    compared without the whitespace the terminal put at the wrap.
+    """
+
+    return "".join(stated.split()).casefold() == "".join(
+        wanted.split()
+    ).casefold()
+
+
+def unfiltered_block(screen: str) -> str:
+    """The newest list of every project an unfiltered session draws.
+
+    The session draws the list again when a project's state changes and
+    leaves the earlier drawings above it, so only the newest one states
+    where each project stands now.
+    """
+
+    rows = screen_lines(screen)
+    starts = [
+        index
+        for index, row in enumerate(rows)
+        if row.strip().startswith("Projects:")
+    ]
+    if not starts:
+        return ""
+    block: list[str] = []
+    for row in rows[starts[-1]:]:
+        text = row.strip()
+        if not text:
+            continue
+        if (
+            says_no_project(text)
+            or PROMPT in text
+            or WORK_AREA_ROW.match(text)
+        ):
+            break
+        if text[0] in "┌└│":
+            break
+        block.append(text)
+    # The list wraps at the terminal's width, so the rows are the segments
+    # of one line: joining them without a separator restores an identifier
+    # the wrap split in two.
+    return "".join(block)
+
+
+def project_segments(
+    block: str, projects: Sequence[str]
+) -> dict[str, str]:
+    """The part of an unfiltered list that belongs to each project."""
+
+    positions: list[tuple[int, str]] = []
+    for project in projects:
+        position = block.find(project)
+        if position >= 0:
+            positions.append((position, project))
+    positions.sort()
+    segments: dict[str, str] = {}
+    for index, (start, project) in enumerate(positions):
+        end = (
+            positions[index + 1][0]
+            if index + 1 < len(positions)
+            else len(block)
+        )
+        segments[project] = block[start:end]
+    return segments
+
+
+def stated_state(
+    block: str, project: str, projects: Sequence[str]
+) -> str:
+    """The state the unfiltered list states for one project, or nothing."""
+
+    segment = project_segments(block, projects).get(project, "")
+    if not segment:
+        return ""
+    found = re.search(r"gen \d+ (.+)$", segment.strip())
+    return found.group(1).strip() if found else ""
+
+
+def unfiltered_attribution_ok(
+    block: str, projects: Sequence[dict[str, Any]]
+) -> bool:
+    """Whether every project's state sits under that project and no other.
+
+    Every project the daemon holds must appear in the unfiltered list with
+    its own name and state in its own entry, and no entry may carry another
+    project's identifier.
+    """
+
+    identifiers = [str(project["id"]) for project in projects]
+    segments = project_segments(block, identifiers)
+    if set(segments) != set(identifiers):
+        return False
+    for project in projects:
+        project_id = str(project["id"])
+        segment = segments[project_id]
+        name = str(project.get("name") or "")
+        if name and name not in segment:
+            return False
+        if any(
+            other in segment for other in identifiers if other != project_id
+        ):
+            return False
+        if not same_state(
+            stated_state(segment, project_id, identifiers),
+            str(project.get("state") or ""),
+        ):
+            return False
+    return True
+
+
+def unfiltered_names_no_project(
+    screen: str, projects: Sequence[dict[str, Any]]
+) -> bool:
+    """Whether a no-project screen states the mode and names no project own.
+
+    The session must plainly state that no project is set, and no project
+    row may name a project as its active one or claim the engine as source.
+    """
+
+    rows = screen_lines(screen)
+    if not any(says_no_project(row) for row in rows):
+        return False
+    for row in rows:
+        if not PROJECT_ROW.match(row):
+            continue
+        if not says_no_project(row):
+            return False
+        if project_origin(row) == "engine":
+            return False
+    return True
+
+
+def unfiltered_mode_ok(
+    screen: str, projects: Sequence[dict[str, Any]]
+) -> bool:
+    """Whether a no-project screen shows every project's work unfiltered."""
+
+    return unfiltered_names_no_project(screen, projects) and (
+        unfiltered_attribution_ok(unfiltered_block(screen), projects)
+    )
+
+
+def shows_only_project_work(
+    screen: str,
+    own_tokens: Sequence[str],
+    other_tokens: Sequence[str],
+    required: Sequence[str] = (),
+) -> bool:
+    """Whether a project-scoped screen shows its project's work and no other.
+
+    No task of another project may appear anywhere on the screen, and the
+    named work of the session's own project must be present.
+    """
+
+    text = " ".join(screen_lines(screen)).casefold()
+    if any(
+        token.casefold() in text for token in other_tokens if token
+    ):
+        return False
+    if required:
+        return all(
+            token.casefold() in text for token in required if token
+        )
+    return any(token.casefold() in text for token in own_tokens if token)
+
+
 @dataclass(frozen=True)
 class Identity:
     """The identity block read from the first screen."""
@@ -588,6 +759,33 @@ def _project_of(engine: Path, values: dict[str, str], command: str) -> str:
     if isinstance(project, dict):
         return str(project.get("id") or "")
     return ""
+
+
+def daemon_projects_of(
+    engine: Path, values: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Every project the daemon holds, with its own recorded state."""
+
+    try:
+        completed = subprocess.run(
+            [str(engine), "projects", "--json"],
+            env=values,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+        if completed.returncode != 0:
+            return []
+        payload = json.loads(completed.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return []
+    if not isinstance(payload, dict):
+        return []
+    items = payload.get("projects")
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
 
 
 # What an engine answer that refuses the request as unusable says. The resume
@@ -1612,6 +1810,24 @@ class Steps:
 
         return [row for row in screen_lines(screen) if PROJECT_ROW.match(row)]
 
+    def _project_records(
+        self, selected_state: str, other_state: str
+    ) -> list[dict[str, str]]:
+        """The two fixture projects with the states the daemon holds now."""
+
+        return [
+            {
+                "id": self.fixture.selected,
+                "name": SELECTED_PROJECT,
+                "state": selected_state,
+            },
+            {
+                "id": self.fixture.other,
+                "name": OTHER_PROJECT,
+                "state": other_state,
+            },
+        ]
+
     def _work_session(self) -> Terminal:
         """The one open session the project's work state is judged on.
 
@@ -2314,61 +2530,126 @@ class Steps:
         save_release(self.fixture.selected_layout, release)
 
     def no_project(self) -> None:
-        """With no project selected the session says so and names no task."""
+        """With no project set the session shows every project unfiltered.
 
-        # Neither the engine's own session nor a client home of its own has a
-        # project selected and the session is started outside every attached
-        # repository, so neither rule can yield a project. The fixtures' live
-        # work and their unfinished releases are parked, so the engine names
-        # no project either.
+        Both fixture projects hold live work with different states and the
+        session starts where neither the folder nor a command names a project,
+        with no project left for the engine's session either. The unfiltered
+        list must show every project the daemon holds, none withheld, with no
+        project named as the session's own and every item attributed to the
+        project it belongs to.
+        """
+
         parked = self._park_work()
         releases = self._park_releases()
-        clear_session_project(self.fixture.ledger)
+        held: list[tuple[ProjectLayout, str, str]] = []
+        paused: list[tuple[ProjectLayout, str, str]] = []
+        terminal: Terminal | None = None
         try:
-            engine_active = active_project_of(
-                Path(self.values["FORGEL_ENGINE"]), self.values
-            )
-            screen = self._second_session(
+            held, _selected_title, _other_title = self._hold_live_work()
+            selected_layout, selected_task, _previous = held[0]
+            paused.append((selected_layout, selected_task, "running"))
+            update_task(selected_layout, selected_task, status="paused")
+            clear_session_project(self.fixture.ledger)
+            engine = Path(self.values["FORGEL_ENGINE"])
+            daemon_projects = daemon_projects_of(engine, self.values)
+            known = {str(item.get("id") or "") for item in daemon_projects}
+            missing = [
+                project
+                for project in (self.fixture.selected, self.fixture.other)
+                if project not in known
+            ]
+            if missing:
+                raise GateError(
+                    "the daemon does not hold the prepared projects: "
+                    + ", ".join(missing)
+                )
+            states = {
+                str(item["id"]): str(item.get("state") or "")
+                for item in daemon_projects
+            }
+            terminal = self._session(
                 self._client_home("unselected"), self.fixture.neutral
             )
+            screen = self._unfiltered_wait(
+                terminal, states, tuple(states)
+            )
         finally:
+            if terminal is not None:
+                terminal.close()
+            self._restore_work(paused)
+            self._restore_work(held)
+            self._restore_releases(releases)
+            self._restore_work(parked)
             set_session_project(
                 self.fixture.ledger, None, self.fixture.selected
             )
-            self._restore_releases(releases)
-            self._restore_work(parked)
-        self._add(
-            "active project: while no fixture holds work the engine reports "
-            "no project of its own",
-            engine_active == "",
-            "expected the engine to name no project while every fixture task "
-            "and release was parked; it named %r"
-            % (engine_active or "no project"),
-        )
-        rows = self._area(screen)
+        self.screen = screen
+        self._locate_prompt()
+        block = unfiltered_block(screen)
+        projects = tuple(states)
         stated = [
             row for row in screen_lines(screen) if says_no_project(row)
         ]
         self._add(
-            "work state: a session with no project selected states plainly "
-            "that none is selected",
-            bool(stated),
-            "expected the session to state that no project is selected; the "
-            "rows it drew: %s"
+            "no project: a session with no project selected states plainly "
+            "that none is selected and names no project of its own",
+            unfiltered_names_no_project(screen, daemon_projects),
+            "expected the session to state plainly that no project is set and "
+            "to present no project as its own; the rows stating no project "
+            "are: %s; the project rows are: %s; the screen shows: %s"
             % (
+                " | ".join(row.strip() for row in stated) or "none",
                 " | ".join(
-                    row.strip() for row in screen_lines(screen) if row.strip()
+                    "%s [%s]" % (row.strip(), project_origin(row))
+                    for row in self._project_rows(screen)
                 )
-                or "no row",
+                or "none",
+                tail(screen, 900),
             ),
         )
         self._add(
-            "work state: a session with no project selected names no task of "
-            "any project",
-            not rows,
-            "expected no task on the screen of the session with no project; %d "
-            "row(s) name a task of a fixture project: %s"
-            % (len(rows), self._shown(rows) or "no such row"),
+            "no project: the session shows the work the daemon holds for "
+            "every project with none withheld",
+            all(project in block for project in projects)
+            and all(
+                self._same_state(
+                    self._stated_state(block, project, projects), state
+                )
+                for project, state in states.items()
+            ),
+            "expected the newest unfiltered list to name every project %s "
+            "with the state the daemon holds (%s); the newest list reads %r "
+            "and the screen shows: %s"
+            % (
+                ", ".join(repr(project) for project in projects),
+                ", ".join(
+                    "%r=%r" % (project, states[project])
+                    for project in projects
+                ),
+                block,
+                tail(screen, 900),
+            ),
+        )
+        self._add(
+            "no project: each project's work is attributed to the project it "
+            "belongs to and to no other project's name",
+            unfiltered_attribution_ok(block, daemon_projects),
+            "expected every project entry in the unfiltered list to carry the "
+            "name and the daemon state of that project and no other project's "
+            "identifier; the newest list reads %r with the daemon holding %s; "
+            "the screen shows: %s"
+            % (
+                block,
+                ", ".join(
+                    "%r=%r" % (
+                        str(item.get("name") or ""),
+                        str(item.get("state") or ""),
+                    )
+                    for item in daemon_projects
+                ),
+                tail(screen, 900),
+            ),
         )
 
     # -- the active project taken from the startup folder ------------------
@@ -2692,10 +2973,15 @@ class Steps:
             self._add(
                 "project by command: only the active project's work appears "
                 "and no work of another project",
-                selected_token in self._named(near, self.selected_tokens)
-                and not self._named(near, self.other_tokens),
-                "expected the live area to name the running task %r of %r and "
-                "no task of %r; it names %s; the rows naming a task are: %s"
+                shows_only_project_work(
+                    scoped,
+                    self.selected_tokens,
+                    self.other_tokens,
+                    (selected_token,),
+                ),
+                "expected the screen to name the running task %r of %r and no "
+                "task of %r anywhere; it names %s; the rows naming a task are: "
+                "%s"
                 % (
                     selected_token,
                     SELECTED_PROJECT,
@@ -2703,7 +2989,7 @@ class Steps:
                     ", ".join(
                         self._named(near, self.selected_tokens + self.other_tokens)
                     )
-                    or "no task",
+                    or "no task near the input",
                     self._shown(near) or "no such row",
                 ),
             )
@@ -2715,9 +3001,15 @@ class Steps:
             self._add(
                 "project by command: new work of another project never appears "
                 "in the active project's session",
-                fresh_title not in after,
+                shows_only_project_work(
+                    after,
+                    self.selected_tokens,
+                    self.other_tokens,
+                    (selected_token,),
+                ),
                 "expected the session of %r to show nothing of %r's new work; "
-                "the task %r %s on the screen: %s"
+                "the task %r %s on the screen and the session names only its "
+                "own work; the screen shows: %s"
                 % (
                     SELECTED_PROJECT,
                     OTHER_PROJECT,
@@ -2785,21 +3077,16 @@ class Steps:
             self.screen = screen
             self.prompt_row = prompt_row_of(screen_lines(screen))
             block = self._unfiltered_block(screen)
+            records = self._project_records("task running", "task running")
             self._add(
                 "no project: every project's own state appears unfiltered while "
-                "the session states that no project is set",
-                all(project in block for project in projects)
-                and all(
-                    self._same_state(
-                        self._stated_state(block, project, projects),
-                        "task running",
-                    )
-                    for project in projects
-                )
-                and any(says_no_project(row) for row in screen_lines(screen)),
+                "the session states that no project is set and names no project "
+                "of its own",
+                unfiltered_mode_ok(screen, records),
                 "expected the newest unfiltered list to name both projects %r "
-                "and %r, each with its own running work, and the session to "
-                "state that no project is set; the newest list reads %r and the "
+                "and %r with their own running work and the project they belong "
+                "to, and the session to state that no project is set without "
+                "presenting one as its own; the newest list reads %r and the "
                 "screen shows: %s"
                 % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
             )
@@ -2820,20 +3107,16 @@ class Steps:
                 projects,
             )
             block = self._unfiltered_block(screen)
+            records = self._project_records("task paused", "task running")
             self._add(
                 "no project: a change of one project's work appears for that "
                 "project and leaves the other project's state in place",
-                self._same_state(
-                    self._stated_state(block, self.fixture.selected, projects),
-                    "task paused",
-                )
-                and self._same_state(
-                    self._stated_state(block, self.fixture.other, projects),
-                    "task running",
-                ),
-                "expected the unfiltered list to state %r as paused and %r as "
-                "still running; the newest list reads %r and the screen shows: "
-                "%s"
+                unfiltered_attribution_ok(block, records)
+                and unfiltered_names_no_project(screen, records),
+                "expected the unfiltered list to state %r as paused under its "
+                "own entry and %r as still running under its own entry, with "
+                "no project named as the session's own; the newest list reads "
+                "%r and the screen shows: %s"
                 % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
             )
 
@@ -2848,19 +3131,14 @@ class Steps:
                 projects,
             )
             block = self._unfiltered_block(screen)
+            records = self._project_records("task paused", "task paused")
             self._add(
                 "no project: the other project's own change appears too, so no "
                 "project's message is hidden or dropped",
-                all(
-                    self._same_state(
-                        self._stated_state(block, project, projects),
-                        "task paused",
-                    )
-                    for project in projects
-                ),
+                unfiltered_attribution_ok(block, records),
                 "expected the unfiltered list to state both %r and %r as paused "
-                "after each one's own work changed; the newest list reads %r and "
-                "the screen shows: %s"
+                "under their own entries after each one's own work changed; the "
+                "newest list reads %r and the screen shows: %s"
                 % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
             )
         finally:
@@ -2873,62 +3151,21 @@ class Steps:
 
     @staticmethod
     def _unfiltered_block(screen: str) -> str:
-        """The newest list of every project an unfiltered session draws.
+        """The newest list of every project an unfiltered session draws."""
 
-        The session draws the list again when a project's state changes and
-        leaves the earlier drawings above it, so only the newest one states
-        where each project stands now.
-        """
-
-        rows = screen_lines(screen)
-        starts = [
-            index
-            for index, row in enumerate(rows)
-            if row.strip().startswith("Projects:")
-        ]
-        if not starts:
-            return ""
-        block: list[str] = []
-        for row in rows[starts[-1]:]:
-            text = row.strip()
-            if not text:
-                continue
-            if says_no_project(text) or PROMPT in text:
-                break
-            if text[0] in "┌└│":
-                break
-            block.append(text)
-        # The list wraps at the terminal's width, so the rows are the segments
-        # of one line: joining them without a separator restores an identifier
-        # the wrap split in two.
-        return "".join(block)
+        return unfiltered_block(screen)
 
     @staticmethod
     def _stated_state(block: str, project: str, projects: Sequence[str]) -> str:
         """The state the unfiltered list states for one project, or nothing."""
 
-        start = block.find(project)
-        if start < 0:
-            return ""
-        rest = block[start + len(project):]
-        for other in projects:
-            position = rest.find(other)
-            if position >= 0:
-                rest = rest[:position]
-        found = re.search(r"gen \d+ (.+)$", rest.strip())
-        return found.group(1).strip() if found else ""
+        return stated_state(block, project, projects)
 
     @staticmethod
     def _same_state(stated: str, wanted: str) -> bool:
-        """Whether a state read off the wrapped list is the wanted state.
+        """Whether a state read off the wrapped list is the wanted state."""
 
-        A wrap may fall on the space between two words, so the words are
-        compared without the whitespace the terminal put at the wrap.
-        """
-
-        return "".join(stated.split()).casefold() == "".join(
-            wanted.split()
-        ).casefold()
+        return same_state(stated, wanted)
 
     def _unfiltered_wait(
         self,

@@ -215,8 +215,9 @@ source although the engine's session held another project, a session started
 where neither the folder nor a command names a project stating that none is set,
 showing every project unfiltered while the engine works on one of them, and
 naming no project as active with no source claiming the engine's, a
-session with no project selected saying so and naming no task while neither the
-folder nor a command names one, a sent message
+session with no project selected showing the work the daemon holds for every
+project unfiltered, naming no project of its own and attributing each item to
+the project it belongs to, a sent message
 showing the work in progress while the engine works and that work moving on in
 the same two rows, the session settling on the answer once the work ends, the
 release the engine runs named with its stage and that stage following the release
@@ -260,11 +261,12 @@ other, with each answer checked against the question that asked it and the
 asking agent's delivery. It proves the two project modes: a project set by the
 owner's command and a project taken from the startup folder each show only that
 project's work, never another project's new work, and attribute what the owner
-sends to it; with no project set, the session states that none is set and shows
-every project's own state unfiltered, a change in each project's work appearing
-for that project while the other's state stays in place; and a session started
-where neither the folder nor a command names a project no longer inherits the
-engine's project.
+sends to it; with no project set, the session states that none is set, names no
+project of its own and shows every project's own state unfiltered, each item
+carrying the name of the project it belongs to, a change in each project's work
+appearing for that project while the other's state stays in place; and a session
+started where neither the folder nor a command names a project no longer
+inherits the engine's project.
 It proves the slash suggestion list: a slash opens the engine's commands, a
 prefix narrows them, the arrows move the highlight and Enter runs the highlighted
 command, the same command typed by hand gives the same result, and with no list
