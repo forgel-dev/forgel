@@ -9,7 +9,9 @@ the engine does with those answers is the engine's own.
 
 The session exercises, in order and as separately judged steps: a large product
 request answered with a sizing statement before any plan exists, the roadmap of
-its later releases and a plan confined to the first one; the release worked by
+its later releases and a plan confined to the first one, with the plan and the
+release audit of that release working from its own bounded scope and the
+roadmap; the release worked by
 the runtime while the session stays open; a message written while an iteration
 runs, kept by the session and taken at the next iteration after that iteration
 completes and records its own result; a status question and a question about the
@@ -48,6 +50,7 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from forgel import product as product_layer  # noqa: E402
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
@@ -388,6 +391,48 @@ def _release_tasks(
         for task in report["tasks"]
         if str(task.get("release_id") or "") == release_id
     ]
+
+
+def scope_facts(
+    plan_text: str,
+    scope: dict[str, Any],
+    release: dict[str, Any],
+    roadmap: list[dict[str, Any]],
+) -> dict[str, bool]:
+    """Whether the plan and the audit of a split release work from its scope.
+
+    ``scope`` is the bounded scope the release audit of that release reads,
+    ``release`` the first release of the sizing and ``roadmap`` the later
+    releases in their recorded order; ``plan_text`` is the plan document the
+    engine recorded for the release.
+    """
+
+    current = scope.get("release") or {}
+    later = [
+        (str(item.get("title") or ""), str(item.get("functionality") or ""))
+        for item in scope.get("later") or []
+        if isinstance(item, dict)
+    ]
+    statement = product_layer.scope_statement(scope)
+    section = _section(plan_text, "## Release scope\n\n", "\n\n## Request")
+    return {
+        "the release audit judges the release being planned": (
+            str(current.get("title") or "") == str(release["title"])
+            and str(current.get("functionality") or "")
+            == str(release["functionality"])
+            and current.get("position") == 1
+            and current.get("count") == 1 + len(roadmap)
+        ),
+        "the release audit reads the later releases from the roadmap": later
+        == [
+            (str(item["title"]), str(item["functionality"]))
+            for item in roadmap
+        ],
+        "the recorded plan states that scope": bool(statement)
+        and statement in section,
+        "the recorded plan is no whole request": bool(section)
+        and "The whole recorded request." not in section,
+    }
 
 
 def pending_taken(layout: ProjectLayout) -> list[dict[str, Any]]:
@@ -1378,6 +1423,47 @@ def prove(steps: Steps) -> None:
                 + ", ".join(key for key, ok in facts.items() if not ok)
             )
             + f"; tasks: {tasks_recorded} asked as {requests_recorded}",
+        )
+
+        # 2b. The plan and the release audit of that split request judge the
+        # first release by its own bounded scope and the roadmap, never by the
+        # owner's whole request.
+        def bounded_scope_step() -> tuple[bool, str]:
+            assert release is not None
+            # The bounded scope the release audit of that release reads, from
+            # the record as it stands in this session.
+            audit_scope = product_layer.release_scope(
+                layout,
+                str(release.get("request") or ""),
+                str(release.get("title") or ""),
+            )
+            plan_path = layout.artifact(f"{RELEASES_DIR}/{release_id}/plan.md")
+            plan_text = (
+                plan_path.read_text(encoding="utf-8")
+                if plan_path.exists()
+                else ""
+            )
+            held = scope_facts(
+                plan_text, audit_scope, FIRST_RELEASE, after_plan["roadmap"]
+            )
+            return (
+                all(held.values()),
+                f"the recorded plan of {release['title']} and the scope its "
+                "release audit reads are that release together with the "
+                "roadmap's later releases "
+                f"{[item['title'] for item in after_plan['roadmap']]}"
+                + (
+                    ""
+                    if all(held.values())
+                    else "; not holding: "
+                    + ", ".join(key for key, ok in held.items() if not ok)
+                ),
+            )
+
+        steps.run(
+            "the plan and the audit of the split release judge it by its own "
+            "scope and the roadmap, not by the owner's whole request",
+            bounded_scope_step,
         )
 
         # 3. The runtime works the release in a process of its own.

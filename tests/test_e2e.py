@@ -670,6 +670,123 @@ class ReleaseSessionPlanTest(unittest.TestCase):
         )
 
 
+class ReleaseSessionScopeTest(unittest.TestCase):
+    """The plan and the audit of a split release work from its own scope.
+
+    Both are judged against the first release and the roadmap of its later
+    releases; a whole-request scope would mean the release was judged against
+    the owner's full request instead.
+    """
+
+    def setUp(self) -> None:
+        self.driver = _driver("run_release_session_e2e")
+
+    def _scope(self) -> dict[str, Any]:
+        first = self.driver.FIRST_RELEASE
+        return {
+            "release": {
+                "title": first["title"],
+                "functionality": first["functionality"],
+                "position": 1,
+                "count": 3,
+            },
+            "later": [
+                {
+                    "title": self.driver.SECOND_RELEASE["title"],
+                    "functionality": self.driver.SECOND_RELEASE["functionality"],
+                },
+                {
+                    "title": self.driver.THIRD_RELEASE["title"],
+                    "functionality": self.driver.THIRD_RELEASE["functionality"],
+                },
+            ],
+        }
+
+    def _roadmap(self) -> list[dict[str, Any]]:
+        return [dict(item) for item in self._scope()["later"]]
+
+    def _plan(self, scope: dict[str, Any]) -> str:
+        statement = self.driver.product_layer.scope_statement(scope)
+        return (
+            "# Release plan r1\n\n"
+            f"## Release scope\n\n{statement}\n\n"
+            "## Request\n\nThe tool's command palette and later releases\n"
+        )
+
+    def test_the_first_release_holds_for_both_the_plan_and_the_audit(
+        self,
+    ) -> None:
+        scope = self._scope()
+        facts = self.driver.scope_facts(
+            self._plan(scope), scope, self.driver.FIRST_RELEASE, self._roadmap()
+        )
+        self.assertEqual([key for key, ok in facts.items() if not ok], [])
+
+    def test_a_plan_that_holds_the_whole_request_does_not_hold(self) -> None:
+        scope = self._scope()
+        plan = (
+            "# Release plan r1\n\n## Release scope\n\n"
+            "The whole recorded request.\n\n## Request\n\nThe tool\n"
+        )
+        facts = self.driver.scope_facts(
+            plan, scope, self.driver.FIRST_RELEASE, self._roadmap()
+        )
+        self.assertFalse(facts["the recorded plan states that scope"])
+        self.assertFalse(facts["the recorded plan is no whole request"])
+
+    def test_an_audit_scope_of_the_whole_request_does_not_hold(self) -> None:
+        facts = self.driver.scope_facts(
+            self._plan(self._scope()),
+            {},
+            self.driver.FIRST_RELEASE,
+            self._roadmap(),
+        )
+        self.assertFalse(
+            facts["the release audit judges the release being planned"]
+        )
+        self.assertFalse(
+            facts["the release audit reads the later releases from the roadmap"]
+        )
+
+    def test_a_later_release_cannot_stand_in_for_the_first(self) -> None:
+        scope = self._scope()
+        scope["release"] = {
+            "title": self.driver.SECOND_RELEASE["title"],
+            "functionality": self.driver.SECOND_RELEASE["functionality"],
+            "position": 2,
+            "count": 3,
+        }
+        facts = self.driver.scope_facts(
+            self._plan(scope), scope, self.driver.FIRST_RELEASE, self._roadmap()
+        )
+        self.assertFalse(
+            facts["the release audit judges the release being planned"]
+        )
+
+
+class ReleaseSessionUnexercisedStepTest(unittest.TestCase):
+    """A step the session cannot exercise fails and names the behaviour."""
+
+    def setUp(self) -> None:
+        self.driver = _driver("run_release_session_e2e")
+
+    def test_a_step_that_raises_is_a_failure_naming_it(self) -> None:
+        steps = self.driver.Steps()
+
+        def step() -> tuple[bool, str]:
+            raise RuntimeError("the session never reached the roadmap")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok = steps.run("the roadmap lists the later releases", step)
+        self.assertFalse(ok)
+        self.assertEqual(len(steps.checks), 1)
+        name, passed, detail = steps.checks[0]
+        self.assertEqual(name, "the roadmap lists the later releases")
+        self.assertFalse(passed)
+        self.assertIn("could not be exercised", detail)
+        self.assertIn("the session never reached the roadmap", detail)
+
+
 class ReleaseSessionFixtureTest(unittest.TestCase):
     """The session's own project never pauses model work by the clock.
 
