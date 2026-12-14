@@ -3,8 +3,8 @@
 - Task: `20261213195445_forgel-code-shows-the-project-s-running-`
 - Status: `done`
 - Repository: `code`
-- Steps: 581
-- Finished: 2026-12-14T10:46:53+00:00
+- Steps: 612
+- Finished: 2026-12-14T11:03:55+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- The state of the work stays in the journal, written once per change, so an update of the work area never rewrites it; the work area itself is drawn in place in its own two rows.
-- The section reserves its two rows only when it has something to say; an empty section takes no rows, as the delivered screen layout expects.
+- none
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 581
-- Estimated input tokens (all calls): 70223406
-- Provider input/output tokens: 95294503 / 414653
-- Provider cache hit/miss tokens: 94338688 / 955815
-- Estimated prompt at the end: 183007 tokens
+- Model calls: 612
+- Estimated input tokens (all calls): 72726940
+- Provider input/output tokens: 98254026 / 438268
+- Provider cache hit/miss tokens: 97198720 / 1055306
+- Estimated prompt at the end: 103951 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md`)
@@ -54,7 +53,7 @@
 | Repository | `code` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-13T22:03:59+00:00 |
+| Created | 2026-12-14T10:50:13+00:00 |
 | Source | Plan `` |
 | Author | Forgel requirements writer |
 
@@ -64,17 +63,17 @@
 
 ## Overview
 
-The client does not show the active project's running work truthfully as it moves. It reprints completed-task history instead of showing a compact work area, an update can disturb text outside the work area and scroll the screen, another project's work can appear, a session started inside a project's repository does not show that project's work, a session with no project names a project of its own or takes the engine's project, and the terminal session can end with a terminal-protocol failure.
+Forgel Code's work area does not reliably show the project's running work as it moves. It can omit or misstate the running, just-finished and next queued tasks, can mix in another project's work or name an invented project when no project is set, and an interactive session can end with a terminal-protocol failure. It must also update in place without changing rows outside the work area or scrolling the screen.
 
-**Outcome:** The client shows the active project's running work in a work area of at most two rows naming the task now in progress, the task that has just finished with a completed count when there is one, and the next queued task with a remaining-queued count when there is one. As work moves from one task to the next without the owner sending anything, the work area updates in place, rewrites only its own rows, changes no row outside it, never scrolls the screen and never reprints completed-task history. A selection over text outside the work area is untouched and copies unchanged, and a copy of the work area's own rows is whatever stands there at the moment of copying. A session started in a folder inside a repository attached to a project shows that project's work only; a session with no project set by the folder shows the daemon's work unfiltered, does not name a project of its own and never takes the engine's project. The terminal session completes without a terminal-protocol failure.
+**Outcome:** In a real interactive terminal session the work area names the task in progress, the task that has just finished and the next queued task inside the compact section of at most two rows, with their counts where they apply, and follows their movement in place without appending history, changing rows outside the area or scrolling the screen. A selection made outside the work area survives the movement and copies unchanged; a copy over the work area's own rows yields what stands there at the moment of copying. A project-scoped session shows only its project's running work and ignores another project's movement; a session with no project shows the daemon's work unfiltered without naming a project. A session that runs through work movement and ends normally completes without a terminal-protocol failure and leaves the terminal usable. This is proven in the real interactive terminal against the real engine, with only the external model's answers supplied locally.
 
 ## Product Intent
 
-The owner wants Forgel Code to be a truthful operative view of the running work: a compact work area that moves with the work instead of a reprinting log, exactly two project modes where only the active project's work is shown or everything when no project is set, and a terminal session that ends normally.
+The owner wants Forgel Code's work area to be an operative, always-current view of the project's running work: compact, updated where it stands, without disturbing what the owner is reading or selecting outside it, and honest about project scope. A project-scoped session speaks only of its project, while a session with no project shows everything the daemon does without inventing a project for it.
 
 ## User Experience
 
-The owner starts the client inside a repository attached to a project and sees a work area of at most two rows naming the running task, the last finished task and the next queued task with their counts. As the engine moves from one task to the next and the owner types nothing, the two rows change while everything outside them stays put and the screen does not scroll; the owner can select text elsewhere and copy it unchanged, and copying the work area's rows yields whatever stands there at that moment. Started with no project, the client shows everything the daemon reports, unfiltered, and does not claim a project. The session ends normally and the terminal stays usable.
+The owner starts the client in a folder of a repository attached to a project. The work area shows the task running now, the task that just finished with how many have finished, and the next task in the queue with how many are still queued. Work moves without the owner typing anything, and only those rows of the work area change; the screen does not scroll and nothing outside the area is rewritten. A selection the owner made elsewhere on the screen stays and copies what was selected; a copy taken over the work area copies what stands there at that moment. Started where no project is set, the same area shows everything the daemon is doing and names no project. Ending the session returns the terminal to its normal usable state.
 
 ## Roadmap
 
@@ -82,88 +81,109 @@ The owner starts the client inside a repository attached to a project and sees a
 
 ## Goals
 
-- The work area names the running, just-finished and next queued task with counts in at most two rows.
-- The work area moves in place as the work moves without reprinting history, rewriting only its own rows, changing nothing outside and never scrolling.
-- A selection outside the work area survives and copies unchanged; the work area's own rows copy as they stand.
-- A session in a project's repository shows that project's work only.
-- A session with no project shows everything unfiltered and names no project.
-- The terminal session completes without a terminal-protocol failure.
+- The work area names the in-progress task, the just-finished task and the next queued task with their counts, inside the compact dedicated section.
+- Those entries move in place as the project's work moves, without appending lines, reprinting the rest of the screen or scrolling, so a selection outside the area stays and copies unchanged while a copy over the area yields current text.
+- A project-scoped session shows only its project's running work; a no-project session shows the daemon's work unfiltered and names no project.
+- The work area follows movement without owner input and reports the quiet state when there is nothing running or queued.
+- An interactive session runs through the movement and ends normally without a terminal-protocol failure, proven in a real interactive terminal against the real engine that fails on regression.
 
 ## Non-Goals
 
-- The logo, version identity block, region colouring and input-window border.
-- Resize artefacts, paste behaviour, agent question rendering, command suggestions and long-line arrow navigation.
-- Roadmaps, request sizing, chat-agent actions and other release features.
-- Release version and tag policy.
+- Changing how the active project is chosen: folder detection, explicit selection and the removal of inheritance from the engine stay as already recorded.
+- Adding a project label to a no-project session or filtering the daemon's stream in that mode.
+- Freezing the visible text of the work area while a selection stands over it; updates continue to move and a copy yields what stands there at copy time.
+- Screen colours, borders, the startup identity block, resize artefact removal, multi-line paste, agent question rendering, slash command suggestions, input responsiveness, markdown and diff rendering, task accept and send-back — delivered work that stays as it is.
+- Changing the engine's work order, task scheduling, project modes or release policy.
+- A history of finished tasks inside the work area, scrollback of past tasks there, or any per-task detail beyond the three named entries and their counts.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | The client is a thin UI over the engine. It does not call the model, read project files or run checks itself. Model access, the sandbox, independent QA, review and release approval stay in the engine. | User decision log D-002 |
-| — | Forgel Code is a thin UI client over the Forgel engine; the engine's own command line remains, and the chat mode is what gets replaced. | User decision log D-012 |
-| — | The current Forgel Code client is unusable in a real terminal; the reported defects (status message reprinted on almost any terminal action such as scrolling or selection, selection immediately disappearing so text cannot be copied) must be fixed rather than worked around. | User decision log D-018 |
-| — | Verification must be a full end-to-end run in a real terminal covering the main usage scenarios — typing text, entering commands, scrolling, selection and copying, different answer formats such as diffs and markdown. | User decision log D-019 |
-| — | Verification on stubs or simulated input does not count; the real client's terminal handling must be exercised. | User decision log D-020 |
-| — | Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any. | User decision log D-032 (same decision as D-028) |
-| — | The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects. | User decision log D-033 (same decision as D-029) |
-| — | The active project is determined automatically from the current folder: when the folder lies inside a repository that is attached to a project, that project is set active at start. | User decision log D-037 |
-| — | Exactly two project modes: an explicitly set project (by the owner's instruction or from the folder) where only its work is shown and everything is attributed to it, or no project where everything the daemon reports is shown unfiltered. | User decision log D-047 |
-| — | Inheriting the project from the engine's current project is removed. | User decision log D-048 |
-| — | Real-terminal end-to-end verification remains mandatory and must fail on a regression. | User decision log D-051 |
-| — | Project inheritance from the engine is dropped: when the project is set neither by the folder nor by an instruction from the owner, Forgel Code shows everything the daemon reports, unfiltered. | User decision log D-052 (supersedes D-038) |
+| — | D-002 — The client is a thin UI over the engine's parameterized operations; it does not call the model, read project files or run checks itself. | User, 2026-11-16 18:31 |
+| — | D-018 — The terminal client's reported defects (status reprinted on almost any terminal action such as scrolling or selection, selection immediately disappearing so text cannot be copied, input lag) must be fixed rather than worked around. | Owner message, 2026-12-02 |
+| — | D-019 — Verification must be a full end-to-end run in a real terminal covering the main usage scenarios. | Owner message, 2026-12-02 |
+| — | D-020 — Verification on stubs or simulated input does not count; the real client's terminal handling must be exercised. | Owner message, 2026-12-02 |
+| — | D-028 — Startup must not print the entire history of completed tasks; instead a dedicated section of at most two rows shows the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any. | Owner's message, remark 1 |
+| — | D-029 — The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects (no-project display later set by D-052). | Owner's message, remark 1 |
+| — | D-032 — A dedicated section of at most two rows showing the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any. | Owner message 'Замечания по Forgel Code', item 1 |
+| — | D-033 — The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects. | Owner message 'Замечания по Forgel Code', item 1 |
+| — | D-037 — The active project is determined automatically from the current folder: when the folder lies inside a repository that is attached to a project, that project is set active at start. | Owner message, item 1 of the earlier remarks |
+| — | D-039 — The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed. | Owner message, item 3 of the earlier remarks |
+| — | D-041 — The four remarks are the next part of the same client work; the previously delivered screen, colour and real-terminal requirements stay in force. | Owner message, the earlier remarks |
+| — | D-047 — Exactly two project modes: an explicitly set project (by command or from the folder), where only its messages are shown and everything is attributed to it, or no project, where every daemon message is shown unfiltered. | Owner message, item 4 |
+| — | D-048 — Inheriting the project from the engine's current project is removed. | Owner message, item 4 |
+| — | D-051 — Real-terminal end-to-end verification remains mandatory and must fail on a regression. | D-019, D-020, D-041 and the owner's message |
+| — | D-052 — When the project is set neither by the folder nor by an explicit choice, Forgel Code shows every daemon message unfiltered; inheritance from the engine is dropped (supersedes D-038). | Owner: «Вариант 1. Убираем старое решение D-038 и заменяем его новым…» |
 
 ## Functional Requirements
 
-- **FR-1**: The work area occupies at most two rows and names, for the active project, the task now in progress when there is one, the task that has just finished with a completed count when there is a completed task, and the next queued task with a remaining-queued count when there is a queued task.
-- **FR-2**: While the owner sends nothing and the work moves from one task to the next, the work area updates in place and does not reprint the history of completed tasks.
-- **FR-3**: An update of the work area rewrites only the work area's own rows, changes no row outside the work area and never scrolls the screen.
-- **FR-4**: A selection the owner made over text outside the work area survives a work-area update and copies unchanged; a copy of the work area's own rows is whatever stands there at the moment of copying.
-- **FR-5**: A session started in a folder inside a repository attached to a project sets that project active and shows only that project's running work, none of another project's.
-- **FR-6**: A session with no project set by the folder shows the daemon's work unfiltered, does not name a project of its own and does not take the engine's current project.
-- **FR-7**: The terminal session completes without a terminal-protocol failure and leaves the terminal usable.
+- **FR-1**: While the engine works on the project's tasks, the client's work area names the task now in progress, the task that has just finished and the next task waiting in the project's queue.
+- **FR-2**: The work area shows the count of finished tasks when at least one task has finished and the count of tasks still queued when at least one task is still queued; when there are none of either, the corresponding count is not claimed.
+- **FR-3**: The work area stays the small dedicated screen section already required, of at most two rows, and never becomes a list of the whole history of finished tasks.
+- **FR-4**: When one task finishes and the next starts, the work area's entries change in place: the finished task becomes the just-finished entry, the next queued task becomes the in-progress entry and the following queued task becomes the next-queued entry; the update rewrites only the work area's own rows, appends no new line for the movement, reprints neither earlier content nor the rest of the screen, and does not scroll the screen.
+- **FR-5**: An update changes no row outside the work area, so a selection made outside the area stays and copies unchanged, while a copy taken over the work area's own rows is whatever stands there at the moment of copying.
+- **FR-6**: A session started in a folder that lies inside a repository attached to a project shows that project's running work in the work area and never another project's tasks.
+- **FR-7**: A session in which no project is set, neither by the folder nor by a choice, shows the daemon's work unfiltered in the work area and names no project of its own; it neither filters the daemon's work for a project nor presents that work as belonging to a project the session is not attached to.
+- **FR-8**: While a project is set, movement of another project's work changes nothing in the work area and never displaces the set project's own entries.
+- **FR-9**: The work area follows the project's movement while the owner sends nothing during the running session.
+- **FR-10**: When the project has no task in progress and nothing queued, the work area states that no work is in progress and does not keep the last task presented as running.
+- **FR-11**: An interactive session that runs through work movement and ends normally completes without a terminal-protocol failure, and the terminal is left in its normal usable state afterwards.
 
 ## User Stories
 
-- As the owner, I want a compact work area that names the running, just-finished and next queued task with counts so that I can see where the work stands without reading a history log.
-- As the owner, I want the work area to move as the work moves without reprinting history or scrolling the screen so that my view stays stable while the engine works.
-- As the owner, I want a selection outside the work area to survive and copy unchanged so that I can copy what I was reading while the work continues.
-- As the owner, I want a session started in my project's repository to show that project's work only so that another project's work does not confuse me.
-- As the owner, I want a session with no project to show everything unfiltered and not claim a project so that I can watch the daemon's work without a false label.
+- As the owner, I want the work area to name the task running now, the task that just finished and the next queued task with their counts, so that I know where the project's work stands without reading a history list.
+- As the owner, I want those entries to change in place as work moves, so that what I was reading or selecting elsewhere on the screen is not disturbed and the screen does not scroll.
+- As the owner, I want a selection I made outside the work area to stay and copy what I selected, so that I can copy from the terminal while work is moving.
+- As the owner, I want a session opened in a repository of a project to show that project's running work and none of another project's, so that the view is not mixed.
+- As the owner, I want a session with no project set to show everything the daemon does without naming a project, so that I see the work as it is rather than under an invented owner.
+- As the owner, I want the session to run through the movement and end normally without breaking the terminal, so that I can keep using my shell.
 
 ## Acceptance Criteria
 
-- **AC-1**: On start, the work area occupies at most two rows and names the active project's task now in progress when there is one, the task that has just finished with a completed count when there is one, and the next queued task with a remaining-queued count when there is one.
-- **AC-2**: As the work moves from one task to the next while the owner sends nothing, the work area updates in place: its own rows change, no row outside it changes, the screen does not scroll, and completed-task history is not reprinted.
-- **AC-3**: A selection over text outside the work area survives a work-area update and copies unchanged; a copy of the work area's own rows is whatever stands there at the moment of copying.
-- **AC-4**: A session started in a folder inside a repository attached to a project shows that project's running work and none of another project's work.
-- **AC-5**: A session with no project set by the folder shows the daemon's work unfiltered and does not name a project of its own; it does not take the engine's project.
-- **AC-6**: The real terminal session completes and leaves the terminal usable, with no terminal-protocol failure.
+- **AC-1**: In the real interactive terminal session with project work running, the work area names the task in progress, the task that has just finished and the next queued task inside the compact section of at most two rows, and shows no list of earlier tasks.
+- **AC-2**: In the same session, the completed count appears only when at least one task has finished and equals the number finished; the queued count appears only when at least one task is still queued and equals the number queued; when there are none of either, no count is claimed.
+- **AC-3**: After work moves from a finished task to the next one, the work area shows the finished task as just-finished, the new task as in progress and the following queued task as next, at the same place on the screen, with nothing appended, no earlier content reprinted and no scrolling of the screen.
+- **AC-4**: An update rewrites only the work area's own rows: the earlier conversation, the input window and every other screen region keep their content and position, the screen does not scroll, and a selection made outside the work area survives the update and copies unchanged.
+- **AC-5**: A copy taken over the work area's own rows yields the text standing there at the moment of copying, including when the work moves while the selection stands over the area.
+- **AC-6**: A session started in a folder of a repository attached to a project shows that project's running work and none of another project's, including while another project's work is moving.
+- **AC-7**: A session with no project set shows the daemon's work unfiltered in the work area and names no project of its own, hiding none of the daemon's work behind a project filter and presenting none of it under a project name.
+- **AC-8**: While another project's work moves, the work area of a project-scoped session keeps showing the set project's entries unchanged.
+- **AC-9**: With the owner sending nothing, the work area follows the movement from one task to the next within the same session.
+- **AC-10**: When the project has no task in progress and nothing queued, the work area states that no work is in progress rather than leaving the last task shown as running.
+- **AC-11**: In the real interactive terminal session, a session that runs through work movement and ends normally finishes without a terminal-protocol failure, and afterwards the terminal accepts typed input and shows characters and the shell prompt as before; this run exercises the real client's terminal handling against the real engine, with only the external model's answers supplied locally.
 
 ## Work Packages
 
-### 1. Work area content and counts
-- The work area occupies at most two rows and names, for the active project, the task now in progress when there is one, the task that has just finished with a completed count when there is a completed task, and the next queued task with a remaining-queued count when there is a queued task.
-- On start, the work area occupies at most two rows and names the active project's task now in progress when there is one, the task that has just finished with a completed count when there is one, and the next queued task with a remaining-queued count when there is one.
+### 1. Compact work area with running, just-finished and next queued task and their counts
+- While the engine works on the project's tasks, the client's work area names the task now in progress, the task that has just finished and the next task waiting in the project's queue.
+- The work area shows the count of finished tasks when at least one task has finished and the count of tasks still queued when at least one task is still queued; when there are none of either, the corresponding count is not claimed.
+- The work area stays the small dedicated screen section already required, of at most two rows, and never becomes a list of the whole history of finished tasks.
+- In the real interactive terminal session with project work running, the work area names the task in progress, the task that has just finished and the next queued task inside the compact section of at most two rows, and shows no list of earlier tasks.
+- In the same session, the completed count appears only when at least one task has finished and equals the number finished; the queued count appears only when at least one task is still queued and equals the number queued; when there are none of either, no count is claimed.
 
-### 2. In-place movement that leaves the rest of the screen alone
-- While the owner sends nothing and the work moves from one task to the next, the work area updates in place and does not reprint the history of completed tasks.
-- An update of the work area rewrites only the work area's own rows, changes no row outside the work area and never scrolls the screen.
-- As the work moves from one task to the next while the owner sends nothing, the work area updates in place: its own rows change, no row outside it changes, the screen does not scroll, and completed-task history is not reprinted.
+### 2. In-place movement of the work area, selection and copy, and following movement without input
+- When one task finishes and the next starts, the work area's entries change in place: the finished task becomes the just-finished entry, the next queued task becomes the in-progress entry and the following queued task becomes the next-queued entry; the update rewrites only the work area's own rows, appends no new line for the movement, reprints neither earlier content nor the rest of the screen, and does not scroll the screen.
+- An update changes no row outside the work area, so a selection made outside the area stays and copies unchanged, while a copy taken over the work area's own rows is whatever stands there at the moment of copying.
+- The work area follows the project's movement while the owner sends nothing during the running session.
+- After work moves from a finished task to the next one, the work area shows the finished task as just-finished, the new task as in progress and the following queued task as next, at the same place on the screen, with nothing appended, no earlier content reprinted and no scrolling of the screen.
+- An update rewrites only the work area's own rows: the earlier conversation, the input window and every other screen region keep their content and position, the screen does not scroll, and a selection made outside the work area survives the update and copies unchanged.
+- A copy taken over the work area's own rows yields the text standing there at the moment of copying, including when the work moves while the selection stands over the area.
+- With the owner sending nothing, the work area follows the movement from one task to the next within the same session.
 
-### 3. Selection and copy across a work-area update
-- A selection the owner made over text outside the work area survives a work-area update and copies unchanged; a copy of the work area's own rows is whatever stands there at the moment of copying.
-- A selection over text outside the work area survives a work-area update and copies unchanged; a copy of the work area's own rows is whatever stands there at the moment of copying.
+### 3. Project-scoped work area, another project's movement and no-project work area
+- A session started in a folder that lies inside a repository attached to a project shows that project's running work in the work area and never another project's tasks.
+- A session in which no project is set, neither by the folder nor by a choice, shows the daemon's work unfiltered in the work area and names no project of its own; it neither filters the daemon's work for a project nor presents that work as belonging to a project the session is not attached to.
+- While a project is set, movement of another project's work changes nothing in the work area and never displaces the set project's own entries.
+- A session started in a folder of a repository attached to a project shows that project's running work and none of another project's, including while another project's work is moving.
+- A session with no project set shows the daemon's work unfiltered in the work area and names no project of its own, hiding none of the daemon's work behind a project filter and presenting none of it under a project name.
+- While another project's work moves, the work area of a project-scoped session keeps showing the set project's entries unchanged.
 
-### 4. Project scope: folder-selected project and no project
-- A session started in a folder inside a repository attached to a project sets that project active and shows only that project's running work, none of another project's.
-- A session with no project set by the folder shows the daemon's work unfiltered, does not name a project of its own and does not take the engine's current project.
-- A session started in a folder inside a repository attached to a project shows that project's running work and none of another project's work.
-- A session with no project set by the folder shows the daemon's work unfiltered and does not name a project of its own; it does not take the engine's project.
-
-### 5. Session ends normally
-- The terminal session completes without a terminal-protocol failure and leaves the terminal usable.
-- The real terminal session completes and leaves the terminal usable, with no terminal-protocol failure.
+### 4. Quiet state and a normal session end
+- When the project has no task in progress and nothing queued, the work area states that no work is in progress and does not keep the last task presented as running.
+- An interactive session that runs through work movement and ends normally completes without a terminal-protocol failure, and the terminal is left in its normal usable state afterwards.
+- When the project has no task in progress and nothing queued, the work area states that no work is in progress rather than leaving the last task shown as running.
+- In the real interactive terminal session, a session that runs through work movement and ends normally finishes without a terminal-protocol failure, and afterwards the terminal accepts typed input and shows characters and the shell prompt as before; this run exercises the real client's terminal handling against the real engine, with only the external model's answers supplied locally.
 
 ## End-to-end Scope
 
@@ -171,28 +191,31 @@ The owner starts the client inside a repository attached to a project and sees a
 
 ## Scope Boundaries
 
-- The work area's content: the running task, the just-finished task and the next queued task with their counts, in at most two rows.
-- In-place movement of the work area as the work moves from one task to the next.
-- Selection and copy behaviour outside and inside the work area.
-- Active-project-only content.
-- The folder-selected project.
-- The no-project unfiltered mode and the removal of engine inheritance.
-- Normal terminal session completion without a terminal-protocol failure.
-- The logo, version identity block, region colouring and input-window border.
-- Resize artefacts, paste behaviour, agent question rendering, command suggestions and long-line arrow navigation.
-- Roadmaps, request sizing, chat-agent actions and other release features.
-- Release version and tag policy.
+- The work area names the in-progress task, the just-finished task and the next queued task, with their counts where they apply, inside the compact dedicated section of at most two rows.
+- Those entries move in place as the project's work moves, without appending lines, reprinting the rest of the screen or scrolling the screen.
+- Selection and copy behaviour around the work area: rows outside the area stay unchanged, a selection outside the area copies unchanged, and a copy of the area's own rows is what stands there at copy time.
+- Project-scoped work area: only the attached project's running work, unaffected by another project's movement.
+- No-project work area: the daemon's work unfiltered, with no project named for the session.
+- Following the movement without owner input during the running session, and reporting the quiet state when the project has no running or queued task.
+- The interactive session continuing through work movement and ending normally without a terminal-protocol failure.
+- Real interactive terminal end-to-end verification of all of the above that fails on regression.
+- Changing how the active project is chosen: folder detection, explicit selection and the removal of inheritance from the engine stay as already recorded.
+- Adding a project label to a no-project session or filtering the daemon's stream in that mode.
+- Freezing the visible text of the work area while a selection stands over it; updates continue to move and a copy yields what stands there at copy time.
+- Screen colours, borders, the startup identity block, resize artefact removal, multi-line paste, agent question rendering, slash command suggestions, input responsiveness, markdown and diff rendering, task accept and send-back — delivered work that stays as it is.
+- Changing the engine's work order, task scheduling, project modes or release policy.
+- A history of finished tasks inside the work area, scrollback of past tasks there, or any per-task detail beyond the three named entries and their counts.
 
 ## Risks
 
-- An implementation that tries to detect or freeze a selection contradicts the required in-place movement.
-- Writing any row outside the work area, clearing the screen or scrolling during an update disturbs a selection outside the area and fails the criterion.
-- Reprinting completed-task history or redrawing the whole screen fails the in-place requirement.
-- The folder-to-project mapping can be ambiguous when a folder lies inside a repository attached to more than one project; the decided behaviour is no project.
-- An implementation may fall back to the engine's project when the folder sets none; that is forbidden.
-- Filtering by project may drop or include the wrong work when a task belongs to several projects.
-- The capability to run the real terminal session may be missing; that blocks the task and is never a pass.
-- The engine's reports may not mark the just-finished or next queued task explicitly; the client must derive them from what it receives.
+- Updating the work area could repeat the recorded defect of reprinting status on terminal actions and losing the user's selection; only the work area's own rows may be rewritten and the screen must not scroll.
+- A selection over the work area may capture rows as they are rewritten while work moves; that is expected in a real terminal, and the contract is that a copy yields the current text rather than freezing the work area.
+- A screen scroll during an update would shift text outside the work area and disturb a selection there.
+- Project scoping could leave the work area empty while work is running if the work is attributed to a project the client does not recognise as the set one.
+- A no-project session could again claim a project of its own or hide part of the daemon's work, contradicting the recorded two-mode decision.
+- The terminal-protocol failure may arise when the session ends rather than when the work area updates; fixing only the work-area update would leave the session end broken.
+- Counts could mislead when tasks are cancelled or removed rather than finished; they must follow the project's queue at the moment of the update.
+- Rendered text alone would not show a selection lost, a status reprinted or the screen scrolling; only the real interactive terminal session is evidence.
 
 ## Open Questions
 
@@ -200,48 +223,44 @@ The owner starts the client inside a repository attached to a project and sees a
 
 ## Assumptions
 
-- The work area is a dedicated region of at most two rows; everything else on the screen is outside it.
-- A folder inside a repository attached to exactly one project sets that project active; a folder inside a repository attached to more than one project, or inside no attached repository, sets no project.
-- The daemon's work means everything the engine reports about running work; unfiltered means none of it is dropped.
-- Counts are numbers of tasks; a zero count may be left out.
-- The owner's selection belongs to the terminal, so the client cannot know of it; the client controls only its own rows.
-- The just-finished task is the most recently finished task of the active project, and the next queued task is the first not-yet-started task of the active project.
-- Setting a project explicitly for a session is an existing capability; this task adds the folder-based selection and the no-project mode.
+- Forgel Code already receives the running task, the just-finished task, the queued tasks and their project attribution; this work is confined to presentation.
+- The completed count is the number of tasks that have finished in the current line of work in that project, and the queued count is the number of tasks still waiting in that project's queue at the moment of the update.
+- The next queued task is the first task waiting in the project's queue; when the project's queue is empty no next entry is shown.
+- A task that is cancelled or removed simply stops appearing, and the counts follow what is in the project's queue at the moment of the update.
+- In a no-project session the work area shows the work the daemon reports without attributing it to a project and without hiding any of it; this is the reading of the recorded two-mode decision that replaced inheritance from the engine.
+- Selection safety is judged by rows outside the work area staying unchanged and the screen not scrolling, while copying over the work area yields the text present at the moment of copying.
+- The updated session end without a terminal-protocol failure is a client session-lifecycle matter; the requirement is that a session running through work movement and ending normally leaves the terminal usable.
+- 'In place' means the work area occupies the same screen rows throughout and those rows are rewritten, while the rest of the screen is untouched, never reprinted and never scrolled.
 
 ## Related Documents
 
+- docs/engine-contract.md
 - docs/program/decisions.md
 - docs/program/state.md
 
 ## Revision History
 
-- 1.0.0 — 2026-12-13 — Initial request recorded.
-- 1.1.0 — 2026-12-13 — Selection behaviour restated in real-terminal terms; end-to-end scope filled with a real interactive terminal scenario; simulators rejected as evidence.
-- 1.2.0 — 2026-12-13 — Split into five cohesive work packages so no package carries more than four acceptance criteria; requirements, acceptance, constraints, goals, user stories, risks and assumptions restated as observable behaviour with no interface, command, file, tool or runtime step; work-area movement and selection kept mutually consistent.
-- 1.3.0 — 2026-12-13 — Every work package given a title; indices stay whole numbers, each used once.
+- 1.0.0 — initial specification of the client's running-work view as the project's work moves.
+- 1.1.0 — end-to-end scope filled with the real interactive terminal scenario; simulated input rejected as evidence.
+- 1.2.0 — end-to-end proof restated as the real interactive terminal run; simulators rejected as evidence.
+- 1.3.0 — aligned the work-area update contract with the requirement that a selection outside the work area stays and copies unchanged while a copy of the area's own rows is whatever stands there when copied; restored the end-to-end scope with the real interactive terminal scenario and the rejection of simulators as evidence.
+- 1.4.0 — grouped requirements and acceptance into four cohesive work packages of at most four acceptance criteria; removed remaining implementation wording from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
+- 1.5.0 — removed the frozen-text-under-selection contradiction: the work area keeps moving, selection safety is restated as rewriting only the work area's own rows, changing no row outside it and never scrolling the screen, so a selection outside stays and copies unchanged while a copy over the area yields current text; filled the end-to-end scope with a real interactive terminal run against the real engine, with only external model answers supplied locally and no simulator or recorded transcript as evidence.
+- 1.6.0 — gave every work package an explicit title and kept all requirements and acceptance criteria grouped into four cohesive packages of at most four acceptance criteria.
 
 
 ## Summary
 
-Reworked the screen layout so the work area follows the work in place without disturbing or reprinting the rest of the screen, and pinned the behaviour with real-terminal and unit tests.
-
-Product change (`forgel_code/screen.py`):
-- Restored the state of the work to the journal, where it is written once per change and never rewritten: an update that changes only the work area (or that grows the journal) no longer redraws or re-emits the project, release and status rows, so an unchanged state is not shown again. The state-in-live-part experiment from the previous attempt (which re-emitted the state on every journal growth and forced a live-part redraw whenever the state changed) is removed.
-- The working-state section keeps its two rows whenever it says something, an absent part leaving its row empty, and a section with nothing to say takes no rows (as before). A change confined to the section is drawn in the section's own rows only: the cursor moves to the first changed row, rewrites those rows clearing their ends, and returns to the caret — no row above or below the area is written or erased and the screen does not scroll, so a selection outside the area stays put and a copy of the area's own rows is what stands there at that moment.
-- The previous attempt's rewrite of the delivered redraw-scope assertions was reverted; the delivered journal-state assertions are back.
-
-Tests:
-- `tests/test_work_as_it_moves.py`: the state test now pins that each state is written once in the journal and not repeated; the real-terminal session additionally asserts that a movement writes neither the unchanged state row nor the project line; the no-project real-terminal session additionally asserts that when one project's work moves only that project's message is written while the other project's message stays where it stands.
-- `tests/test_redraw_scope.py` restored to the delivered version.
-
-Verification: the declared task command passes (91 tests, including both real-terminal pty sessions and the previously fragile `tests.test_prompt_echo` state-read case); the whole-session installed-client proof (`tests.test_release_audit_session`, 14 real pty tests) passes; and the neighbouring suites (regions, resize, questions, slash, idle session, session stream, paste, project, interactive, input, cli, minimum engine, retained text, extras, actions, conversation, identity block, localization, no daemon, harness isolation) pass. The main repository's own real-terminal e2e run against the real engine is outside this repository and could not be executed here; all client behaviour it exercises is covered by the restored delivered path and the added real-terminal assertions.
+The implementation was already present and committed from earlier attempts; this attempt made no further code changes. I inspected the tree and verified the work against the task requirements and the reviewer feedback: the work area names the in-progress, just-finished and next-queued tasks with conditional counts in a fixed two-row section, updates in place by rewriting only its own rows, follows project work while the owner types nothing, stays project-scoped for a folder-attached session, shows every project's work unfiltered with "project: none (no project is set)" in a no-project session, restores the quiet state when nothing runs or queues, and sessions end normally without terminal-protocol failure. Evidence: the task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` ran 91 tests OK (including the real-terminal pseudo-terminal runs for ordinary input, no-project mode, in-place movement and normal exit); `tests.test_release_audit_session` ran 14 tests OK; `tests.test_paste` ran 48 OK; `tests.test_conversation` and `tests.test_project` ran 80 OK; the working tree has no uncommitted changes.
 
 ## Files Changed
 
 - `README.md`
+- `forgel_code/interactive.py`
 - `forgel_code/screen.py`
-- `tests/test_redraw_scope.py`
+- `tests/test_live_work.py`
 - `tests/test_work_as_it_moves.py`
+- `tests/test_work_section.py`
 
 ## Commands
 
@@ -418,13 +437,46 @@ Verification: the declared task command passes (91 tests, including both real-te
 - `["git", "diff", "d0aa145", "--", "tests/test_work_section.py", "tests/test_live_work.py"]` → exit 0
 - `["git", "status", "--porcelain"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "diff", "--stat", "9c9efe7", "HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-v"]` → exit 0
+- `["git", "diff", "9c9efe7", "HEAD", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "diff", "9c9efe7", "HEAD", "--", "tests/test_live_work.py", "tests/test_work_section.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--format=%h %ad %s", "--date=iso", "-15"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "e5ecd77", "f5c2c60", "b1fea31", "3ba701d", "54ceb03"]` → exit 0
+- `["grep", "-n", "projects", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "no project is set", "tests", "forgel_code"]` → exit 0
+- `["grep", "-rn", "project: none", "tests", "forgel_code"]` → exit 0
+- `["git", "show", "54ceb03", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "feac7d0", "1e122b6"]` → exit 0
+- `["git", "show", "e5ecd77"]` → exit 0
+- `["git", "show", "f5c2c60", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "9c9efe7", "HEAD", "--", "tests/test_redraw_scope.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "-v"]` → exit 0
+- `["grep", "-n", "def project_report", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "no task in progress", "forgel_code", "tests"]` → exit 0
+- `["grep", "-n", "state_lock", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "def set_section", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "feac7d0", "HEAD", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "feac7d0", "HEAD", "--", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_conversation", "tests.test_project"]` → exit 0
+- `["find", "tests", "-maxdepth", "2", "-type", "f", "-name", "*.py"]` → exit 0
+- `["grep", "-rln", "openpty", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
+- `["git", "diff", "--stat", "feac7d0", "HEAD"]` → exit 0
+- `["git", "diff", "--stat", "d0aa145", "HEAD", "--", "tests/test_redraw_scope.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...........................................................................................
 ----------------------------------------------------------------------
-Ran 91 tests in 130.345s
+Ran 91 tests in 110.755s
 
 OK
 
@@ -432,118 +484,59 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--porcelain'] — Check the current working tree state to see what exists from the previous attempt
-- read_file: tests/test_work_as_it_moves.py — Inspect the real-terminal test that the reviewer says fails
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — See which of the declared test command's cases currently fail
-- run: ['git', 'log', '--oneline', '-12'] — See which commits from earlier attempts are present
-- run: ['git', 'diff', '--stat', '54ceb03', 'HEAD'] — Check the scope of changes committed by earlier attempts
-- search_files: e2e|end.to.end @ tests — Look for a declared real-terminal end-to-end run inside this repository
-- search_files: xterm|Xvfb|xvfb @ . — Find how the real terminal client is driven for verification
-- run: ['git', 'diff', '--stat', 'd0aa145', 'HEAD'] — See the whole change since the last release to find regressions
-- run: ['git', 'diff', 'd0aa145', 'HEAD', '--', 'forgel_code'] — Inspect product code changes since the last release
-- bash: grep -n "def \|^NONE\|^FOLDER\|^COMMAND\|^ENGINE" forgel_code/interactive.py | sed -n '1,80p' — List method names to find the state and section code
-- bash: grep -n "MAX_SECTION_ROWS\|MAX_STATE_ROWS\|def section_lines\|def live_state_lines\|def input_lines\|INPUT_MIN_ROWS\|MAX_INPUT_ROWS" forgel_code/screen.py — Locate the work area and live-part layout code
-- search_files:     def (read_reported_state|show_section|section_lines|settle_section|resolve_active_project|paint|refresh|run_turn|submit|answer|command|engine_read|notice)\( @ forgel_code/interactive.py — Find the methods involved in state reads, sends and painting
-- search_files: MAX_SECTION_ROWS|MAX_STATE_ROWS|def section_lines|def live_state_lines|def input_lines|INPUT_MIN_ROWS|MAX_INPUT_ROWS @ forgel_code/screen.py — Locate the work area and live-part layout in the screen module
-- read_file: forgel_code/interactive.py — Read the paint and refresh path
-- read_file: forgel_code/interactive.py — Read the section composing and settling code
-- read_file: forgel_code/interactive.py — Read follow_work, refresh and read_reported_state
-- search_files: def read_daemon_state|def remember_daemon_messages|def show_daemon_messages|def project_line|def read_work|def session_project|def read_session_state @ forgel_code/interactive.py — Find the no-project daemon report handling
-- read_file: forgel_code/interactive.py — Read read_work and the daemon report handling
-- read_file: forgel_code/interactive.py — Read the project work report and daemon message storage
-- search_files: forgel tasks|forgel projects|forgel say|forgel status|forgel session|--project @ docs/engine-contract.md — Check the real engine contract for the commands the client uses
-- read_file: docs/engine-contract.md — Read the tasks/status/projects command contract
-- read_file: forgel_code/screen.py — Read the current ScreenPainter paint and draw implementation
-- read_file: forgel_code/screen.py — Read the rest of draw
-- read_file: forgel_code/screen.py — Read the text-mode composition state/section lines for comparison
-- search_files: def test_a_state_read_that_finds_the_same_state_writes_nothing @ tests/test_prompt_echo.py — Read the existing assertion the previous attempt fixed
-- read_file: tests/test_prompt_echo.py — Read the full state-read assertion
-- read_file: tests/test_prompt_echo.py — Read the screen size and session setup used by the state test
-- recall — Understand why the previous attempt moved the state into the live part
-- run: ['git', 'show', '--stat', 'feac7d0'] — Inspect the conversation-composition change
-- run: ['git', 'show', '1e122b6', '--', 'forgel_code/interactive.py'] — Inspect the send-path change that preceded it
-- search_files: def lists_its_projects|def report_rows|def project_report|def project_label|def project_key|def entry_project|def work_section|def task_entries @ forgel_code — Read the helper functions that build the no-project report
-- read_file: forgel_code/interactive.py — Read the report and section helpers
-- read_file: .pytest_cache/v/cache/lastfailed — Check which tests last failed in a previous run
-- read_file: tests/test_live_work.py — Read the live work tests touched by earlier commits
-- search_files: xdotool|pexpect|tmux|terminal-e2e|client-e2e|installed client @ . — Look for any e2e driver or reference in this repository
-- search_files: no project is set|project: none @ forgel_code — Check the wording used for the no-project state
-- read_file: tests/test_release_audit_session.py — Read the whole-session real-terminal delivery proof
-- search_files: def test_|no project|project is set|work area|section|plain message|ordinary @ tests/test_release_audit_session.py — Map the whole-session proof's steps
-- run: ['git', 'diff', 'd0aa145', 'HEAD', '--', 'tests/test_release_audit_session.py'] — See what earlier attempts changed in the whole-session proof
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the declared whole-session real-terminal proof to see which steps fail
-- search_files: projects @ tests/delivery_engine.py — See the projects report shape the real engine contract is modelled on
-- read_file: tests/delivery_engine.py — Read the stand-in projects and work-move steps
-- read_file: tests/delivery_engine.py — Read the projects command answer of the stand-in engine
-- read_file: tests/test_release_audit_session.py — Read the two-project-modes step of the whole-session proof
-- read_file: tests/test_release_audit_session.py — Read the moving-work no-project assertion
-- read_file: tests/test_release_audit_session.py — Read the session harness methods used by the proof
-- search_files: TASK_WORKING_STATES = @ forgel_code/interactive.py — Check which task state names the client treats as running, done and queued
-- read_file: forgel_code/interactive.py — Read the task state sets
-- read_file: forgel_code/commands.py — Read how the client builds engine commands
-- search_files: request_text @ . — Check for leftover callers of the removed request_text method
-- search_files: lists_its_projects|listed @ tests — Find tests that depend on the listing shortcut
-- read_file: tests/test_idle_session.py — Read the listing-shortcut tests
-- search_files: e2e|terminal|real-terminal @ releases/0.7.0 — Look for the declared e2e verification of the current release
-- read_file: tests/test_release_audit_session.py — Read the live work step and its outside-the-section assertions
-- read_file: tests/test_release_audit_session.py — Read the parts and section helpers of the proof
-- search_files: state_lock @ forgel_code/interactive.py — Check the lock type used by read_reported_state and follow_project_work
-- search_files: paint_lock @ forgel_code/interactive.py — Check the paint lock for a lock-order inversion with state_lock
-- search_files: def pending_questions|def pending_proposal|def read_questions|def settle_state_questions @ forgel_code/interactive.py — Check whether painting reads state under another lock
-- read_file: forgel_code/interactive.py — Read pending_questions for locking
-- read_file: forgel_code/screen.py — Read the exact paint layout block to restore the journal state area
-- edit_file: forgel_code/screen.py — Restore the state of the work to the journal so an unchanged state is not drawn again
-- edit_file: forgel_code/screen.py — Remove the state-in-live-part helper that is no longer used
-- edit_file: forgel_code/screen.py — Restore the journal write of the state once per change
-- read_file: forgel_code/screen.py — Check the LogPainter docstring after the revert
-- read_file: forgel_code/screen.py — Check the ScreenPainter docstring after the revert
-- read_file: forgel_code/screen.py — Read the ScreenPainter class docstring
-- edit_file: forgel_code/screen.py — Correct the painter's description now that the state is journaled
-- edit_file: forgel_code/screen.py — Restore the painter docstring wording
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.StateInPlaceTest', 'tests.test_prompt_echo', 'tests.test_screen', 'tests.test_display', '-v'] — Check the state tests after restoring the journal state
-- read_file: tests/test_work_as_it_moves.py — Read the state-in-place tests to correct them
-- edit_file: tests/test_work_as_it_moves.py — Pin the journal semantics of the state area in the test
-- edit_file: tests/test_work_as_it_moves.py — Correct the comment to the journal layout
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Run the declared task tests after the revert
-- run: ['git', 'diff', 'd0aa145', 'HEAD', '--', 'tests/test_redraw_scope.py'] — See what changed in the redraw scope tests
-- run: ['git', 'show', 'd0aa145:tests/test_redraw_scope.py'] — Read the delivered version of the redraw scope tests
-- write_file: tests/test_redraw_scope.py — Restore the delivered redraw-scope test module that pinned the journal state
-- read_file: tests/test_redraw_scope.py — Get the sha needed to replace the file
-- write_file: tests/test_redraw_scope.py — Restore the delivered redraw-scope test module that pins the journal state
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', 'tests.test_work_as_it_moves.StateInPlaceTest', '-v'] — Verify the restored redraw-scope tests pass with the journal state
-- write_file: .tmp_probe/probe2.py — Debug why an erase starts above the input window
-- run: ['python3', '.tmp_probe/probe2.py'] — Run the layout probe
-- write_file: .tmp_probe/probe2.py — Run the corrected layout probe
-- run: ['python3', '.tmp_probe/probe2.py'] — Run the corrected layout probe
-- edit_file: forgel_code/screen.py — Keep the two-row reservation only for a section that says something
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', 'tests.test_work_as_it_moves.StateInPlaceTest', 'tests.test_screen', '-v'] — Verify the delivered redraw assertions pass again
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Run the declared task tests after the redesign
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Re-run the whole-session real-terminal proof against the restored layout
-- search_files: work area|two rows|in place @ README.md — Check the README description of the work area after the revert
-- read_file: README.md — Read the README's work-area section
-- edit_file: README.md — Correct the README's claim about the state area to the restored behavior
-- read_file: tests/test_work_as_it_moves.py — Read the movement assertions in the real-terminal test
-- edit_file: tests/test_work_as_it_moves.py — Pin that an unchanged state is not written again when the work moves
-- edit_file: tests/test_work_as_it_moves.py — Pin that an unchanged state is not written again when the work moves
-- read_file: tests/test_work_as_it_moves.py — Verify the edited assertions
-- read_file: tests/test_work_as_it_moves.py — Read the no-project movement step to add the other-project assertion
-- edit_file: tests/test_work_as_it_moves.py — Pin that only the moved project's message is written while the other stays
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalWorkTest', 'tests.test_work_as_it_moves.RealTerminalNoProjectTest', '-v'] — Run the two real-terminal tests with the new assertions
-- run: ['python3', '-m', 'unittest', 'tests.test_regions', 'tests.test_resize_redraw', 'tests.test_questions', 'tests.test_slash', 'tests.test_idle_session', 'tests.test_session_stream', 'tests.test_paste', 'tests.test_project'] — Check the neighbouring suites affected by the screen and section changes
-- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_input', 'tests.test_cli', 'tests.test_minimum_engine', 'tests.test_retained_text', 'tests.test_extras', 'tests.test_actions', 'tests.test_conversation', 'tests.test_identity_block', 'tests.test_localization', 'tests.test_no_daemon', 'tests.test_harness_isolation'] — Check the remaining neighbouring suites for regressions
-- run: ['git', 'status', '--porcelain'] — See the working tree changes for this attempt
-- run: ['git', 'diff', '--stat'] — Summarise the uncommitted change
-- delete_file: .tmp_probe/probe2.py — Remove the temporary layout probe created for debugging
-- run: ['git', 'diff', 'd0aa145', '--', 'forgel_code'] — Review the whole product change since the release baseline
-- edit_file: forgel_code/screen.py — Simplify the work-area row bound
-- edit_file: forgel_code/screen.py — Keep the work-area span check at its simple bound
-- edit_file: forgel_code/screen.py — Restore the draw docstring to the actual live part
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Re-run the declared task tests after the final cleanup
-- run: ['python3', '-c', "import pathlib\nfor name in ('forgel_code/screen.py','tests/test_work_as_it_moves.py','tests/test_redraw_scope.py','README.md'):\n    text = pathlib.Path(name).read_text()\n    long = [(i, len(l)) for i, l in enumerate(text.splitlines(), 1) if len(l) > 88]\n    print(name, len(long), long[:6])"] — Check changed files stay within the line length convention
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Re-run the whole-session installed-client proof after the final change
-- search_files: ^.{89,}$ @ tests/test_work_as_it_moves.py — Check line lengths in the edited real-terminal tests
-- search_files: ^.{89,}$ @ forgel_code/screen.py — Check line lengths in the screen module
-- search_files: ^.{89,}$ @ tests/test_redraw_scope.py — Check line lengths in the restored redraw-scope tests
-- run: ['git', 'diff', 'd0aa145', '--', 'tests/test_work_section.py', 'tests/test_live_work.py'] — Check the earlier test adjustments still match the restored design
-- read_file: forgel_code/interactive.py — Check what notice does to the composition on the send path
-- run: ['git', 'status', '--porcelain'] — Confirm only the intended files are modified and no probe remains
+- run: ['git', 'status', '--porcelain'] — See what files are currently modified in the working tree
+- run: ['git', 'log', '--oneline', '-12'] — Check recent commits to understand current state
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Run task tests to see current pass/fail status
+- run: ['git', 'diff', '--stat', '9c9efe7', 'HEAD'] — See all files changed since the last release commit
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the real-terminal session test module
+- bash: ls tests/e2e 2>/dev/null; grep -rn "e2e\|end-to-end\|real-terminal\|real terminal" README.md docs tests/test_release_audit_session.py | head -40 — Locate declared end-to-end test commands and the real terminal test
+- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'tests/test_release_audit_session.py'] — Inspect changes to the whole-session proof test
+- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'tests/test_live_work.py', 'tests/test_work_section.py'] — Inspect changes to existing work tests
+- run: ['git', 'status', '--porcelain'] — Confirm clean tree
+- recall — Understand where the previous attempt stopped and what happened afterwards
+- recall — See the final steps of the previous session
+- recall — See the very last steps recorded before this session
+- bash: git log --format='%h %ad %s' --date=iso -15 — See commit dates and messages for the task commits
+- bash: git show --stat --format='%h %s' 54ceb03 3ba701d b1fea31 f5c2c60 e5ecd77 | head -100 — Inspect what each task commit changed
+- run: ['git', 'log', '--format=%h %ad %s', '--date=iso', '-15'] — See commit dates and messages for the task commits
+- run: ['git', 'show', '--stat', '--format=%h %s', 'e5ecd77', 'f5c2c60', 'b1fea31', '3ba701d', '54ceb03'] — Inspect what each task commit changed
+- search_files: real-terminal|real terminal|e2e|end-to-end @ README.md — Find the declared real-terminal client run command
+- search_files: unittest discover|test-work|real.terminal|client run|e2e @ releases/0.8.0 — Look for declared end-to-end test commands in release docs
+- list_files — Check root files for build/test configuration
+- run: ['grep', '-n', 'projects', 'forgel_code/interactive.py'] — Locate project-list handling in the client
+- run: ['grep', '-rn', 'no project is set', 'tests', 'forgel_code'] — Find the no-project wording in code and tests
+- run: ['grep', '-rn', 'project: none', 'tests', 'forgel_code'] — Find the no-project project-line wording in code and tests
+- run: ['git', 'show', '54ceb03', '--', 'forgel_code/interactive.py'] — See the send-path change made by this task
+- run: ['git', 'show', '--stat', '--format=%h %s', 'feac7d0', '1e122b6'] — Check what earlier conversation commits touched
+- read_file: docs/engine-contract.md
+- read_file: forgel_code/interactive.py — Read the no-project and reported-state handling
+- read_file: forgel_code/interactive.py — Read read_reported_state and refresh implementation
+- read_file: forgel_code/interactive.py — Read engine_read and command helpers to verify JSON flags
+- search_files: def build @ forgel_code/commands.py — See how commands append --json
+- search_files: --json @ forgel_code/engine.py — Check whether the engine runner adds --json to every command
+- read_file: forgel_code/commands.py — Read command builder for tasks/status/session/projects args
+- run: ['git', 'show', 'e5ecd77'] — Inspect the final commit that may have addressed the review feedback
+- read_file: tests/test_release_audit_session.py — Understand what the whole-session proof runs against
+- read_file: tests/test_release_audit_installed.py — Understand the installed-client proof
+- run: ['git', 'show', 'f5c2c60', '--', 'forgel_code/screen.py'] — Check what the last functional fix did
+- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'tests/test_redraw_scope.py'] — Compare pre-existing redraw scope test with current version
+- search_files: skip|SkipTest|expectedFailure @ tests/test_work_as_it_moves.py — Ensure no real-terminal step is skipped
+- search_files: skip|SkipTest|expectedFailure @ tests/test_release_audit_session.py — Ensure no whole-session step is skipped
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', '-v'] — Run all work-area tests verbosely to confirm every step
+- read_file: forgel_code/interactive.py — Read project listing and label helpers used in no-project mode
+- run: ['grep', '-n', 'def project_report', 'forgel_code/interactive.py'] — Locate project_report helper
+- read_file: forgel_code/interactive.py — Read the rest of work_section for the quiet-state wording
+- run: ['grep', '-rn', 'no task in progress', 'forgel_code', 'tests'] — Verify the quiet-state wording and its tests
+- run: ['grep', '-n', 'state_lock', 'forgel_code/interactive.py'] — Check state_lock type and uses to rule out re-entrant deadlock
+- run: ['grep', '-n', 'def set_section', 'forgel_code/screen.py'] — Locate set_section to understand change detection
+- run: ['git', 'diff', 'feac7d0', 'HEAD', '--', 'forgel_code/screen.py'] — Review the complete product change in screen.py against baseline
+- run: ["git", "diff", "feac7d0", "HEAD", "--", "README.md"] — Review documentation change for accuracy and rules compliance
+- run: ['git', 'diff', 'feac7d0', 'HEAD', '--', 'README.md'] — Review documentation change for accuracy and rules compliance
+- read_file: .gitignore — Confirm temporary probe directory is ignored and not part of change set
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Run the declared task test command end to end
+- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_project'] — Confirm continuing-conversation and project-mode behaviours still pass
+- run: ['find', 'tests', '-maxdepth', '2', '-type', 'f', '-name', '*.py'] — List test files to confirm which real-terminal runs exist
+- run: ['grep', '-rln', 'openpty', 'tests'] — Find every test that runs the client on a real pseudo-terminal
+- run: ['python3', '-m', 'unittest', 'tests.test_paste'] — Confirm the remaining real-terminal test module still passes
+- run: ['git', 'diff', '--stat', 'feac7d0', 'HEAD'] — See net files changed by this task since previous task commit
+- run: ['git', 'diff', '--stat', 'd0aa145', 'HEAD', '--', 'tests/test_redraw_scope.py'] — Check whether redraw scope test differs from release

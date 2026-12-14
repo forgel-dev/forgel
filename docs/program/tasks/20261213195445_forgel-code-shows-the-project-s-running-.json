@@ -112,7 +112,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -209,13 +209,25 @@
     {
       "status": "failed",
       "at": "2026-12-14T10:48:13+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-14T10:50:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T10:50:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T11:03:55+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
-  "started_at": "2026-12-14T10:09:51+00:00",
-  "finished_at": "2026-12-14T10:48:27+00:00",
+  "started_at": "2026-12-14T10:50:14+00:00",
+  "finished_at": "2026-12-14T11:03:55+00:00",
   "result": {
-    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
+    "summary": "The implementation was already present and committed from earlier attempts; this attempt made no further code changes. I inspected the tree and verified the work against the task requirements and the reviewer feedback: the work area names the in-progress, just-finished and next-queued tasks with conditional counts in a fixed two-row section, updates in place by rewriting only its own rows, follows project work while the owner types nothing, stays project-scoped for a folder-attached session, shows every project's work unfiltered with \"project: none (no project is set)\" in a no-project session, restores the quiet state when nothing runs or queues, and sessions end normally without terminal-protocol failure. Evidence: the task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` ran 91 tests OK (including the real-terminal pseudo-terminal runs for ordinary input, no-project mode, in-place movement and normal exit); `tests.test_release_audit_session` ran 14 tests OK; `tests.test_paste` ran 48 OK; `tests.test_conversation` and `tests.test_project` ran 80 OK; the working tree has no uncommitted changes.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -1962,25 +1974,365 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "9c9efe7",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "9c9efe7",
+          "HEAD",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "9c9efe7",
+          "HEAD",
+          "--",
+          "tests/test_live_work.py",
+          "tests/test_work_section.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--format=%h %ad %s",
+          "--date=iso",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--format=%h %s",
+          "e5ecd77",
+          "f5c2c60",
+          "b1fea31",
+          "3ba701d",
+          "54ceb03"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "projects",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no project is set",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "project: none",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "54ceb03",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--format=%h %s",
+          "feac7d0",
+          "1e122b6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "e5ecd77"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "f5c2c60",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "9c9efe7",
+          "HEAD",
+          "--",
+          "tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def project_report",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no task in progress",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "state_lock",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def set_section",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "feac7d0",
+          "HEAD",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "feac7d0",
+          "HEAD",
+          "--",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f",
+          "-name",
+          "*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "openpty",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "feac7d0",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "d0aa145",
+          "HEAD",
+          "--",
+          "tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........................................................................................\n----------------------------------------------------------------------\nRan 91 tests in 130.345s\n\nOK\n",
-    "assumptions": [
-      "The state of the work stays in the journal, written once per change, so an update of the work area never rewrites it; the work area itself is drawn in place in its own two rows.",
-      "The section reserves its two rows only when it has something to say; an empty section takes no rows, as the delivered screen layout expects."
-    ],
+    "test_output": "...........................................................................................\n----------------------------------------------------------------------\nRan 91 tests in 110.755s\n\nOK\n",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 581,
-      "estimated_input_tokens": 70223406,
-      "provider_input_tokens": 95294503,
-      "provider_output_tokens": 414653,
-      "cache_hit_tokens": 94338688,
-      "cache_miss_tokens": 955815,
-      "estimated_tokens": 183007,
+      "model_calls": 612,
+      "estimated_input_tokens": 72726940,
+      "provider_input_tokens": 98254026,
+      "provider_output_tokens": 438268,
+      "cache_hit_tokens": 97198720,
+      "cache_miss_tokens": 1055306,
+      "estimated_tokens": 103951,
       "state": ""
     },
     "test_removals": [
@@ -1992,7 +2344,7 @@
     ],
     "escalated": [],
     "git": {
-      "base": "f5c2c60378838a45ae5f951f42069924599832c9",
+      "base": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
       "head": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
       "commit": "e5ecd77cd09a2f50f278a0f11557c84adf08a0fb",
       "commits": [
@@ -2105,9 +2457,9 @@
     ],
     "spec_rework_count": 1,
     "last_failure": {
-      "kind": "review",
-      "message": "The specification is self-contradictory and has no end-to-end scope. (1) FR-3/AC-1 require the work area to change in place as the work moves, including the idle read that follows the active project's task and release state, while FR-4/AC-2 require a selection made over that same area to hold and copy unchanged until it is released; a terminal client cannot observe the terminal emulator's selection, so it has no way to know a selection exists, and if the text stays unchanged the work area has not moved. State the selection behaviour in terms a real terminal actually exhibits: an update rewrites only the work area's own rows, changes no row outside the area and never scrolls the screen, so a selection over any text outside the area is untouched and copies unchanged, and the copy of the area's own two rows is whatever stands there at the moment of copying. Drop the assumption that the visible text of the work area is frozen under a selection. (2) Fill in the End-to-end Scope section with a real interactive terminal scenario that proves the delivered behaviour — the work area moving from one task to the next while the owner sends nothing, a selection outside the area surviving the movement and the screen not scrolling — run through the real client's terminal handling, not through a simulated screen. Reject simulators as acceptance evidence for this task and keep the already delivered real-terminal rules (D-019, D-020, D-051) in force. (3) Keep the rest of the task as it is: the work area's running, just-finished and next queued task with counts in at most two rows, the active-project-only content, the folder-selected project, the no-project mode showing everything unfiltered, and the normal completion.",
-      "retryable": false
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
+      "retryable": true
     },
     "push": {
       "status": "pushed",
@@ -2123,15 +2475,13 @@
       "next_at": ""
     },
     "attempts": 0,
-    "rework_count": 3,
-    "failure": {
-      "kind": "external",
-      "message": "no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
-      "retryable": true
-    },
+    "rework_count": 0,
     "spec_feedback": [
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
-    ]
+    ],
+    "manual_retries": 1,
+    "spec_issues": [],
+    "failure": {}
   },
   "request": ""
 }
