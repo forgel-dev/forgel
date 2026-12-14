@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -71,6 +71,10 @@
     {
       "status": "done",
       "at": "2026-12-14T05:35:43+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-14T05:35:44+00:00"
     }
   ],
   "created_at": "2026-12-14T04:03:23+00:00",
@@ -510,7 +514,102 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261214040323_declared-end-to-end-gates-are-not-stoppe.md"
+    "report": "docs/program/agent/20261214040323_declared-end-to-end-gates-are-not-stoppe.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261214040323_declared-end-to-end-gates-are-not-stoppe.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_model tests.test_planner tests.test_daemon tests.test_console tests.test_telegram tests.test_client tests.test_e2e",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_model tests.test_planner tests.test_daemon tests.test_console tests.test_telegram tests.test_client tests.test_e2e",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements the required separation cleanly: a single predicate (answers_supplied_locally) marks every model mode whose answers are produced outside the product (scripted, file bridge, external subagent) and is honoured by every peak-hours decision point (daemon task start, per-step gate, project client, run_once boundary, console drain wait, planner, chat router and the engine say path), while a live provider client keeps the existing defer/step-gate behaviour unchanged. The declared end-to-end gates now run with the provider's pause genuinely in effect (fixture peak policy off_peak, peak hours widened so a window is always open) instead of switching the pause off, so the control-side gate and the other locally answered gates execute their steps and report a verdict under the pause, matching AC-1, AC-2 and AC-4. The replaced fixture-policy tests exist in the same change and the replacements tighten rather than weaken the assertions; documentation (PLAN.md, docs/deploy.md, docs/engine-behaviour.md) describes the behaviour and contract without volatile implementation detail, and no test reads documentation. QA's deterministic gates (local + environment.yaml) and the task test command pass, so no blocking defect is found.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: With the peak-hours pause in effect and model answers supplied from outside the product, the control-side end-to-end verification executes its steps and reports pass or fail instead of aborting on the pause.",
+          "verdict": "pass",
+          "note": "run_control_e2e now documents and exercises the run under the pause; the scripted client reports answers_local, and planner.plan_project, daemon.run_once and daemon._run_task skip the deferral and the step gate for it, so the steps execute and the gate yields a pass/fail exit."
+        },
+        {
+          "requirement": "FR-2: The provider's peak-hours pause never holds, delays or aborts a locally answered run before its steps are executed.",
+          "verdict": "pass",
+          "note": "answers_supplied_locally gates every entrance (daemon _run_task, _project_client, run_once, console _peak_wait, planner, chat router, client_cli say); no wait or abort path remains for local answers, and the replaced tests assert the fixture keeps the provider policy while the run still proceeds."
+        },
+        {
+          "requirement": "FR-3/AC-3: The record of such a run names the executed steps and the verdict, and a skipped or aborted step shows as a failure, never a pass.",
+          "verdict": "pass",
+          "note": "The declared gates keep their per-check recording and fail on the first assertion that does not hold or on a non-zero exit; the change removes the pause-induced early abort, so a step that does not execute makes the gate fail rather than pass. No path was added that turns an unexecuted step into a pass."
+        },
+        {
+          "requirement": "FR-4/AC-4: Work whose answers must come from the provider itself remains subject to the pause and reports the paused state instead of a verdict.",
+          "verdict": "pass",
+          "note": "OpenAICompatibleClient keeps answers_local = False and the default environment mode 'auto' is not in LOCAL_ANSWER_MODES, so all existing defer/step_gate calls run exactly as before for live work."
+        },
+        {
+          "requirement": "FR-5/AC-2: Every other declared end-to-end run whose answers are supplied locally behaves the same while the pause is in effect.",
+          "verdict": "pass",
+          "note": "The behaviour is keyed on what a run needs, not on which gate it is, and the other declared gates (client, client terminal, session, release session, self-hosting) run with the provider policy in effect and locally supplied answers; QA's environment gate over environment.yaml passed."
+        },
+        {
+          "requirement": "Non-goals respected: no change to the peak-hours policy or schedule, no declared gate removed, disabled or renamed, no skipped run turned into a pass, no release/version, terminal-client, question, project-mode or command-surface change.",
+          "verdict": "pass",
+          "note": "The adapter's policy/schedule code is untouched; all six declared e2e commands remain in environment.yaml; the client_cli/chat edits only bypass the hold for locally answered runs; no version or tag logic is touched."
+        },
+        {
+          "requirement": "No weakened or unjustifiably deleted tests; named replacements present in the attributed change.",
+          "verdict": "pass",
+          "note": "The three test_e2e.py fixture assertions were replaced by the named counterparts that assert the fixture keeps the provider policy while the run still completes, which is stricter than the previous 'always' bypass; the replacements are part of the same attributed change."
+        },
+        {
+          "requirement": "Documentation states behaviour and stable contracts only, is accurate, and is not verified by an added test.",
+          "verdict": "pass",
+          "note": "PLAN.md, docs/deploy.md and docs/engine-behaviour.md describe that the pause guards paid provider work and that locally answered runs execute and verdict; no volatile internal detail was added and no test reads these files."
+        },
+        {
+          "requirement": "The change is internally consistent, includes every file it needs, and excludes unrelated or generated files.",
+          "verdict": "pass",
+          "note": "The predicate lives in model.py and every changed call site imports it; e2e fixtures and their unit tests are updated together; the uncommitted worktree entries are control/report artifacts left outside the attributed diff."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261214040323_declared-end-to-end-gates-are-not-stoppe.review.md"
+    },
+    "prerelease": {
+      "version": "0.7.0-alpha.21",
+      "tag": "v0.7.0-alpha.21",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.7.0-alpha.21"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
