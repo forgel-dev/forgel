@@ -91,3 +91,9 @@ Forgel is an autonomous software studio: a daemon turns the owner's product requ
 | D-069 | The task list view must show a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task in a structured view. | Current message, item 4 |
 | D-070 | The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen. | Current message, item 5 |
 | D-071 | Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence. | Earlier decisions D-019, D-020, D-051 |
+
+## Release sizing
+
+Sizing: this request is one release.
+It covers: Live release-work visibility and remaining Forgel Code terminal defects — In the Forgel Code client (with engine changes where needed): stream and show the real actions of models and the runtime at every stage, task status changes and release stage transitions continuously from request submission to release completion without asking; a persistent live indicator of the current action while a request is processed; clean redraw of the input frame on window resize with no stray artifacts; a bounded history on start that does not fill the terminal; and a structured colour-coded task list for the current release with the active task marked, full detail (title, status, requirements document) shown only for a selected task in a structured view.
+Planning starts now.

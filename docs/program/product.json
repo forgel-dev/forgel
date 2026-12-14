@@ -473,9 +473,14 @@
     "milestones": []
   },
   "sizing": {
-    "kind": "",
-    "request_digest": "",
-    "releases": []
+    "kind": "one_release",
+    "request_digest": "e54247832cde27b2f0f5f294e6c321af0cc710a3a1fcd589c55897d93ed23540",
+    "releases": [
+      {
+        "title": "Live release-work visibility and remaining Forgel Code terminal defects",
+        "functionality": "In the Forgel Code client (with engine changes where needed): stream and show the real actions of models and the runtime at every stage, task status changes and release stage transitions continuously from request submission to release completion without asking; a persistent live indicator of the current action while a request is processed; clean redraw of the input frame on window resize with no stray artifacts; a bounded history on start that does not fill the terminal; and a structured colour-coded task list for the current release with the active task marked, full detail (title, status, requirements document) shown only for a selected task in a structured view."
+      }
+    ]
   },
   "request_digest": "805c83e2a29108a4a593eb6828711923d468231a33eed9398918c39446a2080b"
 }
