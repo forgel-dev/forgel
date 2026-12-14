@@ -7,4 +7,4 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 
 | Path | Reason |
 |---|---|
-| `tests/e2e/run_release_session_e2e.py` | This change adds an unrelated third task to the release-session plan fixture; the task specification declares no end-to-end scope and the change is not needed to implement or test mid-cycle owner-message handling. |
+| `tests/e2e/run_release_session_e2e.py` | Adds an unrelated third task ("Add the help screen") to the release-session e2e plan fixture and its assertions; the task declares no end-to-end scope and this change is not needed to implement or test mid-cycle owner-message handling. |
