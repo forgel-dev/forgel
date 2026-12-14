@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import git_ops
+from . import activity, git_ops
 from .model import ModelClient, ModelMessage, project_model_name
 from .model_output import json_objects
 from .presets import PresetError, load_presets, write_version
@@ -402,16 +402,26 @@ def finalize_versions(
         + "\n\nInternal versions that must be replaced:\n"
         + "\n".join(lines)
     )
-    raw = client.complete(
-        [
-            ModelMessage("system", FINALIZER_PROMPT),
-            ModelMessage(
-                "user",
-                context + "\n\nReturn the replacement JSON now.",
-            ),
-        ],
-        model=project_model_name(layout.control),
-    )
+    with activity.action(
+        layout,
+        actor="release finalizer",
+        stage="release",
+        action="replace the internal release versions",
+        target=str(release.get("title") or release.get("id") or ""),
+        work="release",
+        work_id=str(release.get("id") or ""),
+        title=str(release.get("title") or ""),
+    ):
+        raw = client.complete(
+            [
+                ModelMessage("system", FINALIZER_PROMPT),
+                ModelMessage(
+                    "user",
+                    context + "\n\nReturn the replacement JSON now.",
+                ),
+            ],
+            model=project_model_name(layout.control),
+        )
     objects = json_objects(raw)
     data = objects[-1] if objects else None
     items = data.get("replacements") if isinstance(data, dict) else None

@@ -52,6 +52,14 @@ request runs:
   is reported when the caller starts following, every later state follows it in
   the order the work recorded them, and the state that ends the work is reported
   once;
+- ``activity`` — one actual action of a model role or of the runtime, in the
+  order it happened: ``actor`` names the role or ``runtime``, ``stage`` names
+  the stage of the work, ``action`` and ``target`` say what was done, ``state``
+  says whether it is ``running``, ``completed`` or ``failed``, and ``detail``
+  carries the result or cause. The same ``id`` marks the start and the end of
+  one action, and a retried action names the failed one in ``retry_of``;
+- ``activity_progress`` — on-going progress for an action whose ``id`` is still
+  running, so work in progress is distinguishable from a stall;
 - ``idle`` — nothing is running for this session's project, both when the caller
   starts following and again when the last work stops. No report ever carries
   another project's work. A session opened for all projects instead states that
@@ -118,7 +126,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping
 
-from . import language
+from . import activity, language
 from .agent import ProjectAgent, RequestInterrupted, append_history
 from .chat import CommandRouter
 from .config import Settings
@@ -371,6 +379,15 @@ class LiveSession:
             self._counter += 1
             request = _Request(id=f"r{self._counter}", text=raw)
         self._emit({"event": REQUEST, "request": request.id, "text": raw})
+        if self.layout is not None:
+            activity.step(
+                self.layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="intake and control",
+                action="accept the request",
+                target=raw[:200],
+                detail=request.id,
+            )
         self._work.put(request)
         return request.id
 
@@ -488,6 +505,9 @@ class LiveSession:
             # Progress stops with the session, so no report follows the
             # stream's own end; the stream ends after every queued request.
             if self._watch is not None:
+                flush = getattr(self._watch, "flush", None)
+                if callable(flush):
+                    flush()
                 self._watch.stop()
             if self._questions is not None:
                 self._questions.stop()
@@ -1100,6 +1120,8 @@ class LiveSession:
             "event": STEP,
             "request": request.id,
             "step": self._step_open or f"{request.id}.{self._step_number}",
+            "actor": "project agent",
+            "stage": "intake and control",
             "action": str(action),
             "state": str(state),
         }
@@ -1122,6 +1144,13 @@ class LiveSession:
         proposals: list[str] | None = None,
         incomplete: bool = False,
     ) -> None:
+        watcher = self._watch
+        if watcher is not None:
+            # Report the request's own actions and state changes before its
+            # outcome, so none is left behind the closing event.
+            flush = getattr(watcher, "flush", None)
+            if callable(flush):
+                flush()
         event: dict[str, Any] = {
             "event": OUTCOME,
             "request": request.id,

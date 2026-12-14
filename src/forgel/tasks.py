@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from . import git_ops
+from . import activity, git_ops
 from .artifacts import read_json, write_json
 from .layout import ProjectLayout
 
@@ -185,19 +185,35 @@ def update_task(
         raise ValueError(f"unknown task {task_id!r}")
     if "status" in updates and updates["status"] not in VALID_STATUSES:
         raise ValueError(f"unknown task status {updates['status']!r}")
+    previous = str(task.get("status") or "")
+    changed_at = ""
+    changed_index = 0
     if (
         "status" in updates
-        and str(updates["status"]) != str(task.get("status") or "")
+        and str(updates["status"]) != previous
     ):
         history = [
             dict(item)
             for item in (task.get("state_history") or [])
             if isinstance(item, dict)
         ]
-        history.append({"status": str(updates["status"]), "at": _now()})
+        changed_at = _now()
+        history.append({"status": str(updates["status"]), "at": changed_at})
+        changed_index = len(history)
         updates["state_history"] = history[-STATE_HISTORY_LIMIT:]
     task.update(updates)
     write_json(task_path(layout, task_id), task)
+    if changed_at:
+        activity.transition(
+            layout,
+            work="task",
+            work_id=task_id,
+            title=str(task.get("title") or ""),
+            status=str(task.get("status") or ""),
+            previous=previous,
+            at=changed_at,
+            index=changed_index,
+        )
     return task
 
 

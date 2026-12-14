@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import (
+    activity,
     dependencies,
     escalation_routing,
     model_adapters,
@@ -1248,6 +1249,16 @@ def _run_task(
         result=stored,
     )
     log(f"[daemon] {project['id']}: starting task {task_id}")
+    activity.step(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="execution",
+        action="start the task",
+        target=str(task.get("title") or task_id),
+        work="task",
+        work_id=task_id,
+        title=str(task.get("title") or ""),
+    )
     raced = tasks.get_task(layout, task_id) or task
     if str(raced.get("status") or "") == "paused":
         tasks.update_task(

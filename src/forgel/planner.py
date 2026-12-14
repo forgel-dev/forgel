@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import dependencies, model_adapters, product, questions, specs, tasks
+from . import activity, dependencies, model_adapters, product, questions, specs, tasks
 from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
@@ -952,9 +952,19 @@ def plan_project(
     ) = None
     while True:
         try:
-            raw = model_client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="planner",
+                stage="planning",
+                action="plan the release tasks",
+                target=plan_goal,
+                work="release",
+                work_id=release_id,
+                title=plan_goal,
+            ):
+                raw = model_client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             raise PlanningError(
                 f"planner model call failed: {exc}"
@@ -990,7 +1000,15 @@ def plan_project(
         for action_data in actions:
             try:
                 observation = execute_repo_action(
-                    layout, repos, action_data, research
+                    layout,
+                    repos,
+                    action_data,
+                    research,
+                    actor="planner",
+                    stage="planning",
+                    work="release",
+                    work_id=release_id,
+                    title=plan_goal,
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
@@ -1417,9 +1435,19 @@ def plan_project(
             )
         )
         try:
-            raw = model_client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="planner",
+                stage="planning",
+                action="correct the release plan after the requirements review",
+                target=plan_goal,
+                work="release",
+                work_id=release_id,
+                title=plan_goal,
+            ):
+                raw = model_client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             blockers.append(f"release review correction failed: {exc}")
             global_blocked = True
@@ -1643,6 +1671,16 @@ def plan_project(
             release_class=release_class,
             summary=str(item.get("summary") or ""),
         )
+        activity.step(
+            layout,
+            actor=activity.ACTOR_RUNTIME,
+            stage="planning",
+            action="queue the planned task",
+            target=str(item["title"]),
+            work="task",
+            work_id=ids[index],
+            title=str(item["title"]),
+        )
         blocked_reason = str(spec.get("blocked") or "")
         if not blocked_reason and global_blocked:
             blocked_reason = (
@@ -1745,6 +1783,16 @@ def plan_project(
         ledger=ledger,
         settings=settings,
         scope=scope,
+    )
+    activity.step(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="planning",
+        action="record the release plan",
+        target=plan_goal,
+        work="release",
+        work_id=release_id,
+        title=plan_goal,
     )
     ledger.append_event(
         str(project["id"]),

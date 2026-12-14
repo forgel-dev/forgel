@@ -511,10 +511,13 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     a change awaits its decision is answered after the decisions are taken.
 
     A session opened for one project also follows that project's work with
-    ``--progress``: a ``progress`` event names the task or release, the stage it
-    is in and what it is doing there, and an ``idle`` event says that nothing
-    runs. A session opened for every project always follows the work of all of
-    them: its ``progress`` events state the project of each work, and its
+    ``--progress``: an ``activity`` event reports one actual action of a model
+    role or the runtime as it happens, with its actor, stage, action and state;
+    an ``activity_progress`` event keeps reporting an action that is still
+    running; a ``progress`` event names the task or release, the status or
+    stage it entered and what it is doing there; and an ``idle`` event says
+    that nothing runs. A session opened for every project always follows the
+    work of all of them: its events state the project of each work, and its
     ``idle`` event states that nothing runs for any project.
     """
 

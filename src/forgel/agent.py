@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import (
+    activity,
     conversation,
     i18n,
     language,
@@ -1875,16 +1876,30 @@ class ProjectAgent:
             ),
         ]
         raw = ""
+        previous_call = ""
         for attempt in range(1, 4):
+            narrate_call = activity.begin(
+                layout,
+                actor="project agent",
+                stage="intake and control",
+                action="narrate the runtime result",
+                target=str(project.get("name") or project.get("id") or ""),
+                retry_of=previous_call,
+                attempt=attempt,
+            )
             try:
                 raw = self.client.complete(
                     messages, model=project_model_name(layout.control)
                 )
-                break
-            except ModelError:
+            except ModelError as exc:
+                narrate_call.finish(activity.STATE_FAILED, str(exc))
+                previous_call = narrate_call.id
                 raw = ""
                 if attempt < 3:
                     time.sleep(min(2 ** attempt, 8))
+                continue
+            narrate_call.finish(activity.STATE_COMPLETED)
+            break
         if not raw:
             return (
                 "I couldn't produce the answer just now. Please retry."
@@ -1930,9 +1945,16 @@ class ProjectAgent:
             ),
         ]
         try:
-            raw = self.client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="project agent",
+                stage="intake and control",
+                action="explain the result to the owner",
+                target=str(project.get("name") or project.get("id") or ""),
+            ):
+                raw = self.client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError:
             return fallback or (
                 "I couldn't explain the result just now. Please retry."
@@ -2058,9 +2080,16 @@ class ProjectAgent:
             ),
         ]
         try:
-            raw = self.client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="project agent",
+                stage="intake and control",
+                action="compact the conversation",
+                target=str(layout.root),
+            ):
+                raw = self.client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError:
             return dict(state)
         answer = parse_answer(raw)
@@ -2098,9 +2127,16 @@ class ProjectAgent:
             ),
         ]
         try:
-            raw = self.client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="project agent",
+                stage="intake and control",
+                action="classify the owner's message",
+                target=str(project.get("name") or project.get("id") or ""),
+            ):
+                raw = self.client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError:
             return "product_request"
         for item in reversed(json_objects(raw)):
@@ -2186,14 +2222,24 @@ class ProjectAgent:
         while True:
             self._stopped()
             last_error: ModelError | None = None
+            previous_answer = ""
             for attempt in range(1, 4):
+                answer_call = activity.begin(
+                    layout,
+                    actor="project agent",
+                    stage="intake and control",
+                    action="answer the owner",
+                    target=str(project.get("name") or project.get("id") or ""),
+                    retry_of=previous_answer,
+                    attempt=attempt,
+                )
                 try:
                     raw = self._answer_round(
                         messages, model, classification
                     )
-                    last_error = None
-                    break
                 except ModelError as exc:
+                    answer_call.finish(activity.STATE_FAILED, str(exc))
+                    previous_answer = answer_call.id
                     last_error = exc
                     # Once the answer is being read, a fresh request would
                     # splice a second answer onto the part already shown.
@@ -2201,6 +2247,16 @@ class ProjectAgent:
                         break
                     if attempt < 3:
                         time.sleep(min(2 ** attempt, 8))
+                    continue
+                except BaseException as exc:  # noqa: BLE001 - the report closes
+                    answer_call.finish(
+                        activity.STATE_FAILED,
+                        str(exc) or type(exc).__name__,
+                    )
+                    raise
+                answer_call.finish(activity.STATE_COMPLETED)
+                last_error = None
+                break
             self._stopped()
             if last_error is not None:
                 text = (
@@ -2627,9 +2683,16 @@ class ProjectAgent:
                 f"Real conversation history:\n{conversation}",
             ),
         ]
-        raw = self.client.complete(
-            messages, model=project_model_name(layout.control)
-        )
+        with activity.action(
+            layout,
+            actor="project agent",
+            stage="intake and control",
+            action="refresh the recorded request",
+            target=str(project.get("name") or project.get("id") or ""),
+        ):
+            raw = self.client.complete(
+                messages, model=project_model_name(layout.control)
+            )
         objects = json_objects(raw)
         data = objects[-1] if objects else None
         if not isinstance(data, dict):

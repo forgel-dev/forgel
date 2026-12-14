@@ -147,14 +147,71 @@ def read_text_page(
     return header + "\n" + "\n".join(numbered) + footer
 
 
+_TOOL_FAILURE_MARKERS = (
+    "error:",
+    "file not found:",
+    "not found:",
+    "not a directory:",
+    "invalid pattern:",
+    "search_files needs",
+    "web search failed:",
+    "web fetch failed:",
+)
+
+
+def _action_target(action: Mapping[str, Any]) -> str:
+    for key in ("path", "url", "query", "pattern"):
+        value = str(action.get(key) or "").strip()
+        if value:
+            return value
+    return str(action.get("action") or "")
+
+
 def execute_repo_action(
     layout: ProjectLayout,
     repos: Sequence[Mapping[str, Any]],
     action: Mapping[str, Any],
     research: ResearchProvider | None = None,
+    *,
+    actor: str = "",
+    stage: str = "",
+    work: str = "",
+    work_id: str = "",
+    title: str = "",
 ) -> str:
     """Run one read-only research action and return an observation."""
 
+    if actor:
+        from . import activity
+
+        with activity.action(
+            layout,
+            actor=actor,
+            stage=stage or "research",
+            action=str(action.get("action") or "research"),
+            target=_action_target(action),
+            work=work,
+            work_id=work_id,
+            title=title,
+        ) as step:
+            observation = _execute_repo_action(
+                layout, repos, action, research
+            )
+            text = str(observation or "").strip()
+            for marker in _TOOL_FAILURE_MARKERS:
+                if text.startswith(marker):
+                    step.finish(activity.STATE_FAILED, text[:500])
+                    break
+            return observation
+    return _execute_repo_action(layout, repos, action, research)
+
+
+def _execute_repo_action(
+    layout: ProjectLayout,
+    repos: Sequence[Mapping[str, Any]],
+    action: Mapping[str, Any],
+    research: ResearchProvider | None = None,
+) -> str:
     kind = str(action.get("action"))
     if kind in {"web_search", "web_fetch"}:
         provider: ResearchProvider = (

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import (
+    activity,
     conversation as conversation_store,
     tasks,
     watchdog,
@@ -991,12 +992,24 @@ def decide(
     data: Any = None
     page_index: int | None = None
     transport_errors = 0
+    previous_call = ""
     while True:
+        decision_call = activity.begin(
+            layout,
+            actor="controlling agent",
+            stage=str(stage or "control"),
+            action="decide the next step",
+            target=str(project.get("name") or project.get("id") or ""),
+            retry_of=previous_call,
+            attempt=transport_errors + 1,
+        )
         try:
             raw = client.complete(
                 messages, model=project_model_name(layout.control)
             )
         except ModelError as exc:
+            decision_call.finish(activity.STATE_FAILED, str(exc))
+            previous_call = decision_call.id
             transport_errors += 1
             log(
                 f"[controller] {stage}: transport error "
@@ -1009,7 +1022,9 @@ def decide(
                     f"{transport_errors} transport attempts: {exc}"
                 ) from exc
             continue
+        decision_call.finish(activity.STATE_COMPLETED)
         transport_errors = 0
+        previous_call = ""
         calls += 1
         usage = getattr(client, "last_usage", None)
         if isinstance(usage, dict):

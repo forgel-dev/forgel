@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping, Sequence
 
 from .instructions import instruction_context
+from . import activity
 from .layout import ProjectLayout
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
 from .model_output import json_objects
@@ -210,9 +211,16 @@ def investigate(
     ]
     while True:
         try:
-            raw = client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="dependency scout",
+                stage="planning",
+                action="decide the external dependencies",
+                target=str(intent.get("title") or spec.get("title") or ""),
+            ):
+                raw = client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             raise DependencyError(
                 f"the dependency scout failed: {exc}"
@@ -240,6 +248,9 @@ def investigate(
                     layout,
                     repos,
                     {"action": str(action["action"]), **args},
+                    actor="dependency scout",
+                    stage="planning",
+                    title=str(intent.get("title") or spec.get("title") or ""),
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"

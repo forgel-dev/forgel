@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from . import conversation as conversation_store
+from . import activity, conversation as conversation_store
 from . import questions as question_store
 from . import tasks
 from .artifacts import write_json, write_text
@@ -1250,9 +1250,16 @@ def refresh(
     ]
     while True:
         try:
-            raw = client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="product agent",
+                stage="product",
+                action="update the product description",
+                target=goal,
+            ):
+                raw = client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             raise ValueError(f"the product agent is unavailable: {exc}") from exc
         page_before = conversation_store.page_request(raw)
@@ -1524,9 +1531,16 @@ def size(
     provider = research
     while True:
         try:
-            raw = client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="product agent",
+                stage="product",
+                action="size the product request",
+                target=request,
+            ):
+                raw = client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             raise ValueError(
                 f"the product agent is unavailable: {exc}"
@@ -1569,6 +1583,9 @@ def size(
                             project_model_name(layout.control),
                             client,
                         ),
+                        actor="product agent",
+                        stage="product",
+                        title=request,
                     )
                 except RepoActionError as exc:
                     observation = f"error: {exc}"

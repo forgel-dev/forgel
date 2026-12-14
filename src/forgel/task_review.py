@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .artifacts import write_text
-from . import contract, git_ops, prerelease, specs
+from . import activity, contract, git_ops, prerelease, specs
 from .config import Settings
 from .instructions import instruction_context
 from .layout import ProjectLayout
@@ -980,6 +980,47 @@ def run_task_review(
     log: Callable[[str], None] = print,
     note: str = "",
 ) -> ReviewResult:
+    """Review a committed task, reporting the review step as it happens."""
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    task_id = str(task.get("id") or "")
+    title = str(task.get("title") or task_id)
+    handle = activity.begin(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="review",
+        action="run the independent review",
+        target=title,
+        work="task",
+        work_id=task_id,
+        title=title,
+    )
+    try:
+        result = _run_task_review(
+            settings, ledger, project, task, client, log, note=note
+        )
+    except BaseException as exc:  # noqa: BLE001 - the report is the cause
+        handle.finish(activity.STATE_FAILED, str(exc) or type(exc).__name__)
+        raise
+    verdict = str(result.status or "")
+    handle.finish(
+        activity.STATE_COMPLETED
+        if verdict in {"pass", "skipped"}
+        else activity.STATE_FAILED,
+        f"review {verdict}",
+    )
+    return result
+
+
+def _run_task_review(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    task: Mapping[str, Any],
+    client: ModelClient | None,
+    log: Callable[[str], None] = print,
+    note: str = "",
+) -> ReviewResult:
     """Review a committed task from a clean context."""
 
     layout = ProjectLayout.detect(str(project["workspace"]))
@@ -1038,7 +1079,17 @@ def run_task_review(
                 log,
             )
         try:
-            raw = client.complete(messages, model=model)
+            with activity.action(
+                layout,
+                actor="reviewer",
+                stage="review",
+                action="review the task change",
+                target=str(task.get("title") or task.get("id") or ""),
+                work="task",
+                work_id=str(task.get("id") or ""),
+                title=str(task.get("title") or ""),
+            ):
+                raw = client.complete(messages, model=model)
         except ModelError as exc:
             return _record_review(
                 ledger,
@@ -1073,6 +1124,11 @@ def run_task_review(
                     layout,
                     manifest_entries(layout),
                     {"action": str(data["action"]), **args},
+                    actor="reviewer",
+                    stage="review",
+                    work="task",
+                    work_id=str(task.get("id") or ""),
+                    title=str(task.get("title") or ""),
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
@@ -1265,8 +1321,45 @@ def finish_reviewed(
         finished_at=_now(),
         result=result,
     )
-    _push_accepted(settings, ledger, project, updated)
+    _push_accepted_reported(settings, ledger, project, updated)
     return updated
+
+
+def _push_accepted_reported(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    task: Mapping[str, Any],
+) -> None:
+    """Push the accepted task while reporting the step as it runs."""
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    task_id = str(task.get("id") or "")
+    title = str(task.get("title") or task_id)
+    step = activity.begin(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="review",
+        action="push the accepted task",
+        target=title,
+        work="task",
+        work_id=task_id,
+        title=title,
+    )
+    try:
+        _push_accepted(settings, ledger, project, task)
+    except BaseException as exc:  # noqa: BLE001 - the report is the cause
+        step.finish(activity.STATE_FAILED, str(exc) or type(exc).__name__)
+        raise
+    fresh = get_task(layout, task_id) or task
+    push = dict((fresh.get("result") or {}).get("push") or {})
+    status = str(push.get("status") or "")
+    step.finish(
+        activity.STATE_FAILED
+        if status == "failed"
+        else activity.STATE_COMPLETED,
+        str(push.get("detail") or status),
+    )
 
 
 def _push_accepted(
@@ -1417,7 +1510,7 @@ def retry_failed_pushes(
             continue
         task_id = str(task["id"])
         fresh = get_task(layout, task_id) or task
-        _push_accepted(settings, ledger, project, fresh)
+        _push_accepted_reported(settings, ledger, project, fresh)
         updated = get_task(layout, task_id) or fresh
         current = (updated.get("result") or {}).get("push") or {}
         if str(current.get("status") or "") == "pushed":
@@ -1503,14 +1596,34 @@ def _assign_prerelease(
     release = load_release(layout, release_id)
     if release is None:
         return
+    task_id = str(task.get("id") or "")
+    title = str(task.get("title") or task_id)
+    step = activity.begin(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="review",
+        action="assign the internal alpha version",
+        target=title,
+        work="task",
+        work_id=task_id,
+        title=title,
+    )
     try:
         info = prerelease.assign(settings, layout, release, task, log)
     except Exception as exc:  # noqa: BLE001 - the review already passed
+        step.finish(activity.STATE_FAILED, str(exc))
         log(
             f"[prerelease] {project.get('id')}: "
             f"{task.get('id')}: {exc}"
         )
         return
+    status = str((info or {}).get("status") or "")
+    step.finish(
+        activity.STATE_FAILED
+        if status == "failed"
+        else activity.STATE_COMPLETED,
+        str((info or {}).get("detail") or status),
+    )
     if not info:
         return
     stored = get_task(layout, str(task["id"])) or task

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from . import capabilities, watchdog
+from . import activity
 from .artifacts import write_text
 from .config import Settings
 from .environment import (
@@ -585,6 +586,42 @@ def _record(
 
 
 def run_task_qa(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    task: dict[str, Any],
+    log: Callable[[str], None] = print,
+) -> TaskQAResult:
+    """Run the verification checks, reporting the step as it happens."""
+
+    layout = ProjectLayout.detect(project["workspace"])
+    task_id = str(task.get("id") or "")
+    title = str(task.get("title") or task_id)
+    handle = activity.begin(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        stage="verification",
+        action="run the verification checks",
+        target=title,
+        work="task",
+        work_id=task_id,
+        title=title,
+    )
+    try:
+        result = _run_task_qa(settings, ledger, project, task, log)
+    except BaseException as exc:  # noqa: BLE001 - the report is the cause
+        handle.finish(activity.STATE_FAILED, str(exc) or type(exc).__name__)
+        raise
+    verdict = str(result.status or "")
+    handle.finish(
+        activity.STATE_FAILED if verdict == "fail" else activity.STATE_COMPLETED,
+        f"verification {verdict}"
+        + (f" ({result.runtime})" if result.runtime else ""),
+    )
+    return result
+
+
+def _run_task_qa(
     settings: Settings,
     ledger: Ledger,
     project: dict[str, Any],

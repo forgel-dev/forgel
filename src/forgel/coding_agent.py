@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import contract, git_ops, language, prerelease, tasks, watchdog
+from . import activity, contract, git_ops, language, prerelease, tasks, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -1703,12 +1703,26 @@ class CodingAgent:
                 "escalate": escalate,
             }
 
+        previous_choice = ""
         for attempt in range(3):
+            choose = activity.begin(
+                layout,
+                actor="release finalizer" if allow_control else "coding agent",
+                stage="release" if allow_control else "execution",
+                action="decide the uncommitted files",
+                target=str(task.get("title") or task["id"]),
+                work="task",
+                work_id=str(task["id"]),
+                title=str(task.get("title") or ""),
+                retry_of=previous_choice,
+                attempt=attempt + 1,
+            )
             try:
                 raw = self.client.complete(
                     messages, model=project_model_name(layout.control)
                 )
             except ModelError as exc:
+                choose.finish(activity.STATE_FAILED, str(exc))
                 log(
                     f"[agent] {task['id']}: completion file selection "
                     f"failed: {exc}"
@@ -1716,6 +1730,10 @@ class CodingAgent:
                 return None
             decision = _decision(raw)
             if decision is not None:
+                choose.finish(
+                    activity.STATE_COMPLETED,
+                    f"decided {len(candidates)} file(s)",
+                )
                 log(
                     f"[agent] {task['id']}: completion decided "
                     f"{len(decision['commit'])} commit, "
@@ -1724,6 +1742,11 @@ class CodingAgent:
                     f"{len(decision['escalate'])} escalate"
                 )
                 return decision
+            choose.finish(
+                activity.STATE_FAILED,
+                "the decision did not cover every uncommitted file",
+            )
+            previous_choice = choose.id
             log(
                 f"[agent] {task['id']}: completion decision "
                 f"{attempt + 1}/3 did not decide every file; asking again"
@@ -2095,16 +2118,26 @@ class CodingAgent:
                 log(f"[agent] {task['id']}: step {steps}: model call")
                 tool_calls: list[Any] = []
                 try:
-                    if native:
-                        reply = self.client.complete_with_tools(
-                            messages, TOOL_SPECS, model=model
-                        )
-                        raw = reply.text
-                        tool_calls = list(reply.tool_calls)
-                    else:
-                        raw = self.client.complete(
-                            messages, model=model
-                        )
+                    with activity.action(
+                        layout,
+                        actor="coding agent",
+                        stage="execution",
+                        action="decide the next implementation step",
+                        target=str(task.get("title") or task["id"]),
+                        work="task",
+                        work_id=str(task["id"]),
+                        title=str(task.get("title") or ""),
+                    ):
+                        if native:
+                            reply = self.client.complete_with_tools(
+                                messages, TOOL_SPECS, model=model
+                            )
+                            raw = reply.text
+                            tool_calls = list(reply.tool_calls)
+                        else:
+                            raw = self.client.complete(
+                                messages, model=model
+                            )
                 except ModelError as exc:
                     status = "failed"
                     summary = f"model call failed: {exc}"
@@ -2210,6 +2243,18 @@ class CodingAgent:
                             test_removals,
                             spec_issues,
                         )
+                        activity.step(
+                            layout,
+                            actor="coding agent",
+                            stage="execution",
+                            action="finish the implementation",
+                            state=activity.STATE_COMPLETED,
+                            target=str(task.get("title") or task["id"]),
+                            detail=summary,
+                            work="task",
+                            work_id=str(task["id"]),
+                            title=str(task.get("title") or ""),
+                        )
                         terminal = True
                         break
                     if kind == "fail":
@@ -2217,6 +2262,18 @@ class CodingAgent:
                         summary = (
                             str(action.get("reason", "")).strip()
                             or "agent reported failure"
+                        )
+                        activity.step(
+                            layout,
+                            actor="coding agent",
+                            stage="execution",
+                            action="stop the implementation as failed",
+                            state=activity.STATE_FAILED,
+                            target=str(task.get("title") or task["id"]),
+                            detail=summary,
+                            work="task",
+                            work_id=str(task["id"]),
+                            title=str(task.get("title") or ""),
                         )
                         terminal = True
                         break
@@ -2267,29 +2324,84 @@ class CodingAgent:
                                     )
                                 )
                             continue
-                    if kind == "recall":
-                        observation = _recall(
-                            transcript,
-                            action.get("from", 1),
-                            action.get("count", 5),
-                        )
-                        command = None
-                    else:
-                        observation, command = self._execute(
-                            layout,
-                            repo,
-                            action,
-                            touched,
-                            runner,
-                            environment.env_map if environment else None,
-                            log=log,
-                        )
                     action_summary = self._action_summary(action)
                     reason = str(action.get("reason") or "").strip()
                     if len(reason) > MAX_ACTION_REASON:
                         reason = (
                             reason[:MAX_ACTION_REASON]
                             + " ... [reason truncated]"
+                        )
+                    if kind == "recall":
+                        with activity.action(
+                            layout,
+                            actor="coding agent",
+                            stage="execution",
+                            action="recall earlier steps",
+                            target=action_summary,
+                            work="task",
+                            work_id=str(task["id"]),
+                            title=str(task.get("title") or ""),
+                        ):
+                            observation = _recall(
+                                transcript,
+                                action.get("from", 1),
+                                action.get("count", 5),
+                            )
+                        command = None
+                    else:
+                        tool_step = activity.begin(
+                            layout,
+                            actor="coding agent",
+                            stage="execution",
+                            action=kind,
+                            target=action_summary,
+                            detail=reason,
+                            work="task",
+                            work_id=str(task["id"]),
+                            title=str(task.get("title") or ""),
+                        )
+                        try:
+                            observation, command = self._execute(
+                                layout,
+                                repo,
+                                action,
+                                touched,
+                                runner,
+                                environment.env_map if environment else None,
+                                log=log,
+                            )
+                        except BaseException as exc:  # noqa: BLE001 - the report is the cause
+                            tool_step.finish(activity.STATE_FAILED, str(exc))
+                            raise
+                        observed = str(observation).lstrip()
+                        failed = observed.startswith(
+                            (
+                                "error:",
+                                "Error:",
+                                "file not found:",
+                                "not found:",
+                                "not a directory:",
+                                "invalid pattern:",
+                                "search_files needs",
+                                "write_file needs",
+                                "write_file on an existing file",
+                                "conflict:",
+                                "old text must occur",
+                                "cannot read",
+                                "cannot write",
+                                "path is outside",
+                                "is not allowed",
+                                "is off-limits",
+                            )
+                        ) or (
+                            isinstance(command, dict)
+                            and int(command.get("exit_code") or 0) != 0
+                        )
+                        tool_step.finish(
+                            activity.STATE_FAILED
+                            if failed
+                            else activity.STATE_COMPLETED,
+                            str(observation)[:500] if failed else "",
                         )
                     actions.append(
                         action_summary
@@ -2386,14 +2498,28 @@ class CodingAgent:
                         ["python3", "-m", "unittest", *modules]
                     )
             for final_command in final_commands:
-                code, output = self._run_command(
+                with activity.action(
                     layout,
-                    repo,
-                    final_command,
-                    runner=runner,
-                    extra_env=environment.env_map if environment else None,
-                    log=log,
-                )
+                    actor="coding agent",
+                    stage="execution",
+                    action="run the task tests",
+                    target=" ".join(str(item) for item in final_command),
+                    work="task",
+                    work_id=str(task["id"]),
+                    title=str(task.get("title") or ""),
+                ) as test_step:
+                    code, output = self._run_command(
+                        layout,
+                        repo,
+                        final_command,
+                        runner=runner,
+                        extra_env=environment.env_map if environment else None,
+                        log=log,
+                    )
+                    if code != 0:
+                        test_step.finish(
+                            activity.STATE_FAILED, f"exit {code}"
+                        )
                 test_output += output
                 commands.append(
                     {

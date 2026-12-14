@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
-from . import requirements as requirements_doc
+from . import activity, requirements as requirements_doc
 from .artifacts import write_text
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
 from .instructions import instruction_context
@@ -917,7 +917,15 @@ def write_task_spec(
     while True:
         attempts += 1
         try:
-            raw = client.complete(messages, model=model)
+            with activity.action(
+                layout,
+                actor="requirements writer",
+                stage="planning",
+                action="write the task specification",
+                target=str(intent.get("title") or ""),
+                attempt=attempts,
+            ):
+                raw = client.complete(messages, model=model)
         except ModelError as exc:
             raise SpecError(
                 f"the requirements writer failed on model call {attempts}: "
@@ -959,6 +967,9 @@ def write_task_spec(
                     manifest_entries(layout),
                     {"action": str(data["action"]), **args},
                     research,
+                    actor="requirements writer",
+                    stage="planning",
+                    title=str(intent.get("title") or ""),
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
@@ -1306,9 +1317,16 @@ def review_release(
     page_index: int | None = None
     while True:
         try:
-            raw = client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+            with activity.action(
+                layout,
+                actor="release requirements gate",
+                stage="planning",
+                action="review the release requirements",
+                target=goal,
+            ):
+                raw = client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
         except ModelError as exc:
             raise SpecError(f"the release review failed: {exc}") from exc
         if looks_like_tool_markup(raw):

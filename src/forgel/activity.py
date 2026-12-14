@@ -1,0 +1,304 @@
+"""Journal of the real actions and state changes of the engine's work.
+
+While a request is handled and its release runs, every model call, every
+runtime step and every task status or release stage change is written to the
+project's own journal as it happens. A follower reads that journal in order,
+so the report says what actually happened, in the order it happened, and only
+after the work's own record already holds the state the report names.
+
+Writing is fire-and-forget: a report never waits for a reader and a failure
+while writing never reaches the work, so following the report can never stop,
+delay or change the work. The work's own task and release records stay the
+source of truth; the journal only records the actions taken on the way.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import os
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+from .layout import ProjectLayout
+
+JOURNAL_DIR = ".forgel"
+JOURNAL_NAME = "activity.jsonl"
+
+ACTOR_RUNTIME = "runtime"
+
+STATE_RUNNING = "running"
+STATE_COMPLETED = "completed"
+STATE_FAILED = "failed"
+
+KIND_ACTION = "action"
+KIND_TASK_STATUS = "task_status"
+KIND_RELEASE_STAGE = "release_stage"
+
+# A single journal line stays small enough to be appended in one write, so
+# readers never observe interleaved records from different processes.
+_TEXT_LIMIT = 400
+
+_counter = itertools.count(1)
+_counter_lock = threading.Lock()
+_write_lock = threading.Lock()
+
+
+def journal_path(layout: ProjectLayout) -> Path:
+    """The activity journal of one project, kept beside its runtime state."""
+
+    return layout.root / JOURNAL_DIR / JOURNAL_NAME
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _trim(value: Any, limit: int = _TEXT_LIMIT) -> str:
+    text = str(value or "")
+    if len(text) <= limit:
+        return text
+    return text[:limit] + " ... [truncated]"
+
+
+def _new_id() -> str:
+    with _counter_lock:
+        number = next(_counter)
+    return f"a{os.getpid()}-{number}"
+
+
+def _append(layout: ProjectLayout, record: dict[str, Any]) -> None:
+    """Append one record to the project's journal without ever raising."""
+
+    try:
+        path = journal_path(layout)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        line = (
+            json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+            + "\n"
+        )
+        data = line.encode("utf-8")
+        with _write_lock:
+            handle = os.open(
+                str(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644
+            )
+            try:
+                os.write(handle, data)
+            finally:
+                os.close(handle)
+    except Exception:  # noqa: BLE001 - reporting never stops the work
+        return
+
+
+def _base_record(
+    actor: str,
+    stage: str,
+    action: str,
+    *,
+    target: str = "",
+    detail: str = "",
+    work: str = "",
+    work_id: str = "",
+    title: str = "",
+    retry_of: str = "",
+    attempt: int = 1,
+) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "time": time.time(),
+        "at": _now_iso(),
+        "id": _new_id(),
+        "kind": KIND_ACTION,
+        "actor": _trim(actor, 80),
+        "stage": _trim(stage, 80),
+        "action": _trim(action),
+        "target": _trim(target),
+        "state": STATE_RUNNING,
+        "detail": _trim(detail, 1200),
+    }
+    if work:
+        record["work"] = str(work)
+    if work_id:
+        record["work_id"] = str(work_id)
+    if title:
+        record["title"] = _trim(title, 200)
+    if retry_of:
+        record["retry_of"] = str(retry_of)
+        record["retry"] = True
+    if attempt and int(attempt) > 1:
+        record["attempt"] = int(attempt)
+    return record
+
+
+class ActivityHandle:
+    """One action already reported as begun, closed once when it ends."""
+
+    def __init__(self, layout: ProjectLayout, record: dict[str, Any]) -> None:
+        self.layout = layout
+        self.id = str(record["id"])
+        self._record = dict(record)
+        self._done = False
+        self._lock = threading.Lock()
+
+    def finish(self, state: str = STATE_COMPLETED, detail: str = "") -> None:
+        with self._lock:
+            if self._done:
+                return
+            self._done = True
+        record = dict(self._record)
+        record["time"] = time.time()
+        record["at"] = _now_iso()
+        record["state"] = str(state)
+        if detail:
+            record["detail"] = _trim(detail, 1200)
+        elif str(state) == STATE_COMPLETED:
+            record["detail"] = ""
+        _append(self.layout, record)
+
+    def fail(self, detail: str = "") -> None:
+        self.finish(STATE_FAILED, detail)
+
+
+def begin(
+    layout: ProjectLayout,
+    *,
+    actor: str,
+    stage: str,
+    action: str,
+    target: str = "",
+    detail: str = "",
+    work: str = "",
+    work_id: str = "",
+    title: str = "",
+    retry_of: str = "",
+    attempt: int = 1,
+) -> ActivityHandle:
+    """Report an action as begun and return the handle that ends it."""
+
+    record = _base_record(
+        actor,
+        stage,
+        action,
+        target=target,
+        detail=detail,
+        work=work,
+        work_id=work_id,
+        title=title,
+        retry_of=retry_of,
+        attempt=attempt,
+    )
+    _append(layout, record)
+    return ActivityHandle(layout, record)
+
+
+def step(
+    layout: ProjectLayout,
+    *,
+    actor: str,
+    stage: str,
+    action: str,
+    state: str = STATE_COMPLETED,
+    target: str = "",
+    detail: str = "",
+    work: str = "",
+    work_id: str = "",
+    title: str = "",
+    retry_of: str = "",
+    attempt: int = 1,
+) -> str:
+    """Report one action that already happened, or one that already ended."""
+
+    record = _base_record(
+        actor,
+        stage,
+        action,
+        target=target,
+        detail=detail,
+        work=work,
+        work_id=work_id,
+        title=title,
+        retry_of=retry_of,
+        attempt=attempt,
+    )
+    record["state"] = str(state)
+    _append(layout, record)
+    return str(record["id"])
+
+
+@contextmanager
+def action(
+    layout: ProjectLayout,
+    *,
+    actor: str,
+    stage: str,
+    action: str,
+    target: str = "",
+    detail: str = "",
+    work: str = "",
+    work_id: str = "",
+    title: str = "",
+    retry_of: str = "",
+    attempt: int = 1,
+) -> Iterator[ActivityHandle]:
+    """Report a block as one action, ending failed when it raises."""
+
+    handle = begin(
+        layout,
+        actor=actor,
+        stage=stage,
+        action=action,
+        target=target,
+        detail=detail,
+        work=work,
+        work_id=work_id,
+        title=title,
+        retry_of=retry_of,
+        attempt=attempt,
+    )
+    try:
+        yield handle
+    except BaseException as exc:  # noqa: BLE001 - the cause is the report
+        handle.finish(STATE_FAILED, str(exc) or type(exc).__name__)
+        raise
+    else:
+        handle.finish(STATE_COMPLETED)
+
+
+def transition(
+    layout: ProjectLayout,
+    *,
+    work: str,
+    work_id: str,
+    title: str,
+    status: str,
+    previous: str = "",
+    at: str = "",
+    index: int = 0,
+) -> None:
+    """Report one task status or release stage the work's record entered.
+
+    Called only after the work's own record already carries the new state.
+    """
+
+    kind = KIND_TASK_STATUS if work == "task" else KIND_RELEASE_STAGE
+    record: dict[str, Any] = {
+        "time": time.time(),
+        "at": str(at or _now_iso()),
+        "id": _new_id(),
+        "kind": kind,
+        "actor": ACTOR_RUNTIME,
+        "stage": _trim(status, 80),
+        "action": "task status" if work == "task" else "release stage",
+        "target": _trim(title or work_id, 200),
+        "state": str(status),
+        "detail": _trim(previous, 80),
+        "work": str(work),
+        "work_id": str(work_id),
+        "title": _trim(title, 200),
+    }
+    if index:
+        record["index"] = int(index)
+    _append(layout, record)

@@ -26,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import git_ops, prerelease, tasks, versions
+from . import activity, git_ops, prerelease, tasks, versions
 from . import product as product_layer
 from .artifacts import write_json, write_text
 from .config import Settings
@@ -691,33 +691,37 @@ def list_releases(layout: ProjectLayout) -> list[dict[str, Any]]:
     return items
 
 
-def _note_state(release: dict[str, Any]) -> None:
+def _note_state(release: dict[str, Any]) -> tuple[str, str, int]:
     """Keep the states a release passed through, newest last.
 
     A release records the stage it is in the way a task does, so the progress
     of a running release is read from its own record and not from a second
-    source. A state that is saved again without changing adds nothing.
+    source. A state that is saved again without changing adds nothing. Returns
+    the entered state, its moment and its history position, or empty values
+    when unchanged.
     """
 
     status = str(release.get("status") or "")
     if not status:
-        return
+        return "", "", 0
     history = [
         dict(item)
         for item in (release.get("state_history") or [])
         if isinstance(item, dict) and str(item.get("status") or "")
     ]
     if history and str(history[-1].get("status") or "") == status:
-        return
-    history.append({"status": status, "at": _now()})
+        return "", "", 0
+    moment = _now()
+    history.append({"status": status, "at": moment})
     release["state_history"] = history[-tasks.STATE_HISTORY_LIMIT :]
+    return status, moment, len(history)
 
 
 def save_release(
     layout: ProjectLayout,
     release: dict[str, Any],
 ) -> None:
-    _note_state(release)
+    entered, moment, position = _note_state(release)
     write_json(
         release_path(layout, str(release["id"]), "release.json"),
         release,
@@ -726,6 +730,16 @@ def save_release(
         release_path(layout, str(release["id"]), "plan.md"),
         render_plan(release, release_tasks(layout, str(release["id"]))),
     )
+    if entered:
+        activity.transition(
+            layout,
+            work="release",
+            work_id=str(release["id"]),
+            title=str(release.get("title") or ""),
+            status=entered,
+            at=moment,
+            index=position,
+        )
 
 
 def _repo_tasks(
@@ -1557,9 +1571,19 @@ def _run_review_subagent(
         ),
     ]
     try:
-        raw = client.complete(
-            messages, model=project_model_name(layout.control)
-        )
+        with activity.action(
+            layout,
+            actor="release auditor",
+            stage="release",
+            action="review delegated change files",
+            target=str(release.get("title") or release.get("id") or ""),
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ):
+            raw = client.complete(
+                messages, model=project_model_name(layout.control)
+            )
     except ModelError as exc:
         log(f"[release] {release['id']}: review subagent failed: {exc}")
         return f"the reviewer subagent failed: {exc}"
@@ -1874,21 +1898,66 @@ def audit_release(
         if same_change and stored_phase in {"e2e", "model", "done"}:
             unit_text = _read_audit_run(layout, release, "units")
         if unit_text is None:
-            unit_text, _unit_failures = _run_program_units(
-                layout, client, log
-            )
+            with activity.action(
+                layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="verification",
+                action="run the project unit suite",
+                target=str(release.get("title") or release.get("id") or ""),
+                work="release",
+                work_id=str(release.get("id") or ""),
+                title=str(release.get("title") or ""),
+            ) as act:
+                unit_text, unit_failures = _run_program_units(
+                    layout, client, log
+                )
+                if unit_failures:
+                    act.finish(
+                        activity.STATE_FAILED,
+                        "unit suite failures: " + str(len(unit_failures)),
+                    )
             _write_audit_run(layout, release, "units", unit_text)
         audit["phase"] = "e2e"
         release["audit"] = audit
         save_release(layout, release)
-        e2e_text, _e2e_failures = _run_program_e2e(
-            layout, client, log
-        )
+        with activity.action(
+            layout,
+            actor=activity.ACTOR_RUNTIME,
+            stage="verification",
+            action="run the project end-to-end checks",
+            target=str(release.get("title") or release.get("id") or ""),
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ) as act:
+            e2e_text, e2e_failures = _run_program_e2e(
+                layout, client, log
+            )
+            if e2e_failures:
+                act.finish(
+                    activity.STATE_FAILED,
+                    "end-to-end failures: " + str(len(e2e_failures)),
+                )
         _write_audit_run(layout, release, "e2e", e2e_text)
     elif e2e_text is None:
-        e2e_text, _e2e_failures = _run_program_e2e(
-            layout, client, log
-        )
+        with activity.action(
+            layout,
+            actor=activity.ACTOR_RUNTIME,
+            stage="verification",
+            action="run the project end-to-end checks",
+            target=str(release.get("title") or release.get("id") or ""),
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ) as act:
+            e2e_text, e2e_failures = _run_program_e2e(
+                layout, client, log
+            )
+            if e2e_failures:
+                act.finish(
+                    activity.STATE_FAILED,
+                    "end-to-end failures: " + str(len(e2e_failures)),
+                )
         _write_audit_run(layout, release, "e2e", e2e_text)
     audit["phase"] = "model"
     release["audit"] = audit
@@ -1936,15 +2005,35 @@ def audit_release(
     ]
     try:
         corrections = 0
+        previous_audit = ""
         while True:
-            raw = client.complete(
-                messages,
-                model=project_model_name(layout.control),
+            audit_action = activity.begin(
+                layout,
+                actor="release auditor",
+                stage="release",
+                action="audit the change set",
+                target=str(release.get("title") or release.get("id") or ""),
+                work="release",
+                work_id=str(release.get("id") or ""),
+                title=str(release.get("title") or ""),
+                retry_of=previous_audit,
+                attempt=corrections + 1,
             )
             try:
+                raw = client.complete(
+                    messages,
+                    model=project_model_name(layout.control),
+                )
+            except ModelError as exc:
+                audit_action.finish(activity.STATE_FAILED, str(exc))
+                raise
+            try:
                 parsed = _parse_audit(raw)
-                break
             except ValueError:
+                audit_action.finish(
+                    activity.STATE_FAILED, "no usable audit verdict"
+                )
+                previous_audit = audit_action.id
                 request = _page_request(raw)
                 if request is not None:
                     key, page = request
@@ -1998,6 +2087,12 @@ def audit_release(
                         "instead, return only " + CONTEXT_ACTION + ".",
                     )
                 )
+                continue
+            audit_action.finish(
+                activity.STATE_COMPLETED,
+                f"verdict {parsed.get('verdict') or 'unknown'}",
+            )
+            break
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
         # not consume an audit round and does not stop the release.
@@ -3017,18 +3112,34 @@ def finalize_release(
                 "detail": "unknown repository",
             }
             continue
-        results[repo_id] = _finalize_repo(
-            settings,
+        with activity.action(
             layout,
-            project,
-            release,
-            repo_id,
-            entry,
-            repo_items,
-            client=client,
-            ledger=ledger,
-            log=log,
-        )
+            actor=activity.ACTOR_RUNTIME,
+            stage="release",
+            action=f"publish repository {repo_id}",
+            target=str(release.get("title") or release.get("id") or ""),
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ) as publish_repo:
+            results[repo_id] = _finalize_repo(
+                settings,
+                layout,
+                project,
+                release,
+                repo_id,
+                entry,
+                repo_items,
+                client=client,
+                ledger=ledger,
+                log=log,
+            )
+            repo_status = str(results[repo_id].get("status") or "")
+            if repo_status not in {"released", "tagged"}:
+                publish_repo.finish(
+                    activity.STATE_FAILED,
+                    str(results[repo_id].get("detail") or repo_status),
+                )
         save_release(layout, release)
         log(
             f"[release] {release['id']}: {repo_id} "
@@ -3038,15 +3149,27 @@ def finalize_release(
         **dict(release.get("repos") or {}),
         **results,
     }
-    control_problem = _finalize_control_repo(
-        settings,
-        ledger,
+    with activity.action(
         layout,
-        project,
-        release,
-        client,
-        log,
-    )
+        actor=activity.ACTOR_RUNTIME,
+        stage="release",
+        action="publish the release control records",
+        target=str(release.get("title") or release.get("id") or ""),
+        work="release",
+        work_id=str(release.get("id") or ""),
+        title=str(release.get("title") or ""),
+    ) as control_step:
+        control_problem = _finalize_control_repo(
+            settings,
+            ledger,
+            layout,
+            project,
+            release,
+            client,
+            log,
+        )
+        if control_problem:
+            control_step.finish(activity.STATE_FAILED, control_problem)
     statuses = {str(item.get("status") or "") for item in results.values()}
     if control_problem:
         status = "failed"
@@ -3942,16 +4065,37 @@ def process_releases(
             auditor = auditor or build_model_client(
                 settings.home, log=log
             )
-            if audit_release(
-                settings,
+            audit_step = activity.begin(
                 layout,
-                project,
-                release,
-                items,
-                auditor,
-                log,
-                ledger=ledger,
-            ):
+                actor=activity.ACTOR_RUNTIME,
+                stage="release",
+                action="audit the release",
+                target=str(release.get("title") or release_id),
+                work="release",
+                work_id=release_id,
+                title=str(release.get("title") or ""),
+            )
+            try:
+                audited_ok = audit_release(
+                    settings,
+                    layout,
+                    project,
+                    release,
+                    items,
+                    auditor,
+                    log,
+                    ledger=ledger,
+                )
+            except BaseException as exc:  # noqa: BLE001 - the report is the cause
+                audit_step.finish(activity.STATE_FAILED, str(exc))
+                raise
+            audit_step.finish(
+                activity.STATE_COMPLETED
+                if audited_ok
+                else activity.STATE_FAILED,
+                "" if audited_ok else "the audit did not pass",
+            )
+            if audited_ok:
                 release["status"] = "ready"
                 save_release(layout, release)
             else:
@@ -3969,6 +4113,16 @@ def process_releases(
             status != "finalizing"
             and not release.get("versions_finalized")
         ):
+            versions_step = activity.begin(
+                layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="release",
+                action="finalize the release versions",
+                target=str(release.get("title") or release_id),
+                work="release",
+                work_id=release_id,
+                title=str(release.get("title") or ""),
+            )
             try:
                 prerelease.finalize_versions(
                     settings,
@@ -3979,6 +4133,7 @@ def process_releases(
                     log,
                 )
             except Exception as exc:  # noqa: BLE001
+                versions_step.finish(activity.STATE_FAILED, str(exc))
                 release["status"] = "failed"
                 release["detail"] = (
                     f"version finalization failed: {exc}"
@@ -3991,9 +4146,20 @@ def process_releases(
                 actions.append(f"failed:{release_id}")
                 waiting.append(repos)
                 continue
+            versions_step.finish(activity.STATE_COMPLETED)
             release["versions_finalized"] = True
             release["status"] = "ready"
             save_release(layout, release)
+        publish_step = activity.begin(
+            layout,
+            actor=activity.ACTOR_RUNTIME,
+            stage="release",
+            action="publish the release",
+            target=str(release.get("title") or release_id),
+            work="release",
+            work_id=release_id,
+            title=str(release.get("title") or ""),
+        )
         try:
             finalize_release(
                 settings,
@@ -4005,6 +4171,7 @@ def process_releases(
                 ledger=ledger,
             )
         except Exception as exc:  # noqa: BLE001 - one release must not stop the daemon
+            publish_step.finish(activity.STATE_FAILED, str(exc))
             release["status"] = "failed"
             release["detail"] = f"release failed: {exc}"
             release["next_at"] = _retry_at()
@@ -4013,6 +4180,13 @@ def process_releases(
             actions.append(f"failed:{release_id}")
             waiting.append(repos)
             continue
+        final = str(release.get("status") or "failed")
+        publish_step.finish(
+            activity.STATE_COMPLETED
+            if final in {"released", "tagged"}
+            else activity.STATE_FAILED,
+            "" if final in {"released", "tagged"} else str(release.get("detail") or final),
+        )
         final = str(release.get("status") or "failed")
         actions.append(
             f"released:{release_id}"
