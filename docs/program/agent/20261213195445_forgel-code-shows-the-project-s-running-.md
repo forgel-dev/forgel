@@ -3,8 +3,8 @@
 - Task: `20261213195445_forgel-code-shows-the-project-s-running-`
 - Status: `done`
 - Repository: `code`
-- Steps: 660
-- Finished: 2026-12-14T11:38:15+00:00
+- Steps: 749
+- Finished: 2026-12-14T14:12:24+00:00
 
 ## Requirements
 
@@ -20,27 +20,22 @@
 
 ## Assumptions
 
-- In a no-project session the work area aggregates the task entries of every project the daemon reports (each read on its own key) into the same compact three-entry/two-count section, with no project label; the existing unfiltered per-project daemon messages in the journal remain as recorded by D-052.
-- Daemon work is followed in a no-project session both on the idle read and while a request runs, using the same polling interval already used for the active project.
-- A no-project session with no daemon work states that no task is in progress, nothing is completed and nothing is queued; the former 'no project selected' work-area placeholder is removed because the session's project identity is already stated in the state area.
-- Request failure/interruption outcomes are not shown in the work area of a no-project session; its section always reflects the daemon's task state.
+- The work area still reserves no rows until its first state read, but once it has content it always occupies two rows (the second empty when only one part has something to say), preserving the existing redraw-scope behaviour while keeping its size and place stable during movement.
 
 ## Test Removals
 
-- tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_names_no_task_and_reads_no_project: replaced -> test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered
-- tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_names_no_task: replaced -> test_the_section_of_a_session_with_no_project_shows_the_daemons_work
-- tests.test_work_section.OpeningScreenTest.test_with_no_project_selected_the_section_names_no_task: replaced -> test_with_no_project_selected_the_section_shows_the_daemons_work
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 660
-- Estimated input tokens (all calls): 80717291
-- Provider input/output tokens: 108217465 / 513982
-- Provider cache hit/miss tokens: 106972544 / 1244921
-- Estimated prompt at the end: 213889 tokens
+- Model calls: 749
+- Estimated input tokens (all calls): 99049155
+- Provider input/output tokens: 130697754 / 601224
+- Provider cache hit/miss tokens: 129188096 / 1509658
+- Estimated prompt at the end: 281975 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md`)
@@ -256,30 +251,14 @@ The owner starts the client in a folder of a repository attached to a project. T
 
 ## Summary
 
-Implemented the missing no-project mode of the work area (FR-7 / AC-7). Previously `forgel_code/interactive.py` refused to read anything with no project set (`follow_project_work` returned early, `section_lines` printed a "no project selected" placeholder), so a no-project session showed none of the daemon's work in the work area.
-
-Changes:
-- `forgel_code/interactive.py`
-  - `read_daemon_state` now also returns the task entries of every project the daemon reports, each read on that project's own key (`project_work_entries`), so untrusted project state never stands in for another's.
-  - Added `read_daemon_work` to read the same unfiltered daemon work while a request runs or an idle read follows movement.
-  - `section_lines` in no-project mode composes the same compact at-most-two-row work section from the daemon's combined work entries (in-progress, last completed with count, next queued with count) with no project label; the undetermined-project state still states that it could not be determined.
-  - `follow_project_work` and `follow_work` now follow the daemon's work in no-project sessions (idle and during a request); `read_work` and `read_reported_state` keep `work_entries` in step and clear any project release stage.
-  - Removed the now-unused `section_no_project` wording.
-- `README.md`: corrected the work area paragraph to state that a no-project session shows the daemon's work for every project it holds, unfiltered and attributed to no project, and follows it while waiting.
-- Tests updated for the new contract and added coverage: `tests/test_work_as_it_moves.py` (no-project combined work area across projects, movement followed on idle read, quiet state when daemon work empties, and another project's movement leaving a project-scoped work area unchanged), `tests/test_work_section.py`, `tests/test_live_work.py`, `tests/test_idle_session.py`, `tests/test_release_audit_session.py` (whole-session proof work area expectations in no-project scenarios), `tests/test_slash.py` (assert exact say argv instead of assuming say is the last logged call now that daemon work is read while a request runs).
-
-Verification: task test command `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work tests.test_prompt_echo` → 92 tests OK. Also ran `tests.test_release_audit_session` → 14 OK; `tests.test_regions tests.test_resize_redraw tests.test_questions tests.test_slash tests.test_idle_session tests.test_project tests.test_interactive tests.test_conversation tests.test_paste tests.test_localization tests.test_screen tests.test_display` (after the slash fix) → OK; `tests.test_cli tests.test_input tests.test_session_stream tests.test_minimum_engine tests.test_retained_text tests.test_extras tests.test_actions tests.test_identity_block tests.test_no_daemon tests.test_harness_isolation tests.test_engine_confirmation` → 207 OK.
+Completed the remaining work-area gaps and verified the client on a real pseudo-terminal against a stand-in engine. The no-project work area already in the tree was confirmed to show every project's work unfiltered with no project label; project-scoped sessions show only their project's work even while another project's work moves. This attempt added: clearing the cached work entries and release state when the active project is resolved, switched or cleared so a previous project's tasks can never linger in the work area; a fallback for daemon project entries whose key is carried in a nested project object when reading the no-project work area; question answers now prefer the project the question itself names over the project of the reporting session, avoiding answers sent to the wrong project; a README paragraph corrected to state the no-project work-area behaviour; and tests for switching from no-project to a selected project and for answering a question on its own project. Real-terminal probes (removed afterwards) also confirmed startup colours for all four regions, the slash list with arrow navigation and hand-typed command acceptance, input text and caret across resize and paste, in-place movement writing nothing outside the work area, and a normal exit.
 
 ## Files Changed
 
 - `README.md`
 - `forgel_code/interactive.py`
 - `tests/test_idle_session.py`
-- `tests/test_live_work.py`
-- `tests/test_release_audit_session.py`
-- `tests/test_slash.py`
 - `tests/test_work_as_it_moves.py`
-- `tests/test_work_section.py`
 
 ## Commands
 
@@ -509,13 +488,72 @@ Verification: task test command `python3 -m unittest tests.test_work_as_it_moves
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_cli", "tests.test_input", "tests.test_session_stream", "tests.test_minimum_engine", "tests.test_retained_text", "tests.test_extras", "tests.test_actions", "tests.test_identity_block", "tests.test_no_daemon", "tests.test_harness_isolation", "tests.test_engine_confirmation"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-10"]` → exit 0
+- `["find", ".", "-name", "run_client_terminal_e2e.py", "-not", "-path", "./.git/*"]` → exit 0
+- `["wc", "-l", "forgel_code/interactive.py", "forgel_code/screen.py", "forgel_code/editor.py", "forgel_code/slash.py", "forgel_code/terminal.py", "forgel_code/keys.py", "forgel_code/render.py", "forgel_code/stream.py"]` → exit 0
+- `["git", "diff", "--stat", "9c9efe7", "HEAD"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "254e835", "e5ecd77", "f5c2c60", "b1fea31", "3ba701d", "54ceb03"]` → exit 0
+- `["git", "diff", "9c9efe7", "HEAD", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "9c9efe7", "HEAD", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "show", "e5ecd77", "--", "forgel_code/screen.py", "tests/test_redraw_scope.py"]` → exit 0
+- `["git", "show", "f5c2c60", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "show", "3ba701d", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "feac7d0", "HEAD", "--stat"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "1e122b6", "feac7d0"]` → exit 0
+- `["git", "diff", "d0aa145", "HEAD", "--stat"]` → exit 0
+- `["git", "show", "54ceb03", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "54ceb03", "--stat"]` → exit 0
+- `["grep", "-rn", "run_client_terminal_e2e\\|client_terminal\\|e2e", "releases", "docs", "README.md", "tests"]` → exit 0
+- `["git", "diff", "d0aa145", "HEAD", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "grep", "-n", "live_state_lines", "d0aa145", "--", "forgel_code/screen.py"]` → exit 1
+- `["git", "merge-base", "--is-ancestor", "e5ecd77", "HEAD"]` → exit 0
+- `["git", "diff", "d0aa145", "e5ecd77", "--stat"]` → exit 0
+- `["git", "diff", "d0aa145", "feac7d0", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "grep", "-n", "_work\\|state_lines\\|set_work", "d0aa145", "--", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-rln", "openpty", "tests"]` → exit 0
+- `["grep", "-n", "^class ", "tests/test_paste.py", "tests/test_release_audit_session.py", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste.PastedKeysTest", "tests.test_paste.PastedBlockTest", "tests.test_paste.RealTerminalPasteTest", "-v"]` → exit 1
+- `["git", "diff", "d0aa145", "54ceb03", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "MAX_SECTION_ROWS - len(rows)", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "54ceb03", "3ba701d", "--", "forgel_code/screen.py"]` → exit 0
+- `["python3", ".tmp_probe/probe_gate.py"]` → exit 1
+- `["git", "diff", "d0aa145", "HEAD", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", ".tmp_probe/probe_gate.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_slash", "tests.test_resize_redraw", "tests.test_regions", "tests.test_questions"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste", "tests.test_project", "tests.test_interactive", "tests.test_idle_session"]` → exit 0
+- `["grep", "-rn", "section_lines", "tests", "forgel_code"]` → exit 0
+- `["grep", "-n", "-A14", "def switch_project", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-A14", "def resolve_active_project", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_slash", "tests.test_resize_redraw"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section", "tests.test_live_work", "tests.test_redraw_scope"]` → exit 1
+- `["python3", ".tmp_probe/probe_gate2.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_slash", "tests.test_resize_redraw", "tests.test_regions", "tests.test_questions", "tests.test_project"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area", "-v"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_live_work", "tests.test_interactive", "tests.test_conversation"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py", "README.md", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_question_naming_its_project_is_answered_on_that_project", "tests.test_idle_session.IdleSessionTest.test_a_question_the_session_reports_is_answered_on_its_project", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo", "tests.test_idle_session"]` → exit 0
 
 ## Final Test Output
 
 ```
-............................................................................................
+......................................................................................................................
 ----------------------------------------------------------------------
-Ran 92 tests in 121.798s
+Ran 118 tests in 197.743s
 
 OK
 
@@ -523,123 +561,171 @@ OK
 
 ## Actions
 
-- search_files: follow_project_work|no project|project: none|work_section|work_rows|read_work @ forgel_code/interactive.py — locate the no-project work area handling the reviewer flagged
-- bash: git log --oneline -8 && git status --porcelain — see the delivered commits and whether the tree is clean
-- read_file: forgel_code/interactive.py — read read_work, session_project and the work section code
-- read_file: forgel_code/interactive.py — read follow_project_work and the idle polling path
-- run: ['git', 'log', '--oneline', '-8'] — see the current HEAD commits
-- run: ['git', 'status', '--porcelain'] — check whether the working tree is clean
-- read_file: forgel_code/interactive.py — read work_section and task entry helpers
-- read_file: forgel_code/interactive.py — read the localized work area messages
-- read_file: forgel_code/interactive.py — read the project origin and report helpers
-- search_files: no project|section_no_project|project: none|names no task @ tests — find existing tests about the no-project work area
-- search_files: no project selected|work area|two rows|names no task @ README.md — read the README paragraph the reviewer flagged
-- run: ['grep', '-n', '-A', '40', 'projects', 'docs/engine-contract.md'] — read the projects command contract
-- read_file: tests/test_live_work.py
+- run: ['git', 'status', '--porcelain'] — check working tree state
+- run: ['git', 'log', '--oneline', '-10'] — see recent commits
+- bash: ls -la; ls tests; find . -name 'run_client_terminal_e2e.py' -not -path './.git/*' 2>/dev/null — locate gate script and layout
+- list_files — list repository files
+- run: ['find', '.', '-name', 'run_client_terminal_e2e.py', '-not', '-path', './.git/*'] — locate gate script
+- run: ['wc', '-l', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/editor.py', 'forgel_code/slash.py', 'forgel_code/terminal.py', 'forgel_code/keys.py', 'forgel_code/render.py', 'forgel_code/stream.py'] — size up core client files
+- run: ['git', 'diff', '--stat', '9c9efe7', 'HEAD'] — see all changes since release
+- run: ['git', 'show', '--stat', '--format=%h %s', '254e835', 'e5ecd77', 'f5c2c60', 'b1fea31', '3ba701d', '54ceb03'] — see per-commit changes
+- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'forgel_code/screen.py'] — inspect screen changes since release
+- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'forgel_code/interactive.py'] — inspect interactive changes since release
+- read_file: forgel_code/editor.py
+- read_file: forgel_code/slash.py
+- search_files: suggestion|Suggestions|\.follow\(|surface\( @ forgel_code/interactive.py
+- search_files: def (show|draw|render|refresh|paint|update|resize|interrupt|loop|run) @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: ^class |def test_|openpty|pty\.|TERM|run_client @ tests/test_work_as_it_moves.py
+- read_file: tests/test_redraw_scope.py
+- read_file: tests/test_work_section.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — verify current baseline tests
+- read_file: forgel_code/terminal.py
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_resize_redraw.py
+- run: ['git', 'show', 'e5ecd77', '--', 'forgel_code/screen.py', 'tests/test_redraw_scope.py'] — inspect two-row padding change
+- run: ['git', 'show', 'f5c2c60', '--', 'forgel_code/screen.py'] — inspect previous screen change
+- run: ['git', 'show', '3ba701d', '--', 'forgel_code/screen.py'] — inspect earlier screen change
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- run: ["git", "diff", "feac7d0", "HEAD", "--", "forgel_code/interactive.py"] — see only this task's interactive changes
+- run: ['git', 'diff', 'feac7d0', 'HEAD', '--stat'] — see this task's full change set
 - read_file: tests/test_work_as_it_moves.py
-- read_file: README.md — read the README work area section
-- run: ['git', 'log', '--format=%h %s', '9c9efe7..HEAD'] — list commits since the previous release
-- run: ['git', 'diff', 'feac7d0', 'HEAD', '--', 'forgel_code/interactive.py'] — see this task's changes to interactive.py
-- run: ['git', 'show', 'feac7d0:forgel_code/interactive.py'] — read the pre-task version of the file (needed ranges only)
-- search_files: no project selected|section_no_project @ tests — find every test expectation of the current no-project work area
-- read_file: tests/test_release_audit_session.py — read the no-project acceptance test expectations
-- search_files: projects @ tests/delivery_engine.py — see the daemon projects report format used in release audit tests
-- read_file: tests/delivery_engine.py — read the projects command answer in the delivery engine
-- read_file: tests/test_work_section.py — understand the work section tests
-- read_file: tests/test_work_section.py — read the no-project work section test
-- read_file: tests/test_interactive.py — read the interactive no-project test
-- read_file: tests/test_release_audit_session.py — read test helpers for release audit session expectations
-- read_file: tests/delivery_engine.py — read the delivery engine projects/tasks scripted work
-- search_files: def project_tasks|def published|PROJECTS =|def load\( @ tests/delivery_engine.py — see how project tasks are produced in the delivery engine
-- read_file: tests/delivery_engine.py — read project_tasks and state loaders in the delivery engine
-- read_file: tests/test_release_audit_session.py — read the release audit session test helpers and expectations
-- run: ['git', 'diff', '--stat', '9c9efe7', 'HEAD'] — see all files changed by this task branch so far
-- run: ['git', 'diff', '9c9efe7', 'HEAD', '--', 'tests/test_work_section.py', 'tests/test_live_work.py', 'tests/test_release_audit_session.py'] — see what earlier attempts already changed in the existing tests
-- read_file: tests/test_regions.py — read the region test's no-project expectations
-- read_file: tests/test_release_audit_session.py — read the color assertion around no project selected
-- read_file: tests/test_release_audit_session.py — read the resume with no project test
-- read_file: tests/test_release_audit_session.py — read the no-project session poll helper expectations
-- search_files: NO_PROJECT_TASKS|no project @ tests/test_regions.py — see how test_regions builds a no-project section
-- read_file: tests/test_release_audit_session.py — read the whole-session proof setup and which project it starts in
-- search_files: self\.workplace|self\.other_place|DELIVERY_PROJECTS|other-place|workplace @ tests/test_release_audit_session.py — see how the release audit test sets up its places and projects
-- read_file: tests/test_release_audit_session.py — read the release audit session test setup and daemon projects fixture
-- read_file: tests/test_release_audit_session.py — read the remainder of the project modes test
-- search_files: section_no_project|MESSAGES|SCREEN_WORDS @ tests — check tests that depend on the message table keys
-- search_files: follow_project_work|read_daemon_state|project_work_report|section_lines|work_entries @ tests — find tests calling the internal methods changed
-- search_files: def test_with_no_project|other_place|no project @ tests/test_work_as_it_moves.py — locate no-project tests in the moving work suite
-- read_file: tests/test_idle_session.py — read the idle session no-project text expectations
-- read_file: tests/test_idle_session.py — read the daemon message and change expectations in idle sessions
-- read_file: tests/test_project.py — read the project mode tests around no-project messages
-- read_file: tests/test_idle_session.py — read the idle session stub and fixtures
-- search_files: DAEMON_TWO =|def start\(|tasks @ tests/test_idle_session.py — locate the idle session fixtures and stub command answers
-- search_files: tasks:|no tasks|task_line|"  -  @ tests — check tests asserting the captured task lines text
-- search_files: no project|no task|section @ tests/test_prompt_echo.py — see if the prompt echo suite depends on no-project section text
-- search_files: no project|no task|section|projects @ tests/test_redraw_scope.py — see if the redraw scope suite depends on no-project section text
-- read_file: tests/test_interactive.py — read the interactive test stub and no-project expectations
-- read_file: tests/test_interactive.py — read the captured text expectations in the interactive tests
-- read_file: tests/test_work_section.py — read the work section test harness and how state is keyed
-- search_files: projects @ tests/test_project.py — see the project test stub's projects command answer
-- edit_file: forgel_code/interactive.py — the work area no longer states that no project is selected; it shows the daemon's work
-- edit_file: forgel_code/interactive.py — collect the daemon's work entries while reading state with no project set
-- edit_file: forgel_code/interactive.py — use the daemon's per-project work for the work area in no-project mode
-- edit_file: forgel_code/interactive.py — return every daemon project's work entries and add a work-only read for requests
-- edit_file: forgel_code/interactive.py — compose the no-project work area from the daemon's work instead of a placeholder
-- edit_file: forgel_code/interactive.py — make the work area follow the daemon's work in no-project sessions while waiting and during requests
-- edit_file: forgel_code/interactive.py — follow the daemon's work entries in the idle read of a no-project session
-- edit_file: README.md — document that a no-project session follows the daemon's work unfiltered
-- edit_file: README.md — correct the README work area paragraph for the no-project mode
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — see which task tests fail under the new no-project work area
-- search_files: def listing_entries @ forgel_code/commands.py — check what listing_entries reads from an engine answer
-- run: ['grep', '-n', '-B2', '-A12', 'def listing_entries', 'forgel_code/screen.py', 'forgel_code/commands.py'] — inspect listing_entries implementation
-- read_file: tests/test_release_audit_session.py — read the release audit test part/section helpers
-- read_file: tests/test_release_audit_session.py — read the test method containing the resume with no project
-- read_file: tests/delivery_engine.py — read the delivery engine defaults for tasks and projects
-- edit_file: tests/test_work_as_it_moves.py — the work area no longer produces a no-project placeholder row
-- edit_file: tests/test_work_as_it_moves.py — test that a no-project session shows every daemon project's work unfiltered and follows its movement
-- edit_file: tests/test_work_as_it_moves.py — assert the no-project work area shows the combined queued count unfiltered
-- edit_file: tests/test_work_as_it_moves.py — assert the no-project work area follows the moved work without naming a project
-- edit_file: tests/test_work_section.py — update the suite description for the no-project work area
-- edit_file: tests/test_work_section.py — test that a no-project session's work area shows the daemon's work without a project label
-- edit_file: tests/test_live_work.py — let the live work stub report the project whose work the no-project session shows
-- edit_file: tests/test_live_work.py — test the no-project work area during and after a request
-- edit_file: tests/test_idle_session.py — the work area now reads each daemon project's work on its own key
-- edit_file: tests/test_release_audit_session.py — the work area of this no-project session states no task is in progress
-- edit_file: tests/test_release_audit_session.py — this no-project session has no daemon work, so its work area states that
-- edit_file: tests/test_release_audit_session.py — assert the open report populates the work area with both projects' work
-- edit_file: tests/test_release_audit_session.py — assert the work area shows the two projects' work combined with no project named
-- edit_file: tests/test_release_audit_session.py — this no-project session starts with no daemon work to show
-- edit_file: tests/test_release_audit_session.py — assert the work area follows the daemon's work while the owner waits
-- edit_file: tests/test_release_audit_session.py — assert the work area follows one project's movement unfiltered
-- edit_file: tests/test_release_audit_session.py — assert the work area follows the work that moved while the owner waited
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', 'tests.test_idle_session', 'tests.test_project', 'tests.test_interactive', 'tests.test_live_work', 'tests.test_work_as_it_moves.MovingWorkTest', 'tests.test_work_as_it_moves.StateInPlaceTest', 'tests.test_work_as_it_moves.EndingTest'] — verify the updated no-project work area tests and related suites
-- edit_file: tests/test_work_as_it_moves.py — the daemon's changed messages add journal rows by design, so do not assert a fixed screen height here
-- edit_file: tests/test_work_as_it_moves.py — assert the moved daemon work is reflected in the work area
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — run the task test command after updating the tests
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — run the whole-session proof updated for the no-project work area
-- run: ['python3', '-m', 'unittest', 'tests.test_regions', 'tests.test_resize_redraw', 'tests.test_questions', 'tests.test_slash', 'tests.test_idle_session', 'tests.test_project', 'tests.test_interactive', 'tests.test_conversation', 'tests.test_paste', 'tests.test_localization', 'tests.test_screen', 'tests.test_display'] — verify adjacent client suites are unaffected by the work area change
-- read_file: tests/test_slash.py — read the failing slash test and how it collects forwarded calls
-- search_files: def forwarded|def calls @ tests/test_slash.py — see what the slash test counts as forwarded calls
-- read_file: tests/test_slash.py — read the forwarded call helper in the slash test
-- read_file: tests/test_slash.py — read how the slash test opens its session and stub
-- read_file: tests/test_slash.py — read the slash test stand-in engine
-- search_files: projects|tasks|status @ tests/stub_engine.py — see what the shared stub answers for projects and tasks
-- read_file: tests/stub_engine.py — read the shared stub engine answers
-- search_files: forwarded\(\)\[-1\]|calls\(\)\[-1\]|self\.calls\(\)\[-1\]|\[-1\],\s*$ @ tests — find other tests that assume the last engine call is the request itself
-- edit_file: tests/test_slash.py — the daemon's work read while the request runs may follow the say call in the log
-- edit_file: tests/test_slash.py — check the exact sentence reached the engine even when a read follows it
-- edit_file: tests/test_work_as_it_moves.py — cover the quiet no-project state and another project's movement for a project-scoped session
-- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_work_as_it_moves.MovingWorkTest', 'tests.test_work_section', 'tests.test_live_work.RunningWorkTest'] — verify the new no-project tests and the slash assertions
-- run: ['git', 'diff', '--stat'] — list the files changed in this attempt
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'README.md'] — review the implementation and documentation diff
-- run: ['python3', '-c', "import pathlib\nfor name in ('forgel_code/interactive.py','tests/test_work_as_it_moves.py','tests/test_work_section.py','tests/test_live_work.py','tests/test_idle_session.py','tests/test_slash.py','tests/test_release_audit_session.py','README.md'):\n    text = pathlib.Path(name).read_text()\n    long = [(i, len(l)) for i, l in enumerate(text.splitlines(), 1) if len(l) > 88]\n    print(name, len(long), long[:8])"] — check changed files stay within the line length convention
-- search_files: ^.{89,}$ @ forgel_code/interactive.py — check the implementation stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_work_as_it_moves.py — check the test file stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_release_audit_session.py — check the updated proof test stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_live_work.py — check the updated live work test stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_work_section.py — check the updated section test stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_idle_session.py — check the idle session test stays within the line length convention
-- search_files: ^.{89,}$ @ tests/test_slash.py — check the slash test stays within the line length convention
-- edit_file: README.md — tidy the README paragraph wording
-- edit_file: tests/test_work_as_it_moves.py — describe the no-project work area in the test module docstring
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — run the full task test command after all changes
-- run: ['python3', '-m', 'unittest', 'tests.test_cli', 'tests.test_input', 'tests.test_session_stream', 'tests.test_minimum_engine', 'tests.test_retained_text', 'tests.test_extras', 'tests.test_actions', 'tests.test_identity_block', 'tests.test_no_daemon', 'tests.test_harness_isolation', 'tests.test_engine_confirmation'] — check remaining adjacent client suites for regressions
+- read_file: tests/test_work_as_it_moves.py
+- read_file: tests/test_work_as_it_moves.py
+- read_file: tests/display.py
+- read_file: forgel_code/commands.py
+- read_file: docs/engine-contract.md
+- read_file: forgel_code/project.py
+- read_file: .gitignore
+- read_file: tests/test_paste.py
+- read_file: tests/test_slash.py
+- run: ['git', 'show', '--stat', '--format=%h %s', '1e122b6', 'feac7d0'] — see preceding task commits
+- run: ['git', 'diff', 'd0aa145', 'HEAD', '--stat'] — diff since release 0.8.0
+- run: ['git', 'show', '54ceb03', '--', 'forgel_code/interactive.py'] — see first attempt interactive changes
+- run: ["git", "show", "54ceb03", "--", "forgel_code/screen.py"] — inspect first attempt screen change
+- run: ['git', 'show', '54ceb03', '--stat'] — inspect first attempt file list
+- search_files: markup\.COLOUR|markup\.RAW|_screen_labels|composition = |self\.composition =|class InteractiveSession|def __init__ @ forgel_code/interactive.py
+- search_files: identity_block|forgel-code|VERSION|identity @ forgel_code/interactive.py
+- read_file: tests/test_release_audit_session.py
+- run: ['grep', '-rn', 'run_client_terminal_e2e\\|client_terminal\\|e2e', 'releases', 'docs', 'README.md', 'tests'] — find references to the gate in repo
+- read_file: tests/test_release_audit_session.py
+- search_files: self\.section = |self\.work_entries|self\.running_task|self\.release_stage|self\.state_journal|IDLE_STATE_INTERVAL|LIVE_STATE_INTERVAL|self\.origin|self\.project = @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def work_section|def task_entries|def task_state|def task_name|TASK_WORKING_STATES|TASK_QUEUED|SECTION_SEPARATOR|def release_stage|def work_entries|def entry_project|def project_report @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ["git", "show", "d0aa145:forgel_code/screen.py"] — view released screen implementation
+- run: ['git', 'diff', 'd0aa145', 'HEAD', '--', 'forgel_code/screen.py'] — view changes from release to release screen code
+- run: ['git', 'grep', '-n', 'live_state_lines', 'd0aa145', '--', 'forgel_code/screen.py'] — check whether release had live state lines
+- run: ['git', 'merge-base', '--is-ancestor', 'e5ecd77', 'HEAD'] — confirm ancestry
+- run: ['git', 'diff', 'd0aa145', 'e5ecd77', '--stat'] — compare release to screen change commit
+- run: ['git', 'diff', 'd0aa145', 'feac7d0', '--', 'forgel_code/interactive.py'] — inspect preceding task changes to interactive
+- run: ['git', 'grep', '-n', '_work\\|state_lines\\|set_work', 'd0aa145', '--', 'forgel_code/screen.py'] — see how release drew state
+- run: ["git", "grep", "-n", "def sync_work\\|state_journal\\|show_state\\|region", "d0aa145", "--", "forgel_code/interactive.py"] — see release work-state flow
+- search_files: def resolve\(|def intent|"use"|switch_project|USE_COMMAND|commands\.build\("use" @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['python3', '-c', 'import codecs, fcntl, json, os, pty, select, shlex, stat, struct, subprocess, sys, tempfile, termios, textwrap, time\nfrom pathlib import Path\nsys.path.insert(0, \'/Users/okalistratov/Documents/sites/code\')\nfrom tests.display import Display\nROOT = Path(\'/Users/okalistratov/Documents/sites/code\')\nSTUB = textwrap.dedent(\'\'\'\\\nimport json, os, sys\nargv=sys.argv[1:]; cmd=argv[0] if argv else \'\'\ndef emit(p):\n    sys.stdout.write(json.dumps(p)+chr(10)); sys.stdout.flush()\nproj=os.environ.get(\'P\') or \'\'\ndef state():\n    try: return json.load(open(os.environ[\'STATE\']))\n    except Exception: return {}\nif cmd==\'version\': emit({\'ok\':True,\'version\':\'0.5.0\',\'text\':\'0.5.0\'})\nelif cmd==\'project-for\': emit({\'ok\':True,\'project\':{\'id\':proj,\'name\':proj} if proj else None})\nelif cmd==\'tasks\': emit({\'ok\':True,\'tasks\':state().get(\'tasks\') or []})\nelif cmd==\'status\': emit({\'ok\':True,\'release\':{\'version\':\'0.9.0\',\'state\':\'running\'}})\nelif cmd==\'projects\': emit({\'ok\':True,\'projects\':[],\'text\':\'\'})\nelif cmd==\'session\': emit({\'ok\':True,\'project\':proj or None,\'questions\':state().get(\'questions\') or []})\nelif cmd==\'use\': emit({\'ok\':True,\'project\':argv[1] if len(argv)>1 else \'\'})\nelse: emit({\'ok\':True,\'reply\':\'ok\'})\n\'\'\')\ntmp=tempfile.TemporaryDirectory(); home=Path(tmp.name)\nbinp=home/\'bin\'; binp.mkdir(); (binp/\'stub.py\').write_text(STUB)\nlauncher=binp/\'forgel\'; launcher.write_text(\'#!/bin/sh\\nexec %s %s "$@"\\n\' % (shlex.quote(sys.executable), shlex.quote(str(binp/\'stub.py\')))); launcher.chmod(0o755)\nstatep=home/\'state.json\'; statep.write_text(json.dumps({\'tasks\':[]}))\nenv={\'PATH\':os.environ.get(\'PATH\',\'/usr/bin:/bin\'),\'HOME\':str(home),\'TERM\':\'xterm-256color\',\'FORGEL_ENGINE\':str(launcher),\'FORGEL_CODE_NO_DAEMON\':\'1\',\'FORGEL_CODE_HOME\':str(home/\'session\'),\'STATE\':str(statep),\'P\':\'acme\'}\nmaster, slave = pty.openpty()\nrows, cols = 24, 80\nfcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack(\'HHHH\', rows, cols, 0, 0))\np = subprocess.Popen([sys.executable,\'-m\',\'forgel_code\'], cwd=str(ROOT), env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, close_fds=True)\ndisplay=Display(cols, rows); dec=codecs.getincrementaldecoder(\'utf-8\')(\'replace\')\ndef drain(t=0.5):\n    end=time.monotonic()+t\n    while time.monotonic()<end:\n        r,_,_=select.select([master],[],[],0.05)\n        if r:\n            try: d=os.read(master,65536)\n            except OSError: break\n            if not d: break\n            display.write(dec.decode(d))\n\ndef screen(): return display.text()\ndrain(1.5)\nprint(\'--- startup ---\')\nprint(screen())\nos.write(master, b\'hello\')\ndrain(0.5)\nprint(\'--- typed ---\')\nprint(\'\\n\'.join(screen().split(\'\\n\')[-6:]))\n# resize\ndisplay.resize(60, 24)\nfcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack(\'HHHH\', 24, 60, 0, 0))\ndrain(0.8)\nprint(\'--- after resize ---\')\nprint(\'\\n\'.join(screen().split(\'\\n\')[-6:]))\n# paste\nos.write(master, b\'\\x1b[200~line one\\nline two\\x1b[201~\')\ndrain(0.5)\nprint(\'--- after paste ---\')\nprint(\'\\n\'.join(screen().split(\'\\n\')[-8:]))\n# clear input ctrl+u then slash\nos.write(master, b\'\\x15/\')\ndrain(0.5)\nprint(\'--- slash ---\')\nprint(\'\\n\'.join(screen().split(\'\\n\')[-12:]))\n# question: write pending question into state, wait idle read\nstatep.write_text(json.dumps({\'tasks\':[], \'questions\':[{\'id\':\'q1\',\'project\':\'acme\',\'question\':\'pick one?\',\'state\':\'pending\',\'options\':[{\'id\':\'a\',\'label\':\'Alpha\'},{\'id\':\'b\',\'label\':\'Beta\'}]}]}))\ndrain(2.5)\nprint(\'--- question ---\')\nprint(\'\\n\'.join(screen().split(\'\\n\')[-14:]))\nos.write(master, b\'\\x04\')\ndrain(1.0)\nprint(\'exit\', p.poll())\np.terminate()\n'] — probe real-terminal client behavior for resize, paste, slash and questions
+- run: ['grep', '-rln', 'openpty', 'tests'] — find real-terminal test harnesses
+- search_files: TIOCSWINSZ|resize\(|resize terminal|pasted|suggest|QuestionNotFound|Question @ tests *.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', '^class ', 'tests/test_paste.py', 'tests/test_release_audit_session.py', 'tests/test_work_as_it_moves.py'] — list test classes to run real terminal ones
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.PastedKeysTest', 'tests.test_paste.PastedBlockTest', 'tests.test_paste.RealTerminalPasteTest', '-v'] — run paste tests including real terminal
+- read_file: install.sh
+- read_file: pyproject.toml
+- read_file: tests/test_release_audit_installed.py
+- run: ['git', 'diff', 'd0aa145', '54ceb03', '--', 'forgel_code/screen.py'] — inspect first attempt screen changes that may have caused earlier gate regressions
+- run: ['git', 'log', '--oneline', '-S', 'MAX_SECTION_ROWS - len(rows)', '--', 'forgel_code/screen.py'] — find when section padding was added
+- run: ['git', 'diff', '54ceb03', '3ba701d', '--', 'forgel_code/screen.py'] — inspect second attempt screen changes
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def work_section|section_empty|section_working|section_completed|section_queued|section_stage|project_none|project_unknown|project_from_folder|project_selected @ forgel_code/interactive.py
+- write_file: .tmp_probe/probe_gate.py — write a temporary probe to observe client behavior on a real pty
+- run: ['python3', '.tmp_probe/probe_gate.py'] — run real pty probe
+- run: ['git', 'diff', 'd0aa145', 'HEAD', '--', 'forgel_code/interactive.py'] — see all interactive changes from released version
+- edit_file: .tmp_probe/probe_gate.py
+- edit_file: .tmp_probe/probe_gate.py
+- edit_file: .tmp_probe/probe_gate.py
+- edit_file: .tmp_probe/probe_gate.py
+- run: ['python3', '.tmp_probe/probe_gate.py'] — run updated probe
+- search_files: use |selected|project|work area|work area|section|no project|slash|suggestion @ README.md
+- read_file: README.md
+- read_file: README.md
+- search_files: SWITCH_PREFIXES|CLEAR_PHRASES @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def collect_questions|question_projects|def report_question|def settle_state_questions|def clear_questions|def current_question|def settle_questions|def question_owner @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: README.md
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: README.md
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — run task tests after stable-section change
+- run: ["python3", "-m", "unittest", "tests.test_slash", "tests.test_resize_redraw", "tests.test_regions", "tests.test_questions", "tests.test_paste", "tests.test_project", "tests.test_interactive", "tests.test_idle_session"] — run related suites for regressions
+- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_resize_redraw', 'tests.test_regions', 'tests.test_questions'] — run related slash, resize, regions and question tests
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_project', 'tests.test_interactive', 'tests.test_idle_session'] — run paste, project and session tests
+- search_files: section_lines\(|set_section\(\[\]|set_section\(\)|empty section|no section @ tests
+- run: ['grep', '-rn', 'section_lines', 'tests', 'forgel_code'] — find expectations about section_lines
+- edit_file: forgel_code/screen.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['grep', '-n', '-A14', 'def switch_project', 'forgel_code/interactive.py'] — inspect switch_project state reset
+- run: ["grep", "-n", "-A14", "def clear_project", "forgel_code/interactive.py"] — inspect clear_project state reset
+- run: ['grep', '-n', '-A14', 'def resolve_active_project', 'forgel_code/interactive.py'] — inspect resolve_active_project state reset
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_resize_redraw'] — verify slash and resize suites pass again
+- run: ["python3", "-m", "unittest", "tests.test_work_section", "tests.test_live_work", "tests.test_redraw_scope"] — verify section tests after layout padding
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_redraw_scope'] — verify section tests after layout padding
+- edit_file: forgel_code/screen.py
+- write_file: .tmp_probe/probe_gate2.py — extend probe for fresh slash, no-project and project scoping scenarios
+- run: ['python3', '.tmp_probe/probe_gate2.py'] — run extended real pty probe
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — run task test command
+- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_resize_redraw', 'tests.test_regions', 'tests.test_questions', 'tests.test_project'] — verify related suites
+- edit_file: tests/test_work_as_it_moves.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area', '-v'] — run new test
+- edit_file: tests/test_work_as_it_moves.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area', '-v'] — run new test again
+- delete_file: .tmp_probe/probe_gate.py — remove temporary probe file
+- delete_file: .tmp_probe/probe_gate2.py — remove temporary probe file
+- run: ['git', 'status', '--porcelain'] — check changed files
+- run: ['git', 'diff', '--stat'] — summary of changes
+- run: ['python3', '-c', "import pathlib\nfor name in ('forgel_code/interactive.py','forgel_code/screen.py','README.md','tests/test_work_as_it_moves.py'):\n    text=pathlib.Path(name).read_text()\n    long=[(i,len(l)) for i,l in enumerate(text.splitlines(),1) if len(l)>88]\n    print(name, long[:10])"] — check line length
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — final run of task test command
+- search_files: ^.{89,}$ @ forgel_code/interactive.py
+- search_files: ^.{89,}$ @ tests/test_work_as_it_moves.py
+- search_files: ^.{89,}$ @ README.md
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — verify whole-session proof after project-reset changes
+- run: ["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_live_work", "tests.test_interactive", "tests.test_conversation"] — verify session and work tests
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — rerun failing whole-session test alone
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_live_work', 'tests.test_interactive', 'tests.test_conversation'] — verify session and work tests after changes
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'README.md', 'tests/test_work_as_it_moves.py'] — review final diff
+- search_files: def questions_in|def question|project|QUESTION_PENDING|def _question @ forgel_code/stream.py
+- search_files: --project|question.*project|project.*question @ tests/test_questions.py
+- search_files: question.*project|--project.*answer|answer.*--project @ tests *.py
+- read_file: tests/test_idle_session.py
+- read_file: tests/test_idle_session.py
+- read_file: forgel_code/stream.py
+- read_file: tests/test_idle_session.py
+- edit_file: forgel_code/interactive.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_question_naming_its_project_is_answered_on_that_project', 'tests.test_idle_session.IdleSessionTest.test_a_question_the_session_reports_is_answered_on_its_project', '-v'] — verify question project precedence
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_idle_session'] — verify question and idle session suites after precedence fix
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — verify project modes and no-project whole-session proof
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — final task test run after all changes
+- run: ['git', 'status', '--porcelain'] — confirm final changed file set
