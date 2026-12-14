@@ -3,8 +3,8 @@
 - Task: `20261213195445_forgel-code-shows-the-project-s-running-`
 - Status: `done`
 - Repository: `code`
-- Steps: 378
-- Finished: 2026-12-14T00:27:01+00:00
+- Steps: 488
+- Finished: 2026-12-14T04:32:23+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- The work area reserves its two rows even when one part has nothing to say: the absent part leaves its row empty, so its size and place never change as work moves and no zero count is shown.
-- The real-terminal acceptance check named by the reviewer lives in repository main's e2e folder, outside this task repository; this repository's real pseudo-terminal test mirrors its ordinary-input, unchanged-state and live-progress steps as available evidence.
-- Question and suggestion rows stand outside the work area and are unaffected by this change.
+- The state of the work keeps its own rows by giving the live state area the rows left after the input window's own text instead of reserving the full input height; a state read that finds the same state still writes nothing and the work area keeps its two rows at a fixed place.
+- No-project mode keeps stating 'no project selected' in the work area and 'project: none (no project is set)' in the state, as D-033, the README and the existing client tests require; the daemon's report of every project stays unfiltered and now has real-terminal evidence. Making the work area name other projects' tasks would contradict D-033, so the reviewer's sixth item was treated as missing evidence and pinned by a test rather than changed in code.
+- The real-terminal tests run the client on a pseudo-terminal in its own raw mode, with the stand-in engine answering from a file the test changes; this is the repository's own client-level terminal check, not the program e2e command, which lives in the main repository.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 378
-- Estimated input tokens (all calls): 46365393
-- Provider input/output tokens: 63095111 / 259577
-- Provider cache hit/miss tokens: 62673408 / 421703
-- Estimated prompt at the end: 115313 tokens
+- Model calls: 488
+- Estimated input tokens (all calls): 58255083
+- Provider input/output tokens: 80206836 / 345027
+- Provider cache hit/miss tokens: 79644160 / 562676
+- Estimated prompt at the end: 147803 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md`)
@@ -224,25 +224,21 @@ The owner starts the client inside a repository attached to a project and sees a
 
 ## Summary
 
-Made the live work area keep a stable two-row place so work that moves is always drawn in its own rows, and proved the reviewer's three terminal steps with a real pseudo-terminal test.
+Reworked the live screen so the state of the work is never swallowed by the work area, and pinned the remaining reviewer items with tests.
 
-What changed in this attempt:
-- `forgel_code/screen.py`: `Composition.section_lines` now always returns the work area's two rows, leaving a part with nothing to say as an empty row. Previously the section could be one row and then two, so when a count appeared the live part grew, the client took the full-redraw path (`ERASE_BELOW`) and rewrote the input window and rows outside the work area. With a stable height the in-place path always applies: a real-terminal probe showed the one-row-to-two-row movement now writes only the section's two rows (cursor up, each row + erase-to-end, cursor back), with no erase-below, no input-window write and no scroll.
-- `tests/test_work_as_it_moves.py`: added `test_a_part_that_appears_keeps_the_work_area_in_its_place`, which asserts the work area keeps the same row span when a completed/queued count appears, that no row outside it changes, nothing below is erased and the screen does not scroll. Added `RealTerminalWorkTest`, which starts the real client on a real pseudo-terminal with a stand-in engine and checks, in one interactive session: ordinary typed text plus Enter reaches the engine as exactly that text (`say --text "a plain message" --project acme`), an unchanged state writes zero bytes over three seconds of idle reads, a running/queued work area moves to the next running task with the just-finished and next queued task and counts writing only the work area's rows (no `\x1b[J`, no input frame, no prompt, no bare newline), and the session exits 0 on end-of-input.
-- `tests/test_work_section.py`, `tests/test_live_work.py`: their screen-layout helpers now recognise the work area's reserved empty row (the row still belongs to the area even when it says nothing). No tests were removed or weakened; the assertions on the drawn rows are unchanged.
-- `README.md`: states that the section keeps its two rows, an absent part leaving its row empty, so the area never changes size or place as the work moves.
+Product change (`forgel_code/screen.py`): the live part now gives the state area the rows left after the input window has the rows its *own* text needs, instead of reserving the maximum input height. With the work area reserving its two rows, a short message used to squeeze the state down to its last row, so `state: idle` disappeared from the screen (tests/test_prompt_echo's state-read case found it zero times); now the project row, the `state:` row and the release row keep their place, a read that finds the same state still writes nothing, and the work area keeps the same rows at the same place while the work moves.
 
-Verification: the task test command (`tests.test_work_as_it_moves`, `tests.test_redraw_scope`, `tests.test_work_section`, `tests.test_live_work`) passes: 74 tests. The neighbouring suites were also run and pass: screen, display, regions, resize, questions, slash, interactive, idle session, session stream, paste (including its real-terminal test), release audit session, project and minimum engine. A temporary real-terminal probe (removed) confirmed the previously failing count-appearance movement now writes only the two work-area rows.
+Tests (`tests/test_work_as_it_moves.py`):
+- the stand-in engine can now report the projects the daemon holds and each project's own work, read on that project's own key;
+- `StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room` pins the state's own row on a short display;
+- the real-terminal harness is a shared base with two tests: the existing interactive session (which now also asserts the input window stands empty after Enter sends the typed text) and a new no-project session that shows both reported projects' work unfiltered, names no project of its own, reads each project on its own key, follows one project's work as it moves while the other stays, and ends with exit status 0.
 
-Note on the reviewer's named e2e: `tests/e2e/run_client_terminal_e2e.py` is in repository main's e2e folder, which this task's repository (`code`) does not contain, so it could not be run here. Its ordinary-input, unchanged-state and live-progress steps are mirrored by the new real-pseudo-terminal test in this repository, and the product defect behind the live-progress reflow is fixed.
+Verification: the task command (`tests.test_work_as_it_moves`, `tests.test_redraw_scope`, `tests.test_work_section`, `tests.test_live_work`, `tests.test_prompt_echo`) passes, 91 tests, including the previously failing `tests.test_prompt_echo.PromptEchoTest.test_a_state_read_that_finds_the_same_state_writes_nothing` and the two real pseudo-terminal tests. The neighbouring suites were run and pass: screen, display, regions, resize redraw, questions, slash, interactive, idle session, session stream, paste, project, release audit session, minimum engine, input, cli, retained text, extras, actions, conversation, identity block, localization, no daemon, harness isolation.
 
 ## Files Changed
 
-- `README.md`
 - `forgel_code/screen.py`
-- `tests/test_live_work.py`
 - `tests/test_work_as_it_moves.py`
-- `tests/test_work_section.py`
 
 ## Commands
 
@@ -344,13 +340,57 @@ Note on the reviewer's named e2e: `tests/e2e/run_client_terminal_e2e.py` is in r
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves.RealTerminalWorkTest", "tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place", "tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_only_the_rows_of_the_work_area", "tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_prompt_echo"]` → exit 1
+- `["python3", ".tmp_probe/probe.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "-v"]` → exit 0
+- `["python3", ".tmp_probe/noproject.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project", "tests.test_regions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-30"]` → exit 0
+- `["git", "diff", "feac7d0", "HEAD", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "diff", "--stat", "feac7d0", "HEAD"]` → exit 0
+- `["git", "diff", "feac7d0", "HEAD", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["grep", "-rn", "tasks:\\|release:", "tests/test_project.py", "tests/test_cli.py"]` → exit 1
+- `["grep", "-rn", "release_unknown\\|_message(\\\"tasks\\\"\\|\"tasks_empty\"", "tests", "forgel_code"]` → exit 0
+- `["grep", "-rn", "release", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "projects", "tests/delivery_engine.py"]` → exit 0
+- `["python3", ".tmp_probe/noproj2.py"]` → exit 0
+- `["grep", "-n", "-A", "6", "-i", "no project", "README.md"]` → exit 0
+- `["grep", "-n", "state_lock", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "--stat", "54ceb03"]` → exit 0
+- `["git", "show", "--stat", "3ba701d"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_display", "tests.test_regions", "tests.test_resize_redraw", "tests.test_questions", "tests.test_slash", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work"]` → exit 0
+- `["grep", "-n", "class RealTerminalWorkTest", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["grep", "-n", "daemon", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-B", "3", "-A", "40", "projects", "docs/engine-contract.md"]` → exit 0
+- `["grep", "-rn", "no tasks\\|tasks:\\|release: ", "tests/test_project.py", "tests/test_cli.py", "tests/test_interactive.py", "tests/test_release_audit_session.py", "tests/test_idle_session.py", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["grep", "-n", "place\\|project\\|InteractiveSession", "tests/test_idle_session.py"]` → exit 0
+- `["grep", "-n", "-A", "10", "TASK_WORKING_STATES = ", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-A", "30", "def work_section", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.StateInPlaceTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.RealTerminalNoProjectTest", "tests.test_work_as_it_moves.RealTerminalWorkTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["grep", "-rn", "test_work_as_it_moves", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_display", "tests.test_regions", "tests.test_resize_redraw", "tests.test_questions", "tests.test_slash", "tests.test_interactive", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_session_stream", "tests.test_paste", "tests.test_project", "tests.test_release_audit_session", "tests.test_minimum_engine", "tests.test_input", "tests.test_cli"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "--", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_retained_text", "tests.test_extras", "tests.test_actions", "tests.test_conversation", "tests.test_identity_block", "tests.test_localization", "tests.test_no_daemon", "tests.test_harness_isolation"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "tests.test_redraw_scope", "tests.test_work_section", "tests.test_live_work", "tests.test_prompt_echo"]` → exit 0
 
 ## Final Test Output
 
 ```
-..........................................................................
+...........................................................................................
 ----------------------------------------------------------------------
-Ran 74 tests in 81.066s
+Ran 91 tests in 105.049s
 
 OK
 
@@ -358,125 +398,132 @@ OK
 
 ## Actions
 
-- list_files — The reviewer names the e2e script, so I need to see the e2e folder.
-- search_files: Enter|KEY_ENTER|\benter\b @ forgel_code/interactive.py — Locate the Enter key handling that must send ordinary typed text.
-- search_files: run_client_terminal_e2e|tests/e2e|e2e @ . — The reviewer names an e2e script; find whether it exists in this repo.
-- read_file: forgel_code/interactive.py — Read the key handling where Enter is dispatched to see the current send path.
-- bash: git diff --stat && git status --porcelain | head -40 — See the change set scope of this attempt without shaping it.
-- read_file: forgel_code/screen.py — Read the painter whose in-place behaviour must satisfy the feedback.
-- search_files: def (paint|keep|refresh|read_state|follow|apply_state|set_state|state_snapshot|live_work) @ forgel_code/interactive.py — Locate the paint and state paths involved in unchanged-state and compact live work.
-- read_file: forgel_code/interactive.py — Read paint to see what is written on an update.
-- read_file: forgel_code/interactive.py — Read the idle state follow and refresh path that drives the work area.
-- search_files: ^class |    def  @ forgel_code/screen.py — Map screen.py classes and methods to find the painter and section drawing.
-- read_file: forgel_code/interactive.py — Read the rest of the idle/beside-input read loop.
-- read_file: forgel_code/screen.py — Read the ScreenPainter contract and drawing logic.
-- read_file: forgel_code/screen.py — Read state/section line composition to see what the work area actually is.
-- read_file: forgel_code/screen.py — Read Composition.set_work and set_section to see what counts as a change.
-- read_file: forgel_code/slash.py — Check when the suggestion list is considered open.
-- search_files: def run\(|def interact|while not self.stopped|read_keys\( @ forgel_code/interactive.py — Read the session loop around key reads and shutdown.
-- read_file: forgel_code/interactive.py — Read the session run loop and shutdown for the normal-completion feedback.
-- bash: grep -c run_client_terminal_e2e docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.transcript.jsonl — Check whether the transcript names the e2e script and its steps.
-- run: ['grep', '-c', 'run_client_terminal_e2e', 'docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.transcript.jsonl'] — Find whether the transcript mentions the named e2e script.
-- search_files: UP_ROW|NEXT_ROW|START_OF_ROW|ERASE_ROW|ERASE_BELOW|DOWN_ROW|FORWARD = @ forgel_code — Check the cursor control sequences used by the in-place redraw.
-- search_files: ordinary-input|unchanged-state|live-progress @ . — Find any local reference to the e2e step names.
-- search_files: def set_section|def set_question|def set_suggestions @ forgel_code/screen.py — Read set_section to confirm change detection.
-- read_file: tests/test_work_as_it_moves.py — Read the task tests to know the current coverage and helpers.
-- search_files: def (section_lines|read_work|work_journal|project_line)|set_work\( @ forgel_code/interactive.py — Find how state lines, section lines and current work are composed.
-- read_file: forgel_code/interactive.py — Read read_work and section lines composition.
-- read_file: forgel_code/interactive.py — Read the section composition helpers and counts.
-- search_files: Key\("enter"\)|name=\"enter\"|"enter" @ tests — Find the existing tests that cover Enter sending typed text.
-- read_file: tests/test_input.py — Read the ordinary-input test around Enter.
-- read_file: tests/test_slash.py — Read slash tests that press Enter to see the setup.
-- search_files: ordinary|hand-typ|typed by hand @ tests — Find tests for ordinary hand-typed Enter behaviour.
-- read_file: tests/test_slash.py — Read the existing ordinary-input Enter test.
-- search_files: IDLE_STATE_INTERVAL|read_reported_beside_input|read_state_beside_input @ tests — Find tests that drive the idle read loop and could expose repeated state.
-- search_files: IDLE_STATE_INTERVAL|state_read_at|READ_TIMEOUT @ forgel_code/interactive.py — Check the idle read interval and timeout.
-- read_file: tests/test_paste.py — Read the real pty harness to base a real terminal check on it.
-- read_file: tests/stub_engine.py — Read the stub engine contract the existing real-terminal tests use.
-- read_file: forgel_code/engine.py — Check how the client finds its engine for a probe.
-- search_files: FORGEL_ENGINE|default_engine @ forgel_code — Check how the binary is selected for a probe.
-- read_file: forgel_code/project.py — Read folder-to-project resolution used by the probe.
-- search_files: def resolve_active_project @ forgel_code/interactive.py — Read how the active project is resolved at start.
-- read_file: forgel_code/interactive.py — Read resolve_active_project.
-- write_file: .tmp_probe/engine/stub.py — A stand-in engine for the real-terminal probe.
-- write_file: .tmp_probe/real_check.py — A temporary probe that exercises the real client on a real terminal.
-- run: ['python3', '.tmp_probe/real_check.py'] — Observe ordinary input, unchanged state and live progress in the real client.
-- search_files: def work_section|def task_entries|def task_state|def task_name|TASK_WORKING_STATES @ forgel_code — Read the section composition that decides its row count.
-- read_file: forgel_code/interactive.py — Read work_section and the counts it renders.
-- edit_file: .tmp_probe/real_check.py — Keep the section at two rows so the movement is a pure in-place change.
-- run: ['python3', '.tmp_probe/real_check.py'] — Re-run the probe with a stable two-row work area.
-- read_file: forgel_code/interactive.py — Read accept to confirm the typed text reaches the engine unchanged.
-- search_files: ^def resolve\( @ forgel_code/interactive.py — Read how ordinary text is classified before sending.
-- read_file: forgel_code/interactive.py — Read the message classification.
-- search_files: state_lock =|paint_lock =|queue_lock = @ forgel_code/interactive.py — Check whether the nested state lock is reentrant.
-- search_files: section_lines\(|\.section\b|section_rows|MAX_SECTION_ROWS @ tests — Find tests that pin the section's rows so a stable two-row area can be introduced safely.
-- read_file: tests/test_work_section.py — Read section line tests that a stable two-row area could affect.
-- read_file: tests/test_live_work.py — Read live work section tests for place expectations.
-- search_files: section_lines\( @ forgel_code — Find every use of the section drawing to choose where to stabilize its rows.
-- read_file: forgel_code/screen.py — Read the other section consumer (live_lines/frame) before changing its shape.
-- search_files: "section_[a-z_]+" @ forgel_code/interactive.py — List the section wording available in every language.
-- run: ['python3', '.tmp_probe/real_check.py', '--no-project'] — Check ordinary input, idle state and movement with no project set.
-- search_files: def as_pasted @ forgel_code/interactive.py — Read paste-as-keys handling that could change ordinary text or Enter.
-- search_files: as_pasted @ forgel_code — Locate as_pasted definition.
-- read_file: forgel_code/keys.py — Read the unmarked-paste conversion.
-- edit_file: forgel_code/screen.py — Keep the work area's two rows stable so a movement never reflows the screen.
-- edit_file: forgel_code/screen.py — Keep the work area's two rows stable so a movement never reflows the screen.
-- edit_file: forgel_code/screen.py — Keep the work area's two rows stable so a movement never reflows the screen.
-- read_file: forgel_code/screen.py — Add the stable-place contract to the section docstring.
-- edit_file: forgel_code/screen.py — Document the stable two-row contract.
-- edit_file: forgel_code/screen.py — Document the stable two-row contract.
-- edit_file: forgel_code/screen.py — Add the stable-place contract to the section docstring.
-- edit_file: forgel_code/screen.py — State the stable place of the work area in its docstring.
-- edit_file: forgel_code/screen.py — State the stable place of the work area in its docstring.
-- edit_file: forgel_code/screen.py — State the stable place of the work area in its docstring.
-- edit_file: forgel_code/screen.py — Sanity check of the edit tool after repeated schema errors.
-- edit_file: forgel_code/screen.py — Retry the docstring edit with the remembered digest.
-- edit_file: forgel_code/screen.py — Retry the docstring edit.
-- read_file: forgel_code/screen.py — Re-read the section docstring after the earlier successful edit.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_redraw_scope'] — See which section tests the stable two-row area changes.
-- read_file: tests/test_work_section.py — Read the work section layout helper to include the reserved row.
-- read_file: tests/test_live_work.py — Check the live work layout helper's handling of reserved rows.
-- search_files: def is_section_row @ tests/test_work_section.py — Read the section row predicate before updating the helper.
-- read_file: tests/test_work_section.py — Read is_section_row.
-- edit_file: tests/test_live_work.py — Let the layout helper recognise the work area's reserved empty row.
-- edit_file: tests/test_live_work.py
-- write_file: .tmp_probe/patch.py — A small exact-replacement helper since edit_file rejects edits.
-- run: ['python3', '.tmp_probe/patch.py', 'tests/test_live_work.py', '        index = top - 1\n        section_rows = []\n        while index >= 0 and rows[index].startswith(SECTION_PREFIXES):\n            section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[: index + 1], section_rows, input_row', '        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (\n            rows[index] == "" or rows[index].startswith(SECTION_PREFIXES)\n        ):\n            if rows[index].startswith(SECTION_PREFIXES):\n                section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[: index + 1], section_rows, input_row'] — Let the live-work layout helper recognise the work area's reserved empty row.
-- run: ['python3', '.tmp_probe/patch.py', 'tests/test_work_section.py', '        index = top - 1\n        section_rows = []\n        while index >= 0 and is_section_row(rows[index]):\n            section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[:index + 1], section_rows, input_row', '        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (rows[index] == "" or is_section_row(rows[index])):\n            if is_section_row(rows[index]):\n                section_rows.insert(0, rows[index])\n            index -= 1\n        return rows[:index + 1], section_rows, input_row'] — Let the work-section layout helper recognise the reserved empty row.
-- run: ['python3', '.tmp_probe/patch.py', 'tests/test_work_as_it_moves.py', '        index = top - 1\n        section_rows = []\n        while index >= 0 and rows[index].startswith(SECTION_PREFIXES):\n            section_rows.insert(0, rows[index])\n            index -= 1', '        index = top - 1\n        section_rows = []\n        # The work area keeps its two rows, a part it has nothing to say about\n        # leaving its row empty, so a row of it may be blank.\n        while index >= 0 and (\n            rows[index] == "" or rows[index].startswith(SECTION_PREFIXES)\n        ):\n            if rows[index].startswith(SECTION_PREFIXES):\n                section_rows.insert(0, rows[index])\n            index -= 1'] — Let the moving-work layout helper recognise the reserved empty row.
-- run: ['python3', '.tmp_probe/patch.py', 'tests/test_work_as_it_moves.py', '    def section_span(self) -> tuple:\n        """The first and the last row the work area takes, as row numbers."""\n        rows = self.screen_rows()\n        indexes = [\n            index for index, row in enumerate(rows)\n            if row.startswith(SECTION_PREFIXES)\n        ]\n        if not indexes:\n            return (len(rows), len(rows))\n        return (indexes[0], indexes[-1] + 1)', '    def section_span(self) -> tuple:\n        """The first and the last row the work area takes, as row numbers.\n\n        The work area keeps its two rows above the input window, so the rows it\n        takes are the two that end where the input window begins, whether or\n        not the part each row says anything is empty.\n        """\n        rows = self.screen_rows()\n        top = len(rows) - 1\n        while top >= 0 and not rows[top].startswith(screen.INPUT_TOP_LEFT):\n            top -= 1\n        if top < 0:\n            return (len(rows), len(rows))\n        return (max(0, top - screen.MAX_SECTION_ROWS), top)'] — Measure the work area by its stable two rows rather than by their text.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_redraw_scope'] — Re-run the section suites after the stable two-row change.
-- write_file: .tmp_probe/extend_tests.py — Add the new unit and real-terminal tests to the task test module.
-- run: ['python3', '.tmp_probe/extend_tests.py'] — Insert the new tests into the task test module.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place', 'tests.test_work_as_it_moves.RealTerminalWorkTest'] — Run the new in-place and real-terminal tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work'] — Run the task's test command after the stable work area and new tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', 'tests.test_resize_redraw'] — Check the screen and region suites after the section shape change.
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_slash', 'tests.test_interactive', 'tests.test_idle_session', 'tests.test_session_stream'] — Check interactive and slash suites that read the drawn screen.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_minimum_engine'] — Check the real-terminal and session suites that parse the drawn live part.
-- search_files: work area|two rows|in place @ README.md — Find the README statement about the work area to keep it accurate.
-- read_file: README.md — Read the work area documentation to state the stable two rows.
-- run: ['python3', '.tmp_probe/patch.py', 'README.md', 'only watching — those same rows are updated in place: the task now in progress,\nthe newly last completed task and the new next task with their counts. An\nupdate that changes only the section writes only those rows: no line is added,', 'only watching — those same rows are updated in place: the task now in progress,\nthe newly last completed task and the new next task with their counts. The\nsection keeps its two rows even when a part has nothing to say, that row staying\nempty, so the area never changes size or place as the work moves. An update that\nchanges only the section writes only those rows: no line is added,'] — Document that the work area keeps its two rows and its place.
-- run: ['python3', '.tmp_probe/patch.py', '.tmp_probe/real_check.py', '                        {"id": "t-1", "state": "running", "title": "first"},\n                        {"id": "t-2", "state": "ready", "title": "second"},\n                    ],', '                        {"id": "t-1", "state": "running", "title": "first"},\n                    ],'] — Recreate the one-row to two-row movement in the probe.
-- run: ['python3', '.tmp_probe/real_check.py'] — Confirm the work area keeps its place when a count appears.
-- write_file: .tmp_probe/startup.py — Inspect the client's startup output for repeated unchanged state.
-- run: ['python3', '.tmp_probe/startup.py'] — See exactly what the client writes at startup.
-- run: ['python3', '-c', "import pathlib\nfor name in ('forgel_code/screen.py','tests/test_work_as_it_moves.py','tests/test_work_section.py','tests/test_live_work.py','README.md'):\n    text = pathlib.Path(name).read_text()\n    long = [(i, len(line)) for i, line in enumerate(text.splitlines(), 1) if len(line) > 88]\n    print(name, long[:8], 'total', len(long))"] — Check the changed files for overly long lines.
-- search_files: ^.{89,}$ @ tests/test_work_as_it_moves.py — Check the task test module for overly long lines.
-- search_files: ^.{89,}$ @ forgel_code/screen.py — Check the changed screen module for overly long lines.
-- search_files: rows\[index\] == "" or rows\[index\] @ tests/test_work_as_it_moves.py — Check the newly added helper line length.
-- read_file: tests/test_work_as_it_moves.py — Review the updated layout and section span helper.
-- read_file: README.md — Verify the work-area documentation after the patch.
-- read_file: tests/test_work_as_it_moves.py — Review the added real-terminal test after insertion.
-- delete_file: .tmp_probe/real_check.py — The probe is temporary and must not be part of the change.
-- delete_file: .tmp_probe/startup.py — The probe is temporary and must not be part of the change.
-- delete_file: .tmp_probe/patch.py — The patch helper is temporary and must not be part of the change.
-- delete_file: .tmp_probe/extend_tests.py — The insertion helper is temporary and must not be part of the change.
-- delete_file: .tmp_probe/engine/stub.py — The stand-in engine is temporary and must not be part of the change.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work'] — Final run of the task's test command.
-- list_files — Confirm no probe file remains in the tree.
-- search_files: def test_a_part_that_appears|class RealTerminalWorkTest @ tests/test_work_as_it_moves.py — Confirm the two new tests are present.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalWorkTest', 'tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place', 'tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_only_the_rows_of_the_work_area', 'tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing'] — Re-run the new evidence after removing the temporary probes.
-- read_file: forgel_code/screen.py — Final check of the stable section rendering.
-- read_file: tests/test_work_as_it_moves.py — Final check of the work-area span helper.
-- edit_file: forgel_code/screen.py — Align the docstring with the stable two-row section.
-- read_file: tests/test_work_as_it_moves.py — Check the tail of the real-terminal test for correct assertions.
+- bash: git status --porcelain | head -30; echo ---; git diff --stat — See which files the previous attempt changed and what is uncommitted.
+- run: ['python3', '-m', 'unittest', 'tests.test_prompt_echo'] — Check the reviewer's first reported failing case.
+- read_file: tests/test_prompt_echo.py — Read the failing test to see what it expects.
+- read_file: forgel_code/screen.py — Read the screen composition code the previous attempt changed.
+- read_file: tests/test_prompt_echo.py — Read the test setup to understand the fake screen and session.
+- read_file: forgel_code/screen.py — Read the rest of screen.py, including draw and state handling.
+- search_files: def show_state|def refresh|def read_work|def paint @ forgel_code/interactive.py — Find the session methods the failing test uses.
+- read_file: forgel_code/interactive.py — Read paint.
+- read_file: forgel_code/interactive.py — Read show_state and refresh.
+- run: ['python3', '-c', "import io,os,tempfile\nfrom pathlib import Path\nimport sys; sys.path.insert(0,'.')\nfrom forgel_code import interactive\nfrom forgel_code.engine import Engine\nfrom forgel_code.session import Session\nfrom forgel_code.terminal import Terminal\nfrom tests.display import Display\nclass S(io.StringIO):\n    def __init__(self):\n        super().__init__(); self.display=Display(40,12)\n    def isatty(self): return True\n    def write(self,text):\n        self.display.write(text); return len(text)\n    def text(self): return self.display.text()\nos.environ['NO_COLOR']='1'\nscreen=S()\ntmp=tempfile.TemporaryDirectory()\nsess=interactive.InteractiveSession(Engine('forgel'), Session(Path(tmp.name)/'s.json'), screen, screen, terminal=Terminal(screen,screen,size=(40,12)))\nsettled=['project: acme','state: idle']\nsess.show_state(settled,list(settled))\nsess.paint()\nprint(repr(screen.text()))\nprint('COUNT', screen.text().count('state: idle'))\nprint('RAW', repr(screen.getvalue()))"] — Reproduce the failing prompt_echo case and inspect the drawn screen.
+- write_file: .tmp_probe/probe.py — Create a temporary probe to see what the screen draws in the failing case.
+- run: ['python3', '.tmp_probe/probe.py'] — Run the probe.
+- search_files: self.section|def show_section|section_lines|MAX_SECTION_ROWS @ forgel_code/interactive.py — Find how the section is computed and shown.
+- read_file: forgel_code/interactive.py — Read section_lines and show_section.
+- search_files: section_no_project|project_unknown|no_project @ . — Find the no-project wording and where it is asserted.
+- read_file: tests/test_project.py — Read the no-project screen test.
+- read_file: tests/test_project.py — Read the every-project messages test.
+- read_file: tests/test_work_as_it_moves.py — Read the previous attempt's no-project work area test.
+- read_file: tests/test_work_section.py — Read the no-project section test.
+- read_file: tests/test_live_work.py — Read the live-work no-project test.
+- read_file: forgel_code/interactive.py — Read read_work and the daemon message handling.
+- read_file: tests/test_work_as_it_moves.py — Read the new test file's harness.
+- read_file: tests/test_work_as_it_moves.py — Read the harness helpers.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', '-v'] — Check the state of the task's own tests.
+- search_files: "enter" @ forgel_code/interactive.py — Find the Enter handling path.
+- read_file: forgel_code/interactive.py — Read the Enter handling in the key dispatch.
+- read_file: forgel_code/interactive.py — Read the other enter handling paths (suggestions).
+- search_files:     def submit\( @ forgel_code/interactive.py — Find submit.
+- read_file: forgel_code/interactive.py — Read submit and choose_suggestion.
+- search_files: no project selected|section_no_project @ . — Find where the no-project section wording comes from.
+- read_file: forgel_code/interactive.py — Read read_reported_state to see the no-project path.
+- recall — Check what the previous attempt learned about installed forgel_code and the probes.
+- write_file: .tmp_probe/noproject.py — Probe the no-project screen to see what the reviewer's sixth item points at.
+- run: ['python3', '.tmp_probe/noproject.py'] — Run the no-project probe.
+- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_regions'] — Check the pre-existing project-mode and region tests for the no-project behaviour.
+- search_files: NO_PROJECT_TASKS @ tests/test_regions.py — See the pre-existing no-project region test.
+- read_file: tests/test_release_audit_session.py — Read the pre-existing real-session no-project assertions.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Check the pre-existing real-session suite for the no-project and state behaviours.
+- search_files: origin = |UNKNOWN|^NONE|^FOLDER @ forgel_code/interactive.py — Read how the session records how its project was chosen.
+- read_file: forgel_code/interactive.py — Read project resolution and the project line.
+- search_files: def lists_its_projects|def project_report|def report_rows|def entry_project @ forgel_code/interactive.py — Read the daemon report helpers.
+- read_file: forgel_code/interactive.py — Read the daemon report helper implementations.
+- run: ['git', 'show', '--stat', 'HEAD'] — See whether read-only git inspection is allowed to recover the baseline.
+- run: ['git', 'log', '--oneline', '-30'] — See the task's commits to find the baseline and the previous attempt's changes.
+- run: ['git', 'diff', 'feac7d0', 'HEAD', '--', 'forgel_code/interactive.py'] — Inspect the task's changes to interactive.py against the baseline.
+- run: ['git', 'diff', '--stat', 'feac7d0', 'HEAD'] — See the whole change set of the previous attempts.
+- run: ['git', 'diff', 'feac7d0', 'HEAD', '--', 'forgel_code/screen.py'] — See the screen changes of the task.
+- read_file: forgel_code/interactive.py — Check follow_work's no-project behaviour.
+- read_file: .pytest_cache/v/cache/lastfailed — See which tests failed in the last recorded run.
+- run: ['git', 'status', '--porcelain'] — See the uncommitted state left by the previous attempt.
+- read_file: tests/test_release_audit_session.py — Read the rest of the daemon-report scenario.
+- search_files: def flat|def wait_for|def start_session @ tests/test_release_audit_session.py — Understand whether the audit session test reads accumulated output or the current screen.
+- read_file: tests/test_release_audit_session.py — Read the terminal session helper for wait_for and output accumulation.
+- read_file: tests/test_release_audit_session.py — Read flat and section helpers.
+- read_file: tests/test_project.py — Read the project test harness to know whether it runs a terminal.
+- search_files: def test_the_state_of_a_captured_stream_is_unchanged @ tests/test_live_work.py — Read the captured-stream state test.
+- search_files: def run_session @ tests/test_project.py — Read run_session to see whether it uses a terminal.
+- read_file: tests/test_live_work.py — Read the captured-stream state test.
+- read_file: tests/test_project.py — Read run_session.
+- run: ['grep', '-rn', 'tasks:\\|release:', 'tests/test_project.py', 'tests/test_cli.py'] — Find assertions on the captured stream's task and release lines.
+- run: ['grep', '-rn', 'release_unknown\\|_message(\\"tasks\\"\\|"tasks_empty"', 'tests', 'forgel_code'] — Find where the tasks and release messages are composed and asserted.
+- run: ['grep', '-rn', 'release', 'tests/test_release_audit_session.py'] — Check whether the audit session test asserts the release line.
+- read_file: tests/test_release_audit_session.py — Read the release-line assertion context.
+- read_file: forgel_code/interactive.py — Read the project and section messages.
+- run: ['grep', '-n', 'projects', 'tests/delivery_engine.py'] — See the projects report shape the delivery engine emits.
+- read_file: tests/delivery_engine.py — Read the delivery engine's projects command.
+- run: ['git', 'archive', '--format=tar', '-o', '.tmp_probe/base.tar', 'feac7d0'] — Extract the baseline tree to compare the no-project screen with the delivered one.
+- write_file: .tmp_probe/noproj2.py — Probe a two-project no-project session to see whether every reported state is shown.
+- run: ['python3', '.tmp_probe/noproj2.py'] — Run the two-project no-project probe.
+- run: ['grep', '-n', '-A', '6', '-i', 'no project', 'README.md'] — Read the documented no-project behaviour.
+- run: ['grep', '-n', 'state_lock', 'forgel_code/interactive.py'] — Check whether the nested state_lock use can deadlock.
+- run: ['git', 'show', '--stat', '54ceb03'] — See what the first attempt of this task changed.
+- run: ['git', 'show', '--stat', '3ba701d'] — See what the second attempt of this task changed.
+- read_file: forgel_code/screen.py — Re-read the exact paint budget code before editing.
+- edit_file: forgel_code/screen.py — Keep the state's own rows when the input window has little text, so the state is not swallowed.
+- run: ['python3', '-m', 'unittest', 'tests.test_prompt_echo'] — Check whether the state row now appears again.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', 'tests.test_resize_redraw', 'tests.test_questions', 'tests.test_slash', 'tests.test_idle_session'] — Check the layout-sensitive suites after the row budget change.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work'] — Check the task's own suites after the change.
+- run: ['grep', '-n', 'class RealTerminalWorkTest', 'tests/test_work_as_it_moves.py'] — Locate the real-terminal test.
+- read_file: tests/test_work_as_it_moves.py — Read the real-terminal test to see what it proves.
+- read_file: tests/test_work_as_it_moves.py — Read the rest of the real-terminal test.
+- run: ['grep', '-n', 'daemon', 'forgel_code/interactive.py'] — See all daemon-related code paths.
+- read_file: forgel_code/interactive.py — Read the daemon message filter.
+- run: ['grep', '-n', '-B', '3', '-A', '40', 'projects', 'docs/engine-contract.md'] — Check the engine contract for the projects report shape.
+- run: ['grep', '-rn', 'no tasks\\|tasks:\\|release: ', 'tests/test_project.py', 'tests/test_cli.py', 'tests/test_interactive.py', 'tests/test_release_audit_session.py', 'tests/test_idle_session.py', 'tests/test_work_as_it_moves.py'] — Find tests that assert the captured-stream task and release lines.
+- read_file: tests/test_interactive.py — Check the mode of the tasks/release assertion.
+- read_file: tests/test_idle_session.py — Check the mode of the release assertion.
+- run: ['grep', '-n', 'place\\|project\\|InteractiveSession', 'tests/test_idle_session.py'] — See whether the idle session tests run with a project.
+- read_file: tests/test_idle_session.py — Read the idle-session stub to see the unscoped task and status answers.
+- read_file: tests/test_work_as_it_moves.py — Re-read the stub and state helper before editing.
+- edit_file: tests/test_work_as_it_moves.py — Let the stand-in engine report the projects the daemon holds and each project's own work.
+- edit_file: tests/test_work_as_it_moves.py — Let a test state the daemon's report of several projects and each project's work.
+- read_file: tests/test_work_as_it_moves.py — Re-read the real-terminal test class after the stub change.
+- edit_file: tests/test_work_as_it_moves.py — Split the real-terminal harness from its tests so a no-project session can reuse it.
+- edit_file: tests/test_work_as_it_moves.py — Give the movement test its own class on the shared real-terminal harness.
+- read_file: tests/test_work_as_it_moves.py — Read the input part of the movement test to add the cleared-input check.
+- edit_file: tests/test_work_as_it_moves.py — Prove the input window is cleared once the message is sent.
+- run: ['grep', '-n', '-A', '10', 'TASK_WORKING_STATES = ', 'forgel_code/interactive.py'] — Know which task states count as in progress.
+- run: ['grep', '-n', '-A', '30', 'def work_section', 'forgel_code/interactive.py'] — Read how the section text is composed for a project report.
+- read_file: tests/test_work_as_it_moves.py — Read the import block.
+- edit_file: tests/test_work_as_it_moves.py — The input-row helper strips the screen's escape sequences.
+- edit_file: tests/test_work_as_it_moves.py — Add the input-row helper the ordinary-input test needs.
+- edit_file: tests/test_work_as_it_moves.py — Target the real-terminal class's helpers.
+- edit_file: tests/test_work_as_it_moves.py — Add the last input row helper to the real-terminal harness.
+- read_file: tests/test_work_as_it_moves.py — Read the exact text around the end of the harness.
+- edit_file: tests/test_work_as_it_moves.py — Add the input-row helper to the real-terminal harness.
+- read_file: tests/test_work_as_it_moves.py — Read the end of the file to append the no-project test.
+- edit_file: tests/test_work_as_it_moves.py — Add the no-project real-terminal test for the unfiltered daemon's work.
+- edit_file: tests/test_work_as_it_moves.py — Pin the state's own row on a display with little room.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.StateInPlaceTest', '-v'] — Check the new state-row unit test.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalWorkTest', '-v'] — Run the real-terminal tests.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Run the task's tests together with the previously failing client suite case.
+- run: ['python3', '-c', "import pathlib\nfor name in ('forgel_code/screen.py','tests/test_work_as_it_moves.py'):\n    text = pathlib.Path(name).read_text()\n    long = [(i, len(line), line) for i, line in enumerate(text.splitlines(), 1) if len(line) > 88]\n    print(name, 'long lines:', len(long))\n    for item in long[:10]:\n        print(item)"] — Check line lengths in the changed files.
+- search_files: ^.{89,}$ @ tests/test_work_as_it_moves.py — Find over-long lines in the test file.
+- search_files: ^.{89,}$ @ forgel_code/screen.py — Find over-long lines in screen.py.
+- read_file: tests/test_work_as_it_moves.py — Review the new no-project test for style and line length.
+- run: ['grep', '-rn', 'test_work_as_it_moves', 'tests'] — Check whether other tests import the changed test module.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', 'tests.test_resize_redraw', 'tests.test_questions', 'tests.test_slash', 'tests.test_interactive', 'tests.test_idle_session'] — Re-run the layout and session suites with the final changes.
+- run: ['python3', '-m', 'unittest', 'tests.test_session_stream', 'tests.test_paste', 'tests.test_project', 'tests.test_release_audit_session', 'tests.test_minimum_engine', 'tests.test_input', 'tests.test_cli'] — Re-run the remaining user-visible session suites with the final changes.
+- run: ['git', 'diff', '--stat'] — Review the change set of this attempt.
+- run: ['git', 'diff', '--', 'forgel_code/screen.py'] — Review the product change.
+- run: ['git', 'diff', '--', 'tests/test_work_as_it_moves.py'] — Review the test change.
+- run: ['python3', '-m', 'unittest', 'tests.test_retained_text', 'tests.test_extras', 'tests.test_actions', 'tests.test_conversation', 'tests.test_identity_block', 'tests.test_localization', 'tests.test_no_daemon', 'tests.test_harness_isolation'] — Check the remaining screen- and session-facing suites for regressions.
+- list_files — See what temporary probe files exist before cleaning mine.
+- delete_file: .tmp_probe/probe.py — Remove my temporary probe.
+- delete_file: .tmp_probe/noproject.py — Remove my temporary probe.
+- delete_file: .tmp_probe/noproj2.py — Remove my temporary probe.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_redraw_scope', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_prompt_echo'] — Final run of the task tests plus the fixed regression case.
+- run: ['git', 'status', '--porcelain'] — Confirm the change set contains only the task's files.
