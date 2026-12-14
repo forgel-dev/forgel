@@ -124,7 +124,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -153,11 +153,15 @@
     {
       "status": "running",
       "at": "2026-12-14T19:42:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T23:15:14+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
   "started_at": "2026-12-14T19:10:57+00:00",
-  "finished_at": "2026-12-14T19:42:23+00:00",
+  "finished_at": "2026-12-14T23:15:14+00:00",
   "result": {
     "summary": "Implemented engine-side live streaming of real model and runtime activity plus task status and release stage transitions.\n\n- Added a per-project activity journal (`activity.py`) written after the work's own record is updated, carrying actor (model role or runtime), stage, action, target, outcome detail, retry linkage and action id; reporting writes are fire-and-forget and can never raise into or wait on the work.\n- Extended the live progress watcher (`progress.py`) to stream ordered `activity` events and long-running `activity_progress` heartbeats alongside existing `progress` task-status/release-stage events, with project-scoped filtering, unfiltered all-project reporting, transition deduplication by history position, chronological ordering across actions and transitions, and recent-action plus current-state replay when a follower attaches mid-run.\n- Instrumented model actions across project agent, product agent, planner, requirements writer, release requirements gate, dependency scout, coding agent, completion finalizer, reviewer, controlling agent, release auditor and release finalizer, with failure and retry reporting in retry loops.\n- Instrumented runtime steps across request acceptance, task start, planning/queueing, research tool actions, coding tool actions, verification checks, review, internal prerelease assignment, push, audit, version finalization and repository publication, and reported every task status and release stage change after its record is written.\n- Updated live module/command contract docstrings and added `tests/test_activity_stream.py` covering planning, code change, verification, review, release audit/finalization, failure and retry, ongoing progress, task and release transitions, order/no duplicates, scoped and unscoped attribution, mid-run attach/detach/reattach consistency, and non-intrusive follower behavior.\n\nTested with `python3 -m unittest tests.test_activity_stream` and affected existing suites (progress, live, tasks, planner, specs, product, dependencies, task QA/review, coding agent, agent, controller, daemon, release train, prerelease, web tools, runtime ops), all passing.",
     "plan_note": "the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.",
@@ -678,6 +682,15 @@
         "tag": "v0.8.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
