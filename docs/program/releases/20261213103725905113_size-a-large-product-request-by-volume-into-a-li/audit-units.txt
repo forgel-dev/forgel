@@ -5,23 +5,23 @@ $ python3 -m unittest discover -s tests
 ..............................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp23c8asnt/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp23c8asnt/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpvnlrsbrz/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpvnlrsbrz/model-script.json does not exist
 .........[spec] task 1/1: writing
-[plan] client-ea490907: 1 task(s) recorded and queued
+[plan] client-de1dcbb3: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261214114159_broken-change is not complete (failed); its state is unchanged
-.error: task 20261214114159_add-a-health-endpoint needs --notes with the reason it is sent back
-............................................................................................................................................................................................................................................[agent] 20261214114253_inspect-and-finish: context handoff to session 2 (~9212/3072 tokens)
-[agent] 20261214114308_record-the-handoff: context handoff to session 2 (~5450/3072 tokens)
-[agent] 20261214114308_record-the-handoff: context handoff to session 3 (~9707/3072 tokens)
-.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqdj1sbhj/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqdj1sbhj/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4x8zxbxc/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4x8zxbxc/private'
+.................error: task 20261214163653_broken-change is not complete (failed); its state is unchanged
+.error: task 20261214163653_add-a-health-endpoint needs --notes with the reason it is sent back
+......................................................................................................................................................................................................................................................[agent] 20261214163754_inspect-and-finish: context handoff to session 2 (~9212/3072 tokens)
+[agent] 20261214163815_record-the-handoff: context handoff to session 2 (~5450/3072 tokens)
+[agent] 20261214163815_record-the-handoff: context handoff to session 3 (~9707/3072 tokens)
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpk9qr6rfr/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpk9qr6rfr/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp484qdjjz/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp484qdjjz/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-dbc5447e: 1 task(s) recorded and queued
+[plan] proposals-4d312c0e: 1 task(s) recorded and queued
 ........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1592 tests in 767.292s
+Ran 1602 tests in 1028.046s
 
 OK
 [intake] running
@@ -451,7 +451,7 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-4c081edd: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-6f8f7daf: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -628,8 +628,8 @@ $ python3 -m unittest discover -s tests
 exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1049 tests in 1484.643s
+Ran 1055 tests in 1748.683s
 
 OK

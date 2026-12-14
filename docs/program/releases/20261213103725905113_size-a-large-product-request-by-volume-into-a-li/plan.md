@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-13T10:57:37+00:00
 - Plan: `20261213103833_size-a-large-product-request-by-volume-i`
 
@@ -33,10 +33,10 @@ Size a large product request by volume into a living roadmap of releases, plan o
 - `20261214000716_plan-a-third-task-in-the-real-release-se` — Plan a third task in the real release-session end-to-end scenario (main, done)
 - `20261214040323_a-large-request-is-sized-roadmapped-and-` — A large request is sized, roadmapped and planned inside the real session (main, done)
 - `20261214040323_declared-end-to-end-gates-are-not-stoppe` — Declared end-to-end gates are not stopped by the provider's peak-hours policy (main, done)
-- `20261214132816_verify-the-client-s-unfiltered-no-projec` — Verify the client's unfiltered no-project mode on a real terminal (main, pending)
+- `20261214132816_verify-the-client-s-unfiltered-no-projec` — Verify the client's unfiltered no-project mode on a real terminal (main, done)
 
 ## Audit
 
-- Rounds: 6
-- Verdict: fail
+- Rounds: 8
+- Verdict: pass
 - Report: `docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit.md`
