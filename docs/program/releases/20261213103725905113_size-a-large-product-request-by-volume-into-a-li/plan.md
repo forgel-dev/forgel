@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-13T10:57:37+00:00
 - Plan: `20261213103833_size-a-large-product-request-by-volume-i`
 
@@ -13,8 +13,8 @@ Size a large product request by volume into a living roadmap of releases, plan o
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.6.0, planned 0.7.0
-- `code` — pending
+- `main` — released, preset python, base 0.6.0, releases 0.7.0
+- `code` — released, preset python, base 0.8.0, releases 0.9.0
 
 ## Tasks
 

@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
   "created_at": "2026-12-13T10:57:37+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261213181012_attribute-a-task-s-reviewed-change-to-it",
     "20261213195445_a-continuing-forgel-code-session-keeps-i",
@@ -32,11 +32,28 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.7.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
+      "version": "0.7.0",
+      "status": "released",
+      "tag": "v0.7.0",
+      "sha": "ddc631869cf25005c353cdc26f7e8d08d6fbe728",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.7.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
+    },
+    "code": {
+      "version": "0.9.0",
+      "base_version": "0.8.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "version_files": [
+        "forgel_code/__init__.py"
+      ],
+      "release_refs": [],
+      "sha": "0fc3e97238513dbe484ff9d68da23f1d1f92dc4e",
+      "tag": "v0.9.0",
+      "status": "released",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.9.0",
       "detail": ""
     }
   },
@@ -292,7 +309,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-14T17:40:20+00:00",
   "detail": "",
   "state_history": [
     {
@@ -310,6 +327,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-14T17:39:45+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-14T17:40:20+00:00"
     }
   ],
   "next_at": "",
