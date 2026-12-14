@@ -56,7 +56,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_project_modes"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -84,7 +89,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -93,11 +98,206 @@
     {
       "status": "running",
       "at": "2026-12-14T14:19:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-14T14:29:00+00:00"
     }
   ],
   "created_at": "2026-12-14T13:28:16+00:00",
   "started_at": "2026-12-14T14:19:50+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-14T14:29:00+00:00",
+  "result": {
+    "summary": "Updated the installed-client real-terminal verification to judge the recorded project modes and removed the superseded no-task expectation.\n\nChanges:\n- Added pure helpers in tests/e2e/run_client_terminal_e2e.py to read the newest unfiltered project list by project segment, check that every daemon project appears with its own name and state and no other project's identifier, check that a no-project screen states no project is set and names no project as its own, and check that a project-scoped screen carries only its own project's work.\n- Rewrote the `no_project` scenario to hold live work in both fixture projects with distinct states, start the installed client outside every attached repository with no engine session project, read the daemon's projects, and judge that every project's work is shown unfiltered, none withheld, no project is named as the session's own, and each item is attributed to its real project. The old expectation that a no-project session names no task was removed.\n- Strengthened the `project_unfiltered` scenario to use the same no-own-project and attribution judgements across each work-state change.\n- Tightened the `project_command` scenario to judge the whole screen for another project's work, including after another project's new work starts; the `folder_project` and `no_inheritance` checks remain in force.\n- Added tests/test_client_terminal_project_modes.py proving the judgements pass correct no-project and project-scoped observations (including a no-project screen showing task work) and fail when a project is withheld, misattributed, named as the session's own, or another project's task appears in a scoped session.\n- Updated tests/e2e/README.md and the gate docstring to describe the unfiltered, attributed no-project observation.\n\nTests run:\n- python3 -m unittest tests.test_client_terminal_project_modes tests.test_client_terminal_behaviours tests.test_client_terminal_work_state tests.test_client_terminal_identity tests.test_client_terminal_resume tests.test_client_terminal_decisions (85 tests, OK)\n- python3 -m py_compile tests/e2e/run_client_terminal_e2e.py tests/test_client_terminal_project_modes.py",
+    "files_changed": [
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_client_terminal_project_modes.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-1",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_project_modes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "names no task\\|show no task\\|no task at all\\|not rows",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no task\\|no_task\\|no project selected",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "unfiltered_names_no_project\\|unfiltered_attribution_ok\\|shows_only_project_work\\|daemon_projects_of",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Projects:\\|no project\\|work area\\|task",
+          "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_project_modes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def no_project\\|def project_unfiltered\\|def project_command\\|def folder_project\\|def no_inheritance",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_project_modes"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.004s\n\nOK\n",
+    "assumptions": [
+      "The unfiltered no-project session is judged from the daemon's project list as drawn by the client, with each project's own entry carrying its name and daemon-reported state; live work in both fixture projects with distinct states makes filtering and misattribution observable.",
+      "Project-scoped sessions are judged across the whole visible screen so any task of another project turns the check red."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 55,
+      "estimated_input_tokens": 7624118,
+      "provider_input_tokens": 9588269,
+      "provider_output_tokens": 69535,
+      "cache_hit_tokens": 9322752,
+      "cache_miss_tokens": 265517,
+      "estimated_tokens": 272710,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1a7ff235d68b7dadb4e766a0c6e3a42d21d0083f",
+      "head": "caba3c857ec0575e1a3a12447ce6860ffebe5a3f",
+      "commit": "caba3c857ec0575e1a3a12447ce6860ffebe5a3f",
+      "commits": [
+        "caba3c857ec0575e1a3a12447ce6860ffebe5a3f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214132816_verify-the-client-s-unfiltered-no-projec.md"
+  },
   "request": ""
 }
