@@ -52,6 +52,7 @@ from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
+from forgel.project_config import render_project_config  # noqa: E402
 from forgel.runtime_model import PROCESS  # noqa: E402
 
 TASKS_DIR = "docs/program/tasks"
@@ -1094,6 +1095,14 @@ def _fixture(root: Path) -> None:
         "  - '" + EXERCISE + "'\n",
         encoding="utf-8",
     )
+    # The answers of this run come from the local bridge, not from a provider,
+    # so the project's own policy must never hold the session's model work
+    # until the provider's off-peak window opens. A project adopted without
+    # this file would carry the provider's own default policy.
+    (root / "forgel.toml").write_text(
+        render_project_config("tool", model_peak_policy="always"),
+        encoding="utf-8",
+    )
     _git(root, "init", "-q", "-b", "main")
     _git(root, "add", "-A")
     _git(
@@ -1254,18 +1263,25 @@ def prove(steps: Steps) -> None:
         # 1. The sizing statement of a large request, before any plan exists.
         session.send(LARGE_REQUEST)
         large_request = session.request(LARGE_REQUEST)
-        statement = session.take(
+        # The owner reads the first piece of the answer while the planner is
+        # still held, so no plan for the request exists at that moment.
+        first_text = session.take(
             lambda event: event.get("event") == "text"
             and event.get("request") == large_request
         )
         sizing_before_plan = recorded(layout)
         bridge.planner_gate.set()
         large_outcome = session.outcome(large_request)
+        # The answer may reach its reader in more than one piece; the sizing
+        # statement is what the owner reads in it as a whole.
+        statement = session.log_text(large_request) or str(
+            first_text.get("text") or ""
+        )
         named = [
             release["title"]
             for release in (FIRST_RELEASE, SECOND_RELEASE, THIRD_RELEASE)
-            if release["title"] in statement["text"]
-            and release["functionality"] in statement["text"]
+            if release["title"] in statement
+            and release["functionality"] in statement
         ]
         steps.judge(
             "a large request is answered with a sizing statement that names "
@@ -1278,7 +1294,7 @@ def prove(steps: Steps) -> None:
             f"{len(sizing_before_plan['tasks'])} task(s) existed when the "
             f"statement arrived, {large_outcome['outcome']}; it named "
             f"{len(named)} of 3 releases with their functionality "
-            f"({len(statement['text'])} characters): {named}",
+            f"({len(statement)} characters): {named}",
         )
 
         # 2. The roadmap and the plan confined to the first release.

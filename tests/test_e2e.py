@@ -10,12 +10,15 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from forgel.adopt import adopt_repository
 from forgel.approvals import record_approval
 from forgel.config import Settings
 from forgel.environment import Environment, command_argv, load_environment
 from forgel.ledger import Ledger, new_project_id
 from forgel.layout import ProjectLayout
+from forgel.model_adapters import project_policy
 from forgel.orchestrator import Orchestrator, StageError
+from forgel.project_config import load_project_config
 from forgel.sync import reconcile_project, sync_project
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -666,6 +669,73 @@ class ReleaseSessionPlanTest(unittest.TestCase):
             all(item["verdict"] == "pass" for item in verdict["requirements"])
         )
 
+
+class ReleaseSessionFixtureTest(unittest.TestCase):
+    """The session's own project never pauses model work by the clock.
+
+    The run's answers come from the local bridge, so the project's peak policy
+    is the only thing that could hold planning until the provider's off-peak
+    window opens; the fixture must state that the work is never paused.
+    """
+
+    def setUp(self) -> None:
+        self.driver = _driver("run_release_session_e2e")
+
+    def test_the_fixture_project_never_pauses_model_work(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixture"
+            self.driver._fixture(root)
+            config = load_project_config(root)
+            self.assertEqual(config.models.peak_policy, "always")
+
+    def test_the_fixture_project_policy_overrides_an_off_peak_runtime(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixture"
+            self.driver._fixture(root)
+            settings = Settings(
+                home=Path(tmp),
+                registry_path=REPO_ROOT / "registry" / "recipes.json",
+                templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+                jurisdiction_path=REPO_ROOT / "jurisdiction",
+                peak_policy="off_peak",
+            )
+            self.assertEqual(project_policy(settings, root), "always")
+
+    def test_the_adopted_fixture_project_never_pauses_model_work(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            fixture = home / "fixture"
+            self.driver._fixture(fixture)
+            settings = Settings(
+                home=home,
+                registry_path=REPO_ROOT / "registry" / "recipes.json",
+                templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+                jurisdiction_path=REPO_ROOT / "jurisdiction",
+                qa_runtime="local",
+                sandbox="local",
+                peak_policy="off_peak",
+            )
+            ledger = Ledger(settings.db_path)
+            try:
+                adopted = adopt_repository(
+                    settings,
+                    ledger,
+                    str(fixture),
+                    brief="A small local tool.",
+                    name="tool",
+                )
+                project = ledger.get_project(adopted.project_id)
+                self.assertIsNotNone(project)
+                layout = ProjectLayout.detect(project["workspace"])
+                config = load_project_config(layout.control)
+                self.assertEqual(config.models.peak_policy, "always")
+                self.assertEqual(
+                    project_policy(settings, layout.control), "always"
+                )
+            finally:
+                ledger.close()
 
 
 if __name__ == "__main__":
