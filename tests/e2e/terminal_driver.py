@@ -865,6 +865,21 @@ def _ignore_x_error(_display: Any, _event: Any) -> int:
     return 0
 
 
+def _install_x_error_handler(lib: Any) -> None:
+    """Keep a transient display error from ending the whole run.
+
+    The handler is installed only when the loaded library really offers the
+    call, so a library object that does not drive a display is left untouched.
+    """
+
+    set_handler = getattr(lib, "XSetErrorHandler", None)
+    if not callable(set_handler):
+        return
+    global _X_ERROR_HANDLER_REF
+    _X_ERROR_HANDLER_REF = _X_ERROR_HANDLER(_ignore_x_error)
+    set_handler(_X_ERROR_HANDLER_REF)
+
+
 def _declare(lib: Any, xtst: Any) -> None:
     """Tell ctypes the shape of every call the driver makes on the library."""
 
@@ -1041,9 +1056,7 @@ def x_libraries(
         if len(loaded) == len(paths):
             lib, xtst = loaded
             _declare(lib, xtst)
-            global _X_ERROR_HANDLER_REF
-            _X_ERROR_HANDLER_REF = _X_ERROR_HANDLER(_ignore_x_error)
-            lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)
+            _install_x_error_handler(lib)
             return lib, xtst
     raise GateError(
         "the X11 client library (X11 and Xtst) is not installed, so no real "
