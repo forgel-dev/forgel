@@ -188,7 +188,10 @@ class StepEvents:
                 event["target"] = str(target)
             if state != "running" and detail:
                 event["error"] = {"message": str(detail)}
-            print(json.dumps(event, ensure_ascii=False), flush=True)
+            try:
+                print(json.dumps(event, ensure_ascii=False), flush=True)
+            except Exception:  # noqa: BLE001 - a failing reader never stops work
+                return
 
 
 class _ReleaseStageWatcher(threading.Thread):
@@ -204,7 +207,13 @@ class _ReleaseStageWatcher(threading.Thread):
         self.layout = layout
         self.report = report
         self._stop_event = threading.Event()
-        self._known = self._read()
+        self._known: dict[str, tuple[str, str]] = {}
+        self._primed = False
+        try:
+            self._known = self._read()
+            self._primed = True
+        except Exception:  # noqa: BLE001 - observation never stops the work
+            pass
 
     def _read(self) -> dict[str, tuple[str, str]]:
         return {
@@ -218,7 +227,14 @@ class _ReleaseStageWatcher(threading.Thread):
     def poll(self) -> None:
         """Report every release stage that changed since the last read."""
 
-        current = self._read()
+        try:
+            current = self._read()
+        except Exception:  # noqa: BLE001 - observation never stops the work
+            return
+        if not self._primed:
+            self._known = current
+            self._primed = True
+            return
         for release_id, (title, status) in current.items():
             previous = self._known.get(release_id, ("", ""))[1]
             if previous == status:
@@ -228,8 +244,11 @@ class _ReleaseStageWatcher(threading.Thread):
                 f"{title or release_id}: {previous or 'planned'} "
                 f"\u2192 {status}"
             )
-            self.report("release stage", target, "running", "")
-            self.report("release stage", target, "completed", "")
+            try:
+                self.report("release stage", target, "running", "")
+                self.report("release stage", target, "completed", "")
+            except Exception:  # noqa: BLE001 - a failing reader never stops work
+                continue
 
     def run(self) -> None:
         while not self._stop_event.wait(0.2):
@@ -401,8 +420,11 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     if decidable and agent is not None:
         report = getattr(agent, "_step_taken", None)
         if callable(report):
-            watcher = _ReleaseStageWatcher(layout, report)
-            watcher.start()
+            try:
+                watcher = _ReleaseStageWatcher(layout, report)
+                watcher.start()
+            except Exception:  # noqa: BLE001 - observation never stops work
+                watcher = None
     try:
         outcome = handle_outcome(
             router, session_store.ledger_key(key), text, actor

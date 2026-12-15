@@ -210,6 +210,51 @@ class CommandRouter:
 
         return build_model_client(self.settings.home)
 
+    def _runtime_step(
+        self, action: str, target: str, state: str, detail: str = ""
+    ) -> None:
+        """Report one runtime operation step to the request's live reader."""
+
+        report = getattr(self.agent, "_step_taken", None)
+        if not callable(report):
+            return
+        try:
+            report(action, target, state, detail)
+        except Exception:  # noqa: BLE001 - reporting never stops the work
+            return
+
+    def _run_runtime_operation(
+        self, project: Any, operation: str, args: Any
+    ) -> str:
+        """Run one runtime operation, reporting its start and outcome."""
+
+        target = str(
+            args.get("task_id")
+            or args.get("release_id")
+            or project.get("id")
+            or ""
+        )
+        self._runtime_step(operation, target, "running")
+        try:
+            text = run_operation(
+                self.settings,
+                self.ledger,
+                project,
+                operation,
+                dict(args),
+                self._review_client(),
+            )
+        except Exception as exc:  # noqa: BLE001 - the caller answers the error
+            self._runtime_step(
+                operation,
+                target,
+                "failed",
+                str(exc) or type(exc).__name__,
+            )
+            raise
+        self._runtime_step(operation, target, "completed")
+        return text
+
     def _status_name(self, chat_id: int, status: object) -> str:
         key = str(status or "")
         lang = self._language(chat_id)
@@ -2096,13 +2141,8 @@ class CommandRouter:
             if isinstance(project, Reply):
                 return project
             try:
-                text = run_operation(
-                    self.settings,
-                    self.ledger,
-                    project,
-                    "release_stop",
-                    dict(args),
-                    self._review_client(),
+                text = self._run_runtime_operation(
+                    project, "release_stop", dict(args)
                 )
             except Exception as exc:  # noqa: BLE001 - answer, do not crash
                 return self._error(chat_id, "chat_error", error=exc)
@@ -2112,13 +2152,8 @@ class CommandRouter:
             if isinstance(project, Reply):
                 return project
             try:
-                text = run_operation(
-                    self.settings,
-                    self.ledger,
-                    project,
-                    "release_replan",
-                    dict(args),
-                    self._review_client(),
+                text = self._run_runtime_operation(
+                    project, "release_replan", dict(args)
                 )
             except Exception as exc:  # noqa: BLE001 - answer, do not crash
                 return self._error(chat_id, "chat_error", error=exc)
@@ -2177,32 +2212,10 @@ class CommandRouter:
             if isinstance(project, Reply):
                 return project
             operation = str(args.get("operation") or "")
-            target = str(
-                args.get("task_id")
-                or args.get("release_id")
-                or project.get("id")
-                or ""
-            )
-
-            def step(state: str, detail: str = "") -> None:
-                report = getattr(self.agent, "_step_taken", None)
-                if callable(report):
-                    report(operation, target, state, detail)
-
-            step("running")
             try:
-                text = run_operation(
-                    self.settings,
-                    self.ledger,
-                    project,
-                    operation,
-                    args,
-                    self._review_client(),
-                )
+                text = self._run_runtime_operation(project, operation, args)
             except Exception as exc:  # noqa: BLE001 - answer, do not crash
-                step("failed", str(exc) or type(exc).__name__)
                 return self._error(chat_id, "chat_error", error=exc)
-            step("completed")
             return Reply(text)
         if action == "e2e":
             enabled = args.get("enabled")

@@ -18,19 +18,26 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests" / "e2e"))
 
+from forgel.agent import ProjectAgent  # noqa: E402
+from forgel.chat import CommandRouter  # noqa: E402
 from forgel.client_cli import (  # noqa: E402
     StepEvents,
     _ReleaseStageWatcher,
     task_view,
 )
+from forgel.config import Settings  # noqa: E402
 from forgel.environment import load_environment  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
+from forgel.ledger import Ledger  # noqa: E402
+from forgel.model import ScriptedModelClient  # noqa: E402
+from forgel.projects import create_project  # noqa: E402
 from forgel.tasks import create_task  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
     action_entries,
@@ -322,6 +329,234 @@ class RequestActivityTest(unittest.TestCase):
             watcher.stop()
             watcher.join(2)
             self.assertFalse(watcher.is_alive())
+
+    def test_a_failing_reader_never_breaks_a_step_report(self) -> None:
+        class BrokenReader(io.StringIO):
+            def write(self, _text: str) -> int:
+                raise OSError("the reader is gone")
+
+            def flush(self) -> None:
+                raise OSError("the reader is gone")
+
+        events = StepEvents()
+        with contextlib.redirect_stdout(BrokenReader()):
+            events("read_file", "app/notes.md", "running", "")
+            events("read_file", "app/notes.md", "completed", "")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            events("search_files", "pattern", "running", "")
+            events("search_files", "pattern", "completed", "")
+        lines = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [(item["tool"], item["state"]) for item in lines],
+            [("search_files", "started"), ("search_files", "completed")],
+        )
+        self.assertEqual(lines[0]["id"], lines[1]["id"])
+
+    def test_the_release_stage_watcher_survives_a_failing_read_and_report(
+        self,
+    ) -> None:
+        reports: list[tuple[str, str, str]] = []
+        snapshots: list[object] = [
+            OSError("the releases cannot be read"),
+            [{"id": "r1", "title": "Release", "status": "running"}],
+            [{"id": "r1", "title": "Release", "status": "finalizing"}],
+        ]
+        with patch(
+            "forgel.client_cli.release_train.list_releases",
+            side_effect=snapshots,
+        ):
+            watcher = _ReleaseStageWatcher(
+                layout=None,
+                report=lambda action, target, state, _detail: reports.append(
+                    (action, target, state)
+                ),
+            )
+            watcher.poll()
+        self.assertEqual(reports, [])
+        with patch(
+            "forgel.client_cli.release_train.list_releases",
+            side_effect=[
+                [{"id": "r1", "title": "Release", "status": "finalizing"}]
+            ],
+        ):
+            watcher.poll()
+        finalizing = [
+            item for item in reports if "finalizing" in item[1]
+        ]
+        self.assertEqual(len(finalizing), 2)
+        self.assertEqual(
+            {item[2] for item in finalizing}, {"running", "completed"}
+        )
+        with patch(
+            "forgel.client_cli.release_train.list_releases",
+            side_effect=[[
+                {"id": "r1", "title": "Release", "status": "released"}
+            ]],
+        ):
+            watcher.report = lambda *_args: (_ for _ in ()).throw(
+                OSError("the reader is gone")
+            )
+            watcher.poll()
+
+    def test_a_failing_step_observer_never_stops_the_work(self) -> None:
+        def broken(*_args: object) -> None:
+            raise OSError("the reader is gone")
+
+        agent = SimpleNamespace(on_step=broken)
+        ProjectAgent._step_taken(
+            agent, "read_file", "app/notes.md", "running", ""
+        )
+
+
+class RuntimeOperationReportingTest(unittest.TestCase):
+    """A chat request reports each runtime operation it performs live."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.settings = Settings(
+            home=Path(self._tmp.name),
+            registry_path=ROOT / "registry" / "recipes.json",
+            templates_path=ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=ROOT / "jurisdiction",
+            qa_runtime="local",
+        )
+        self.ledger = Ledger(self.settings.db_path)
+        self.addCleanup(self.ledger.close)
+        self.project_id = create_project(
+            self.settings, self.ledger, "Live", "A brief."
+        )
+        self.ledger.set_session(7, self.project_id)
+
+    def _router(
+        self, timeline: list[tuple[str, ...]], action: dict, answer: bool = True
+    ) -> CommandRouter:
+        responses = [json.dumps({"kind": "action", "reply": "", **action})]
+        if answer:
+            responses.append(
+                json.dumps({"kind": "answer", "reply": "The work advanced."})
+            )
+        client = ScriptedModelClient(responses)
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        agent.on_step = (
+            lambda name, target, state, detail: timeline.append(
+                ("step", name, target, state, detail)
+            )
+        )
+        return CommandRouter(self.settings, self.ledger, agent=agent)
+
+    def test_each_runtime_operation_reports_running_then_completed(self) -> None:
+        cases = (
+            (
+                {
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_process",
+                        "task_id": "t1",
+                    },
+                },
+                "task_process",
+                "t1",
+            ),
+            (
+                {
+                    "action": "release_stop",
+                    "action_args": {"release_id": "r1"},
+                },
+                "release_stop",
+                "r1",
+            ),
+            (
+                {
+                    "action": "release_replan",
+                    "action_args": {"release_id": "r1"},
+                },
+                "release_replan",
+                "r1",
+            ),
+        )
+        for action, operation, target in cases:
+            with self.subTest(operation=operation):
+                self.ledger.set_session(7, self.project_id)
+                timeline: list[tuple[str, ...]] = []
+
+                def run(*_args, **_kwargs):
+                    timeline.append(("ran", operation))
+                    return "The runtime advanced."
+
+                router = self._router(timeline, action)
+                with patch("forgel.chat.run_operation", side_effect=run):
+                    reply = router.handle(7, "advance the work", "@tester")
+                self.assertFalse(reply.failed, reply.text)
+                self.assertEqual(
+                    timeline,
+                    [
+                        ("step", operation, target, "running", ""),
+                        ("ran", operation),
+                        ("step", operation, target, "completed", ""),
+                    ],
+                )
+
+    def test_a_failed_runtime_operation_reports_failed(self) -> None:
+        timeline: list[tuple[str, ...]] = []
+        router = self._router(
+            timeline,
+            {
+                "action": "runtime",
+                "action_args": {"operation": "task_process", "task_id": "t1"},
+            },
+            answer=False,
+        )
+        with patch(
+            "forgel.chat.run_operation",
+            side_effect=ValueError("the task is not runnable"),
+        ):
+            reply = router.handle(7, "advance the work", "@tester")
+        self.assertTrue(reply.failed)
+        self.assertIn("the task is not runnable", reply.text)
+        self.assertEqual(
+            timeline,
+            [
+                ("step", "task_process", "t1", "running", ""),
+                (
+                    "step",
+                    "task_process",
+                    "t1",
+                    "failed",
+                    "the task is not runnable",
+                ),
+            ],
+        )
+
+    def test_a_failing_step_reporter_never_changes_the_work(self) -> None:
+        timeline: list[tuple[str, ...]] = []
+        router = self._router(
+            timeline,
+            {
+                "action": "runtime",
+                "action_args": {"operation": "task_process", "task_id": "t1"},
+            },
+        )
+        agent = router.agent
+        assert agent is not None
+
+        def broken(*_args: object) -> None:
+            raise OSError("the reader is gone")
+
+        agent.on_step = broken
+        with patch(
+            "forgel.chat.run_operation",
+            return_value="The runtime advanced.",
+        ) as operation:
+            reply = router.handle(7, "advance the work", "@tester")
+        self.assertFalse(reply.failed, reply.text)
+        self.assertIn("The work advanced.", reply.text)
+        operation.assert_called_once()
 
 
 class ScenarioDeclarationTest(unittest.TestCase):

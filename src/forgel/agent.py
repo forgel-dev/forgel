@@ -1825,7 +1825,10 @@ class ProjectAgent:
 
         observer = self.on_step
         if observer is not None:
-            observer(action, target, state, detail)
+            try:
+                observer(action, target, state, detail)
+            except Exception:  # noqa: BLE001 - reporting never stops the work
+                return
 
 
     def narrate(
@@ -2320,18 +2323,27 @@ class ProjectAgent:
                     target = _step_target(args, repo)
                     self._step_taken(action_name, target, "running", "")
                     try:
-                        observation = execute_repo_action(
-                            layout,
-                            repos,
-                            {"action": action_name, **args},
-                            provider_for(
-                                self.settings,
-                                project_model_name(layout.control),
-                                self.client,
-                            ),
+                        try:
+                            observation = execute_repo_action(
+                                layout,
+                                repos,
+                                {"action": action_name, **args},
+                                provider_for(
+                                    self.settings,
+                                    project_model_name(layout.control),
+                                    self.client,
+                                ),
+                            )
+                        except RepoActionError as exc:
+                            observation = f"error: {exc}"
+                    except BaseException as exc:  # noqa: BLE001 - the step closes
+                        self._step_taken(
+                            action_name,
+                            target,
+                            "failed",
+                            str(exc) or type(exc).__name__,
                         )
-                    except RepoActionError as exc:
-                        observation = f"error: {exc}"
+                        raise
                     observations.append(observation)
                     failure = _failed_observation(observation)
                     self._step_taken(
