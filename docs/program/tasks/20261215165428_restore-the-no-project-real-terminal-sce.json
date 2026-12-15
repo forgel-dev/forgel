@@ -80,7 +80,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -93,13 +93,25 @@
     {
       "status": "done",
       "at": "2026-12-15T18:29:48+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T18:29:48+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-15T18:34:22+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-15T18:35:06+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
-  "started_at": "2026-12-15T17:55:11+00:00",
-  "finished_at": "2026-12-15T18:29:48+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed no-project mode so each project's own state is always read on that project's own key (tasks and release stage) and shown in its own place beside the daemon listing, even when the listed summary states every project. Project messages now update in place when one project's work changes while the other project's message stays untouched, and both projects' own changes appear without a new request. Release stage transitions per project now appear as activity entries and in each project's own message in no-project mode. When the daemon holds projects, the session no longer reads tasks or status on the engine's active project. Updated the outdated listing-summary test premise and README text, and added captured-stream and real-terminal tests covering per-project own work, one-project movement, other-project movement and per-project stage transitions.",
+    "summary": "Fixed no-project mode so each project's own state is always read on that project's own key (tasks and release stage) and shown in its own place beside the daemon listing, even when the listed summary states every project. Project messages now update in place when one project's work changes while the other project's message stays untouched, and both projects' own changes appear without a new request. Release stage transitions per project now appear as activity entries and in each project's own message in no-project mode. When the daemon holds projects, the session no longer reads tasks or status on the engine's active project. Updated the outdated listing-summary test premise and README text, and added captured-stream and real-terminal tests covering per-project own work, one-project movement, other-project movement and per-project stage transitions.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-knj6oiih/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-2d6d2b3d\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-2d6d2b3d) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-2d6d2b3d\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-2d6d2b3d', expected 'terminal-e2e-2d6d2b3d'] PASS ",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "README.md",
@@ -671,7 +683,66 @@
         "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.md"
+    "report": "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.md",
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_idle_session tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "$ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n=== CLIENT TERMINAL E2E ===\nPASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-knj6oiih/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0]\nPASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1']\nPASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-2d6d2b3d\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-2d6d2b3d) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-2d6d2b3d\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-2d6d2b3d', expected 'terminal-e2e-2d6d2b3d']\nPASS session: the installed client draws its prompt on the terminal [e: ready for the next message release: unknown in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS work movement: the same area now names the new task in progress, the task that has just finished and the next queued task with their counts [task finished and the next queued task started while the session stayed open; expected kite, lark, tern, with 4 completed and 2 still queued; the area names kite, lark, tern and states the numbers 2, 20260101000104, 20260101000105, 20260101000106, 4: 20: in progress: 20260101000105_kite-task kite | 21: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, lark, tern: 20: in progress: 20260101000105_kite-task kite | 21: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work state: a session on another project names that project's task in progress, last completed task and next queued task with their counts [expected finch, plover, snipe, with 1 completed and 1 still queued, for 'terminal e2e second'; the area names finch, plover, snipe and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 12: in progress: 20260101000202_finch-task finch | 13: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 12: in progress: 20260101000202_finch-task finch | 13: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS no inheritance: the engine is working on a project while no fixture task runs [every fixture task was parked and 'terminal e2e''s release was in progress; expected the engine to name 'terminal-e2e-2d6d2b3d', it named 'terminal-e2e-2d6d2b3d']\nPASS no inheritance: a session started where neither the folder nor a command names a project states the unfiltered mode and presents no project as active [ompleted 2, last: 20260101000202_finch-task fin ch terminal e2e (terminal-e2e-2d6d2b3d): completed 5, last: 20260101000105_kite-task kite completed 7, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS no inheritance: the engine's current project is not presented as the active project and no source names the engine [expected no project row to name 'terminal e2e', the project the engine was working on, and no row to state an engine source; the rows that state a project, with the source each states, are: project: none (no project is set) []]\nPASS no inheritance: the unfiltered session still shows the daemon's work while naming no project of its own [ompleted 2, last: 20260101000202_finch-task fin ch terminal e2e (terminal-e2e-2d6d2b3d): completed 5, last: 20260101000105_kite-task kite completed 7, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS no project: a session with no project selected states plainly that none is selected and names no project of its own [nch terminal e2e (terminal-e2e-2d6d2b3d): completed 4, last: 20260101000105_kite-task kite in progress: 20260101000201_plover-task plover completed 5, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL no project: the session shows the work the daemon holds for every project with none withheld [nch terminal e2e (terminal-e2e-2d6d2b3d): completed 4, last: 20260101000105_kite-task kite in progress: 20260101000201_plover-task plover completed 5, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL no project: each project's work is attributed to the project it belongs to and to no other project's name [nch terminal e2e (terminal-e2e-2d6d2b3d): completed 4, last: 20260101000105_kite-task kite in progress: 20260101000201_plover-task plover completed 5, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL client terminal e2e is red: no project: the session shows the work the daemon holds for every project with none withheld, no project: each project's work is attributed to the project it belongs to and to no other project's name\n",
+          "failure": "check"
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_idle_session tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    },
+    "rework_count": 1,
+    "feedback": [
+      "In the real-terminal e2e run of the no-project scenarios the work area prints the wrong attribution. The screen shows 'terminal e2e (terminal-e2e-2d6d2b3d): completed 4, last: 20260101000105_kite-task kite' followed by a bare 'in progress: 20260101000201_plover-task plover' and then 'completed 5, last: 20260101000105_kite-task kite'. The plover task belongs to the second project ('terminal e2e second'), yet its 'in progress' row is printed as a continuation of the first project's block instead of under the second project's own name.",
+      "Failure 1 - 'no project: the session shows the work the daemon holds for every project with none withheld': the screen must name every project the daemon holds with its own work (task in progress, last completed, next queued with counts). Today only one project's name appears and the other project's task line is orphaned.",
+      "Failure 2 - 'no project: each project's work is attributed to the project it belongs to and to no other project's name': every task line must sit under the project it belongs to; a task of one project must never appear in the other project's block, and no project's rows may be substituted by another's.",
+      "Reproduce in the real terminal, not by captured streams: run the client with no project set against a daemon holding two projects, each with its own work, and check the rendered screen names both projects and attributes each in-progress/completed/next task line to its own project.",
+      "Keep the existing real-terminal and captured-stream tests for this behaviour working, and do not weaken, skip or delete the scenarios that check unfiltered per-project state."
+    ],
+    "last_failure": {
+      "kind": "check",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-knj6oiih/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-2d6d2b3d\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-2d6d2b3d) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-2d6d2b3d\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-2d6d2b3d', expected 'terminal-e2e-2d6d2b3d'] PASS ",
+      "retryable": null
+    }
   }
 }
