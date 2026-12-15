@@ -59,7 +59,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -2904,7 +2904,12 @@ class Steps:
                 self._client_home("unselected"), self.fixture.neutral
             )
             screen = self._unfiltered_wait(
-                terminal, states, tuple(states)
+                terminal,
+                states,
+                tuple(states),
+                lambda value: unfiltered_mode_ok(
+                    value, daemon_projects
+                ),
             )
         finally:
             if terminal is not None:
@@ -3405,11 +3410,16 @@ class Steps:
                 self._client_home("unfiltered"), self.fixture.neutral
             )
             states = {project: "task running" for project in projects}
-            screen = self._unfiltered_wait(terminal, states, projects)
+            records = self._project_records("task running", "task running")
+            screen = self._unfiltered_wait(
+                terminal,
+                states,
+                projects,
+                lambda value: unfiltered_mode_ok(value, records),
+            )
             self.screen = screen
             self.prompt_row = prompt_row_of(screen_lines(screen))
             block = self._unfiltered_block(screen)
-            records = self._project_records("task running", "task running")
             self._add(
                 "no project: every project's own state appears unfiltered while "
                 "the session states that no project is set and names no project "
@@ -3430,6 +3440,7 @@ class Steps:
             update_task(
                 self.fixture.selected_layout, selected_task, status="paused"
             )
+            records = self._project_records("task paused", "task running")
             screen = self._unfiltered_wait(
                 terminal,
                 {
@@ -3437,9 +3448,12 @@ class Steps:
                     self.fixture.other: "task running",
                 },
                 projects,
+                lambda value: unfiltered_attribution_ok(
+                    self._unfiltered_block(value), records
+                )
+                and unfiltered_names_no_project(value, records),
             )
             block = self._unfiltered_block(screen)
-            records = self._project_records("task paused", "task running")
             self._add(
                 "no project: a change of one project's work appears for that "
                 "project and leaves the other project's state in place",
@@ -3457,13 +3471,16 @@ class Steps:
             update_task(
                 self.fixture.other_layout, other_task, status="paused"
             )
+            records = self._project_records("task paused", "task paused")
             screen = self._unfiltered_wait(
                 terminal,
                 {project: "task paused" for project in projects},
                 projects,
+                lambda value: unfiltered_attribution_ok(
+                    self._unfiltered_block(value), records
+                ),
             )
             block = self._unfiltered_block(screen)
-            records = self._project_records("task paused", "task paused")
             self._add(
                 "no project: the other project's own change appears too, so no "
                 "project's message is hidden or dropped",
@@ -3504,8 +3521,16 @@ class Steps:
         terminal: Terminal,
         states: dict[str, str],
         projects: Sequence[str],
+        settled: Callable[[str], bool] | None = None,
     ) -> str:
-        """A screen whose newest unfiltered list states the given states."""
+        """A screen whose newest unfiltered list states the given states.
+
+        A screen read while the client redraws may already carry the newest
+        states in its list and not yet the rest of what a judgement reads, so
+        a judgement that reads more than the states passes it as ``settled``
+        and waits for the whole screen it judges rather than for a frame in
+        between two drawings.
+        """
 
         return terminal.wait_for(
             lambda value: all(
@@ -3516,7 +3541,8 @@ class Steps:
                     state,
                 )
                 for project, state in states.items()
-            ),
+            )
+            and (settled is None or settled(value)),
             timeout=MOVEMENT_TIMEOUT,
         )
 
