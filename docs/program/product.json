@@ -111,7 +111,7 @@
     {
       "id": "D-012",
       "decision": "Forgel Code is a thin UI client over the Forgel engine; the parameterized engine CLI remains, and the chat mode is what gets replaced.",
-      "source": "Owner: 'Claude Code работает напрямую с моделью, Forgel Code - как тонкий UI-клиент поверх основного движка харнеса. Базовый CLI-интерфейс с непосредственным выполнением команд через параметры оставляем на месте - клиент работает через него, заменяем именно режим чата.'",
+      "source": "Owner: 'Claude Code работает напрямую с моделью, Forgel Code - как тонкий UI-клиент поверх основного движка харнесса. Базовый CLI-интерфейс с непосредственным выполнением команд через параметры оставляем на месте - клиент работает через него, заменяем именно режим чата.'",
       "supersedes": ""
     },
     {
@@ -527,6 +527,30 @@
       "decision": "The four items under item 5 are follow-ups deferred after the release and are now handed to work as recorded.",
       "source": "Owner's current message, item 5",
       "supersedes": ""
+    },
+    {
+      "id": "D-082",
+      "decision": "Pressing Enter in the Forgel Code input window must send the typed message; the current failure to send is a defect to fix.",
+      "source": "Owner's message, item 1 of the earlier request (D-073)",
+      "supersedes": ""
+    },
+    {
+      "id": "D-083",
+      "decision": "The Enter failure appears after the task list command: without it messages are sent, while the empty output of the command stays on the screen and intercepts the input, so this situation must be fixed.",
+      "source": "Owner's current message",
+      "supersedes": ""
+    },
+    {
+      "id": "D-084",
+      "decision": "Support native tools for all agents by analogy with the coder: declare tools to the model through the native tool-calling API and execute structured tool calls instead of text markup.",
+      "source": "Owner's current message: «Новая задача: поддержка native tools для всех агентов по аналогии с кодером»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-085",
+      "decision": "No hard limits or retry counters that interrupt the development loop may be introduced.",
+      "source": "Owner's current message: «Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -565,5 +589,5 @@
       }
     ]
   },
-  "request_digest": "076fbf4b1e9be1f6f45a03e6a67910816b64ab602c3a97a6503b5573299a6514"
+  "request_digest": "9edcff8470f14125f1289ec0990ecf16874675b6e68f62046457790cd33ac4dd"
 }
