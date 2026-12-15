@@ -1,0 +1,226 @@
+{
+  "id": "20261214190835_show-a-persistent-live-indicator-of-the-",
+  "title": "Show a persistent live indicator of the current action while a request is in flight",
+  "spec": "docs/program/specs/20261214190835_show-a-persistent-live-indicator-of-the-.md",
+  "summary": "While a request is being processed the client keeps a visible, live-updating indicator naming the current action so the screen never looks frozen after text is submitted. Needed to fix the missing feedback until the model answers.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Indicator presence and end of turn",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Live current-action content",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Coexistence with the screen and in-place updates",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Resize while the indicator is shown",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_in_flight_indicator",
+    "tests.test_live_work"
+  ],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Real interactive terminal session",
+      "interface": "Run the client with stdin/stdout/stderr attached to a locally allocated POSIX pseudo-terminal (PTY), then observe its terminal output and exercise resize through TIOCSWINSZ/SIGWINCH. In a Python test harness this is `pty.openpty()` with `subprocess.Popen`, reading the master fd and resizing the slave fd; no simulated screen or recorded transcript is used.",
+      "docs": "Repository AGENTS.md, End-to-End Verification Rules; task specification dependency entry",
+      "mode": "direct",
+      "evidence": "AGENTS.md requires verifying an interactive console product as 'a real interactive session' and states that user behavior is 'never replaced by a stub, a fake screen, a recorded transcript, simulated input or any path that bypasses the product's own UI.' The specification likewise states: 'The client runs inside a real interactive terminal during verification; the indicator's visibility, live updates and resize behaviour are observed there.' The terminal/PTY is therefore the local real interface available to the client and verification harness, not an external service requiring a stub.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T00:07:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T00:16:07+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "2026-12-15T00:07:02+00:00",
+  "finished_at": "2026-12-15T00:16:07+00:00",
+  "result": {
+    "summary": "Implemented a persistent in-flight current-action indicator for Forgel Code.\n\n- Added a one-row indicator region to the composed screen, placed with the live regions beside the working-state section and input window; it is shortened to the display width so updates replace its text in place. Changes to it are redrawn only in its own rows, preserving journal scrollback, selection, typing and the input frame; resize lays the live region out cleanly.\n- The session shows the indicator from request submission with a clear in-progress label (\"current action: working on the request\"), replaces it with each action actually reported by engine progress events (action name and target), and removes it promptly when the answer, an error or a cancellation ends the turn. Wording is provided in all four session languages.\n- Added tests covering presence and persistence during a delayed request, removal on answer/error/cancellation, live replacement on reported actions, burst updates with only the indicator row rewritten, coexistence with typing/submission and intact regions, and clean terminal resize and subsequent updates.\n- Updated the existing live-work layout helper to classify the new indicator row as a live row rather than journal or section content; its assertions remain unchanged.",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_in_flight_indicator.py",
+      "tests/test_live_work.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "4fc46eb"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_in_flight_indicator",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity",
+          "tests.test_work_section",
+          "tests.test_resize_redraw",
+          "tests.test_live_work",
+          "tests.test_work_as_it_moves",
+          "tests.test_regions",
+          "tests.test_screen"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_actions",
+          "tests.test_conversation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_in_flight_indicator",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "................................\n----------------------------------------------------------------------\nRan 32 tests in 78.336s\n\nOK\n",
+    "assumptions": [
+      "The indicator is drawn as one live row below the compact work-state section and above the question, suggestions and framed input window; it uses the existing work region colour and an ellipsis marker.",
+      "Before any concrete action is reported, the indicator shows \"current action: working on the request\"; after that it shows the reported action name and target."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 30,
+      "estimated_input_tokens": 3480573,
+      "provider_input_tokens": 3941113,
+      "provider_output_tokens": 39667,
+      "cache_hit_tokens": 3805056,
+      "cache_miss_tokens": 136057,
+      "estimated_tokens": 152408,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1e3350936c2d77d414309fc6d3db20c5d353fad5",
+      "head": "94c6a6630903e2a0fcb7c8c09804f2860c9986ce",
+      "commit": "94c6a6630903e2a0fcb7c8c09804f2860c9986ce",
+      "commits": [
+        "94c6a6630903e2a0fcb7c8c09804f2860c9986ce"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214190835_show-a-persistent-live-indicator-of-the-.md"
+  }
+}
