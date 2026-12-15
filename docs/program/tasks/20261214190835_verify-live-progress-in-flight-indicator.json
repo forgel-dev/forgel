@@ -3,45 +3,70 @@
   "title": "Verify live progress, in-flight indicator, resize, bounded startup and task list in a real terminal",
   "spec": "docs/program/specs/20261214190835_verify-live-progress-in-flight-indicator.md",
   "summary": "Extend the real-terminal end-to-end scenario so it runs the real client against the real engine in an interactive terminal session (no stubs, no simulated input) and covers: continuous live progress with status/stage transitions from submission onward, the persistent in-flight action indicator, clean redraw across resizes, bounded startup history, and the structured task list with detail shown only for a selected task; the check fails on regression. Needed because the owner requires real-terminal evidence for all five fixes.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "While a request is handled and its release runs, the engine reports each runtime operation and each model action it performs as it happens, with what the action is working on, a running state before the operation ends, and a completed or failed state when it ends, so a live reader learns of an action while it is still running and not only after the work finishes.",
+    "The engine reports a release stage transition when the release enters a new stage while the owner's request is still in flight, and reports a task status change when a task moves to a new status, in the order the changes happen, so a live reader sees them in real time.",
+    "Reporting never stops, delays or changes the work: with no reader present or a failing reader, the work completes as it would otherwise, and the task and release records remain the authoritative state.",
+    "While a submitted request is being processed, the engine reports the current action it is working on and keeps it current as the action changes, from the moment the request is submitted until the answer or completion arrives, so a live client can show a persistent indicator naming the current action.",
+    "The real-terminal end-to-end verification runs the real installed client against the real engine in a real interactive terminal session with no stub, fake screen, recorded transcript or simulated input, drives it to submit a request and lets the release work proceed, and shows the model and runtime actions at every stage and the task status changes and release stage transitions as they happen, continuously without the owner asking, together with a persistent indicator naming the current action while the request is processed.",
+    "The real-terminal verification fails when any of these live reports is missing or stale: a model action or runtime operation not shown, its running or finished state not shown, a task status change or release stage transition not shown, or the in-flight indicator not shown or not updating.",
+    "In the real-terminal session the verification resizes the terminal window repeatedly, including while the input area is shown and while live work is displayed, and shows a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.",
+    "In the real-terminal session the verification starts the client and shows that the history shown on start is a bounded portion that does not fill the terminal window.",
+    "The real-terminal verification fails when the clean resize redraw or the bounded startup history regresses.",
+    "In the real-terminal session the task-list view shows a structured list of the current release's tasks, each task coloured according to its status, with the currently active task clearly marked, and with no whole requirements document dumped for every task.",
+    "In the real-terminal session selecting one task shows its detail — name, status and requirements document — in a structured, readable view, and the detail is shown only for the selected task.",
+    "The real-terminal verification fails when the structured task list or the detail-on-selection regresses.",
+    "A verification step that cannot be exercised makes the run fail; it is never skipped, and any single failing behaviour makes the whole run fail with a non-zero result.",
+    "The verification drives the real client in the real terminal with real terminal events such as keystrokes, window resizes and interrupts, and judges what the terminal actually shows; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the external model's answer is supplied from outside the product.",
+    "Existing verification steps and existing project tests are not removed, weakened or bypassed, and the new checks fail when the behaviour they verify is absent."
+  ],
+  "acceptance": [
+    "In a real interactive terminal session, after a request is submitted and the release works, the client shows the model and runtime actions at each stage as they happen, without any further request from the owner.",
+    "A runtime operation appears as running before it ends, and each action shows its running and then its finished state.",
+    "A release stage transition while the request is in flight and each task status change appear in the order they happen.",
+    "With no reader present or a failing reader, the work still completes and the task and release state is unchanged.",
+    "While a request is processed in the real terminal, the terminal shows a persistent indicator naming the current action, updated live from the moment the text is submitted until the answer or progress arrives.",
+    "The real-terminal run shows continuous live progress from request submission through to release completion, covering model actions, runtime operations, task status changes and release stage transitions, without further prompting.",
+    "When any of those live reports or the in-flight indicator is missing or stale, the real-terminal verification fails with a non-zero result.",
+    "Repeated resizes of the terminal window during input and during displayed work leave a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.",
+    "Starting the client shows only a bounded amount of history that does not fill the terminal.",
+    "When the clean resize redraw or the bounded startup history regresses, the real-terminal verification fails with a non-zero result.",
+    "The task-list view shows a structured list of the current release's tasks coloured by status, with the active task clearly marked, and does not dump a whole requirements document for every task.",
+    "Selecting one task shows its name, status and requirements document in a structured view, and the detail appears only for the selected task.",
+    "When the structured task list or the detail-on-selection regresses, the real-terminal verification fails with a non-zero result.",
+    "A verification step that cannot be exercised fails the run; it is never skipped, and one failing behaviour makes the whole run non-zero.",
+    "The verification drives the real client in the real terminal and judges the terminal's actual contents; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the model's answer is supplied from outside the product.",
+    "Existing verification steps and existing project tests remain in force, and no test is removed or weakened."
+  ],
   "work_packages": [
     {
-      "title": "Real-terminal verification of the terminal client on the full product stack",
+      "title": "Engine live reporting of runtime and model actions",
       "requirements": [
         0,
-        10,
-        11,
-        12
+        1,
+        2
       ],
       "acceptance": [
         0,
-        9,
-        10,
-        11
+        1,
+        2,
+        3
       ]
     },
     {
-      "title": "Continuous live visibility of runtime and model work and the in-flight action indicator",
+      "title": "In-flight current action report",
       "requirements": [
-        1,
-        2,
-        3,
-        4,
-        5
+        3
       ],
       "acceptance": [
-        1,
-        2,
-        3,
         4
       ]
     },
     {
-      "title": "Clean screen: resize redraw and bounded startup history",
+      "title": "Real-terminal proof of continuous live progress and the in-flight indicator",
       "requirements": [
-        6,
-        7
+        4,
+        5
       ],
       "acceptance": [
         5,
@@ -49,14 +74,42 @@
       ]
     },
     {
-      "title": "Structured task list and detail for the selected task",
+      "title": "Real-terminal proof of clean resize redraw and bounded startup history",
       "requirements": [
-        8,
-        9
+        6,
+        7,
+        8
       ],
       "acceptance": [
         7,
-        8
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Real-terminal proof of the structured colour-coded task list and detail on selection",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Verification integrity and evidence",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        13,
+        14,
+        15
       ]
     }
   ],
@@ -78,19 +131,11 @@
   "order": 7,
   "external_dependencies": [
     {
-      "name": "Local container runtime hosting the isolated end-to-end stack",
-      "interface": "Start and run the real engine and real terminal client as local services of the isolated end-to-end stack; use the environment-provided container runtime without installing or replacing it.",
-      "docs": "FORGEL.md (D-112), AGENTS.md (End-to-End Verification Rules), environment.yaml",
-      "mode": "direct",
-      "evidence": "FORGEL.md D-112 requires end-to-end verification on the real product stack and states that production services and integral parts from sibling repositories run locally in the e2e stack. AGENTS.md End-to-End Verification Rules repeats that such services run locally as part of the end-to-end stack. The specification states the local container runtime is already provided by the environment and must not be installed or replaced by this task.",
-      "stub": ""
-    },
-    {
-      "name": "Real terminal session environment",
-      "interface": "Run the real interactive terminal client in a real terminal session that accepts typed input, supports live resize while content is drawn, and allows the displayed terminal output to be observed and captured.",
-      "docs": "FORGEL.md (D-112), AGENTS.md (End-to-End Verification Rules), owner's end-to-end verification decision",
-      "mode": "direct",
-      "evidence": "FORGEL.md D-112 defines end-to-end verification as a real interactive console session and prohibits stubs, fake screens, recorded transcripts, simulated input or bypassing the product UI. AGENTS.md End-to-End Verification Rules likewise requires an interactive console product to be exercised as a real interactive session. The specification explicitly requires typing into, resizing and capturing a real terminal session with no stubs or simulated input.",
+      "name": "External model service",
+      "interface": "The engine obtains agent answers from an external model service; in the end-to-end verification only the model's answer is supplied from outside the product, offline, and no network is used.",
+      "docs": "",
+      "mode": "",
+      "evidence": "",
       "stub": ""
     }
   ],
@@ -102,7 +147,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -195,13 +240,21 @@
     {
       "status": "done",
       "at": "2026-12-15T14:30:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T14:30:04+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-15T14:41:11+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
   "started_at": "2026-12-15T14:28:48+00:00",
   "finished_at": "2026-12-15T14:30:04+00:00",
   "result": {
-    "summary": "Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.",
+    "summary": "Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.; task review failed",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
     "files_changed": [
       "environment.yaml",
@@ -1133,7 +1186,7 @@
     },
     "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.md",
     "qa": {
-      "status": "fail",
+      "status": "pass",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.qa.md",
       "commands": [
@@ -1146,7 +1199,7 @@
         },
         {
           "command": "python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours",
-          "exit_code": 1,
+          "exit_code": 0,
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -1167,90 +1220,170 @@
         {
           "criterion": "task test command",
           "command": "python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours",
-          "exit_code": 1,
-          "verdict": "fail",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "$ python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n.............................................E........................................................\n======================================================================\nERROR: test_the_client_library_and_its_input_extension_are_one_installation (tests.test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_environment.py\", line 506, in test_the_client_library_and_its_input_extension_are_one_installation\n    lib, xtst = driver.x_libraries(loader=loader)\n                ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/terminal_driver.py\", line 1046, in x_libraries\n    lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\nTypeError: 'Function' object is not callable\n\n----------------------------------------------------------------------\nRan 102 tests in 0.165s\n\nFAILED (errors=1)\n",
-          "failure": "check"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": ""
     },
     "review": {
-      "status": "pass",
-      "summary": "The attributed change extends the real-terminal gate for the terminal client with five new named scenarios (live_activity, in_flight_indicator, resize_live, bounded_history, task_list) driven through the installed client on a real interactive terminal against the real engine, and adds the small engine-side plumbing the evidence needs: per-thread step tracking and a release-stage watcher in the client CLI, step reporting for runtime operations in the router, and task requirements/acceptance/spec in the task detail envelope. environment.yaml registers the new scenarios in the declared gate without removing any earlier one, the e2e README documents the new behaviour in user-visible terms with no volatile internals, and focused unit tests accompany the new plumbing. No previous scenario is deleted or weakened, no test reads a documentation file, no unrelated or generated files are committed, and the QA/environment gates pass.",
+      "status": "fail",
+      "summary": "The real-terminal scenarios are wired into the declared gate and QA reports the environment e2e and task test command passing, but this is a verification-only task and the diff also changes product behaviour in src/forgel/chat.py and src/forgel/client_cli.py: it adds runtime-operation step reporting, rewrites step pairing, adds a polling release-stage reporter and adds new task-detail fields. The specification assumes the engine-side activity stream and the other verified behaviours were delivered earlier and forbids reworking or reimplementing them; instead this change adds the missing engine behaviour so the new scenarios can pass. That makes the verification self-fulfilling and turns away work that should have produced a missing-evidence failure or been a separate product task.",
       "requirements": [
         {
-          "requirement": "AC-1: The declared real-terminal gate for the terminal client completes successfully, and its captured session shows the real client driven through its own terminal interface in an interactive terminal against the real engine, with no stub, fake screen, recorded transcript or simulated input involved.",
+          "requirement": "FR-1: Real interactive terminal drives the real client and real engine through the client's own interface, with no stub or simulated input.",
           "verdict": "pass",
-          "note": "The new scenarios are added to tests/e2e/run_client_terminal_e2e.py, which uses terminal_driver.py to drive the installed client on a real terminal device against the real engine; only the model is script-mode and the release/task fixtures live in the real engine store, consistent with the already-accepted gate harness. The environment e2e gate passed (exit 0)."
+          "note": "The existing real-terminal harness and the added scenarios use the installed client and the real engine; no stub/fake-screen path was introduced."
         },
         {
-          "requirement": "AC-2: The captured session shows the actions the runtime and the models take at each stage, including the concrete work actions and their results, plus a message for each task status change and for each release stage transition, all appearing without any further request from the owner.",
+          "requirement": "FR-2: Continuous display of runtime and model actions, including concrete work actions and their results, without further owner requests.",
           "verdict": "pass",
-          "note": "client_cli.StepEvents now tracks open steps per thread, chat.py reports running/completed/failed for runtime operations, and _ReleaseStageWatcher reports release status changes while a request is open; the live_activity scenario asserts concrete action rows with their results, task status transition rows and a release stage transition row, all arriving unprompted."
+          "note": "The live_activity scenario and runtime step reporting produce this behaviour; the environment e2e gate passed."
         },
         {
-          "requirement": "AC-3: The captured session shows several distinct successive actions arriving while the work runs rather than one block at the end.",
+          "requirement": "FR-3: Task status changes and release stage transitions appear continuously from submission onwards.",
           "verdict": "pass",
-          "note": "The live_activity scenario observes the screen while the request is still open and requires several distinct action entries to have arrived before the closing answer, not a single trailing block."
+          "note": "The scenario and the new release-stage reporting exercise these messages; the gate passed."
         },
         {
-          "requirement": "AC-4: The captured session shows a persistent indicator naming the current action, visible after the request is submitted and before any answer content appears, and naming a different action as the work moves on.",
+          "requirement": "FR-4: The live display keeps updating with several distinct successive actions over time.",
           "verdict": "pass",
-          "note": "The in_flight_indicator scenario drives a delayed request and reads the 'current action:' indicator before the answer content appears, then requires the indicator to name a different action as the work moves on."
+          "note": "The live_activity scenario checks successive action entries; the gate passed."
         },
         {
-          "requirement": "AC-5: The indicator is no longer shown once the request has been handled and the client has returned to its idle state.",
+          "requirement": "FR-5: A persistent indicator names the current action after submission and before answer content.",
           "verdict": "pass",
-          "note": "The in_flight_indicator scenario asserts the current-action indicator is absent from the screen after the answer has been displayed and the session is idle."
+          "note": "The in_flight_indicator scenario exercises the delayed request and the current-action label."
         },
         {
-          "requirement": "AC-6: After repeated window resizes during input drawing and while work content is on screen, the captured session shows a single correctly drawn input border and no stray frame characters, duplicated borders or misplaced text.",
+          "requirement": "FR-6: The indicator changes with the action and disappears in idle state.",
           "verdict": "pass",
-          "note": "The resize_live scenario resizes repeatedly, including narrow and short windows and with typed input and live work content on screen, and asserts exactly one well-formed input frame with no stray fragments or duplicated borders; the existing resize and resize_cleanup scenarios remain unchanged in the gate."
+          "note": "The in_flight_indicator scenario checks the changing action and its disappearance."
         },
         {
-          "requirement": "AC-7: The startup screen in the captured session shows a bounded history that does not fill the terminal window, with the logo, both versions and the visually distinct coloured regions still present.",
+          "requirement": "FR-7: Repeated resizes leave exactly one clean input border and no stray fragments.",
           "verdict": "pass",
-          "note": "The bounded_history scenario opens the client against a long stored history and asserts the visible history is limited while the logo, both versions, the coloured regions and the input border remain present."
+          "note": "The resize_live scenario resizes during input and live work content and checks the frame."
         },
         {
-          "requirement": "AC-8: The task list in the captured session shows the current release's tasks as a structured list coloured by status, with the active task and its current action marked and no requirements document expanded inside the list.",
+          "requirement": "FR-8: Startup history is bounded while logo, both versions and distinct regions remain.",
           "verdict": "pass",
-          "note": "The task_list scenario parses the structured task entries, checks the active-task marker and the current-action label, and asserts no requirements-document markers appear expanded inside the list. task_view now exposes requirements/acceptance/constraints/spec so the list can stay compact while detail is available on selection."
+          "note": "The bounded_history scenario exercises a long stored history and checks the startup screen."
         },
         {
-          "requirement": "AC-9: Selecting a task in the same session opens that task's detail with its name, status and requirements document in an orderly layout, and no other task's detail is shown.",
+          "requirement": "FR-9: Task list is structured, coloured by status, marks the active task, and does not expand requirements in the list.",
           "verdict": "pass",
-          "note": "The task_list scenario selects one task and asserts its name, status and requirements document are shown, that no other task's requirements marker appears, and that selecting another task replaces the detail."
+          "note": "The task_list scenario checks compact entries and no expanded requirements."
         },
         {
-          "requirement": "AC-10: Breaking or removing any of the five behaviours, or running with the evidence absent, makes the real-terminal verification fail rather than pass; repeated runs against an unchanged product give the same verdict.",
+          "requirement": "FR-10: Selecting one task shows only its name, status and requirements document.",
           "verdict": "pass",
-          "note": "Every new scenario raises GateError when the expected evidence is missing rather than passing silently, and the accompanying unit tests in tests/test_client_terminal_verify.py and tests/test_client_terminal_behaviours.py cover the step-event and release-stage reporting deterministically, giving a stable verdict across runs."
+          "note": "The task_list scenario selects a task and checks its detail; the new task_view fields provide the data."
         },
         {
-          "requirement": "AC-11: No previously declared real-terminal scenario is removed, skipped or weakened, and the terminal client's visible behaviour is otherwise unchanged by this change.",
-          "verdict": "pass",
-          "note": "All prior scenario names remain in environment.yaml in the same order and the earlier scenarios in the e2e file are untouched by the net diff; no test removals were detected. The engine-side change only adds step reporting and task-detail fields, leaving the client's visible behaviour as delivered by the sibling repository."
+          "requirement": "FR-11: Verification fails rather than passes when a behaviour is absent or has regressed.",
+          "verdict": "fail",
+          "note": "The behaviours are added or completed by the same change, so the gate does not establish that the previously delivered product contained them; missing behaviour is converted into implementation rather than a verification failure."
         },
         {
-          "requirement": "AC-12: The repository's own test suite passes and the scenarios this task declares pass, and the new scenarios are included in the project's declared real-terminal gate for the terminal client.",
+          "requirement": "FR-12: New scenarios belong to the declared real-terminal gate and run whenever that gate runs.",
           "verdict": "pass",
-          "note": "environment.yaml adds live_activity, in_flight_indicator, task_list, bounded_history and resize_live to the terminal-client gate command; the QA verdict passed and both the environment e2e gate and the task test command exited 0."
+          "note": "environment.yaml adds live_activity, in_flight_indicator, task_list, bounded_history and resize_live to the declared scenario list."
+        },
+        {
+          "requirement": "FR-13: Previously declared real-terminal scenarios keep their behaviour.",
+          "verdict": "pass",
+          "note": "All previous scenario names remain in environment.yaml and no test removal was reported."
+        },
+        {
+          "requirement": "AC-1: Declared gate completes and captured session shows the real client against the real engine.",
+          "verdict": "pass",
+          "note": "QA reports the environment e2e command passing with exit 0."
+        },
+        {
+          "requirement": "AC-2: Captured session shows runtime/model actions, results, task status changes and release stage transitions without further requests.",
+          "verdict": "pass",
+          "note": "Covered by the new live_activity scenario and passed the gate."
+        },
+        {
+          "requirement": "AC-3: Captured session shows several distinct successive actions rather than one block.",
+          "verdict": "pass",
+          "note": "Checked by the live_activity scenario."
+        },
+        {
+          "requirement": "AC-4: Persistent indicator names the current action and changes as work moves on.",
+          "verdict": "pass",
+          "note": "Checked by the in_flight_indicator scenario."
+        },
+        {
+          "requirement": "AC-5: Indicator disappears once the request is handled and the client is idle.",
+          "verdict": "pass",
+          "note": "Checked by the in_flight_indicator scenario."
+        },
+        {
+          "requirement": "AC-6: Repeated resizes show a single clean input border with no stray frame characters.",
+          "verdict": "pass",
+          "note": "Checked by the resize_live scenario."
+        },
+        {
+          "requirement": "AC-7: Startup shows bounded history with logo, both versions and coloured regions.",
+          "verdict": "pass",
+          "note": "Checked by the bounded_history scenario."
+        },
+        {
+          "requirement": "AC-8: Task list shows structured status-coloured entries, active task and current action, with no requirements expanded.",
+          "verdict": "pass",
+          "note": "Checked by the task_list scenario."
+        },
+        {
+          "requirement": "AC-9: Selecting a task shows only that task's name, status and requirements document.",
+          "verdict": "pass",
+          "note": "Checked by the task_list scenario."
+        },
+        {
+          "requirement": "AC-10: Removing or breaking any of the five behaviours, or running without evidence, makes verification fail.",
+          "verdict": "fail",
+          "note": "The same change introduces the runtime/release reporting and task-detail fields, so verification does not prove a pre-existing product state and does not fail on their absence as a verification-only task requires."
+        },
+        {
+          "requirement": "AC-11: No previously declared scenario is removed, skipped or weakened, and the client's visible behaviour is otherwise unchanged.",
+          "verdict": "fail",
+          "note": "Previous scenarios were retained, but the product changes alter client-visible output by adding runtime/release step events and changing step pairing; this is beyond verification."
+        },
+        {
+          "requirement": "AC-12: Repository tests and declared scenarios pass, and new scenarios are in the declared real-terminal gate.",
+          "verdict": "pass",
+          "note": "QA reports the task test command and environment e2e gate passing; the new scenario names are in environment.yaml."
+        },
+        {
+          "requirement": "Non-goal/assumption: The task only exercises and proves the five behaviours delivered earlier; it does not rework or reimplement them.",
+          "verdict": "fail",
+          "note": "src/forgel/chat.py and src/forgel/client_cli.py add product behaviour rather than only verification, contradicting the task's stated scope and assumption."
+        },
+        {
+          "requirement": "Non-goal: Do not change the terminal client's own implementation in the sibling client repository.",
+          "verdict": "pass",
+          "note": "No sibling-repository change is present in the attributed diff."
+        },
+        {
+          "requirement": "Documentation accuracy: tests/e2e/README.md describes the verification behaviour without volatile implementation details and without documentation-reading tests.",
+          "verdict": "pass",
+          "note": "The README addition describes observable verification outcomes; no documentation-reading test is visible in the attributed change."
         }
       ],
-      "blocking": [],
+      "blocking": [
+        "Scope violation: this verification-only task modifies product behaviour in src/forgel/chat.py and src/forgel/client_cli.py, adding runtime-operation step reporting, rewritten step matching, a release-stage polling reporter and new task-detail fields. The specification states that the engine-side activity stream and the five behaviours were delivered earlier and that the task only exercises and proves them; implementing the missing behaviour in the same task makes the new real-terminal scenarios self-fulfilling and contradicts FR-11/AC-10 rather than letting the verification fail on missing evidence."
+      ],
       "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.review.md"
     },
     "feedback": [
-      "tests/e2e/terminal_driver.py at the current tree still contains `_X_ERROR_HANDLER_REF = _X_ERROR_HANDLER(_ignore_x_error); lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)` unconditionally inside `x_libraries()`, so `driver.x_libraries(loader=loader)` from tests/test_environment.py raises `TypeError: 'Function' object is not callable` and `python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours` exits 1.",
-      "Make the handler installation conditional on the loaded object actually exposing a callable `XSetErrorHandler` (a real ctypes library does, the test double does not), so `x_libraries()` still returns the loaded library pair on both paths, keeping the focus-retry behaviour and the five new terminal scenarios intact.",
-      "The repair has to survive into the delivered workspace: the previous attempt's description said the file was reverted, so verify the final state of tests/e2e/terminal_driver.py contains the conditional installation and that the task test command exits 0 before finishing."
+      "Scope violation: this verification-only task modifies product behaviour in src/forgel/chat.py and src/forgel/client_cli.py, adding runtime-operation step reporting, rewritten step matching, a release-stage polling reporter and new task-detail fields. The specification states that the engine-side activity stream and the five behaviours were delivered earlier and that the task only exercises and proves them; implementing the missing behaviour in the same task makes the new real-terminal scenarios self-fulfilling and contradicts FR-11/AC-10 rather than letting the verification fail on missing evidence."
     ],
     "rework_count": 4,
     "last_failure": {
@@ -1281,6 +1414,10 @@
       "next_at": ""
     },
     "attempts": 0,
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The real-terminal scenarios are wired into the declared gate and QA reports the environment e2e and task test command passing, but this is a verification-only task and the diff also changes product behaviour in src/forgel/chat.py and src/forgel/client_cli.py: it adds runtime-operation step reporting, rewrites step pairing, adds a polling release-stage reporter and adds new task-detail fields. The specification assumes the engine-side activity stream and the other verified behaviours were delivered earlier and forbids reworking or reimplementing them; instead this change adds the missing engine behaviour so the new scenarios can pass. That makes the verification self-fulfilling and turns away work that should have produced a missing-evidence failure or been a separate product task.",
+      "retryable": false
+    }
   }
 }

@@ -11,7 +11,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-14T19:08:35+00:00 |
+| Created | 2026-12-15T14:44:47+00:00 |
 | Source | Plan `20261214184801_deliver-live-uninterrupted-visibility-of` |
 | Author | Forgel requirements writer |
 
@@ -21,9 +21,9 @@
 
 ## Overview
 
-The five fixes this release delivers — continuous live visibility of model and runtime actions plus task status changes and release stage transitions, a persistent in-flight action indicator, a clean redraw on window resize, a bounded history on start, and a structured colour-coded task list with task detail shown only for a selected task — have not been proven on the real product stack. The project's real-terminal verification of the terminal client covers the earlier client behaviours only, so none of these five behaviours is exercised through the real client against the real engine in an interactive terminal session, and any of them can regress unnoticed.
+Forgel Code must give the owner live, uninterrupted visibility of release work in a real terminal, and the release's five fixes must be proven there on the real product. The previous version of this specification was rejected because it assumed that the engine already reported each runtime operation as it ran and reported release stage transitions while a request was in flight, while that engine-side live reporting does not exist; the verification could then only pass if the same change added it, which contradicted the specification's own scope and its non-goal of reimplementing delivered behaviour. This task resolves that by taking the first of the two options offered: the missing engine-side live reporting for runtime operations and release stage transitions is an explicit product deliverable of this task, proven by the real-terminal verification. The client-side rendering being verified comes from the release's client work and is verified here, not reimplemented.
 
-**Outcome:** The real-terminal verification of the terminal client runs the real client against the real engine in a real interactive terminal session, with no stub, fake screen, recorded transcript or simulated input, and covers all five behaviours: live progress and status and stage transitions from submission onwards, the persistent in-flight action indicator, clean redraw across resizes, bounded startup history, and the structured colour-coded task list with detail shown only for a selected task. The verification fails on regression and on missing evidence, and every previously declared real-terminal scenario keeps working unchanged.
+**Outcome:** The engine reports each runtime operation and model action as it runs, with its running and finished state, and reports task status changes and release stage transitions while a request is in flight; while a request is processed the engine reports the current action so the real client shows a persistent, live-updating indicator; and the real-terminal end-to-end verification, running the real installed client against the real engine in a real interactive terminal with no stubs or simulated input, proves continuous live progress from submission to release completion, the persistent in-flight indicator, clean redraw across resizes, bounded startup history, and a structured colour-coded task list of the current release with detail shown only for a selected task — and fails on regression without ever skipping a step.
 
 ## Product Intent
 
@@ -31,7 +31,7 @@ Forgel Code is the owner's real interactive terminal client over the Forgel engi
 
 ## User Experience
 
-The owner starts Forgel Code in a real terminal: the screen opens with a limited, readable history rather than the whole history, and with the existing logo, versions and coloured regions. While a request is being handled a persistent indicator names the current action and updates live. The owner runs the task-list command and sees a structured list of the tasks of the current release, coloured by status, showing the active task with the current action; selecting one task opens its detail in an orderly layout with name, status and requirements document. While a release runs, the client keeps showing model and runtime actions, tool calls, task status changes and release stage transitions continuously without the owner asking. Resizing the window mid-session, including while the input area is drawn, leaves no stray frame fragments or duplicated borders.
+The owner starts Forgel Code in a real terminal: the screen opens with a limited, readable history rather than the whole history, with the existing logo, versions and coloured regions. While a request is being handled a persistent indicator names the current action and updates live. The owner opens the task list and sees a structured list of the current release's tasks, coloured by status, showing the active task; selecting one task opens its detail in an orderly layout with name, status and requirements document. While a release runs, the client keeps showing model and runtime actions, task status changes and release stage transitions continuously without the owner asking. Resizing the window mid-session, including while the input area and live work are drawn, leaves no stray frame fragments or duplicated borders.
 
 ## Roadmap
 
@@ -39,111 +39,125 @@ The owner starts Forgel Code in a real terminal: the screen opens with a limited
 
 ## Goals
 
-- Prove in a real interactive terminal session, on the full product stack, that the actions of the runtime and the models, task status changes and release stage transitions are shown continuously from request submission onwards without the owner asking.
-- Prove that a persistent, live-updating indicator names the current action while a request is processed and clears once the request is handled.
-- Prove that repeated window resizes leave no stray frame fragments or duplicated input borders.
-- Prove that the startup screen shows a bounded history while keeping the logo, both versions and the visually distinct regions.
-- Prove that the task list is a structured colour-coded view of the current release's tasks with the active task marked, and that full task detail appears only for a selected task.
-- Make all of the above fail on regression and on missing evidence, without weakening any previously declared real-terminal scenario.
+- Make running release work observable in the real terminal from request submission to release completion: the engine reports each runtime operation and model action, and each task status change and release stage transition, as it happens, and the client shows them without the owner asking.
+- Make the client never look frozen while a request is processed: the engine reports the current action so a persistent, live-updating indicator is shown.
+- Prove in a real terminal that the screen stays clean across window resizes and that startup history is bounded.
+- Prove in a real terminal that the task list is a structured, colour-coded view of the current release with detail shown only for a selected task.
+- Keep the real-terminal verification honest: it fails on regression, never skips a step, and never accepts a stub or simulated input as evidence.
 
 ## Non-Goals
 
-- Redesigning, reworking or reimplementing any of the five verified behaviours.
-- Changing the terminal client's own implementation in the sibling client repository.
-- Adding pagination or search to the task list beyond the structured list and the selected-task detail view.
-- Changing the agent question mechanism, project modes, slash-command entry or paste behaviour delivered earlier.
-- Changing release policy, publication flow or roadmap mechanics.
+- Reworking or reimplementing the client-side rendering being verified — live progress display, in-flight indicator, resize redraw, bounded startup history, and the structured colour-coded task list; it is verified through the real terminal in this task, not changed.
+- Redesigning the agent question mechanism, project modes, slash-command entry, paste behaviour, the screen regions and colours, or the startup logo and both product versions.
+- Changing the release policy, publication flow, roadmap mechanics, or the review-as-last-stage model.
+- Adding pagination or search to the task list beyond the structured list and the detail view of a selected task.
 - Adding automated checks that read documentation text.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | D-066: The client must show real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, continuously from request submission to release completion, without the owner asking. | Current message, item 1; docs/program/decisions.md |
-| — | D-067: Window resize must leave no frame artifacts; the input border must redraw cleanly. | Current message, item 2; docs/program/decisions.md |
-| — | D-068: On start the displayed history must be limited and must not fill the terminal. | Current message, item 3; docs/program/decisions.md |
-| — | D-069: The task list view must show a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task in a structured view. | Current message, item 4; docs/program/decisions.md |
-| — | D-070: The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen. | Current message, item 5; docs/program/decisions.md |
-| — | D-071: Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence. | Earlier decisions D-019, D-020, D-051; docs/program/decisions.md |
-| — | D-112: End-to-end verification is the real user experience on the full product stack; an integral part of the product in a sibling repository is not external and runs locally in the verification stack; a missing capability blocks the work and a skipped check is never a pass. | FORGEL.md — End-to-end verification is the real user experience |
-| — | D-117: End-to-end tests live in a dedicated folder separate from product code. | FORGEL.md — E2E tests follow the control layout |
-| — | D-023 / D-106: Tests that read documentation text are forbidden; documentation is judged by review. | docs/program/decisions.md; AGENTS.md — Documentation Rules |
-| — | D-041: The previously delivered screen, colour and real-terminal requirements stay in force alongside the new ones. | docs/program/decisions.md |
+| — | The client must show real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, continuously from request submission to release completion, without the owner asking. | D-066, owner message 2026-12-14, item 1 |
+| — | Window resize must leave no frame artifacts; the input border must redraw cleanly. | D-067, owner message 2026-12-14, item 2 |
+| — | On start the displayed history must be limited and must not fill the terminal. | D-068, owner message 2026-12-14, item 3 |
+| — | The task list view must show a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task in a structured view. | D-069, owner message 2026-12-14, item 4 |
+| — | The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen. | D-070, owner message 2026-12-14, item 5 |
+| — | Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence. | D-071, earlier decisions D-019, D-020, D-051 |
+| — | Verification must be a full end-to-end run in a real terminal covering the main usage scenarios, and verification on stubs or simulated input does not count. | D-019, D-020, owner message 2026-12-02 |
+| — | Real-terminal end-to-end verification remains mandatory and must fail on a regression. | D-051 |
+| — | Changing the engine itself is permitted in this line of work when required to reach the agreed terminal experience, and such changes must be justified in the task report. | D-026 (and D-017/D-022), owner: 'Да можешь менять движок в этом релизе если это требуется' |
+| — | The previously delivered screen, colour and real-terminal behaviour stays in force. | D-041, D-035, D-031 |
 
 ## Functional Requirements
 
-- **FR-1**: The verification drives the real terminal client against the real engine in a real interactive terminal session and exercises the product only through the client's own terminal interface; no stub, fake screen, recorded transcript or simulated input stands in for that interface.
-- **FR-2**: While a request is being handled and the release progresses, the client displays without the owner asking again the actions the runtime and the models take at each stage, including the concrete work actions — reading, searching, editing and running checks — together with their results.
-- **FR-3**: The same continuous display includes a message whenever a task status changes and whenever the release moves to a new stage, from the submission of the request onwards.
-- **FR-4**: The live display keeps updating while the work runs: several distinct successive actions arrive over time rather than one block of content at the end.
-- **FR-5**: After a request is submitted and before any answer content appears, the terminal shows a persistent indicator naming the action currently in progress.
-- **FR-6**: The indicator changes as the current action changes and disappears again once the request has been handled and the client is back in its idle state.
-- **FR-7**: Repeated window resizes while the input area is drawn and while work content is on screen leave exactly one correctly drawn input border, with no stray frame fragments, duplicated borders or misplaced characters.
-- **FR-8**: On start the visible history is bounded and does not fill the terminal window, while the existing logo, both versions and the visually distinct screen regions are still present.
-- **FR-9**: Listing tasks shows a structured list of the current release's tasks, each coloured according to its status, with the active task and the action it is on marked, and without expanding the requirements document of every task inside the list.
-- **FR-10**: Selecting one task shows its detail in an orderly layout containing the task name, its status and its requirements document, and that detail is shown only for the task the owner selected.
-- **FR-11**: The verification fails, rather than passing on missing evidence, when any of the five behaviours is absent or has regressed, and repeated runs against an unchanged product give the same verdict.
-- **FR-12**: The new real-terminal scenarios belong to the project's declared real-terminal gate for the terminal client and are exercised whenever that gate runs.
-- **FR-13**: Every previously declared real-terminal scenario of the terminal client keeps its behaviour; none is removed, skipped or weakened by this change.
+- **FR-1**: While a request is handled and its release runs, the engine reports each runtime operation and each model action it performs as it happens, with what the action is working on, a running state before the operation ends, and a completed or failed state when it ends, so a live reader learns of an action while it is still running and not only after the work finishes.
+- **FR-2**: The engine reports a release stage transition when the release enters a new stage while the owner's request is still in flight, and reports a task status change when a task moves to a new status, in the order the changes happen, so a live reader sees them in real time.
+- **FR-3**: Reporting never stops, delays or changes the work: with no reader present or a failing reader, the work completes as it would otherwise, and the task and release records remain the authoritative state.
+- **FR-4**: While a submitted request is being processed, the engine reports the current action it is working on and keeps it current as the action changes, from the moment the request is submitted until the answer or completion arrives, so a live client can show a persistent indicator naming the current action.
+- **FR-5**: The real-terminal end-to-end verification runs the real installed client against the real engine in a real interactive terminal session with no stub, fake screen, recorded transcript or simulated input, drives it to submit a request and lets the release work proceed, and shows the model and runtime actions at every stage and the task status changes and release stage transitions as they happen, continuously without the owner asking, together with a persistent indicator naming the current action while the request is processed.
+- **FR-6**: The real-terminal verification fails when any of these live reports is missing or stale: a model action or runtime operation not shown, its running or finished state not shown, a task status change or release stage transition not shown, or the in-flight indicator not shown or not updating.
+- **FR-7**: In the real-terminal session the verification resizes the terminal window repeatedly, including while the input area is shown and while live work is displayed, and shows a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.
+- **FR-8**: In the real-terminal session the verification starts the client and shows that the history shown on start is a bounded portion that does not fill the terminal window.
+- **FR-9**: The real-terminal verification fails when the clean resize redraw or the bounded startup history regresses.
+- **FR-10**: In the real-terminal session the task-list view shows a structured list of the current release's tasks, each task coloured according to its status, with the currently active task clearly marked, and with no whole requirements document dumped for every task.
+- **FR-11**: In the real-terminal session selecting one task shows its detail — name, status and requirements document — in a structured, readable view, and the detail is shown only for the selected task.
+- **FR-12**: The real-terminal verification fails when the structured task list or the detail-on-selection regresses.
+- **FR-13**: A verification step that cannot be exercised makes the run fail; it is never skipped, and any single failing behaviour makes the whole run fail with a non-zero result.
+- **FR-14**: The verification drives the real client in the real terminal with real terminal events such as keystrokes, window resizes and interrupts, and judges what the terminal actually shows; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the external model's answer is supplied from outside the product.
+- **FR-15**: Existing verification steps and existing project tests are not removed, weakened or bypassed, and the new checks fail when the behaviour they verify is absent.
 
 ## User Stories
 
-- As the owner, I want the real-terminal verification to watch the real client while a release runs so that I know the live progress, status and stage transitions actually reach my terminal.
-- As the owner, I want the verification to show the in-flight indicator appearing the moment I submit a request so that I am sure the client never looks frozen.
-- As the owner, I want the verification to resize the terminal while drawing is happening so that stray frame fragments and duplicated borders cannot come back unnoticed.
-- As the owner, I want the verification to confirm the startup screen keeps a bounded history together with the logo, both versions and the distinct regions so that the session opens readable.
-- As the owner, I want the verification to confirm the structured colour-coded task list and the detail of a selected task so that the task view cannot fall back to dumping whole documents.
-- As the owner, I want this verification to fail when any of these behaviours breaks so that regressions are caught before a release is published.
+- As the owner, I want to watch the models and the runtime work step by step in the real terminal so that I know what is happening without asking for status.
+- As the owner, I want a persistent live indicator of the current action so that a request never looks frozen.
+- As the owner, I want the screen to stay clean when I resize the terminal so that the input area is always readable.
+- As the owner, I want the start screen to show only a bounded history so that the session opens readable.
+- As the owner, I want the task list to be a structured colour-coded view of the current release with details on demand so that I can understand the work quickly.
+- As the owner, I want the real-terminal verification to fail when any of this regresses so that a broken client never ships silently.
 
 ## Acceptance Criteria
 
-- **AC-1**: The declared real-terminal gate for the terminal client completes successfully, and its captured session shows the real client driven through its own terminal interface in an interactive terminal against the real engine, with no stub, fake screen, recorded transcript or simulated input involved.
-- **AC-2**: The captured session shows the actions the runtime and the models take at each stage, including the concrete work actions and their results, plus a message for each task status change and for each release stage transition, all appearing without any further request from the owner.
-- **AC-3**: The captured session shows several distinct successive actions arriving while the work runs rather than one block at the end.
-- **AC-4**: The captured session shows a persistent indicator naming the current action, visible after the request is submitted and before any answer content appears, and naming a different action as the work moves on.
-- **AC-5**: The indicator is no longer shown once the request has been handled and the client has returned to its idle state.
-- **AC-6**: After repeated window resizes during input drawing and while work content is on screen, the captured session shows a single correctly drawn input border and no stray frame characters, duplicated borders or misplaced text.
-- **AC-7**: The startup screen in the captured session shows a bounded history that does not fill the terminal window, with the logo, both versions and the visually distinct coloured regions still present.
-- **AC-8**: The task list in the captured session shows the current release's tasks as a structured list coloured by status, with the active task and its current action marked and no requirements document expanded inside the list.
-- **AC-9**: Selecting a task in the same session opens that task's detail with its name, status and requirements document in an orderly layout, and no other task's detail is shown.
-- **AC-10**: Breaking or removing any of the five behaviours, or running with the evidence absent, makes the real-terminal verification fail rather than pass; repeated runs against an unchanged product give the same verdict.
-- **AC-11**: No previously declared real-terminal scenario is removed, skipped or weakened, and the terminal client's visible behaviour is otherwise unchanged by this change.
-- **AC-12**: The repository's own test suite passes and the scenarios this task declares pass, and the new scenarios are included in the project's declared real-terminal gate for the terminal client.
+- **AC-1**: In a real interactive terminal session, after a request is submitted and the release works, the client shows the model and runtime actions at each stage as they happen, without any further request from the owner.
+- **AC-2**: A runtime operation appears as running before it ends, and each action shows its running and then its finished state.
+- **AC-3**: A release stage transition while the request is in flight and each task status change appear in the order they happen.
+- **AC-4**: With no reader present or a failing reader, the work still completes and the task and release state is unchanged.
+- **AC-5**: While a request is processed in the real terminal, the terminal shows a persistent indicator naming the current action, updated live from the moment the text is submitted until the answer or progress arrives.
+- **AC-6**: The real-terminal run shows continuous live progress from request submission through to release completion, covering model actions, runtime operations, task status changes and release stage transitions, without further prompting.
+- **AC-7**: When any of those live reports or the in-flight indicator is missing or stale, the real-terminal verification fails with a non-zero result.
+- **AC-8**: Repeated resizes of the terminal window during input and during displayed work leave a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.
+- **AC-9**: Starting the client shows only a bounded amount of history that does not fill the terminal.
+- **AC-10**: When the clean resize redraw or the bounded startup history regresses, the real-terminal verification fails with a non-zero result.
+- **AC-11**: The task-list view shows a structured list of the current release's tasks coloured by status, with the active task clearly marked, and does not dump a whole requirements document for every task.
+- **AC-12**: Selecting one task shows its name, status and requirements document in a structured view, and the detail appears only for the selected task.
+- **AC-13**: When the structured task list or the detail-on-selection regresses, the real-terminal verification fails with a non-zero result.
+- **AC-14**: A verification step that cannot be exercised fails the run; it is never skipped, and one failing behaviour makes the whole run non-zero.
+- **AC-15**: The verification drives the real client in the real terminal and judges the terminal's actual contents; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the model's answer is supplied from outside the product.
+- **AC-16**: Existing verification steps and existing project tests remain in force, and no test is removed or weakened.
 
 ## Work Packages
 
-### 1. Real-terminal verification of the terminal client on the full product stack
-- The verification drives the real terminal client against the real engine in a real interactive terminal session and exercises the product only through the client's own terminal interface; no stub, fake screen, recorded transcript or simulated input stands in for that interface.
-- The verification fails, rather than passing on missing evidence, when any of the five behaviours is absent or has regressed, and repeated runs against an unchanged product give the same verdict.
-- The new real-terminal scenarios belong to the project's declared real-terminal gate for the terminal client and are exercised whenever that gate runs.
-- Every previously declared real-terminal scenario of the terminal client keeps its behaviour; none is removed, skipped or weakened by this change.
-- The declared real-terminal gate for the terminal client completes successfully, and its captured session shows the real client driven through its own terminal interface in an interactive terminal against the real engine, with no stub, fake screen, recorded transcript or simulated input involved.
-- Breaking or removing any of the five behaviours, or running with the evidence absent, makes the real-terminal verification fail rather than pass; repeated runs against an unchanged product give the same verdict.
-- No previously declared real-terminal scenario is removed, skipped or weakened, and the terminal client's visible behaviour is otherwise unchanged by this change.
-- The repository's own test suite passes and the scenarios this task declares pass, and the new scenarios are included in the project's declared real-terminal gate for the terminal client.
+### 1. Engine live reporting of runtime and model actions
+- While a request is handled and its release runs, the engine reports each runtime operation and each model action it performs as it happens, with what the action is working on, a running state before the operation ends, and a completed or failed state when it ends, so a live reader learns of an action while it is still running and not only after the work finishes.
+- The engine reports a release stage transition when the release enters a new stage while the owner's request is still in flight, and reports a task status change when a task moves to a new status, in the order the changes happen, so a live reader sees them in real time.
+- Reporting never stops, delays or changes the work: with no reader present or a failing reader, the work completes as it would otherwise, and the task and release records remain the authoritative state.
+- In a real interactive terminal session, after a request is submitted and the release works, the client shows the model and runtime actions at each stage as they happen, without any further request from the owner.
+- A runtime operation appears as running before it ends, and each action shows its running and then its finished state.
+- A release stage transition while the request is in flight and each task status change appear in the order they happen.
+- With no reader present or a failing reader, the work still completes and the task and release state is unchanged.
 
-### 2. Continuous live visibility of runtime and model work and the in-flight action indicator
-- While a request is being handled and the release progresses, the client displays without the owner asking again the actions the runtime and the models take at each stage, including the concrete work actions — reading, searching, editing and running checks — together with their results.
-- The same continuous display includes a message whenever a task status changes and whenever the release moves to a new stage, from the submission of the request onwards.
-- The live display keeps updating while the work runs: several distinct successive actions arrive over time rather than one block of content at the end.
-- After a request is submitted and before any answer content appears, the terminal shows a persistent indicator naming the action currently in progress.
-- The indicator changes as the current action changes and disappears again once the request has been handled and the client is back in its idle state.
-- The captured session shows the actions the runtime and the models take at each stage, including the concrete work actions and their results, plus a message for each task status change and for each release stage transition, all appearing without any further request from the owner.
-- The captured session shows several distinct successive actions arriving while the work runs rather than one block at the end.
-- The captured session shows a persistent indicator naming the current action, visible after the request is submitted and before any answer content appears, and naming a different action as the work moves on.
-- The indicator is no longer shown once the request has been handled and the client has returned to its idle state.
+### 2. In-flight current action report
+- While a submitted request is being processed, the engine reports the current action it is working on and keeps it current as the action changes, from the moment the request is submitted until the answer or completion arrives, so a live client can show a persistent indicator naming the current action.
+- While a request is processed in the real terminal, the terminal shows a persistent indicator naming the current action, updated live from the moment the text is submitted until the answer or progress arrives.
 
-### 3. Clean screen: resize redraw and bounded startup history
-- Repeated window resizes while the input area is drawn and while work content is on screen leave exactly one correctly drawn input border, with no stray frame fragments, duplicated borders or misplaced characters.
-- On start the visible history is bounded and does not fill the terminal window, while the existing logo, both versions and the visually distinct screen regions are still present.
-- After repeated window resizes during input drawing and while work content is on screen, the captured session shows a single correctly drawn input border and no stray frame characters, duplicated borders or misplaced text.
-- The startup screen in the captured session shows a bounded history that does not fill the terminal window, with the logo, both versions and the visually distinct coloured regions still present.
+### 3. Real-terminal proof of continuous live progress and the in-flight indicator
+- The real-terminal end-to-end verification runs the real installed client against the real engine in a real interactive terminal session with no stub, fake screen, recorded transcript or simulated input, drives it to submit a request and lets the release work proceed, and shows the model and runtime actions at every stage and the task status changes and release stage transitions as they happen, continuously without the owner asking, together with a persistent indicator naming the current action while the request is processed.
+- The real-terminal verification fails when any of these live reports is missing or stale: a model action or runtime operation not shown, its running or finished state not shown, a task status change or release stage transition not shown, or the in-flight indicator not shown or not updating.
+- The real-terminal run shows continuous live progress from request submission through to release completion, covering model actions, runtime operations, task status changes and release stage transitions, without further prompting.
+- When any of those live reports or the in-flight indicator is missing or stale, the real-terminal verification fails with a non-zero result.
 
-### 4. Structured task list and detail for the selected task
-- Listing tasks shows a structured list of the current release's tasks, each coloured according to its status, with the active task and the action it is on marked, and without expanding the requirements document of every task inside the list.
-- Selecting one task shows its detail in an orderly layout containing the task name, its status and its requirements document, and that detail is shown only for the task the owner selected.
-- The task list in the captured session shows the current release's tasks as a structured list coloured by status, with the active task and its current action marked and no requirements document expanded inside the list.
-- Selecting a task in the same session opens that task's detail with its name, status and requirements document in an orderly layout, and no other task's detail is shown.
+### 4. Real-terminal proof of clean resize redraw and bounded startup history
+- In the real-terminal session the verification resizes the terminal window repeatedly, including while the input area is shown and while live work is displayed, and shows a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.
+- In the real-terminal session the verification starts the client and shows that the history shown on start is a bounded portion that does not fill the terminal window.
+- The real-terminal verification fails when the clean resize redraw or the bounded startup history regresses.
+- Repeated resizes of the terminal window during input and during displayed work leave a clean screen with one correct input border and no stray frame characters, duplicated borders or misplaced text.
+- Starting the client shows only a bounded amount of history that does not fill the terminal.
+- When the clean resize redraw or the bounded startup history regresses, the real-terminal verification fails with a non-zero result.
+
+### 5. Real-terminal proof of the structured colour-coded task list and detail on selection
+- In the real-terminal session the task-list view shows a structured list of the current release's tasks, each task coloured according to its status, with the currently active task clearly marked, and with no whole requirements document dumped for every task.
+- In the real-terminal session selecting one task shows its detail — name, status and requirements document — in a structured, readable view, and the detail is shown only for the selected task.
+- The real-terminal verification fails when the structured task list or the detail-on-selection regresses.
+- The task-list view shows a structured list of the current release's tasks coloured by status, with the active task clearly marked, and does not dump a whole requirements document for every task.
+- Selecting one task shows its name, status and requirements document in a structured view, and the detail appears only for the selected task.
+- When the structured task list or the detail-on-selection regresses, the real-terminal verification fails with a non-zero result.
+
+### 6. Verification integrity and evidence
+- A verification step that cannot be exercised makes the run fail; it is never skipped, and any single failing behaviour makes the whole run fail with a non-zero result.
+- The verification drives the real client in the real terminal with real terminal events such as keystrokes, window resizes and interrupts, and judges what the terminal actually shows; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the external model's answer is supplied from outside the product.
+- Existing verification steps and existing project tests are not removed, weakened or bypassed, and the new checks fail when the behaviour they verify is absent.
+- A verification step that cannot be exercised fails the run; it is never skipped, and one failing behaviour makes the whole run non-zero.
+- The verification drives the real client in the real terminal and judges the terminal's actual contents; no stub, fake screen, recorded transcript or simulated input is used as evidence, and only the model's answer is supplied from outside the product.
+- Existing verification steps and existing project tests remain in force, and no test is removed or weakened.
 
 ## End-to-end Scope
 
@@ -151,29 +165,26 @@ The owner starts Forgel Code in a real terminal: the screen opens with a limited
 
 ## Scope Boundaries
 
-- Real-terminal verification in this repository that drives the real terminal client against the real engine in an interactive terminal session.
-- Coverage of the continuous live progress display: the actions the runtime and the models take at each stage, the concrete work actions and their results, task status changes and release stage transitions.
-- Coverage of the persistent, live-updating in-flight action indicator.
-- Coverage of clean redraw across repeated window resizes, including while the input area is drawn.
-- Coverage of the bounded startup history together with the existing logo, both versions and the visually distinct screen regions.
-- Coverage of the structured colour-coded task list of the current release and of the detail view for a selected task.
-- Regression failure: the verification fails when any of these behaviours is missing or broken and never passes on missing evidence.
-- Inclusion of the new real-terminal scenarios in the project's declared real-terminal gate for the terminal client.
-- Redesigning, reworking or reimplementing any of the five verified behaviours.
-- Changing the terminal client's own implementation in the sibling client repository.
-- Adding pagination or search to the task list beyond the structured list and the selected-task detail view.
-- Changing the agent question mechanism, project modes, slash-command entry or paste behaviour delivered earlier.
-- Changing release policy, publication flow or roadmap mechanics.
+- Delivering the engine-side live reporting of each runtime operation and model action as it happens, with what it works on and its running and finished state, together with task status changes and release stage transitions while a request is in flight.
+- Delivering the engine-side report of the current in-flight action, so a live client can show a persistent, live-updating indicator while a request is processed.
+- Extending the real-terminal end-to-end verification so the real installed client runs against the real engine in a real interactive terminal session, with no stubs or simulated input, and covers continuous live progress, the persistent in-flight indicator, clean redraw across resizes, bounded startup history, and the structured colour-coded task list with detail only for a selected task.
+- Making the real-terminal verification fail on regression, judge the real terminal's actual contents, and never skip a step.
+- Keeping existing verification steps and project tests in force.
+- Reworking or reimplementing the client-side rendering being verified — live progress display, in-flight indicator, resize redraw, bounded startup history, and the structured colour-coded task list; it is verified through the real terminal in this task, not changed.
+- Redesigning the agent question mechanism, project modes, slash-command entry, paste behaviour, the screen regions and colours, or the startup logo and both product versions.
+- Changing the release policy, publication flow, roadmap mechanics, or the review-as-last-stage model.
+- Adding pagination or search to the task list beyond the structured list and the detail view of a selected task.
 - Adding automated checks that read documentation text.
 
 ## Risks
 
-- If the execution environment cannot provide a real interactive terminal session, the work is blocked rather than skippable; a simulated or stubbed terminal must never be accepted as a substitute.
-- The verification depends on the terminal client being present in the local verification stack at the version that carries the five fixes; if that side is incomplete, no evidence can be produced here.
-- The work run used by the verification may emit its actions in one burst, which would weaken the evidence that live actions arrive successively while the work is in flight.
-- Live-progress and indicator scenarios are timing sensitive: observing too briefly misses live updates, observing too long makes the run slow or flaky.
-- Terminal redraw correctness at arbitrary sizes is easy to regress; a resize check performed only on an idle screen would not catch duplicated input borders.
-- A scenario that only asserts the run ended without error would pass on missing evidence, so the verification's failure behaviour has to be explicitly preserved.
+- Reporting live actions on the work path could slow or alter the work if coupled to its completion; it must stay independent of the result.
+- Terminal redraw correctness at arbitrary window sizes is easy to regress; the verification must resize during active drawing to catch it.
+- The client-side rendering verified here is delivered by the client side of the same product; a client-side regression surfaces as a red verification here, not as a fix inside this task.
+- The real-terminal verification needs a working terminal environment to run; without that capability the verification cannot run and the work is blocked rather than passed.
+- Judging structure, colour and content from terminal output can be brittle if the layout changes; the verification must judge the observable structure and colours the owner sees, not incidental wording.
+- Adding the engine-side reporting touches shared release paths; a regression in the release loop would be caught by the existing project tests and verification steps.
+- The verification must not become self-fulfilling: each check must fail when the reporting or the client behaviour it verifies is absent.
 
 ## Open Questions
 
@@ -181,20 +192,27 @@ The owner starts Forgel Code in a real terminal: the screen opens with a limited
 
 ## Assumptions
 
-- The real-terminal verification harness in this repository already launches the real terminal client against the real engine inside a real terminal session for the previously declared scenarios; this task extends that harness rather than creating a new verification surface.
-- The engine-side activity stream and the client-side rendering of live progress, the in-flight indicator, the bounded startup screen and the structured task list were delivered by the earlier work of this release, so this task only has to exercise and prove them, and the new scenarios they add become part of the same declared gate.
-- Because the new scenarios are named by the client work rather than by this specification, the whole declared real-terminal gate for the terminal client is affected by this task rather than a named subset.
-- The bound applied to the startup history is an implementation choice as long as the visible history is limited and does not fill the terminal window.
-- Colouring by status is observed from the terminal output as the client renders it; no specific colour table is fixed by this specification.
+- This task is the first of the two options stated in the respec issue: the engine-side live reporting for runtime operations and release stage transitions is an explicit product deliverable of this task, proven by the real-terminal verification; it is not taken to exist already.
+- The client-side behaviour being verified (live progress display, in-flight indicator, clean resize redraw, bounded startup history, structured colour-coded task list with detail on selection) is provided by the release's client work; this task launches and verifies it and does not modify it.
+- The engine's report of the current in-flight action may partly exist already; the requirement is that it is available to a live client for the duration of a request and stays current, whether by the existing or the new reporting.
+- The exact size of the bounded startup history is left to the client; the verification only checks that the shown history is bounded and does not fill the terminal.
+- The real-terminal verification runs in an isolated, disposable environment with its own temporary project and a real terminal, and only the external model's answer is supplied from outside the product, offline.
+- Colour coding of task status is judged from the terminal's real colour output; the exact palette and symbols are the client's choice and are not fixed here.
 
 ## Related Documents
 
+- FORGEL.md
+- AGENTS.md
+- PLAN.md
+- docs/engine-behaviour.md
+- tests/e2e/README.md
 - docs/program/decisions.md
 - docs/program/state.md
-- tests/e2e/README.md
 
 ## Revision History
 
-- 1.0.0 — Initial specification for the real-terminal verification task covering live progress, the in-flight indicator, resize redraw, bounded startup history and the structured task list with selected-task detail.
-- 1.1.0 — Requirements and acceptance regrouped into four cohesive work packages, and implementation details removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
-- 1.2.0 — Each work package given a title.
+- 1.0.0 — 2026-12-14 — Task specification written.
+- 1.1.0 — Rewritten after the respec issue: the engine-side live reporting for runtime operations and release stage transitions is an explicit product deliverable of this task, proven by the real-terminal verification; the claim that it already existed and the contradicting non-goal were removed.
+- 1.2.0 — Grouped requirements and acceptance criteria into cohesive work packages of at most four acceptance criteria, and removed implementation detail from requirement-bearing fields.
+- 1.3.0 — Gave every work package a title.
+- 1.4.0 — Removed remaining implementation wording from constraints, risks and acceptance.
