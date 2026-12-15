@@ -66,7 +66,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -99,24 +99,28 @@
     {
       "status": "done",
       "at": "2026-12-15T14:09:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T14:09:02+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-15T14:09:02+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-15T14:09:16+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "2026-12-15T13:41:44+00:00",
-  "finished_at": "2026-12-15T14:09:02+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed the two defects reported by the reviewer without touching the structured task list, bounded startup, resize redraw or in-flight indicator behaviour. (a) The whole-session live progress proof failed because the in-flight indicator row sits between the working-state section and the input frame while a request runs, so the proof's section reader missed the section rows; the reader now skips the indicator row (and blank section padding), as the live-work layout helper already does, and the test now observes the release stage transitions live and settles correctly. (b) The order-dependent ordinary-input failure came from the progress read starting concurrently with the request's own engine command: the follow-work read could reach the engine before the say command, so the proof's command log saw a progress read first and no say command yet; the request now waits one live-state interval before its first progress read so its own command reaches the engine first, and the slash and isolation suites pass in both orders. Verified with the live activity/work, work-section, whole-session release audit, slash, order-isolation and surrounding client suites.; escalated unrelated changes for the planner: tests/test_release_audit_session.py",
+    "summary": "Fixed the two defects reported by the reviewer without touching the structured task list, bounded startup, resize redraw or in-flight indicator behaviour. (a) The whole-session live progress proof failed because the in-flight indicator row sits between the working-state section and the input frame while a request runs, so the proof's section reader missed the section rows; the reader now skips the indicator row (and blank section padding), as the live-work layout helper already does, and the test now observes the release stage transitions live and settles correctly. (b) The order-dependent ordinary-input failure came from the progress read starting concurrently with the request's own engine command: the follow-work read could reach the engine before the say command, so the proof's command log saw a progress read first and no say command yet; the request now waits one live-state interval before its first progress read so its own command reaches the engine first, and the slash and isolation suites pass in both orders. Verified with the live activity/work, work-section, whole-session release audit, slash, order-isolation and surrounding client suites.; escalated unrelated changes for the planner: tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
     "files_changed": [
-      "README.md",
-      "docs/engine-contract.md",
-      "forgel_code/interactive.py",
-      "forgel_code/screen.py",
-      "tests/test_live_activity.py",
-      "tests/test_live_work.py",
-      "tests/test_release_audit_session.py",
-      "tests/test_work_as_it_moves.py",
-      "tests/test_work_section.py"
+      "tests/test_release_audit_session.py"
     ],
     "commands": [
       {
@@ -485,12 +489,7 @@
       }
     ],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "tests/test_release_audit_session.py",
-        "reason": "Unrelated to rendering the live activity stream: it adjusts a test helper to skip the in-flight action indicator row, which belongs to the separate in-flight indicator task of this release."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "05c0583b4f09a9b8f3db131aed75e6f3a8ec9378",
       "head": "da1241569d3bfde80b64a78f8a3251fa9fa837c7",
@@ -502,33 +501,25 @@
     },
     "report": "docs/program/agent/20261214190835_render-the-live-activity-stream-continuo.md",
     "qa": {
-      "status": "pass",
-      "runtime": "local + environment.yaml",
+      "status": "fail",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261214190835_render-the-live-activity-stream-continuo.qa.md",
-      "commands": [
-        {
-          "command": "python3 -m unittest tests.test_live_activity tests.test_live_work tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session",
-          "exit_code": 0,
-          "scope": "task",
-          "repo": "code",
-          "workdir": "/Users/okalistratov/Documents/sites/code"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_live_activity tests.test_live_work tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session",
-          "exit_code": 0,
-          "verdict": "pass",
+          "criterion": "the task repository is committed",
+          "command": "",
+          "exit_code": 1,
+          "verdict": "fail",
           "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "",
-          "failure": ""
+          "output": "the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": ""
+      "failure_kind": "code"
     },
     "review": {
       "status": "pass",
@@ -627,6 +618,19 @@
     ],
     "attempts": 0,
     "rework_count": 1,
-    "failure": {}
+    "last_failure": {
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
+      "retryable": null
+    },
+    "finalized": {
+      "commit": "2dbe64e854e0113cce706da375cc4cc88a117473",
+      "committed": [
+        "tests/test_release_audit_session.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }
