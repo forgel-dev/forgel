@@ -1,0 +1,204 @@
+{
+  "id": "20261215165428_re-invoke-the-auditor-when-a-test-exited",
+  "title": "Re-invoke the auditor when a test exited non-zero behind a PASS verdict",
+  "spec": "docs/program/specs/20261215165428_re-invoke-the-auditor-when-a-test-exited.md",
+  "summary": "After the auditor model returns its verdict, the release audit compares it with the recorded unit and end-to-end test results for the release and, when any test command exited non-zero while the verdict was PASS, calls the auditor again pointing at the failing result, so a failing suite can never be published behind a PASS. Needed because a failed audit gate currently publishes when the model says PASS.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Verdict reconciliation after the auditor answers",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Outcome of the re-invocation",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Input of the re-invocation",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Audit invariants preserved",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_train",
+    "tests.test_e2e_policy"
+  ],
+  "assumptions": [],
+  "plan_id": "20261215162516_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-15T16:54:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T17:36:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T17:49:04+00:00"
+    }
+  ],
+  "created_at": "2026-12-15T16:54:28+00:00",
+  "started_at": "2026-12-15T17:36:10+00:00",
+  "finished_at": "2026-12-15T17:49:04+00:00",
+  "result": {
+    "summary": "Implemented release-audit verdict reconciliation: after the auditor returns PASS while any recorded unit-suite or program end-to-end check exited non-zero, the runtime re-invokes the auditor once with every failing result (check command, exit code and recorded output) added to the inputs, records the auditor call count and the failing checks that caused the re-invocation, and uses the re-invoked verdict as the audit result. A second PASS that still leaves recorded failures unaccounted for records the audit as not passed with a blocking unresolved code_defect finding, blocks the release from publication, and is not repeated. Clean runs and non-PASS verdicts keep the single-call path; audit rules, result shape, finding classification/routing and report format are unchanged. Updated docs/engine-behaviour.md to describe the behaviour and acceptance. Added tests covering failing unit/e2e checks behind PASS, clean runs, first-answer FAIL, unresolved second PASS and publication refusal, multiple mixed failures across repositories, finding routing from the re-invoked auditor, resume from stored run results, and recovery of genuine failing unit/e2e output.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/release_train.py",
+      "tests/test_e2e_policy.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream.StageActionsTest.test_release_audit_and_finalizer_steps_are_reported"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................................\n----------------------------------------------------------------------\nRan 108 tests in 256.171s\n\nOK\n",
+    "assumptions": [
+      "One bounded re-invocation happens per audit round; a second PASS while recorded checks failed ends the audit as not passed, blocks the release, and records the failing result as an unresolved blocking defect.",
+      "A re-invoked auditor accounts for a failing result by returning a non-PASS verdict; a fresh PASS while the failure stands is not accepted.",
+      "Recorded run output is parsed for failing checks when resuming an audit from stored runs, so failures survive an earlier model error.",
+      "The audit record gains call and failing-result fields while the auditor result shape and audit report format remain unchanged.",
+      "Documentation was updated in docs/engine-behaviour.md; the historical delivery audit document was left unchanged."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 39,
+      "estimated_input_tokens": 4207520,
+      "provider_input_tokens": 5092195,
+      "provider_output_tokens": 52316,
+      "cache_hit_tokens": 4959488,
+      "cache_miss_tokens": 132707,
+      "estimated_tokens": 143908,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_release_train.py::ReleaseTrainTest.test_run_results_reach_the_auditor_without_forced_findings",
+        "reason": "replaced",
+        "replacement": "The old assertion that a single PASS passes a failed audit contradicted D-074; the test now expects the re-invocation and the second verdict, and the new tests test_a_failing_unit_check_behind_pass_reinvokes_the_auditor, test_a_failing_e2e_check_behind_pass_reinvokes_the_auditor and test_a_pass_after_reinvocation_leaves_an_unresolved_defect cover the new rule."
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6a8257476fe72f5b1e9551e43334f4d3328ab0d6",
+      "head": "188915d52703d12610a2ce1527f642b2b30bf015",
+      "commit": "188915d52703d12610a2ce1527f642b2b30bf015",
+      "commits": [
+        "188915d52703d12610a2ce1527f642b2b30bf015"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.md"
+  }
+}
