@@ -147,7 +147,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -248,11 +248,15 @@
     {
       "status": "failed",
       "at": "2026-12-15T14:41:11+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-15T14:44:48+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "2026-12-15T14:28:48+00:00",
-  "finished_at": "2026-12-15T14:30:04+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.; task review failed",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
@@ -1383,13 +1387,14 @@
       "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.review.md"
     },
     "feedback": [
-      "Scope violation: this verification-only task modifies product behaviour in src/forgel/chat.py and src/forgel/client_cli.py, adding runtime-operation step reporting, rewritten step matching, a release-stage polling reporter and new task-detail fields. The specification states that the engine-side activity stream and the five behaviours were delivered earlier and that the task only exercises and proves them; implementing the missing behaviour in the same task makes the new real-terminal scenarios self-fulfilling and contradicts FR-11/AC-10 rather than letting the verification fail on missing evidence."
+      "The specification was rewritten after an invalid check: The specification states that the engine-side activity stream and the five verified behaviours were delivered earlier and lists 'Redesigning, reworking or reimplementing any of the five verified behaviours' as a non-goal, while FR-11/AC-10 require the verification to fail on missing evidence. In reality the engine-side live reporting the scenarios exercise — reporting each runtime operation as it runs, and reporting release stage transitions while a request is in flight — does not exist in main, so the only way the scenarios can pass is for the same change to add it. That makes the verification self-fulfilling and contradicts the spec's own scope and non-goals. Rewrite the specification so its scope matches what the delivered product actually contains: either the missing engine-side live reporting for runtime operations and release stage transitions is an explicit product deliverable of this task, proven by the real-terminal gate, or the task verifies only behaviour already delivered and the absent behaviour is reported as a blocking failure rather than implemented, with the missing product work carried by a separate task. State explicitly which of the two the task is, and remove the sentence that assumes the missing engine behaviour already exists.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
     ],
     "rework_count": 4,
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: task test command [task main @ /Users/okalistratov/Documents/sites/metaharness]: $ python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours # cwd: /Users/okalistratov/Documents/sites/metaharness .............................................E........................................................ ====================================================================== ERROR: test_the_client_library_and_its_input_extension_are_one_installation (tests.test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation) ---------------------------------------------------------------------- Traceback (most recent call last): File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_environment.py\", line 506, in test_the_client_library_and_its_input_extension_are_one_installation lib, xtst = driver.x_libraries(loader=loader) ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^ File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/terminal_driver.py\", line 1046, in x_libraries lib.XSetErrorHandler(_X_ERROR_HANDLER_REF) ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^ TypeError: 'Function' object is not callable ---------------------------------------------------------------------",
-      "retryable": null
+      "kind": "review",
+      "message": "The specification states that the engine-side activity stream and the five verified behaviours were delivered earlier and lists 'Redesigning, reworking or reimplementing any of the five verified behaviours' as a non-goal, while FR-11/AC-10 require the verification to fail on missing evidence. In reality the engine-side live reporting the scenarios exercise — reporting each runtime operation as it runs, and reporting release stage transitions while a request is in flight — does not exist in main, so the only way the scenarios can pass is for the same change to add it. That makes the verification self-fulfilling and contradicts the spec's own scope and non-goals. Rewrite the specification so its scope matches what the delivered product actually contains: either the missing engine-side live reporting for runtime operations and release stage transitions is an explicit product deliverable of this task, proven by the real-terminal gate, or the task verifies only behaviour already delivered and the absent behaviour is reported as a blocking failure rather than implemented, with the missing product work carried by a separate task. State explicitly which of the two the task is, and remove the sentence that assumes the missing engine behaviour already exists.",
+      "retryable": false
     },
     "prerelease": {
       "version": "0.8.0-alpha.2",
@@ -1414,10 +1419,6 @@
       "next_at": ""
     },
     "attempts": 0,
-    "failure": {
-      "kind": "review",
-      "message": "The real-terminal scenarios are wired into the declared gate and QA reports the environment e2e and task test command passing, but this is a verification-only task and the diff also changes product behaviour in src/forgel/chat.py and src/forgel/client_cli.py: it adds runtime-operation step reporting, rewrites step pairing, adds a polling release-stage reporter and adds new task-detail fields. The specification assumes the engine-side activity stream and the other verified behaviours were delivered earlier and forbids reworking or reimplementing them; instead this change adds the missing engine behaviour so the new scenarios can pass. That makes the verification self-fulfilling and turns away work that should have produced a missing-evidence failure or been a separate product task.",
-      "retryable": false
-    }
+    "spec_rework_count": 1
   }
 }
