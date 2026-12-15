@@ -1,0 +1,21 @@
+# Requirement coverage 20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co
+
+- Goal: Fix immediate Forgel Code and release-audit defects and remove the legacy client
+- Verdict: fail
+
+## Coverage
+
+| Owner requirement | Tasks | Acceptance | Evidence |
+|---|---|---|---|
+| D-073: pressing Enter in the Forgel Code input window sends the typed message | 0, 4 | Enter sends the typed message (task 0 acceptance 0-2); Real-terminal gate exercises Enter-to-send (task 4) | code repository unit tests for the Enter path; real-terminal end-to-end scenario declared by task 4 |
+| D-043: pasted multi-line text still only fills the input and does not send | 0 | Pasted multi-line text fills the input without sending (task 0 acceptance 3) | code repository unit tests for pasted input (task 0) |
+| D-049/D-040: arrow navigation, long-line movement and slash-suggestion acceptance keep working after the Enter fix | 0 | Preserved client behaviour and boundaries (task 0 acceptance 4-5) | code repository unit tests preserving existing input behaviour |
+| D-074: the auditor is invoked again when any unit or end-to-end test exited non-zero while the verdict was PASS | 1 | Auditor re-invoked with the failing result behind a PASS verdict (task 1) | main repository unit tests of the audit flow (task 1) |
+| D-075: the three named no-project terminal end-to-end scenarios that failed in the audit of release 20261214184720470682 are fixed | 2, 4 | No-project scenarios pass in the real-terminal run (task 2, task 4) | real-terminal end-to-end scenarios of the no-project behaviour; task 2's repository ownership is under review (see finding) |
+| D-076: the old interactive Forgel client started by launching the engine without arguments is removed while parameterized commands keep working | 3 | Launching the engine without a command no longer opens the interactive chat session; parameterized commands keep working (task 3) | main repository unit tests for the engine command surface (task 3) |
+| D-019/D-051/D-071: real-terminal end-to-end verification is mandatory, exercises the real client and fails on regression | 4 | Real-terminal gate verifies Enter-to-send and no-project behaviour against the installed client (task 4) | real-terminal end-to-end command in main's e2e folder driving the installed Forgel Code client |
+
+## Findings
+
+- task 0 [coverage]: Task 0 changes client input behaviour — Enter sends the typed message — yet its declared end-to-end scope is "none: proven by unit tests only" (spec:0 page 2). The plan notes state that "the real-terminal gate that exercises them and the client's Enter-to-send behaviour lives in `main`'s e2e folder" and task 4 exists precisely to run that gate. A task whose change is covered by a declared real-terminal scenario must name exactly the command and the affected scenario in its own e2e list (never an empty list); the real-terminal proof of the owner-reported Enter defect is therefore not bound to the task that delivers the fix, only to a later gate. The e2e list must name the affected real-terminal command and the Enter-to-send scenario only.
+- task 2 [defect]: The owner requirement D-075 is to repair "the three named no-project terminal end-to-end scenarios that failed in the audit of release 20261214184720470682", but the plan notes settle where the repair belongs by the planner's own assumption: "Assumption recorded: the three named no-project terminal scenarios are client behaviour (the session states that no project is set, names no project of its own, inherits none from the engine, and shows every project's own state unfiltered and kept current as work changes), so their repair is a `code` change". The request has two plausible readings — the scenarios themselves (which live in `main`'s tests/e2e folder, per the e2e location rule) or the client behaviour they check — and the plan resolves that ambiguity by assumption instead of by the recorded failure of that audit or a recorded owner answer. The fault side must be established from the recorded audit of release 20261214184720470682 (or a recorded owner decision), and the task title "Restore the no-project real-terminal scenarios in the client" scoped to `code` corrected accordingly, since the real-terminal scenarios cannot live in the client repository.
