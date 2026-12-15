@@ -269,6 +269,14 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.8.0] - 2026-12-15
+
+### Added
+
+- Stream real model and runtime activity plus state transitions to the client — The engine continuously emits, for an active request and release, the actual actions taken by the models and runtime at every stage together with task status changes and release stage transitions, attributed to the project scope when one is set, so the client can show them without polling. Needed because the client cannot display actions the engine never reports.
+- Verify live progress, in-flight indicator, resize, bounded startup and task list in a real terminal — Extend the real-terminal end-to-end scenario so it runs the real client against the real engine in an interactive terminal session (no stubs, no simulated input) and covers: continuous live progress with status/stage transitions from submission onward, the persistent in-flight action indicator, clean redraw across resizes, bounded startup history, and the structured task list with detail shown only for a selected task; the check fails on regression. Needed because the owner requires real-terminal evidence for all five fixes.
+
+
 ## [0.7.0] - 2026-12-14
 
 ### Added
