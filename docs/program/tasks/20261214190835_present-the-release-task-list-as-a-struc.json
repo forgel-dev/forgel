@@ -81,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -98,11 +98,15 @@
     {
       "status": "running",
       "at": "2026-12-15T04:20:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T04:21:31+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
   "started_at": "2026-12-15T04:06:38+00:00",
-  "finished_at": "2026-12-15T04:20:19+00:00",
+  "finished_at": "2026-12-15T04:21:31+00:00",
   "result": {
     "summary": "Implemented the structured task-list view for the interactive client and replaced the raw `/tasks` dump with it.\n\n- `/tasks` (including forwarding from every command path) now opens a structured list of the current release's tasks as compact single-row entries with task name, visible status wording, and a distinct status colour. The active task carries a visible non-colour marker (`● active`), with no marker when no task is active.\n- Long task lists scroll with arrow/page/home/end navigation while keeping the selected entry visible and entries compact.\n- Selecting a task opens exactly one detail view with labelled sections for name, status and requirements document; the document is rendered through the existing formatted-text presentation and wrapped to the window, or an explicit no-document statement is shown. Long documents scroll to their end, Escape returns to the list, and reopening the list never restores the previous detail.\n- The list is restricted to the current release (from the engine's release data), respects the session project while adding no project restriction when none is set, and shows explicit empty states for no current release or no matching tasks.\n- Added unit tests covering list rendering, status colours, active marking, long-list navigation, detail sections/wrapping/no-document, long-document scrolling, reopen reset, release/project scope and empty states.\n\nTested with the added tests plus the existing screen, region, slash, localization, work-section, live-work, question, indicator, proposal, actions and interactive suites.",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
