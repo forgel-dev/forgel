@@ -149,28 +149,45 @@ class StepEvents:
 
     def __init__(self) -> None:
         self.number = 0
-        self.open = ""
+        self._open: dict[int, list[tuple[str, str, str]]] = {}
         self._lock = threading.Lock()
 
     def __call__(
         self, action: str, target: str, state: str, detail: str
     ) -> None:
+        source = threading.get_ident()
         with self._lock:
+            pending = self._open.setdefault(source, [])
             if state == "running":
                 self.number += 1
-                self.open = "say.%d" % self.number
+                event_id = "say.%d" % self.number
+                pending.append((event_id, str(action), str(target)))
+            else:
+                index = next(
+                    (
+                        position
+                        for position in range(len(pending) - 1, -1, -1)
+                        if pending[position][1] == str(action)
+                        and pending[position][2] == str(target)
+                    ),
+                    len(pending) - 1,
+                )
+                if index >= 0:
+                    event_id = pending.pop(index)[0]
+                else:
+                    event_id = "say.%d" % self.number
+                if not pending:
+                    self._open.pop(source, None)
             event: dict[str, Any] = {
                 "kind": "tool" if state == "running" else "tool_result",
-                "id": self.open or "say.%d" % self.number,
+                "id": event_id,
                 "tool": str(action),
                 "state": "started" if state == "running" else str(state),
             }
             if target:
                 event["target"] = str(target)
-            if state != "running":
-                if detail:
-                    event["error"] = {"message": str(detail)}
-                self.open = ""
+            if state != "running" and detail:
+                event["error"] = {"message": str(detail)}
             print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
@@ -186,7 +203,7 @@ class _ReleaseStageWatcher(threading.Thread):
         super().__init__(daemon=True)
         self.layout = layout
         self.report = report
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._known = self._read()
 
     def _read(self) -> dict[str, tuple[str, str]]:
@@ -215,14 +232,14 @@ class _ReleaseStageWatcher(threading.Thread):
             self.report("release stage", target, "completed", "")
 
     def run(self) -> None:
-        while not self._stop.wait(0.2):
+        while not self._stop_event.wait(0.2):
             try:
                 self.poll()
             except Exception:  # noqa: BLE001 - observation never stops the work
                 continue
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
 
 
 def fail(args: Any, kind: str, message: str) -> int:
@@ -395,6 +412,7 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     finally:
         if watcher is not None:
             watcher.stop()
+            watcher.join()
     if outcome.kind == "file_changes" and decidable:
         return settle_changes(args, project, key, outcome)
     payload = dict(outcome.payload)

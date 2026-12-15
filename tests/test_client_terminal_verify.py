@@ -15,6 +15,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -227,6 +228,49 @@ class RequestActivityTest(unittest.TestCase):
         )
         self.assertEqual(lines[1]["target"], "app/notes.md")
 
+    def test_concurrent_sources_pair_each_step_with_its_own_start(self) -> None:
+        out = io.StringIO()
+        events = StepEvents()
+        with contextlib.redirect_stdout(out):
+            events("read_file", "app/notes.py", "running", "")
+
+            def report_stage() -> None:
+                events("release stage", "r1: running \u2192 finalizing", "running", "")
+                events(
+                    "release stage",
+                    "r1: running \u2192 finalizing",
+                    "completed",
+                    "",
+                )
+
+            worker = threading.Thread(target=report_stage)
+            worker.start()
+            worker.join()
+            events("read_file", "app/notes.py", "completed", "")
+        lines = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        started = {
+            item["id"]
+            for item in lines
+            if item["kind"] == "tool" and item["tool"] == "read_file"
+        }
+        results = [
+            item["id"]
+            for item in lines
+            if item["kind"] == "tool_result" and item["tool"] == "read_file"
+        ]
+        self.assertEqual(len(started), 1)
+        self.assertEqual(results, list(started))
+        all_started = {item["id"] for item in lines if item["kind"] == "tool"}
+        all_results = [
+            item["id"] for item in lines if item["kind"] == "tool_result"
+        ]
+        self.assertEqual(sorted(all_results), sorted(all_started))
+        self.assertEqual(len(all_results), len(set(all_results)))
+
     def test_the_release_stage_watcher_reports_a_stage_change(self) -> None:
         reports: list[tuple[str, str, str]] = []
         snapshots = [
@@ -263,6 +307,21 @@ class RequestActivityTest(unittest.TestCase):
         ]
         self.assertTrue(finalizing)
         self.assertEqual({item[2] for item in finalizing}, {"running", "completed"})
+
+    def test_the_release_stage_watcher_stop_event_keeps_thread_methods(self) -> None:
+        with patch(
+            "forgel.client_cli.release_train.list_releases",
+            return_value=[],
+        ):
+            watcher = _ReleaseStageWatcher(
+                layout=None,
+                report=lambda _action, _target, _state, _detail: None,
+            )
+            self.assertNotIn("_stop", vars(watcher))
+            watcher.start()
+            watcher.stop()
+            watcher.join(2)
+            self.assertFalse(watcher.is_alive())
 
 
 class ScenarioDeclarationTest(unittest.TestCase):
