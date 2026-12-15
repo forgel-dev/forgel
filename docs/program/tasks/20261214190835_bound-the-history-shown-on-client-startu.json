@@ -1,0 +1,265 @@
+{
+  "id": "20261214190835_bound-the-history-shown-on-client-startu",
+  "title": "Bound the history shown on client startup",
+  "spec": "docs/program/specs/20261214190835_bound-the-history-shown-on-client-startu.md",
+  "summary": "On start the client shows a limited, readable amount of history instead of filling the whole terminal window with it, while the existing logo, versions and coloured regions remain. Needed to keep startup uncluttered.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Bounded startup history",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Startup identity and regions preserved",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_startup_history"
+  ],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "startup_identity"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T00:40:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T04:04:47+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "2026-12-15T00:40:50+00:00",
+  "finished_at": "2026-12-15T04:04:47+00:00",
+  "result": {
+    "summary": "Implemented bounded history on Forgel Code startup. The screen painter now knows how many leading composition blocks are restored history, renders that history as the journal would, and when it would fill the window it writes the older part into the terminal's scrollback above the identity while showing only a bounded recent suffix below the identity. The bound is computed from the actual terminal width and height against the wrapped rows, reserving room for the identity, the work state, the live region and the opening state update, so the input window and work-state region stay visible at any size. Short or empty histories take the unchanged painting path, stored history and composition blocks are untouched, and live messages/work output arriving after startup are painted normally.",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_startup_history.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._probe_startup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._probe_startup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_identity_block",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_conversation",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._probe_startup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_startup_history",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_startup_history",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_startup_history",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_identity_block",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_conversation",
+          "tests.test_regions",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py",
+          "tests/test_startup_history.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_startup_history"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 3.887s\n\nOK\n",
+    "assumptions": [
+      "The startup bound applies to the terminal screen; captured non-terminal output keeps its existing full journal rendering.",
+      "Older restored history is written to the terminal's own scrollback before the identity so it stays reachable by scrolling without a client-side history browser.",
+      "The bound adapts to terminal dimensions and leaves spare rows above the identity so the opening state read does not push the identity off the opening screen."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 64,
+      "estimated_input_tokens": 7686300,
+      "provider_input_tokens": 10345195,
+      "provider_output_tokens": 99671,
+      "cache_hit_tokens": 10197504,
+      "cache_miss_tokens": 147691,
+      "estimated_tokens": 168778,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "a16520663a930322ef38cc9759d2aac3d3e08391",
+      "head": "66776fb125bf94a59f97075e138ed525b1cfd7b3",
+      "commit": "66776fb125bf94a59f97075e138ed525b1cfd7b3",
+      "commits": [
+        "66776fb125bf94a59f97075e138ed525b1cfd7b3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214190835_bound-the-history-shown-on-client-startu.md"
+  }
+}
