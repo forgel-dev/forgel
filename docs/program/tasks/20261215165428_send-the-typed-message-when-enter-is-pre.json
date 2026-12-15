@@ -59,7 +59,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -76,11 +76,15 @@
     {
       "status": "running",
       "at": "2026-12-15T17:30:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T17:32:17+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
   "started_at": "2026-12-15T16:54:34+00:00",
-  "finished_at": "2026-12-15T17:30:24+00:00",
+  "finished_at": "2026-12-15T17:32:17+00:00",
   "result": {
     "summary": "Fixed Enter-to-send in Forgel Code when the structured task list or a task detail view is open above the input window. Previously those views consumed Enter, the arrow keys and Home/End even after the owner had typed a message into the input window, so pressing Enter opened a task detail instead of sending the message. Now, whenever the input window contains non-whitespace text, the input window owns the keyboard: Enter sends exactly the typed message, clears the input, closes the task view and queues the request, and the arrows/editing keys operate on the message. With an empty input window the task list keeps all of its existing keys, including Enter opening the selected task detail. Normal Enter-to-send, slash suggestion acceptance, multi-line paste behavior and existing input/output behavior are unchanged. Added tests covering Enter over the task list and detail views, arrow and in-line editing over the task list, task list Enter with an empty input, slash suggestion Enter handling, and pasted multi-line text sent only on later Enter.",
     "plan_note": "the release review correction returned no respec changes",
