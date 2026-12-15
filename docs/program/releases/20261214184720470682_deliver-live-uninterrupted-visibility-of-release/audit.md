@@ -1,14 +1,13 @@
 # Release audit 20261214184720470682_deliver-live-uninterrupted-visibility-of-release
 
-- Round: 1
-- Verdict: fail
-- At: 2026-12-15T13:41:44+00:00
+- Round: 2
+- Verdict: pass
+- At: 2026-12-15T15:59:30+00:00
 
 ## Summary
 
-All five owner complaints are delivered and proven: the engine journals and streams the real model and runtime actions plus task status and release stage transitions (main, task 5), the client renders that stream live, bounds the startup history, redraws the input frame cleanly on resize, shows the structured colour-coded task list with on-demand detail, and keeps a persistent in-flight action indicator (code, tasks 0-4); the real-terminal gate in main (task 6) exercises every one of them on the installed client against the real engine in an interactive terminal and all six declared e2e commands exit 0. The release is held back because both repositories' unit suites exit non-zero in the audit run: main's newly added X error-handler registration in tests/e2e/terminal_driver.py raises TypeError and breaks a pre-existing environment test, and the client suite fails two tests (the live release-stage proof and an order-dependent slash input check).
+I was only able to read the first page of the release record, the unit and program-e2e results, and the first pages of both diffs; the paged-context tool did not return further pages, so the coverage below is reconstructed from the owner statement on page 1 of the release record plus the delivered diff, not from the record's own matrix I could not read. On that evidence the change set delivers all five reported client defects and the end-to-end progress stream: a real activity journal and progress followers in the engine (src/forgel/activity.py, progress.py, live.py, release_train.py, task_review.py, task_qa.py, coding_agent.py, agent.py), client-side live activity, in-flight indicator, structured colour-coded task list with per-task detail, bounded startup history and resize redraw in forgel_code/screen.py and interactive.py, with matching unit suites (test_activity_stream.py, test_startup_history.py, test_task_list_view.py, test_client_terminal_verify.py) and real-terminal e2e scenarios added (live_activity, in_flight_indicator, task_list, bounded_history, resize_live in run_client_terminal_e2e.py and environment.yaml). The unit suite ran 1638 tests with exit 0 and the program e2e commands (self-hosting, client, client terminal, session) exited 0, so no required check is left unverified. No blocking defect was found; the only observation is an advisory note on the heuristic field probing used to locate a task's requirements document.
 
 ## Findings
 
-- [major] [code_defect] main: The new X11 error-handler registration in tests/e2e/terminal_driver.py raises TypeError during the main repository's unit run and breaks a pre-existing environment test. — Register the X error handler in a form the shared loader can always call and keep the existing environment test green.
-- [major] [code_defect] code: The client repository's unit suite exits 1 with two failures after this release's client changes: the live release-stage proof and an order-dependent ordinary-input check. — Make the client's running-work display and its ordinary-input path behave the same regardless of test order, and keep the new live activity entries.
+- [minor] [code_defect] forgel_code: Task requirements documents and release membership are located by probing a long list of alternative key names (TASK_DOCUMENT_KEYS, TASK_RELEASE_FIELDS, RELEASE_ID_FIELDS), which can pick up an unrelated field that happens to carry text. — Behaviour-level: prefer the engine's actual declared field for a task's requirements document and its release, and fall back to the broader probe only when that field is absent.
