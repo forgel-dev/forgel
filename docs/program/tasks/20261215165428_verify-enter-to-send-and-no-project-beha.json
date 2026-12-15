@@ -1,0 +1,90 @@
+{
+  "id": "20261215165428_verify-enter-to-send-and-no-project-beha",
+  "title": "Verify Enter-to-send and no-project behaviour in the real-terminal gate",
+  "spec": "docs/program/specs/20261215165428_verify-enter-to-send-and-no-project-beha.md",
+  "summary": "The real-terminal end-to-end gate must exercise the installed client for the fixed input behaviour (Enter sends a typed message, pasted multi-line text only fills the input) and for the no-project behaviour (no project named, every project's state shown unfiltered and following work changes), failing when either regresses. Needed so the two repaired behaviours are proven on the real terminal instead of being trusted from unit tests.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Enter-to-send and paste behaviour in the real-terminal gate",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The three named no-project scenarios",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Gate integrity and preservation of existing behaviour",
+      "requirements": [
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261215162516_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "no_project",
+        "paste",
+        "multi_line"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-15T16:54:28+00:00"
+    }
+  ],
+  "created_at": "2026-12-15T16:54:28+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}
