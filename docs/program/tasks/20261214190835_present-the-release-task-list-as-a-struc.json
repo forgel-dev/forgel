@@ -81,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -93,6 +93,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-15T04:20:19+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-15T04:20:19+00:00"
     }
   ],
@@ -296,6 +300,124 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261214190835_present-the-release-task-list-as-a-struc.md"
+    "report": "docs/program/agent/20261214190835_present-the-release-task-list-as-a-struc.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261214190835_present-the-release-task-list-as-a-struc.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=details env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_task_list_view",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=details env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_task_list_view",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change replaces the raw task listing with a structured, colour-coded task list and an on-demand detail view, adds status wording and a non-colour active marker, supports list and document scrolling, scopes tasks to the current release and project without inventing restrictions, and handles empty states explicitly. It is internally consistent, adds focused tests, removes no tests, and the QA environment end-to-end check passed.",
+      "requirements": [
+        {
+          "requirement": "FR-1: Opening the task list shows a compact structured list of the current release's tasks, without requirements-document content or raw task records.",
+          "verdict": "pass",
+          "note": "The task-list command now opens the structured view, and list entries expose only name, status and active state for presentation."
+        },
+        {
+          "requirement": "FR-2: Every status is shown with a consistent colour and its wording so meaning does not depend on colour alone.",
+          "verdict": "pass",
+          "note": "Status colours are centrally defined and status text is rendered alongside them."
+        },
+        {
+          "requirement": "FR-3: The active task has a visible non-colour marker, and no active marker appears when no task is active.",
+          "verdict": "pass",
+          "note": "The view derives active state from the task's working state and uses a separate marker character."
+        },
+        {
+          "requirement": "FR-4: Long task lists remain navigable, scroll with the current entry visible, and keep compact entries.",
+          "verdict": "pass",
+          "note": "The list view tracks a selected index and scroll position, with compact single-line entries."
+        },
+        {
+          "requirement": "FR-5: Detail is never expanded in the list and is opened only for the selected task, one at a time.",
+          "verdict": "pass",
+          "note": "The view is modeled as either list mode or a single selected-task detail mode."
+        },
+        {
+          "requirement": "FR-6: The detail view has labelled name, status and requirements-document sections, wraps the document, and states explicitly when none exists.",
+          "verdict": "pass",
+          "note": "Separate labels and wrapped document rendering are provided, including an explicit no-document message."
+        },
+        {
+          "requirement": "FR-7: Long detail documents can be scrolled to the end, closing returns to the list, and reopening does not restore stale detail.",
+          "verdict": "pass",
+          "note": "Detail scrolling is tracked independently and opening the task list always starts in list mode."
+        },
+        {
+          "requirement": "FR-8: The list is limited to the current release and the selected project where set, with explicit empty states and no added restriction when no project is set.",
+          "verdict": "pass",
+          "note": "Release scoping and optional project filtering are applied only from engine data or the session's explicit project."
+        },
+        {
+          "requirement": "AC-7: Real interactive terminal verification exercises the structured list and task detail on the full stack.",
+          "verdict": "pass",
+          "note": "QA reports the environment end-to-end check passed; no skipped or substituted end-to-end evidence is recorded."
+        },
+        {
+          "requirement": "Scope and repository rules: no unrelated files, no weakened or removed tests, and no changes outside the task's requested surface.",
+          "verdict": "pass",
+          "note": "The attributed changes are limited to the client task-view implementation and its tests, and no test removals were detected."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261214190835_present-the-release-task-list-as-a-struc.review.md"
+    },
+    "prerelease": {
+      "version": "0.10.0-alpha.5",
+      "tag": "v0.10.0-alpha.5",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.10.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   }
 }
