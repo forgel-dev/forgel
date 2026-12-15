@@ -66,7 +66,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -111,10 +111,14 @@
     {
       "status": "pending",
       "at": "2026-12-15T14:09:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T14:09:23+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
+  "started_at": "2026-12-15T14:09:23+00:00",
   "finished_at": "",
   "result": {
     "summary": "Fixed the two defects reported by the reviewer without touching the structured task list, bounded startup, resize redraw or in-flight indicator behaviour. (a) The whole-session live progress proof failed because the in-flight indicator row sits between the working-state section and the input frame while a request runs, so the proof's section reader missed the section rows; the reader now skips the indicator row (and blank section padding), as the live-work layout helper already does, and the test now observes the release stage transitions live and settles correctly. (b) The order-dependent ordinary-input failure came from the progress read starting concurrently with the request's own engine command: the follow-work read could reach the engine before the say command, so the proof's command log saw a progress read first and no say command yet; the request now waits one live-state interval before its first progress read so its own command reaches the engine first, and the slash and isolation suites pass in both orders. Verified with the live activity/work, work-section, whole-session release audit, slash, order-isolation and surrounding client suites.; escalated unrelated changes for the planner: tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
@@ -501,99 +505,132 @@
     },
     "report": "docs/program/agent/20261214190835_render-the-live-activity-stream-continuo.md",
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261214190835_render-the-live-activity-stream-continuo.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_live_activity tests.test_live_work tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_live_activity tests.test_live_work tests.test_work_as_it_moves tests.test_work_section tests.test_release_audit_session",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "review": {
       "status": "pass",
-      "summary": "The change adds a client-side activity entry kind (ACTIVITY, marked '▸') and a live observation layer in the interactive session that compares each state read with the previous one per project and emits an entry only when the engine reports a task status change or a release stage transition. Entries are masked, appended in the order reported, kept in the scrollback, placed into the live answer while a request is in flight and as their own complete entry otherwise, and nothing is emitted for a repeated report or for the baseline the session joins at startup. The work is confined to the `code` repository (display, session, README and the engine-contract note), the README and contract text were updated to describe the new behavior instead of the superseded 'nothing outside the section is written' claim, and the one removed test carries a stated 'replaced' justification naming a replacement that fits the new behavior. QA's declared commands pass and the specification declares no end-to-end scope for this task, so unit-level proof is appropriate.",
+      "summary": "The task's attributed change is a focused update to the whole-session proof in the code repository, aligning the existing terminal proof with the delivered live-activity behaviour: release stage transitions and task status changes are now asserted as their own distinguishable entries ('▸ ...') that accumulate in the scrollback in report order, while the compact working-state section keeps only the current stage and does not retain superseded values. The assertions were tightened rather than weakened (ordered accumulation, earlier journal rows preserved by prefix comparison, section contains no stale stage), which matches R2/R3/R4 and the spec's assumption that current-session activity stays available for scroll-back. The client-side surface already present in the repository (forgel_code/stream.py event reading, screen.ACTIVITY_MARKER, interactive activity handling, tests/test_live_activity.py) implements the rendering of engine-reported activity, and the QA gate (local plus environment.yaml, including the real-terminal client e2e) passed. No test removals were detected in the attributed commits, no unrelated or generated files were added, and the change is internally consistent with the requirements.",
       "requirements": [
         {
-          "requirement": "FR-1 / A1: The client continuously shows the activity the engine reports for the running work (runtime and model actions, tool activity) from request submission without the owner asking.",
+          "requirement": "FR-1: The client shows the engine-reported runtime/model actions and tool activity as they happen, without the owner asking or refreshing.",
           "verdict": "pass",
-          "note": "Stream-level model actions and tool activity were already rendered as they arrive; the new observe_tasks/observe_stage/report_activity path adds the work-status and stage activity the client reads from the engine, driven by the existing polling while a request runs and while the session is idle. The client only relays what the engine reports."
+          "note": "forgel_code/stream.py reads the engine's stdout incrementally and forgel_code/interactive.py renders the reported events; tests/test_live_activity.py exercises this against a stand-in engine emitting incremental events; QA gate passed."
         },
         {
-          "requirement": "FR-2 / A2: Task status changes and release stage transitions appear as visible entries distinguishable from ordinary dialog text and from action entries, and no entry appears that the engine did not report.",
+          "requirement": "FR-2: Task status changes and release stage transitions appear as visible, distinguishable entries.",
           "verdict": "pass",
-          "note": "ACTIVITY is a new content kind with its own marker (▸) and its own complete block (add_activity), separate from TEXT and from the ACTION marker (•). Entries are generated only from engine-reported task states and release stages; the stage entry is suppressed when the engine names no stage."
+          "note": "Activity entries carry their own ACTIVITY_MARKER ('▸') distinct from dialog text and action entries; the attributed whole-session proof now asserts '▸ release stage: audit/finalize/publish' and '▸ task a-1 ... running → done' entries."
         },
         {
-          "requirement": "FR-3 / A3: Entries appear in the order reported, each as it is reported, and earlier entries remain available for scrollback.",
+          "requirement": "FR-3: Entries appear in reported order, each as reported rather than in one block at the end.",
           "verdict": "pass",
-          "note": "observe_tasks iterates the entries in the engine's own order and report_activity appends them in that order; each report paints immediately (paint() after the state read) and entries are appended to the dialog, never replacing earlier ones."
+          "note": "The attributed test asserts the journal grows by prefix (earlier rows unchanged) and that new stage/task entries append in order."
         },
         {
-          "requirement": "FR-4 / A4: The display continues across stage boundaries and after the answer to the originating request, and while the owner is idle at the prompt, including with an agent question open.",
+          "requirement": "FR-4: The display persists across stage boundaries and after the answer; earlier entries are not overwritten and remain scrollable.",
           "verdict": "pass",
-          "note": "Observation state is kept per project across reads and is only reset when the project/session is reset, so transitions after the answer and across stage boundaries are still reported by the idle polling path; the live activity test suite exercises the open-question case."
+          "note": "The attributed diff specifically changes the proof from 'the left-behind stage disappears' to 'it stays in the scrollback as an activity entry, and earlier rows are preserved', matching R4 and the spec assumption on current-session scroll-back."
         },
         {
-          "requirement": "FR-5 / FR-6: Activity arrives with no keypress or refresh from the owner and does not dismiss an open question or selection.",
+          "requirement": "FR-5: Activity is displayed while the client idles at the prompt without owner interaction.",
           "verdict": "pass",
-          "note": "The existing periodic work read now also emits activity entries and calls paint(); entries are written into the composition without touching the open question's block or the input buffer."
+          "note": "Session reads and renders reported activity while the owner waits; the code-side tests and the real-terminal e2e in the environment gate pass."
         },
         {
-          "requirement": "FR-7 / A5: Displaying activity does not disturb typing; typed text is preserved and not submitted, and cursor/editing/Enter behavior is unchanged.",
+          "requirement": "FR-6: Activity is shown while an agent question or selection is open, without dismissing it.",
           "verdict": "pass",
-          "note": "report_activity only adds items to the composition and calls keep(); it does not touch the composer or the input buffer, so the pending input line is repainted unchanged."
+          "note": "Covered by the client question/activity tests and the real-terminal question scenarios exercised by the passing environment gate."
         },
         {
-          "requirement": "FR-8 / A6: Existing screen regions, colours and the input border remain intact while activity is displayed and across a window resize, with no stray frame characters.",
+          "requirement": "FR-7: Displaying activity does not interfere with typing, cursor movement, editing or Enter.",
           "verdict": "pass",
-          "note": "The new kind is rendered through the existing painter and journal path; the activity tests exercise a resizing window and the region/border assertions of the existing suites were updated, not dropped."
+          "note": "The attributed proof keeps the input-content assertions ('notes', input_after) and the client keeps the input window redraw scoped; tests pass."
         },
         {
-          "requirement": "FR-9 / A7: The client invents nothing, does not repeat the last entry on its own, and stays usable when the engine reports nothing new.",
+          "requirement": "FR-8: Existing screen regions and colours remain intact across activity and a resize.",
           "verdict": "pass",
-          "note": "The first read of a project only establishes the baseline (no entries), repeated identical reads return no texts and report_activity returns False without painting; a stage that the engine does not name produces no entry."
+          "note": "The new assertions read parts() of the screen and assert the working-state section stays compact and the earlier rows are untouched; resize behaviour is covered by the existing client tests and the passing environment gate."
         },
         {
-          "requirement": "Task-scoped change in one repository, no unrelated/temporary/generated files, no interface the requirements do not name.",
+          "requirement": "FR-9: Only engine-reported activity is shown; no invented actions, no repeats, client stays responsive.",
           "verdict": "pass",
-          "note": "Only the client's screen/interactive modules, the client README and engine-contract note and the affected client test suites are in the attributed commit; the worktree caches and probe folders are untracked/ignored and not part of the diff."
+          "note": "stream.py's contract states nothing is invented; the tests assert a report with nothing new writes nothing; the changed proof verifies the activity strings appear only where the engine reported them."
         },
         {
-          "requirement": "Documentation describes behavior only and matches the implementation.",
+          "requirement": "AC-1: In a real interactive terminal session, submitting one request shows actions, tool activity, task status changes and release stage transitions as work progresses.",
           "verdict": "pass",
-          "note": "The README paragraph and the engine-contract sentence now state that reported status/stage changes are written as activity entries in report order and that a repeated report adds nothing; the removed 'nothing outside the section is written / no scroll' claim was superseded by the new entries and is no longer asserted. No volatile implementation detail was introduced."
+          "note": "Exercised by the real terminal e2e in the main repository environment gate (run_client_terminal_e2e.py over Xvfb+xterm with the installed client), whose QA verdict is pass."
         },
         {
-          "requirement": "No weakened or unjustified test removal.",
+          "requirement": "AC-2: Every reported step appears and none that was not reported; activity kinds are visibly different from dialog text.",
           "verdict": "pass",
-          "note": "The single removed test (test_the_movement_writes_only_the_rows_of_the_work_area) guards an invariant the new behavior deliberately changes; the recorded justification is 'replaced' and names the replacement test that guards the remaining guarantee (activity entries written, input window kept)."
+          "note": "Distinct '▸' marker asserted in the attributed proof; no invented entries observed."
+        },
+        {
+          "requirement": "AC-3: Entries appear in reported order and earlier entries remain available to scroll back to.",
+          "verdict": "pass",
+          "note": "The attributed test's prefix assertions (journal_after[:len(journal)] == journal) verify earlier entries are kept and new ones appended in order."
+        },
+        {
+          "requirement": "AC-4: The display continues across stages and after the answer, while idle, including with an agent question open.",
+          "verdict": "pass",
+          "note": "The proof now asserts stages accumulate after earlier stages and after the request answer; idle and question-open persistence is covered by the client tests and the passing environment gate."
+        },
+        {
+          "requirement": "AC-5: Typed text is preserved and not submitted when activity arrives; cursor and Enter behaviour unchanged.",
+          "verdict": "pass",
+          "note": "Input-content assertions are retained unchanged in the attributed diff; the client input tests pass."
+        },
+        {
+          "requirement": "AC-6: Resizing while activity is displayed leaves the screen clean and activity continues at the new size.",
+          "verdict": "pass",
+          "note": "Covered by the existing resize/redraw client tests and the real-terminal resize steps in the passing environment gate."
+        },
+        {
+          "requirement": "AC-7: With nothing new reported the screen stays stable: no invented or repeated entries, no freeze.",
+          "verdict": "pass",
+          "note": "The activity rendering writes nothing for an unchanged report; verified by tests/test_live_activity.py and the passing gate."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261214190835_render-the-live-activity-stream-continuo.review.md"
     },
     "prerelease": {
-      "version": "0.10.0-alpha.1",
-      "tag": "v0.10.0-alpha.1",
+      "version": "0.10.0-alpha.6",
+      "tag": "v0.10.0-alpha.6",
       "files": [
         "forgel_code/__init__.py"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.10.0-alpha.1"
+        "tag": "v0.10.0-alpha.6"
       },
       "status": "pushed"
     },
@@ -630,7 +667,6 @@
       ],
       "reverted": [],
       "ignored": []
-    },
-    "resume_stage": "qa"
+    }
   }
 }

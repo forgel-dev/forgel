@@ -1,0 +1,737 @@
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+.............................................................................................................error: The session could not be continued: unknown project 'missing-project'
+.error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpamtgsrwp/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpamtgsrwp/model-script.json does not exist
+.........[spec] task 1/1: writing
+[plan] client-9d98dec4: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+.................error: task 20261215122953_broken-change is not complete (failed); its state is unchanged
+.error: task 20261215122953_add-a-health-endpoint needs --notes with the reason it is sent back
+.....................................................................................................................................................................................................................................................................[agent] 20261215123028_inspect-and-finish: context handoff to session 2 (~9215/3072 tokens)
+[agent] 20261215123040_record-the-handoff: context handoff to session 2 (~5453/3072 tokens)
+[agent] 20261215123040_record-the-handoff: context handoff to session 3 (~9710/3072 tokens)
+..................................................................................................................................................................................................................................E....................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7wsiezb5/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7wsiezb5/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpui7stgwf/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpui7stgwf/private'
+.....................................[spec] task 1/1: writing
+[plan] proposals-13e7e3d8: 1 task(s) recorded and queued
+........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+ERROR: test_the_client_library_and_its_input_extension_are_one_installation (test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_environment.py", line 506, in test_the_client_library_and_its_input_extension_are_one_installation
+    lib, xtst = driver.x_libraries(loader=loader)
+                ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/terminal_driver.py", line 1046, in x_libraries
+    lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: 'Function' object is not callable
+
+----------------------------------------------------------------------
+Ran 1632 tests in 706.658s
+
+FAILED (errors=1)
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-6359d661: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] awaiting staging approval (pending)
+
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/code
+.................................................................................................................................................................................F................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F.....................................................................................................................................................................................................
+======================================================================
+FAIL: test_the_checks_reach_the_same_outcomes_in_another_order_and_again (test_harness_isolation.SlashSuiteIsolationTest.test_the_checks_reach_the_same_outcomes_in_another_order_and_again)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_harness_isolation.py", line 202, in test_the_checks_reach_the_same_outcomes_in_another_order_and_again
+    self.assert_normal_outcomes(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        reversed_run, len(own), "in an order of their own"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_harness_isolation.py", line 118, in assert_normal_outcomes
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        ["%s: %s" % (case.id(), report) for case, report in result.failures],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        [],
+        ^^^
+        "the checks did not keep their outcomes %s" % where,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: Lists differ: ['tests.test_slash.OrdinaryInputTest.test_[829 chars]]\n'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text: Traceback (most recent call last):\n  File "/Users/okalistratov/Documents/sites/code/tests/test_slash.py", line 582, in test_enter_still_sends_ordinary_and_multi_line_text\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        [entry for entry in self.forwarded() if entry[:1] == ["say"]],\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        [["say", "--text", "a plain message", "--json"]],\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nAssertionError: Lists differ: [] != [[\'say\', \'--text\', \'a plain message\', \'--json\']]\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n[\'say\', \'--text\', \'a plain message\', \'--json\']\n\n- []\n+ [[\'say\', \'--text\', \'a plain message\', \'--json\']]\n'
+
+Diff is 980 characters long. Set self.maxDiff to None to see it. : the checks did not keep their outcomes in an order of their own
+
+======================================================================
+FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live)
+One session watches its work and a release move while they happen.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 1208, in test_the_running_work_and_its_progress_are_shown_live
+    audit = self.wait_for_section(session, "release stage: audit")
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 507, in wait_for_section
+    return session.wait_for(
+           ~~~~~~~~~~~~~~~~^
+        lambda shown: any(
+        ^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        "the working-state section never said: %s" % ", ".join(fragments),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 312, in wait_for
+    raise AssertionError("%s\nThe terminal showed:\n%s" % (description, self.screen()))
+AssertionError: the working-state section never said: release stage: audit
+The terminal showed:
+      .                                                                                             
+     / \                                                                                            
+    / . \                                                                                           
+   / / \ \                                                                                          
+  /_/   \_\                                                                                         
+                                                                                                    
+Forgel Code 0.10.0-alpha.5                                                                          
+Engine 0.5.0                                                                                        
+── state ───────────────────────────────────────────────────                                        
+project: none (no project is set)                                                                   
+state: ready for the next message                                                                   
+state: the agent is working, the answer arrives as it is written                                    
+release: 0.4.0 open                                                                                 
+── answer ──────────────────────────────────────────────────                                        
+Projects: 0                                                                                         
+── dialog ──────────────────────────────────────────────────                                        
+you use acme                                                                                        
+── answer ──────────────────────────────────────────────────                                        
+project: acme (your own selection)                                                                  
+project: acme (your own selection)                                                                  
+state: the agent is working, the answer arrives as it is written                                    
+state: ready for the next message                                                                   
+state: 1 more message(s) accepted, waiting for the engine                                           
+accepted: run the release                                                                           
+release: 0.4.0 open                                                                                 
+you run the release                                                                                 
+state: the agent is working, the answer arrives as it is written                                    
+── answer ──────────────────────────────────────────────────                                        
+▸ release stage: audit                                                                              
+▸ release stage: finalize                                                                           
+▸ release stage: publish                                                                            
+The release is published.                                                                           
+state: ready for the next message                                                                   
+in progress: a-1 acme entry point                                                                   
+completed 1, last: a-2 acme settings · queued 1, next: a-3 acme release notes                       
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ forgel>                                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+----------------------------------------------------------------------
+Ran 1096 tests in 1322.504s
+
+FAILED (failures=2)

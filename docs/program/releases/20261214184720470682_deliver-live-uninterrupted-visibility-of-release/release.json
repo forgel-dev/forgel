@@ -7,7 +7,7 @@
   "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
   "scope": {},
   "created_at": "2026-12-14T19:08:36+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261214190835_stream-real-model-and-runtime-activity-p",
     "20261214190835_render-the-live-activity-stream-continuo",
@@ -46,11 +46,143 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "All five owner complaints are delivered and proven: the engine journals and streams the real model and runtime actions plus task status and release stage transitions (main, task 5), the client renders that stream live, bounds the startup history, redraws the input frame cleanly on resize, shows the structured colour-coded task list with on-demand detail, and keeps a persistent in-flight action indicator (code, tasks 0-4); the real-terminal gate in main (task 6) exercises every one of them on the installed client against the real engine in an interactive terminal and all six declared e2e commands exit 0. The release is held back because both repositories' unit suites exit non-zero in the audit run: main's newly added X error-handler registration in tests/e2e/terminal_driver.py raises TypeError and breaks a pre-existing environment test, and the client suite fails two tests (the live release-stage proof and an order-dependent slash input check).",
+    "report": "docs/program/releases/20261214184720470682_deliver-live-uninterrupted-visibility-of-release/audit.md",
+    "task_ids": [
+      "20261214190835_bound-the-history-shown-on-client-startu",
+      "20261214190835_present-the-release-task-list-as-a-struc",
+      "20261214190835_redraw-the-input-frame-cleanly-on-termin",
+      "20261214190835_render-the-live-activity-stream-continuo",
+      "20261214190835_show-a-persistent-live-indicator-of-the-",
+      "20261214190835_stream-real-model-and-runtime-activity-p",
+      "20261214190835_verify-live-progress-in-flight-indicator"
+    ],
+    "revisions": {
+      "20261214190835_bound-the-history-shown-on-client-startu": "done|66776fb125bf94a59f97075e138ed525b1cfd7b3|0",
+      "20261214190835_present-the-release-task-list-as-a-struc": "done|b3f83dae6599189103c12d581f4dc8ae3833af8f|0",
+      "20261214190835_redraw-the-input-frame-cleanly-on-termin": "done|ae59f122925defff2a2b474416b98b38ade2e1ea|0",
+      "20261214190835_render-the-live-activity-stream-continuo": "done|4fc46eb872c7dbfa92b4381acbffd9da971a10dc|0",
+      "20261214190835_show-a-persistent-live-indicator-of-the-": "done|94c6a6630903e2a0fcb7c8c09804f2860c9986ce|0",
+      "20261214190835_stream-real-model-and-runtime-activity-p": "done|0506d44e6e7425bd913132e300905be86c81fa5e|0",
+      "20261214190835_verify-live-progress-in-flight-indicator": "done|fc402b4aed9380593d5b0e77c1ab55451024c245|0"
+    },
+    "at": "2026-12-15T13:41:44+00:00",
+    "phase": "done",
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The new X11 error-handler registration in tests/e2e/terminal_driver.py raises TypeError during the main repository's unit run and breaks a pre-existing environment test.",
+        "behavior": "",
+        "task_id": "20261214190835_verify-live-progress-in-flight-indicator",
+        "evidence": "`python3 -m unittest discover -s tests` in main exits 1: ERROR in test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation — TypeError: 'Function' object is not callable at tests/e2e/terminal_driver.py:1046 (`lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)`), reached from `driver.x_libraries()`. The failing call site is part of this task's added lines: `lib.XSetErrorHandler.restype/argtypes` (lines ~1043-1044) and the global handler construction at 1041-1046.",
+        "suggestion": "Register the X error handler in a form the shared loader can always call and keep the existing environment test green.",
+        "action": "rework",
+        "feedback": [
+          "`tests/e2e/terminal_driver.py`'s `x_libraries()` now fails with `TypeError: 'Function' object is not callable` when it installs the handler (`lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)`), so `test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation` errors and `python3 -m unittest discover -s tests` exits 1 (1632 tests, errors=1).",
+          "Repair the handler installation so `x_libraries()` returns the loaded libraries on the path the environment gate uses and the whole main unit suite passes again, keeping the focus-retry behaviour and the five new terminal scenarios intact."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "The client repository's unit suite exits 1 with two failures after this release's client changes: the live release-stage proof and an order-dependent ordinary-input check.",
+        "behavior": "",
+        "task_id": "20261214190835_render-the-live-activity-stream-continuo",
+        "evidence": "`python3 -m unittest discover -s tests` in code exits 1 (Ran 1096 tests, FAILED (failures=2)): (a) test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live — 'the working-state section never said: release stage: audit'; the captured terminal shows the session in 'state: 1 more message(s) accepted, waiting for the engine' with only 'release: 0.4.0 open' in the state region; (b) test_harness_isolation.SlashSuiteIsolationTest.test_the_checks_reach_the_same_outcomes_in_another_order_and_again — when the suite runs in another order, tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text finds no forwarded `say` command ([] instead of [['say','--text','a plain message','--json']]). Both failing areas are the client's live-work/request session that this task changed (interactive.py, screen.py, tests/test_release_audit_session.py).",
+        "suggestion": "Make the client's running-work display and its ordinary-input path behave the same regardless of test order, and keep the new live activity entries.",
+        "action": "rework",
+        "feedback": [
+          "The code repository's unit suite must go green: `python3 -m unittest discover -s tests` exits 1 with two failures.",
+          "(a) WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live: the session accepts the message and stays '1 more message(s) accepted, waiting for the engine', and the working-state section never shows the release's stage transitions (release stage: audit). Restore the live release-stage reporting across the whole session.",
+          "(b) SlashSuiteIsolationTest.test_the_checks_reach_the_same_outcomes_in_another_order_and_again: in a different check order OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text finds no forwarded `say` command — the ordinary-input path must hand typed text to the engine the same way in any order, with no state leaking between sessions or tests.",
+          "Keep the structured task list, bounded startup, resize redraw and in-flight indicator behaviour untouched; if the root cause of either failure lies in another client task's area, state that in the task report."
+        ]
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "D-066 / FR-1: continuously show the real actions of the models and the runtime at every stage plus task status changes and release stage transitions, from request submission to release completion, without the owner asking again",
+        "tasks": [
+          5,
+          3,
+          6
+        ],
+        "acceptance": [
+          "Task 5 R1-R14 and A1-A16 (engine reports every model and runtime action, task status and release stage transition as it happens, in order, without duplicates, attributed to the project scope); Task 3 live activity rendered in the client; Task 6 live_activity real-terminal scenario"
+        ],
+        "evidence": "main unit suite tests/test_activity_stream.py (15 tests OK); `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exit 0 with PASS 'live activity: the concrete work actions and their results are shown as the request runs', 'the actions arrive successively over time', 'a task status change is shown without the owner asking', 'a release stage transition is shown without the owner asking', 'running the verification checks is shown as an action with its result', 'editing the project is shown as a change and its result applies on the owner's decision'."
+      },
+      {
+        "requirement": "D-067 / FR-2: window resize leaves no frame artifacts and the input border redraws cleanly, including while the input area is drawn",
+        "tasks": [
+          2,
+          6
+        ],
+        "acceptance": [
+          "Task 2 real-PTY resize test; Task 6 resize_live scenario requiring exactly one complete input frame with no stray fragments or duplicated borders while typed text and live work content are on screen"
+        ],
+        "evidence": "code unit tests/test_resize_redraw.py (50 tests OK); client terminal e2e PASS 'resize cleanup: repeated resizes ... leave no stray frame character or misplaced text', 'resize live: repeated resizes while the input area holds text leave exactly one clean input frame and keep the input', 'resize live: repeated resizes while work content is on screen leave exactly one clean input frame without stray fragments or duplicated borders'."
+      },
+      {
+        "requirement": "D-068 / FR-3: bounded history on start that does not fill the terminal, with the logo, both versions and coloured regions still present",
+        "tasks": [
+          0,
+          6
+        ],
+        "acceptance": [
+          "Task 0 bounded startup with identity and regions kept; Task 6 bounded_history scenario on the real client"
+        ],
+        "evidence": "code unit tests/test_startup_history.py (10 tests OK, including a real pty run); client terminal e2e PASS 'bounded history: a long stored history opens with a bounded visible history that does not fill the terminal' and 'bounded history: the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border'."
+      },
+      {
+        "requirement": "D-069 / FR-4 and FR-5: structured colour-coded task list of the current release with the active task marked, and detail (name, status, requirements document) shown only for the selected task",
+        "tasks": [
+          1,
+          6
+        ],
+        "acceptance": [
+          "Task 1 structured list, colours, active marker, on-demand detail; Task 6 task_list scenario"
+        ],
+        "evidence": "code unit tests/test_task_list_view.py (15 tests OK); client terminal e2e PASS 'task list: the current release's tasks are shown as one compact structured entry each ... no requirements document is expanded', 'the task statuses are drawn in different colours' (done #00cd00, running #00cdcd, pending #ffff00), 'the active task is marked and the session marks the current action', 'selecting one task shows only that task's detail with its name, status and requirements document in an orderly layout', 'selecting another task replaces the detail with only that task's detail'."
+      },
+      {
+        "requirement": "D-070 / FR-6: persistent, live-updating indicator naming the current action while a request is processed",
+        "tasks": [
+          4,
+          6
+        ],
+        "acceptance": [
+          "Task 4 indicator lifecycle; Task 6 in_flight_indicator scenario"
+        ],
+        "evidence": "code unit tests/test_in_flight_indicator.py (32 tests OK); client terminal e2e PASS 'in-flight indicator: a visible indicator appears after the request is submitted and before any answer arrives', 'the indicator persists while the request is in flight and names the changing current action', 'the indicator disappears once the request is handled and the session is idle'."
+      },
+      {
+        "requirement": "D-071 / AC-6: real-terminal end-to-end verification on the full product stack, no stub or simulated input, failing on regression",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "The declared real-terminal gate runs the installed client in a real interactive terminal against the real engine with the five new named scenarios and keeps every earlier scenario"
+        ],
+        "evidence": "`env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exit 0; environment.yaml registers live_activity, in_flight_indicator, task_list, bounded_history and resize_live alongside all previous scenarios, and the run shows every earlier scenario still passing; tests/test_client_terminal_verify.py keeps the gate's readings honest."
+      },
+      {
+        "requirement": "Previously delivered client behaviour (identity and regions, project modes, questions, paste, slash commands, owner task decisions) stays in force",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "Task 6 keeps every earlier named scenario of the terminal gate unchanged"
+        ],
+        "evidence": "same e2e run: startup_identity, screen_regions, work_state, work_movement, project_command, project_unfiltered, no_project, long_line, typing, command, slash, hand_typed, ordinary_input, answer, diff, paste, multi_line, edit_line, long_answer, scrolling, idle, resize, interrupt, question_*, task_accept and task_send_back all pass."
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
@@ -59,6 +191,12 @@
     {
       "status": "planned",
       "at": "2026-12-14T19:08:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T13:41:44+00:00"
     }
-  ]
+  ],
+  "next_at": "",
+  "error_retries": 0
 }
