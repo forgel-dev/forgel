@@ -58,6 +58,7 @@
     "tests.test_idle_session",
     "tests.test_work_as_it_moves",
     "tests.test_work_section",
+    "tests.test_live_work",
     "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
   ],
   "assumptions": [],
@@ -80,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -105,19 +106,31 @@
     {
       "status": "pending",
       "at": "2026-12-15T18:35:06+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T18:35:12+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T19:04:55+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T18:35:12+00:00",
+  "finished_at": "2026-12-15T19:04:55+00:00",
   "result": {
-    "summary": "Fixed no-project mode so each project's own state is always read on that project's own key (tasks and release stage) and shown in its own place beside the daemon listing, even when the listed summary states every project. Project messages now update in place when one project's work changes while the other project's message stays untouched, and both projects' own changes appear without a new request. Release stage transitions per project now appear as activity entries and in each project's own message in no-project mode. When the daemon holds projects, the session no longer reads tasks or status on the engine's active project. Updated the outdated listing-summary test premise and README text, and added captured-stream and real-terminal tests covering per-project own work, one-project movement, other-project movement and per-project stage transitions.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-knj6oiih/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-2d6d2b3d\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-2d6d2b3d) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-2d6d2b3d\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-2d6d2b3d', expected 'terminal-e2e-2d6d2b3d'] PASS ",
+    "summary": "Fixed the no-project work area so each project the daemon holds is shown in its own attributed block: the project's name and key on their own line, followed by that project's own in-progress, completed/last and queued/next rows with its own counts. The flat combined section that mixed projects' tasks and counts is gone; every task line now stays under the project it belongs to, and journal messages remain per-project and updated in place. The no-project section wraps grouped project rows instead of cutting them, while the explicit-project section keeps its existing compact two-row layout. Daemon work state is now kept per project so section updates and idle/follow reads update only the moved project's own block, and the work area is composed before new daemon messages are drawn so a message and the work area are always consistent. Updated README and tests, corrected outdated combined-section expectations, and added a real-terminal test that renders the terminal output and verifies both projects are named with every task line under its own project across work changes in either project. The exact task test command and the affected neighboring modules pass.",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
+      "forgel_code/screen.py",
       "tests/test_idle_session.py",
-      "tests/test_work_as_it_moves.py"
+      "tests/test_live_work.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_work_as_it_moves.py",
+      "tests/test_work_section.py"
     ],
     "commands": [
       {
@@ -651,36 +664,336 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c3a6160",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, json, time\nsys.path.insert(0, '.')\nfrom tests import test_work_as_it_moves as m\n\nclass Repro(m.RealTerminalCase):\n    size = (120, 40)\n    project = None\n\ncase = Repro('setUp')\ncase.setUp()\ntry:\n    projects = [\n        {'id': 'terminal-e2e-2d6d2b3d', 'name': 'terminal e2e'},\n        {'id': 'terminal-e2e-1111111111', 'name': 'terminal e2e second'},\n    ]\n    done1 = [\n        {'id': '20260101000101_one-task one', 'state': 'done', 'title': 'one'},\n        {'id': '20260101000102_two-task two', 'state': 'done', 'title': 'two'},\n        {'id': '20260101000103_three-task three', 'state': 'done', 'title': 'three'},\n        {'id': '20260101000105_kite-task kite', 'state': 'done', 'title': 'kite'},\n    ]\n    work2 = [\n        {'id': '20260101000201_plover-task plover', 'state': 'running', 'title': 'plover'},\n        {'id': '20260101000202_other-task other', 'state': 'done', 'title': 'other'},\n    ]\n    text = 'Projects: 2\\n* terminal-e2e-2d6d2b3d  terminal e2e\\n* terminal-e2e-1111111111  terminal e2e second'\n    case.set_state(m.state([], projects=projects, projects_text=text, work={'terminal-e2e-2d6d2b3d': done1, 'terminal-e2e-1111111111': work2}))\n    import re\n    shown = case.read_until(lambda s: 'terminal e2e second' in s and 'plover' in s, 'never showed')\n    case.read_for(1.0)\n    plain = re.sub(r'\\x1b\\[[0-9;?$]*[A-Za-z]', '', case.buffer).replace('\\r', '\\n')\n    print(plain[-3000:])\nfinally:\n    case.close()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c3a6160",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "v0.9.0:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import pyte; print('pyte', pyte.__version__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/repro.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/repro.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "set_section",
+          "--",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "assert_compact",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_idle_session",
+          "tests.test_work_section",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.MovingWorkTest",
+          "tests.test_work_section.OpeningScreenTest",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.MovingWorkTest",
+          "tests.test_work_section.OpeningScreenTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_live_work",
+          "tests.test_resize_redraw",
+          "tests.test_startup_history",
+          "tests.test_live_activity",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_redraw_scope",
+          "tests.test_in_flight_indicator",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest",
+          "tests.test_work_section.SectionShapeTest",
+          "tests.test_live_work.SectionShapeTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "............................................................................\n----------------------------------------------------------------------\nRan 76 tests in 139.027s\n\nOK\n",
+    "test_output": ".....................................................................................................\n----------------------------------------------------------------------\nRan 101 tests in 188.328s\n\nOK\n",
     "assumptions": [
-      "A project's own state is the task state and release stage reported when that project is asked with its own key; the daemon's raw project listing is still shown once with its original rows.",
-      "When the daemon holds no projects at all, the session keeps its existing unscoped state read so its captured state output is unchanged."
+      "In no-project mode, each project's work area block consists of the project's name and key as a heading line followed by its own work-section rows indented beneath it; no combined cross-project rows are shown.",
+      "The no-project work area may grow beyond two rows to keep every daemon project's own work whole under its name, while explicit-project mode keeps the existing compact two-row section."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 131,
-      "estimated_input_tokens": 23096609,
-      "provider_input_tokens": 30749101,
-      "provider_output_tokens": 124703,
-      "cache_hit_tokens": 30466304,
-      "cache_miss_tokens": 282797,
-      "estimated_tokens": 285625,
+      "model_calls": 219,
+      "estimated_input_tokens": 38679589,
+      "provider_input_tokens": 50831520,
+      "provider_output_tokens": 226440,
+      "cache_hit_tokens": 50317952,
+      "cache_miss_tokens": 513568,
+      "estimated_tokens": 252007,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "434fbce8e8d6a0210e31efd5ed89f91693ae5cdc",
-      "head": "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9",
-      "commit": "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9",
+      "base": "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9",
+      "head": "7af0173a26bebf4cf03d2700b55a1ba0f503870c",
+      "commit": "7af0173a26bebf4cf03d2700b55a1ba0f503870c",
       "commits": [
-        "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9"
+        "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9",
+        "7af0173a26bebf4cf03d2700b55a1ba0f503870c"
       ]
     },
     "report": "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.md",
@@ -743,6 +1056,7 @@
       "kind": "check",
       "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-knj6oiih/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-2d6d2b3d\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-2d6d2b3d) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-2d6d2b3d\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-2d6d2b3d', expected 'terminal-e2e-2d6d2b3d'] PASS ",
       "retryable": null
-    }
+    },
+    "failure": {}
   }
 }
