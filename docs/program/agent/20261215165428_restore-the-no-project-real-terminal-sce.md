@@ -3,8 +3,8 @@
 - Task: `20261215165428_restore-the-no-project-real-terminal-sce`
 - Status: `done`
 - Repository: `code`
-- Steps: 407
-- Finished: 2026-12-15T21:06:17+00:00
+- Steps: 478
+- Finished: 2026-12-15T22:17:52+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- The listing block is closed by a short frame-character rule row so the rendered listing block stays contiguous and ends before the per-project rows.
+- The listing's state entries are sourced from the daemon's projects listing and that listing's project entry state/generation fields, which is the state the engine holds for each project in this mode.
+- A state row following a project identity is identified by indentation or a generation prefix and never by naming another project, so one-line and indented listing formats keep each entry's identity intact.
+- The real-terminal scenarios themselves remain unchanged; the fix is limited to the client's no-project layout and listing state handling.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 407
-- Estimated input tokens (all calls): 97404304
-- Provider input/output tokens: 120482359 / 517888
-- Provider cache hit/miss tokens: 118696064 / 1786295
-- Estimated prompt at the end: 358364 tokens
+- Model calls: 478
+- Estimated input tokens (all calls): 128532029
+- Provider input/output tokens: 156159945 / 642541
+- Provider cache hit/miss tokens: 153574016 / 2585929
+- Estimated prompt at the end: 796604 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261215165428_restore-the-no-project-real-terminal-sce.md`)
@@ -226,18 +228,16 @@ Starting Forgel Code outside any project-attached folder and without setting a p
 
 ## Summary
 
-Kept the full unfiltered listing of every project visible in the no-project work area as a whole contiguous block that never mixes with the per-project rows.
+Hardened the no-project listing update and extended the rendered-screen real-terminal proof for the gate's long-journal situation.
 
-- The daemon's listing is shown in the work area above the per-project rows and is closed by its own rule row (a frame character), so the listing block reads whole and contiguous from its header to its rule with no per-project rows or work-area wording inside it, on a 100x30 rendered screen as the journal grows and as either project's work moves.
-- The listing keeps each project's state current from that project's own entry when work moves past the wording the listing first drew, updating a separate state row or a one-line entry in place without splitting an entry (including one-line listing formats).
-- Listing rows are located by whole project key rather than substring, so a key that begins another key cannot update the wrong entry.
-- Updated the rendered-screen tests to assert the listing boundary and added a unit test for one-line listing entries, plus README wording for the rule.
+- Made the daemon listing's per-entry state update exact and identity-safe: a state is compared as the whole wording (so a shorter new state replaces a longer wording it moved past), a following row is only treated as an entry's state row when it is not another project's identity row, state rows keep the daemon's own indentation and generation prefix, and one-line entries (including entries with differing indentation) keep their own identifier and name while their state is replaced in place.
+- Added a real-terminal 100x30 rendered-screen test that accumulates a journal longer than the viewport with two projects (one paused, one with live release work), then verifies at the judged moment that the listing block is visible whole and contiguous from its header to its closing rule, both projects' rows and the input window stay visible at the same time, and each entry carries the engine's current state for that project after one project's state moves on (even with a stale listing wording) and after the other project's work changes.
+- Added unit tests for a one-line listing with indented entries and for a shorter state replacing a longer one.
 
-Verified with a 100x30 real emulator reproduction of two projects (one paused, one with live release work) and with the task test command (106 tests) and neighboring project/regions suites (78 tests), all passing.
+Verified with the task test command and the affected real-terminal suites (109 tests, all passing).
 
 ## Files Changed
 
-- `README.md`
 - `forgel_code/interactive.py`
 - `tests/test_work_as_it_moves.py`
 - `tests/test_work_section.py`
@@ -428,13 +428,45 @@ Verified with a 100x30 real emulator reproduction of two projects (one paused, o
 - `["git", "status", "--short"]` → exit 0
 - `["git", "diff", "434fbce", "--stat"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "434fbce", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "diff", "434fbce", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "diff", "434fbce", "--", "forgel_code/screen.py"]` → exit 0
+- `["sed", "-n", "1,160p", "tests/display.py"]` → exit 0
+- `["git", "log", "--format=%h %ci %s", "-6"]` → exit 0
+- `["git", "log", "--stat", "-4", "--format=%h %s"]` → exit 0
+- `["git", "diff", "2150d11", "a9abdf1", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", ".tmp_probe/gate_scene.py"]` → exit 0
+- `["git", "show", "2150d11:forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "7af0173:forgel_code/interactive.py"]` → exit 0
+- `["find", ".tmp_probe", "-maxdepth", "4"]` → exit 0
+- `["git", "show", "--stat", "a9abdf1"]` → exit 0
+- `["find", ".", "-name", "*transcript*", "-maxdepth", "5"]` → exit 0
+- `["git", "tag", "--list", "--format=%(refname:short) %(objectname:short)"]` → exit 0
+- `["git", "show", "--stat", "434fbce"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; d=Display(100,30); p=screen.ScreenPainter(d.write); c=screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'},'raw'); c.set_work(['state: ready'],['project: none (no project is set)']); c.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True); p.paint(c,100,30,'','forgel> ',0); print('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"]` → exit 0
+- `["git", "show", "434fbce:forgel_code/__init__.py"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; labels={k:'x' for k in []};\nimport json\nd=Display(100,30)\np=screen.ScreenPainter(d.write)\nlabels={'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'}\nc=screen.Composition(labels,'raw')\nc.set_work(['state: ready'],['project: none (no project is set)'])\nc.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True)\np.paint(c,100,30,'','forgel> ',0)\nfor i in range(40):\n    c.add(screen.Item(screen.NOTICE,{'text':'journal line %d'%i}))\n    p.paint(c,100,30,'','forgel> ',0)\nprint('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"]` → exit 0
+- `["sed", "-n", "1,120p", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["python3", ".tmp_probe/stress_probe.py"]` → exit 0
+- `["python3", ".tmp_probe/stress_probe.py"]` → exit 0
+- `["git", "show", "v0.10.0:forgel_code/interactive.py"]` → exit 0
+- `["ls", "-la", ".tmp_probe/home", ".tmp_probe/home/session", ".tmp_probe/home/session/conversations", ".tmp_probe/engine"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section", "tests.test_work_as_it_moves", "tests.test_idle_session", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section.OpeningScreenTest.test_a_one_line_listing_with_indented_entries_keeps_both_identities", "tests.test_work_section.OpeningScreenTest.test_a_shorter_state_replaces_the_longer_wording_it_moved_past", "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
 
 ## Final Test Output
 
 ```
-..........................................................................................................
+.............................................................................................................
 ----------------------------------------------------------------------
-Ran 106 tests in 213.400s
+Ran 109 tests in 240.223s
 
 OK
 
@@ -442,139 +474,109 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — See current uncommitted changes from the previous attempt
-- run: ['git', 'log', '--oneline', '-6'] — See recent commits
-- run: ['git', 'diff', '--stat'] — Check size of uncommitted changes
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Inspect uncommitted client changes
-- run: ['git', 'diff', '--', 'tests/test_work_as_it_moves.py', 'tests/test_work_section.py'] — Inspect uncommitted test changes
-- run: ['git', 'show', '--stat', '2150d11'] — See last committed attempt changes
-- search_files: daemon_listing|project_section_lines|work_section|section_lines|MAX_|live_rows|live_lines @ forgel_code — Find where the work area and listing are composed and rendered
+- run: ['git', 'status', '--short'] — See the working tree state left by the previous attempt
+- run: ['git', 'diff', '434fbce', '--stat'] — See the change set of the previous attempt
+- run: ['git', 'log', '--oneline', '-6'] — See recent commits to know what has been committed
+- run: ['git', 'diff', '434fbce', '--', 'forgel_code/interactive.py'] — Inspect the previous attempt's changes to the interactive client
+- run: ['git', 'diff', '434fbce', '--', 'forgel_code/screen.py'] — Inspect the previous attempt's changes to the screen model
+- read_file: forgel_code/screen.py
+- search_files: section_lines\(|def layout\(|def frame\(|def draw\( @ forgel_code/screen.py — Find where the section is placed in the screen layout
+- search_files: def is_tty|def size|height @ forgel_code/terminal.py — Check terminal size handling
+- read_file: forgel_code/screen.py
+- search_files: def paint|frame\(|live_lines\(|class .*Surface|def draw\( @ forgel_code — Find the real terminal drawing path
+- search_files: class RealTerminal|def hold_with_listing|listing_block|def test_the_unfiltered_listing @ tests/test_work_as_it_moves.py — See the latest reproduction tests from the previous attempt
+- recall — See what the previous attempt discovered about the gate probe
+- recall — See earlier understanding of the failing gate
+- read_file: forgel_code/screen.py
+- search_files: ^INPUT_MIN_ROWS|^INPUT_MAX_ROWS|^MAX_INPUT_ROWS|^MAX_SECTION_ROWS|^MAX_STATE_ROWS|^STARTUP_SPARE_ROWS|^INPUT_TOP_LEFT @ forgel_code/screen.py — Check the vertical layout constants
+- read_file: forgel_code/interactive.py
+- search_files: TerminalPainter|LogPainter|\.frame\(|live_lines|ScreenSurface|full.screen|AltScreen|alternate @ forgel_code — Find which drawing surface the real client uses
+- run: ['sed', '-n', '1,160p', 'tests/display.py'] — Inspect the test terminal emulator grid
+- read_file: tests/test_work_as_it_moves.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['git', 'log', '--format=%h %ci %s', '-6'] — See commit timestamps of the retry chain
+- run: ["git", "diff", "2150d11", "a9abdf1", "--", "forgel_code/interactive.py", "forgel_code/screen.py"] — See what the last attempt changed relative to the prior one
+- run: ['git', 'log', '--stat', '-4', '--format=%h %s'] — See what each retry attempt changed
+- recall — See earlier findings about the failing gate's scenarios
+- recall — See the real engine's projects listing format from the earlier probe
+- read_file: tests/delivery_engine.py
+- search_files: Projects:|def projects|state.*paused|terminal-e2e @ tests/delivery_engine.py — Find the fake engine's projects listing format
 - read_file: docs/engine-contract.md
-- read_file: forgel_code/screen.py
+- search_files: def report_rows|def report_state_text|def entry_project|def project_label @ forgel_code/interactive.py — Read the helpers that format the listing and labels
 - read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
+- recall — See how the previous attempt inspected the gate and engine text
+- recall — See the previous probe of the gate's real screen
+- recall — See how the previous attempt obtained the gate's engine listing format
+- run: ['git', 'diff', '2150d11', 'a9abdf1', '--', 'forgel_code/interactive.py'] — See the last attempt's client change
 - read_file: tests/test_work_as_it_moves.py
-- read_file: tests/delivery_engine.py
-- search_files: def read_reported_state|def refresh|project_work_state|def report_rows|def lists_its_projects|def entry_project|def report_state_text @ forgel_code/interactive.py — Trace how listing and project work are read and refreshed in a live session
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: no_project|no project|unfiltered|terminal-e2e|Projects: @ tests — Find existing tests that exercise the real-terminal no-project scenario
-- read_file: tests/test_work_as_it_moves.py
-- read_file: tests/test_work_as_it_moves.py
-- read_file: tests/test_work_as_it_moves.py
-- recall — Review what the previous attempt discovered about the gate's engine and screen
-- search_files: read_daemon_state|read_daemon_work|daemon_listing =|def refresh|def read_reported_state|def poll|read_work\b @ forgel_code/interactive.py — Trace all paths that set or clear the daemon listing during live work
-- read_file: forgel_code/interactive.py
-- run: ['find', '.tmp_probe', '-maxdepth', '3', '-type', 'f'] — Inspect leftover probe files to learn what engine format the previous attempt simulated
-- run: ['git', 'show', 'c3a6160:forgel_code/interactive.py'] — Inspect earlier attempt state around project work rendering
+- write_file: .tmp_probe/gate_scene.py — Reproduce the gate's judged screen with a journal longer than the viewport
+- run: ['python3', '.tmp_probe/gate_scene.py'] — Run the long-journal reproduction
+- run: ['git', 'show', '2150d11:forgel_code/interactive.py'] — Check the previous commit's section layout order
+- run: ['git', 'show', '7af0173:forgel_code/interactive.py'] — Check that commit's section layout order
+- run: ['find', '.tmp_probe', '-maxdepth', '4'] — Check leftover probe artefacts
+- run: ['git', 'show', '--stat', 'a9abdf1'] — Confirm the last attempt's files
+- run: ['find', '.', '-name', '*transcript*', '-maxdepth', '5'] — Check whether the task transcript is inside this repository
+- search_files: gen 1|Projects: 2 @ tests — See all test expectations about the listing format
+- run: ['git', 'tag', '--list', '--format=%(refname:short) %(objectname:short)'] — Check whether a client alpha tag exists and where it points
+- run: ['git', 'show', '--stat', '434fbce'] — Inspect the alpha version commit
 - read_file: forgel_code/screen.py
+- search_files: ^NEXT_ROW|^UP_ROW|^DOWN_ROW|^START_OF_ROW|^ERASE_BELOW|^ERASE_ROW|^FORWARD @ forgel_code/screen.py — Check escape sequence constants
+- search_files: \.frame\(|live_lines\( @ . — Find all callers of the frame rendering path
+- search_files: is_tty\(\) @ forgel_code — See other terminal-mode decisions
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; d=Display(100,30); p=screen.ScreenPainter(d.write); c=screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'},'raw'); c.set_work(['state: ready'],['project: none (no project is set)']); c.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True); p.paint(c,100,30,'','forgel> ',0); print('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"] — Check screen layout with a grouped section at 100x30
 - read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- run: ['git', 'log', '--all', '--oneline', '-S', 'no-inheritance'] — Find historical e2e scenario code that was moved out of this repo
-- run: ['git', 'log', '--all', '--oneline', '-S', 'terminal-e2e-2d6d2b3d'] — Find history of the terminal e2e scenarios
-- run: ['git', 'log', '--all', '--oneline', '-S', 'Projects: 2'] — Find history of daemon listing format in this repo
-- search_files: Projects:|gen 1|task paused|project paused|state paused @ . — Find every reference to the daemon listing format in the repository
-- run: ['ls', 'tests/engine'] — Check engine fixture directory
-- run: ['git', 'show', '--stat', '7af0173'] — See second attempt changes
-- read_file: tests/delivery_engine.py
-- read_file: tests/delivery_engine.py
-- read_file: tests/test_release_audit_installed.py
-- run: ["git", "log", "--all", "--format=%h %s%n%b", "-S", "gen 1  task paused"] — Find the commit that introduced the daemon listing format and its rationale
-- run: ['git', 'show', '9a07239', '--stat'] — Inspect the earlier no-project commit
-- run: ['git', 'show', '9a07239', '--', 'tests/test_idle_session.py'] — Check how the listing was introduced in tests
-- recall — Check what the previous attempt's final edits and test results were
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- search_files: INPUT_MIN_ROWS|section_limit|set_section\( @ forgel_code — Check how much live area section gets on a 30-row screen
-- run: ['git', 'show', '7af0173', '--', 'forgel_code/interactive.py'] — Review the previous attempt's core change to understand the intended design
-- run: ['git', 'show', '2150d11', '--', 'forgel_code/interactive.py'] — Review the last committed change to the client
-- search_files: def test_the_project_modes_show_one_projects_messages_or_every_message @ tests/test_release_audit_session.py — Locate the task's released session test
-- run: ['git', 'show', '7af0173', '--', 'tests/test_release_audit_session.py'] — See how the whole-session proof models the daemon listing
-- search_files: forget_daemon_messages\( @ forgel_code — Find all places that clear the daemon listing
-- read_file: forgel_code/interactive.py
-- search_files: \\x1b|ESC|HIDE|SHOW|CLEAR|ERASE|UP_ROW|START_OF_ROW|NEXT_ROW @ forgel_code — Inspect the escape sequences the client writes to the terminal
-- read_file: tests/test_work_as_it_moves.py
-- read_file: tests/test_work_as_it_moves.py
-- read_file: README.md
-- run: ['git', 'diff', '--', 'README.md'] — Inspect uncommitted README changes
-- read_file: README.md
-- read_file: README.md
-- recall — Check the end of the previous attempt transcript for any additional feedback or report
-- read_file: forgel_code/interactive.py
-- search_files: projects @ tests/stub_engine — Inspect stub engine's projects answer
-- search_files: projects @ tests/stub_engine.py — Inspect stub engine's projects answer
+- read_file: forgel_code/__init__.py — Check the version and minimum engine version in the working tree
+- run: ['git', 'show', '434fbce:forgel_code/__init__.py'] — Compare the tagged client metadata
+- recall — Look for the gate failure output and screen in earlier transcript entries
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; labels={k:'x' for k in []};\nimport json\nd=Display(100,30)\np=screen.ScreenPainter(d.write)\nlabels={'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'}\nc=screen.Composition(labels,'raw')\nc.set_work(['state: ready'],['project: none (no project is set)'])\nc.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True)\np.paint(c,100,30,'','forgel> ',0)\nfor i in range(40):\n    c.add(screen.Item(screen.NOTICE,{'text':'journal line %d'%i}))\n    p.paint(c,100,30,'','forgel> ',0)\nprint('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"] — Check incremental journal growth on the screen painter
+- search_files: FORGEL_CODE_SOURCE|FORGEL_CODE_TAG|forgel-code-|resolve_source|SOURCE= @ install.sh — Understand how the installer obtains the client source
 - read_file: tests/test_work_section.py
-- run: ['git', 'show', 'v0.10.0:forgel_code/interactive.py'] — Check the published client's no-project work area behaviour
-- search_files: no.inheritance|work.movement|other.project|unfiltered list|terminal e2e|Projects: @ releases — Look for release records describing the real-terminal no-project scenarios
-- search_files: no.inheritance|work.movement|other.project|unfiltered list|daemon's listing|daemon's own list|listing @ CHANGELOG.md — Read changelog wording about the daemon listing behaviour
-- run: ['ls', '-la'] — Check for any local e2e test scaffolding in the repository
-- run: ["git", "worktree", "list"] — Check whether another worktree with the gate tests is present
-- run: ['git', 'remote', '-v'] — Confirm repository remotes only
-- write_file: .tmp_probe/gate_probe.py — Build a faithful 100x30 reproduction probe of the gate scenario
-- run: ['python3', '.tmp_probe/gate_probe.py'] — Run the reproduction probe
-- edit_file: .tmp_probe/gate_probe.py — Make the probe run the working tree's client, not the installed package
-- run: ['python3', '.tmp_probe/gate_probe.py'] — Run the probe against the working tree client
-- bash: python3 - <<'EOF'
-import subprocess,time,tempfile,os,json,sys
-from pathlib import Path
-sys.path.insert(0,'.tmp_probe')
-import gate_probe as g
-d=Path(tempfile.mkdtemp())
-e=g.write_engine(d/'bin')
-st=d/'state.json'
-st.write_text(json.dumps({'projects':[], 'projects_text':'', 'work':{}, 'release':{}}))
-env=dict(os.environ, PROBE_STATE=str(st), FORGEL_ENGINE=str(e))
-t=time.time()
-p=subprocess.run([str(e),'projects'],capture_output=True,env=env)
-print('one call', time.time()-t, p.returncode, p.stdout)
-EOF — Measure stub engine call time to explain startup delay
-- read_file: forgel_code/interactive.py
-- search_files: git archive|git ls-files|rsync|cp -|tar |FORGEL_CODE_SOURCE|build_wheel|pip install @ install.sh — Check whether the installer builds from working tree or from a commit
-- read_file: _build_backend.py
-- edit_file: forgel_code/interactive.py — Locate a listing's project rows reliably and update their states in place
-- edit_file: forgel_code/interactive.py — Keep each project's state current in the daemon listing without splitting an entry
-- edit_file: forgel_code/interactive.py — Place the unfiltered listing last so its block ends at the input frame and stays contiguous
-- run: ['python3', '.tmp_probe/gate_probe.py'] — Verify the new layout on the 100x30 reproduction
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Find existing tests whose expectations depend on the listing order
-- read_file: tests/test_work_as_it_moves.py
+- recall — Look for earlier evidence about how the gate drives and installs the client
+- search_files: no_project|work_movement|other_project|no_inheritance|FORGEL_E2E_SCENARIOS @ . — Search the repository for the gate scenario names
+- search_files: Projects:|gen 1|task paused @ README.md — Check documentation about the daemon listing format
+- run: ['sed', '-n', '1,120p', 'tests/test_work_as_it_moves.py'] — Inspect the moving stub engine used by the real-terminal tests
+- search_files: def state\(|MOVING_STUB|def main\( @ tests/test_work_as_it_moves.py — Find the stub engine definition
+- recall — Read the tail of the previous session for the latest QA failure details
+- recall — Read the remaining tail of the previous session
+- recall — Read the final entries of the previous session
+- search_files: no project selected @ forgel_code — Check whether the client still has a pinned no-project wording
+- search_files: project_none|project: none @ forgel_code/interactive.py — Check where the plain no-project statement is shown
+- search_files: CLIENT TERMINAL E2E|forgel-client-terminal|no_project,work_movement @ . — Check for saved QA output in the repository
+- recall — Find earlier analysis of the gate or e2e scenarios
+- write_file: .tmp_probe/stress_probe.py — Stress-check that the listing header stays visible on every frame as the journal grows
+- run: ['python3', '.tmp_probe/stress_probe.py'] — Run the frame-by-frame visibility stress probe
+- edit_file: .tmp_probe/stress_probe.py — Only judge frames after the listing has appeared once
+- edit_file: .tmp_probe/stress_probe.py — Record failures only after the list was once visible
+- run: ['python3', '.tmp_probe/stress_probe.py'] — Rerun the stress probe with the corrected judgement
 - read_file: tests/test_release_audit_session.py
-- search_files: def section\(|def layout\(|is_section_row @ tests/test_release_audit_session.py — Find the whole-session section extraction helper
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_work_as_it_moves.py
-- read_file: tests/test_work_section.py
-- edit_file: forgel_code/interactive.py — Define the boundary that delimits the listing block in the no-project work area
-- edit_file: forgel_code/interactive.py — Keep the listing block intact above its rule with per-project rows beside it
-- edit_file: forgel_code/interactive.py — Document the listing block boundary
-- edit_file: tests/test_work_section.py — Update the exact section expectation for the listing boundary
-- edit_file: tests/test_work_section.py — Update the second exact section expectation for the listing boundary
-- edit_file: tests/test_work_as_it_moves.py — Read the listing block only, stopping at its closing rule
-- edit_file: tests/test_work_as_it_moves.py — Read the listing block only in the wide-screen test too
-- read_file: tests/test_work_section.py
-- edit_file: tests/test_work_section.py — Update the first exact section expectation for the listing rule
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', 'tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Verify updated expectations and section extraction pass
-- run: ['python3', '.tmp_probe/gate_probe.py'] — Verify the rendered screen with the listing rule at 100x30
-- edit_file: .tmp_probe/gate_probe.py — Make the probe parser honour the frame-character stop rule
-- run: ['python3', '.tmp_probe/gate_probe.py'] — Confirm the listing block reads whole and contiguous
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the task test suite after the layout change
-- edit_file: tests/test_work_as_it_moves.py — Assert the listing block is closed by its rule and holds no per-project row
-- edit_file: tests/test_work_as_it_moves.py — Assert the same boundary in the wide-screen test
-- edit_file: tests/test_work_section.py — Cover one-line listing entries keeping their state current
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section.OpeningScreenTest.test_a_one_line_listing_entry_keeps_its_state_current', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', '-q'] — Verify the new boundary assertions and one-line listing update
-- search_files: def listing_block @ tests/test_work_as_it_moves.py — Locate both listing_block helpers to add boundary assertions distinctly
-- read_file: tests/test_work_as_it_moves.py
-- read_file: tests/test_work_as_it_moves.py
-- edit_file: tests/test_work_as_it_moves.py — Assert the listing boundary in the narrow-screen test
-- edit_file: tests/test_work_as_it_moves.py — Assert the listing boundary in the wide-screen test
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', '-q'] — Verify the boundary assertions pass on both real terminals
-- read_file: README.md
-- read_file: README.md
-- edit_file: README.md — Document the listing block boundary in the work area description
-- edit_file: README.md — Document the listing rule in the active-project section
-- delete_file: .tmp_probe/gate_probe.py — Remove the temporary reproduction probe
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the full task test command after the final changes
-- run: ['git', 'diff', '--stat'] — Review the final change set
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_regions', '-q'] — Check neighboring suites for regressions from the section layout change
-- run: ['git', 'status', '--short'] — Confirm only task files are modified
+- search_files: def is_section_row|def parts\(|self.assert.*unfiltered|unfiltered @ tests/test_release_audit_session.py — Check how the whole-session proof reads the section
+- run: ['git', 'show', 'v0.10.0:forgel_code/interactive.py'] — See how the released 0.10.0 client rendered the no-project section
+- run: ['ls', '-la', '.tmp_probe/home', '.tmp_probe/home/session', '.tmp_probe/home/session/conversations', '.tmp_probe/engine'] — Inspect leftover probe state from earlier attempts
+- search_files: daemon_listing\s*= @ forgel_code/interactive.py — Check every place the retained listing is set or cleared
 - read_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py — Keep the helper's docstring accurate after supporting one-line entries
-- run: ['git', 'diff', '434fbce', '--stat'] — List every file the task changed relative to the task base
+- search_files: _listing_identity_row|_listing_state_row|_listing_entry_end|_key_span|_row_indent @ tests — Check whether tests call the listing helpers directly
+- edit_file: forgel_code/interactive.py — Make the listing keep each entry's state exact and never treat another project's entry as a state row
+- edit_file: forgel_code/interactive.py — Drop an unused parameter from the helper
+- edit_file: forgel_code/interactive.py — Call the state-row helper with its actual arguments
+- edit_file: forgel_code/interactive.py — Simplify the one-line entry update
+- edit_file: forgel_code/interactive.py — Remove a helper that is no longer used
+- read_file: tests/test_work_as_it_moves.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section', 'tests.test_work_as_it_moves', 'tests.test_idle_session', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Verify existing listing tests still pass after the helper change
+- read_file: tests/test_work_section.py
+- edit_file: tests/test_work_section.py — Cover indented one-line entries and shorter current states in the listing update
+- edit_file: tests/test_work_as_it_moves.py — Add a helper that waits for the rendered visible rows
+- edit_file: tests/test_work_as_it_moves.py — Add the long-journal no-project real-terminal reproduction of the gate's situation
+- edit_file: tests/test_work_as_it_moves.py — Allow checking the listing rows without asserting while waiting for the screen
+- edit_file: tests/test_work_as_it_moves.py — Wait on a non-asserting listing check and make the second stale listing explicit
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section.OpeningScreenTest.test_a_one_line_listing_with_indented_entries_keeps_both_identities', 'tests.test_work_section.OpeningScreenTest.test_a_shorter_state_replaces_the_longer_wording_it_moved_past', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport', '-v'] — Run the newly added unit and real-terminal tests
+- read_file: tests/test_work_as_it_moves.py
+- read_file: tests/test_work_as_it_moves.py
+- edit_file: tests/test_work_as_it_moves.py — Add a non-asserting listing row reader to the screen test class
+- edit_file: tests/test_work_as_it_moves.py — Check the release wording inside a row rather than as a whole row
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport', '-v'] — Run the new long-journal real-terminal test
+- delete_file: .tmp_probe/gate_scene.py — Remove the temporary reproduction probe created during this attempt
+- delete_file: .tmp_probe/stress_probe.py — Remove the temporary stress probe created during this attempt
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the task test command and the affected real-terminal suites
+- run: ['git', 'diff', '--stat'] — List the files changed in this attempt
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Review the client helper change

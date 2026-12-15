@@ -81,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -178,13 +178,21 @@
     {
       "status": "pending",
       "at": "2026-12-15T21:13:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T21:13:52+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T22:17:52+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T21:13:52+00:00",
+  "finished_at": "2026-12-15T22:17:52+00:00",
   "result": {
-    "summary": "Kept the full unfiltered listing of every project visible in the no-project work area as a whole contiguous block that never mixes with the per-project rows.\n\n- The daemon's listing is shown in the work area above the per-project rows and is closed by its own rule row (a frame character), so the listing block reads whole and contiguous from its header to its rule with no per-project rows or work-area wording inside it, on a 100x30 rendered screen as the journal grows and as either project's work moves.\n- The listing keeps each project's state current from that project's own entry when work moves past the wording the listing first drew, updating a separate state row or a one-line entry in place without splitting an entry (including one-line listing formats).\n- Listing rows are located by whole project key rather than substring, so a key that begins another key cannot update the wrong entry.\n- Updated the rendered-screen tests to assert the listing boundary and added a unit test for one-line listing entries, plus README wording for the rule.\n\nVerified with a 100x30 real emulator reproduction of two projects (one paused, one with live release work) and with the task test command (106 tests) and neighboring project/regions suites (78 tests), all passing.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-uo6w3u8c/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-a9b3595f\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-a9b3595f) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-a9b3595f\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-a9b3595f', expected 'terminal-e2e-a9b3595f'] PASS ",
+    "summary": "Hardened the no-project listing update and extended the rendered-screen real-terminal proof for the gate's long-journal situation.\n\n- Made the daemon listing's per-entry state update exact and identity-safe: a state is compared as the whole wording (so a shorter new state replaces a longer wording it moved past), a following row is only treated as an entry's state row when it is not another project's identity row, state rows keep the daemon's own indentation and generation prefix, and one-line entries (including entries with differing indentation) keep their own identifier and name while their state is replaced in place.\n- Added a real-terminal 100x30 rendered-screen test that accumulates a journal longer than the viewport with two projects (one paused, one with live release work), then verifies at the judged moment that the listing block is visible whole and contiguous from its header to its closing rule, both projects' rows and the input window stay visible at the same time, and each entry carries the engine's current state for that project after one project's state moves on (even with a stale listing wording) and after the other project's work changes.\n- Added unit tests for a one-line listing with indented entries and for a shorter state replacing a longer one.\n\nVerified with the task test command and the affected real-terminal suites (109 tests, all passing).",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       ".tmp_probe/dbg.py",
@@ -2040,38 +2048,343 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "434fbce",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "434fbce",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "434fbce",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,160p",
+          "tests/display.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--format=%h %ci %s",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--stat",
+          "-4",
+          "--format=%h %s"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "2150d11",
+          "a9abdf1",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/gate_scene.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "2150d11:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7af0173:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".tmp_probe",
+          "-maxdepth",
+          "4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "a9abdf1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-name",
+          "*transcript*",
+          "-maxdepth",
+          "5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "tag",
+          "--list",
+          "--format=%(refname:short) %(objectname:short)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "434fbce"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; d=Display(100,30); p=screen.ScreenPainter(d.write); c=screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'},'raw'); c.set_work(['state: ready'],['project: none (no project is set)']); c.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True); p.paint(c,100,30,'','forgel> ',0); print('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "434fbce:forgel_code/__init__.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; labels={k:'x' for k in []};\nimport json\nd=Display(100,30)\np=screen.ScreenPainter(d.write)\nlabels={'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x','result':'result','action_unknown':'x','action_target':'x','action_outcome_started':'x','action_outcome_done':'x','action_outcome_failed':'x','action_outcome_not_completed':'x','proposal_title':'x','proposal_summary':'x','proposal_file_counts':'x','proposal_total':'x','proposal_hidden':'x','proposal_all_shown':'x','proposal_missing':'x','proposal_missing_generic':'x','proposal_unnamed':'x','question_title':'x','question_count':'x','question_multiple':'x','question_free':'x','question_free_empty':'x','question_required':'x','question_hint':'x','question_hint_multiple':'x','suggest_none':'x','indicator_generic':'x','indicator_action':'x','task_list_title':'x','task_list_hint':'x','task_detail_hint':'x','task_list_empty':'x','task_no_release':'x','task_detail_name':'x','task_detail_status':'x','task_detail_requirements':'x','task_no_document':'x','task_active':'x'}\nc=screen.Composition(labels,'raw')\nc.set_work(['state: ready'],['project: none (no project is set)'])\nc.set_section(['Projects: 2','* a  alpha','    gen 1  paused','  b  beta','    gen 1  running','----------','alpha (a)','  no task','','beta (b)','  in progress: t',''], limit=None, wrap=True)\np.paint(c,100,30,'','forgel> ',0)\nfor i in range(40):\n    c.add(screen.Item(screen.NOTICE,{'text':'journal line %d'%i}))\n    p.paint(c,100,30,'','forgel> ',0)\nprint('\\n'.join('%2d|%s'%(i,''.join(r).rstrip()) for i,r in enumerate(d.rows)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "tests/test_work_as_it_moves.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/stress_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/stress_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "v0.10.0:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".tmp_probe/home",
+          ".tmp_probe/home/session",
+          ".tmp_probe/home/session/conversations",
+          ".tmp_probe/engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_work_as_it_moves",
+          "tests.test_idle_session",
+          "tests.test_live_work",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section.OpeningScreenTest.test_a_one_line_listing_with_indented_entries_keeps_both_identities",
+          "tests.test_work_section.OpeningScreenTest.test_a_shorter_state_replaces_the_longer_wording_it_moved_past",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..........................................................................................................\n----------------------------------------------------------------------\nRan 106 tests in 213.400s\n\nOK\n",
+    "test_output": ".............................................................................................................\n----------------------------------------------------------------------\nRan 109 tests in 240.223s\n\nOK\n",
     "assumptions": [
-      "The listing block is closed by a short frame-character rule row so the rendered listing block stays contiguous and ends before the per-project rows."
+      "The listing's state entries are sourced from the daemon's projects listing and that listing's project entry state/generation fields, which is the state the engine holds for each project in this mode.",
+      "A state row following a project identity is identified by indentation or a generation prefix and never by naming another project, so one-line and indented listing formats keep each entry's identity intact.",
+      "The real-terminal scenarios themselves remain unchanged; the fix is limited to the client's no-project layout and listing state handling."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 407,
-      "estimated_input_tokens": 97404304,
-      "provider_input_tokens": 120482359,
-      "provider_output_tokens": 517888,
-      "cache_hit_tokens": 118696064,
-      "cache_miss_tokens": 1786295,
-      "estimated_tokens": 358364,
+      "model_calls": 478,
+      "estimated_input_tokens": 128532029,
+      "provider_input_tokens": 156159945,
+      "provider_output_tokens": 642541,
+      "cache_hit_tokens": 153574016,
+      "cache_miss_tokens": 2585929,
+      "estimated_tokens": 796604,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "2150d110d484195a7cab6aa6a50eb2efebf2068d",
-      "head": "a9abdf13f87c12b5c0ba7a2acc7e5fb9ac9b07c2",
-      "commit": "a9abdf13f87c12b5c0ba7a2acc7e5fb9ac9b07c2",
+      "base": "a9abdf13f87c12b5c0ba7a2acc7e5fb9ac9b07c2",
+      "head": "5e5519c750e79c56aaec62bc33a76231036e54e4",
+      "commit": "5e5519c750e79c56aaec62bc33a76231036e54e4",
       "commits": [
         "c3a61605da2d0cbf74bf5bb460447dfe31a7cdd9",
         "7af0173a26bebf4cf03d2700b55a1ba0f503870c",
         "2150d110d484195a7cab6aa6a50eb2efebf2068d",
-        "a9abdf13f87c12b5c0ba7a2acc7e5fb9ac9b07c2"
+        "a9abdf13f87c12b5c0ba7a2acc7e5fb9ac9b07c2",
+        "5e5519c750e79c56aaec62bc33a76231036e54e4"
       ]
     },
     "report": "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.md",
@@ -2134,6 +2447,7 @@
       "kind": "check",
       "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-uo6w3u8c/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-a9b3595f\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-a9b3595f) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-a9b3595f\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-a9b3595f', expected 'terminal-e2e-a9b3595f'] PASS ",
       "retryable": null
-    }
+    },
+    "failure": {}
   }
 }
