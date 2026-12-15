@@ -81,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -154,11 +154,15 @@
     {
       "status": "failed",
       "at": "2026-12-15T20:38:01+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-15T20:40:37+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
-  "started_at": "2026-12-15T20:09:12+00:00",
-  "finished_at": "2026-12-15T20:38:01+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Kept the unfiltered list of every project on the rendered no-project screen and made each project's state in it stay current.\n\n- The daemon listing shown in the no-project work area now keeps each project's state current from that project's own entry as the work moves, while preserving the daemon's own header, rows and wording; a state the listing already carries is left exactly as written.\n- A report that carries no listing no longer clears the listing already shown, so the work area never falls back to the per-project rows alone.\n- The listing is re-read after the per-project work state is read, so the list displayed beside the work rows is never older than those rows at the moment the screen is judged.\n- The listing and per-project blocks are rendered together with any new daemon message rather than one paint apart.\n- Documented that the list's per-project state stays current in the README.\n- Added a rendered-screen regression test on a real 80x24 terminal (first screen, after a request grows the journal, after each project's work moves, and when a project's state moves past the listing text) and a unit test covering state updates and a subsequent listing-less report.\n\nTests: the exact task command (105 tests) passes; neighboring test_project, test_regions and the real-terminal no-project suites pass. test_live_activity has a pre-existing timing flake (activity ordering) unrelated to this change and passes on rerun.; final test command exited 1",
     "plan_note": "the release review correction returned no respec changes",
@@ -1732,20 +1736,16 @@
       "review_required": false,
       "failure_kind": "check"
     },
-    "rework_count": 3,
+    "rework_count": 4,
     "feedback": [
-      "The real-terminal no-project run still fails the two checks that read the unfiltered list of every project: the gate reports that the newest unfiltered list reads empty on the screen, so it cannot find each project's own state. Both checks fail; the earlier no-inheritance scenario in the same run does find the list on its screen, so the list reaches the screen in that session and is not readable on the screen of the no-project scenario.",
-      "The screen evidence of this run shows only the per-project task rows in the live area above the input window (the per-project in-progress and completed/last rows). The unfiltered list of every project — the daemon's own listing with its header row, one entry per project carrying that project's identity and its state as the engine words it — is not readable there when the checks judge.",
-      "Make the unfiltered list of every project remain on the rendered screen, whole and readable, for the whole life of the no-project session: on the first screen, and after one project's work changes and after the other's changes, at the moment the screen is judged — not only transiently before the live area is redrawn, clipped, scrolled out of the viewport, or replaced by the per-project rows.",
-      "Keep the per-project attribution that is already delivered: each project's in-progress, last completed and next queued rows stay under that project's own name, and no task of one project may appear under another project's name. Both presentations — the unfiltered list of every project with its own state, and the per-project rows under their own names — must be readable at once as work moves.",
-      "Reproduce the failing scenario yourself in the real interactive terminal with no project set against an engine holding two projects with live work, and read the rendered screen (not captured streams) after each project's work change; do not weaken, blur, skip or delete the no-project checks that read the unfiltered list, and keep the existing captured-stream tests working."
+      "The real-terminal gate is still red on the two no-project checks that read the unfiltered list: when the screen is judged, the daemon's listing — its header row and one entry per project carrying that project's identity and its state as the engine words it — is not on the rendered screen of the no-project session (the check reports the newest list reads empty). The earlier no-inheritance scenario of the same run does find the list, so this is specific to the no-project session with live work.",
+      "In that judged screen the live area above the input window shows only the per-project rows (the per-project in-progress / completed-last lines). Reproduce exactly the gate's situation before changing anything further: a real terminal emulator grid of 100 columns by 30 rows (not a captured pty stream), an engine holding two projects with one project's task paused and the other holding live work while a release is in progress, a session started in a folder attached to no project with a fresh client home, and the screen read after the work changes have grown the journal.",
+      "Keep both presentations readable at once on the rendered screen for the whole life of the session: the unfiltered list of every project with its own state, and the per-project rows under each project's own name. The unfiltered list must never be dropped, clipped, pushed out of the viewport or replaced by the per-project rows when journal lines accumulate or when either project's work changes.",
+      "The unfiltered list is read on the rendered screen starting at the newest row whose text begins with the header the daemon's listing carries, and the reading stops at the first following row that is a frame character, the prompt, a row stating no project, or a row beginning with the work-area wording (the in-progress, completed, queued, no-task words). The listing block must therefore stay whole and contiguous with no per-project work rows or work-area wording inside it.",
+      "Each entry in that list must carry the project's identifier and name as the engine words them and the state the engine holds for that project at the moment the screen is judged — including after a project's state moves on from the wording the list first drew it with, and after the other project's work changes.",
+      "Do not weaken, blur, skip or delete the no-project checks that read the unfiltered list, and keep the existing captured-stream tests working."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-eels26za/client/bin/forgel-code, which reports forgel-code 0.11.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.11.0-alpha.1' and the engine running in this stack reports '0.9.0-alpha.1'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-0a85f680\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-0a85f680) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-0a85f680\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-0a85f680', expected 'terminal-e2e-0a85f680'] PASS ",
-      "retryable": null
-    },
-    "failure": {
       "kind": "qa",
       "message": "Kept the unfiltered list of every project on the rendered no-project screen and made each project's state in it stay current.\n\n- The daemon listing shown in the no-project work area now keeps each project's state current from that project's own entry as the work moves, while preserving the daemon's own header, rows and wording; a state the listing already carries is left exactly as written.\n- A report that carries no listing no longer clears the listing already shown, so the work area never falls back to the per-project rows alone.\n- The listing is re-read after the per-project work state is read, so the list displayed beside the work rows is never older than those rows at the moment the screen is judged.\n- The listing and per-project blocks are rendered together with any new daemon message rather than one paint apart.\n- Documented that the list's per-project state stays current in the README.\n- Added a rendered-screen regression test on a real 80x24 terminal (first screen, after a request grows the journal, after each project's work moves, and when a project's state moves past the listing text) and a unit test covering state updates and a subsequent listing-less report.\n\nTests: the exact task command (105 tests) passes; neighboring test_project, test_regions and the real-terminal no-project suites pass. test_live_activity has a pre-existing timing flake (activity ordering) unrelated to this change and passes on rerun.; final test command exited 1"
     }
