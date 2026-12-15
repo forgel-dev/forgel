@@ -104,6 +104,14 @@ Forgel is an autonomous software studio: a daemon turns the owner's product requ
 
 ## Release sizing
 
-Sizing: this request is one release.
-It covers: Live release-work visibility and remaining Forgel Code terminal defects — In the Forgel Code client (with engine changes where needed): stream and show the real actions of models and the runtime at every stage, task status changes and release stage transitions continuously from request submission to release completion without asking; a persistent live indicator of the current action while a request is processed; clean redraw of the input frame on window resize with no stray artifacts; a bounded history on start that does not fill the terminal; and a structured colour-coded task list for the current release with the active task marked, full detail (title, status, requirements document) shown only for a selected task in a structured view.
-Planning starts now.
+Sizing: this request is several releases.
+- Release 1 (planned now): Fix immediate Forgel Code and release-audit defects and remove the legacy client — Make Enter send the typed client message; re-invoke the auditor when any unit or end-to-end test exits non-zero despite a PASS verdict; repair the three failing no-project terminal scenarios from the 20261214184720470682 release audit; and remove the old interactive engine client launched with no arguments.
+- Release 2 (later): Harden audit and failure-context handling — Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts and long-context tests prove the tail arrives; and enforce resolution of request ambiguities through recorded owner questions and answers in planning and release audit.
+- Release 3 (later): Move the end-to-end launch contract into the acceptance repository — On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version instead of working-repository sources, and keep QA stage logic in the engine.
+Only the first release is planned now.
+The later releases are recorded on the roadmap and are not planned until the owner brings one forward.
+
+## Roadmap
+
+- **Harden audit and failure-context handling**: Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts and long-context tests prove the tail arrives; and enforce resolution of request ambiguities through recorded owner questions and answers in planning and release audit. — recorded later release
+- **Move the end-to-end launch contract into the acceptance repository**: On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version instead of working-repository sources, and keep QA stage logic in the engine. — recorded later release

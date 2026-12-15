@@ -530,15 +530,38 @@
     }
   ],
   "roadmap": {
-    "milestones": []
+    "milestones": [
+      {
+        "title": "Harden audit and failure-context handling",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts and long-context tests prove the tail arrives; and enforce resolution of request ambiguities through recorded owner questions and answers in planning and release audit.",
+        "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868"
+      },
+      {
+        "title": "Move the end-to-end launch contract into the acceptance repository",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version instead of working-repository sources, and keep QA stage logic in the engine.",
+        "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868"
+      }
+    ]
   },
   "sizing": {
-    "kind": "one_release",
-    "request_digest": "e54247832cde27b2f0f5f294e6c321af0cc710a3a1fcd589c55897d93ed23540",
+    "kind": "several_releases",
+    "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
     "releases": [
       {
-        "title": "Live release-work visibility and remaining Forgel Code terminal defects",
-        "functionality": "In the Forgel Code client (with engine changes where needed): stream and show the real actions of models and the runtime at every stage, task status changes and release stage transitions continuously from request submission to release completion without asking; a persistent live indicator of the current action while a request is processed; clean redraw of the input frame on window resize with no stray artifacts; a bounded history on start that does not fill the terminal; and a structured colour-coded task list for the current release with the active task marked, full detail (title, status, requirements document) shown only for a selected task in a structured view."
+        "title": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+        "functionality": "Make Enter send the typed client message; re-invoke the auditor when any unit or end-to-end test exits non-zero despite a PASS verdict; repair the three failing no-project terminal scenarios from the 20261214184720470682 release audit; and remove the old interactive engine client launched with no arguments."
+      },
+      {
+        "title": "Harden audit and failure-context handling",
+        "functionality": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts and long-context tests prove the tail arrives; and enforce resolution of request ambiguities through recorded owner questions and answers in planning and release audit."
+      },
+      {
+        "title": "Move the end-to-end launch contract into the acceptance repository",
+        "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version instead of working-repository sources, and keep QA stage logic in the engine."
       }
     ]
   },
