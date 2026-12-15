@@ -1,0 +1,114 @@
+{
+  "id": "20261215193637_move-the-chat-agent-onto-native-tool-cal",
+  "title": "Move the chat agent onto native tool calling",
+  "spec": "docs/program/specs/20261215193637_move-the-chat-agent-onto-native-tool-cal.md",
+  "summary": "The chat agent declares the actions it may take — answering about the running work and acting on the roadmap, the release, tasks and requirements — as native tools through the same shared foundation and executes the structured calls the model returns, with the existing text/JSON path kept as the fallback when tools are unavailable. No hard limit or counter of repeated attempts interrupts its work. Unit tests cover its tool declarations, execution of returned calls, answers and actions taken through tools, and the fallback path.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Chat agent announces its own actions natively",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Structured action calls are carried out and answers and actions keep working",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Markup re-asks removed and the text answer path kept",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "No attempt limit, existing behaviour preserved",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
+  "plan_goal": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Model service native action-calling capability",
+      "interface": "The chat agent sends the actions the caller permits as a declaration. The model service reports whether it supports native action calls and, when supported, returns structured action calls instead of free text. When unsupported, the caller keeps the existing text/JSON answer path and uses that answer as the fallback.",
+      "docs": "AGENTS.md (Tests, Guardrails), FORGEL.md (Tests), and the dependency contract stating that local and test runs use the project's non-calling answers instead of a real model service.",
+      "mode": "stub",
+      "evidence": "AGENTS.md Guardrails: 'Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.' and 'Do not start external services or cloud resources in tests.' FORGEL.md Tests: 'Unit tests and the program end-to-end gates are separate. A task is proven by the unit tests of its repository...' These rules show that unit tests cannot depend on a live model service; the native action-calling capability must be supplied deterministically in-process while production uses the selected model service's reported capability.",
+      "stub": "from dataclasses import dataclass, field\nfrom typing import Any, Iterable\n\n\n@dataclass(frozen=True)\nclass ActionCall:\n    action: str\n    arguments: dict[str, Any] = field(default_factory=dict)\n\n\n@dataclass(frozen=True)\nclass ModelAnswer:\n    text: str = \"\"\n    action_calls: tuple[ActionCall, ...] = ()\n\n\nclass StubModelService:\n    \"\"\"Deterministic replacement for a model service.\n\n    `supports_native_actions` mirrors the selected model service's capability\n    report. When false, callers receive only a text/JSON answer and exercise\n    the existing fallback path. When true, the configured structured action\n    calls are returned and validated against the caller's declaration.\n    \"\"\"\n\n    def __init__(\n        self,\n        *,\n        supports_native_actions: bool,\n        answer: str = \"\",\n        action_calls: Iterable[ActionCall] = (),\n    ) -> None:\n        self.supports_native_actions = supports_native_actions\n        self._answer = answer\n        self._action_calls = tuple(action_calls)\n\n    def answer(\n        self,\n        messages: list[dict[str, Any]],\n        actions: list[dict[str, Any]] | None = None,\n    ) -> ModelAnswer:\n        if actions is not None and not self.supports_native_actions:\n            raise ValueError(\"actions supplied to a non-calling model\")\n\n        if not self.supports_native_actions:\n            return ModelAnswer(text=self._answer)\n\n        permitted = {declaration.get(\"name\") for declaration in (actions or [])}\n        for call in self._action_calls:\n            if call.action not in permitted:\n                raise ValueError(f\"undeclared action: {call.action}\")\n\n        return ModelAnswer(action_calls=self._action_calls)"
+    }
+  ],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+      "scenarios": []
+    },
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+      "scenarios": []
+    },
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-15T19:36:37+00:00"
+    }
+  ],
+  "created_at": "2026-12-15T19:36:37+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}",
+    "plan_note": "the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}"
+  }
+}
