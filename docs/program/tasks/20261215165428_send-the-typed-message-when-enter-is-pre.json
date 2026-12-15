@@ -1,0 +1,320 @@
+{
+  "id": "20261215165428_send-the-typed-message-when-enter-is-pre",
+  "title": "Send the typed message when Enter is pressed in Forgel Code",
+  "spec": "docs/program/specs/20261215165428_send-the-typed-message-when-enter-is-pre.md",
+  "summary": "In the client's input window, pressing Enter must send the typed message instead of leaving the text in place; pasted multi-line text must still only fill the input and never send, and arrow navigation, in-line editing and the slash suggestion list must keep working, including Enter accepting a suggestion while a list is open. Needed because the owner reports that a typed message never leaves the input window on Enter.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Enter sends the typed message",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Pasted multi-line text only fills the input",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Preserved client behaviour and boundaries",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_enter_send"
+  ],
+  "assumptions": [],
+  "plan_id": "20261215162516_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-15T16:54:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T16:54:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T17:30:24+00:00"
+    }
+  ],
+  "created_at": "2026-12-15T16:54:28+00:00",
+  "started_at": "2026-12-15T16:54:34+00:00",
+  "finished_at": "2026-12-15T17:30:24+00:00",
+  "result": {
+    "summary": "Fixed Enter-to-send in Forgel Code when the structured task list or a task detail view is open above the input window. Previously those views consumed Enter, the arrow keys and Home/End even after the owner had typed a message into the input window, so pressing Enter opened a task detail instead of sending the message. Now, whenever the input window contains non-whitespace text, the input window owns the keyboard: Enter sends exactly the typed message, clears the input, closes the task view and queues the request, and the arrows/editing keys operate on the message. With an empty input window the task list keeps all of its existing keys, including Enter opening the selected task detail. Normal Enter-to-send, slash suggestion acceptance, multi-line paste behavior and existing input/output behavior are unchanged. Added tests covering Enter over the task list and detail views, arrow and in-line editing over the task list, task list Enter with an empty input, slash suggestion Enter handling, and pasted multi-line text sent only on later Enter.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "tests/test_enter_send.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lt",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lt",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "date"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealTerminalPasteTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash.OrdinaryInputTest",
+          "tests.test_slash.AcceptTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "date",
+          "-u"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lT",
+          "forgel_code/interactive.py",
+          "forgel_code/__init__.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel-code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel_code, sys; print(forgel_code.__file__, forgel_code.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw.ResizedInputTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "exec('''import os, sys, tempfile, time\nsys.path.insert(0, '.')\nfrom pathlib import Path\nfrom tests.test_paste import PasteCase, Keyboard, Screen\nfrom forgel_code import interactive\nfrom forgel_code.engine import Engine\nfrom forgel_code.session import Session\nfrom tests.test_paste import STREAM_ENGINE\nimport shlex, stat\ncase = PasteCase('run')\ncase.setUp()\ntry:\n    case.script([{'sleep': 0.8}, {'text': 'answered'}, {'final': {'ok': True}}])\n    s = case.session()\n    case.arrival(s, 'hello')\n    case.arrival(s, '\\r')\n    print('sent after first:', case.sent())\n    case.arrival(s, 'again')\n    case.arrival(s, '\\r')\n    print('composer:', repr(s.composer.text()))\n    print('idle:', s.wait_for_idle(30))\n    print('sent:', case.sent())\nfinally:\n    case.end_requests if hasattr(case, 'end_requests') else None\n    case.doCleanups()''')"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.keys import decode; print(decode('hi\\r')); print(decode('hi\\n')); print(decode('\\r')); print(decode('\\n'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect, tty; print(inspect.getsource(tty.setraw))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_enter_send",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_enter_send",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_enter_send",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view",
+          "tests.test_slash",
+          "tests.test_paste",
+          "tests.test_input",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_enter_send"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 8.121s\n\nOK\n",
+    "assumptions": [
+      "When the input window holds non-whitespace text, the input window has keyboard precedence over the task list/detail view; the task list keeps its keys when the input window is empty.",
+      "Escape still closes the task list or returns from a detail even while text is in the input window, leaving that text in place."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 75,
+      "estimated_input_tokens": 8918987,
+      "provider_input_tokens": 11691606,
+      "provider_output_tokens": 87126,
+      "cache_hit_tokens": 11515648,
+      "cache_miss_tokens": 175958,
+      "estimated_tokens": 180122,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f83884190b5f424c57c03710b3954296ee61d783",
+      "head": "99433c4aa93b0577a218a1d0138e4374be226fd9",
+      "commit": "99433c4aa93b0577a218a1d0138e4374be226fd9",
+      "commits": [
+        "99433c4aa93b0577a218a1d0138e4374be226fd9"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261215165428_send-the-typed-message-when-enter-is-pre.md"
+  }
+}
