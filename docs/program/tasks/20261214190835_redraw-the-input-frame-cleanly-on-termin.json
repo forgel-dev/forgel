@@ -1,0 +1,430 @@
+{
+  "id": "20261214190835_redraw-the-input-frame-cleanly-on-termin",
+  "title": "Redraw the input frame cleanly on terminal resize",
+  "spec": "docs/program/specs/20261214190835_redraw-the-input-frame-cleanly-on-termin.md",
+  "summary": "Resizing the terminal, including while the input area is drawn, leaves no stray frame fragments or duplicated input-box borders; the screen redraws cleanly at the new size. Needed to fix the remaining resize artifacts.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Clean input frame after a terminal resize",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Typed input and visible state preserved across a resize",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Clean screen while work is live and through repeated resizes",
+      "requirements": [
+        3,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Resize proven in a real interactive terminal",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_resize_redraw",
+    "tests.test_redraw_scope"
+  ],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "resize",
+        "resize_cleanup"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T00:17:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T00:38:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "2026-12-15T00:17:59+00:00",
+  "finished_at": "2026-12-15T00:38:30+00:00",
+  "result": {
+    "summary": "Removed the hidden minimum terminal-size clamp and made the client read the size of the terminal it actually draws on. Previously a real window narrower than 20 columns or shorter than 6 rows was still laid out at 20x6, so frame rows wrapped and left stray border fragments and duplicated edges. The client now honors every real terminal size (down to 1x1, with the existing screen layout already handling narrow and short dimensions), and resize redraws a single complete input frame at the actual size.\n\nAdded real-pty regression tests in tests/test_resize_redraw.py verifying that Terminal reports narrow and short window sizes unchanged and that a session resized through a real pty keeps exactly one complete frame inside the screen at narrow, short and restored sizes while preserving typed input. Existing resize and redraw tests pass.",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "files_changed": [
+      "forgel_code/terminal.py",
+      "tests/test_resize_redraw.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "1aeaabc"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "19cad9c"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_in_flight_indicator",
+          "tests.test_live_activity",
+          "tests.test_regions",
+          "tests.test_identity_block",
+          "tests.test_input",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "19cad9c",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import pyte; print(pyte.__version__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import pexpect; print(pexpect.__version__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "which",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "script"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/opt/X11/bin"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import ctypes.util; print(ctypes.util.find_library('vterm'), ctypes.util.find_library('X11'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/drive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/fuzz.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/ptycheck.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/ptycheck.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/ptycheck.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/ptycheck2.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/ptycheck2.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".tmp_probe",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope",
+          "tests.test_identity_block",
+          "tests.test_paste",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................\n----------------------------------------------------------------------\nRan 50 tests in 0.097s\n\nOK\n",
+    "assumptions": [
+      "Terminal size is read from the output stream's terminal descriptor so real window resizes are reflected even when size is not overridden; non-terminal streams keep the shutil fallback.",
+      "Sizes are normalized to at least one cell per dimension; the previous 20-column and 6-row minimums are removed because every terminal size the window can take must be supported."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 69,
+      "estimated_input_tokens": 6816185,
+      "provider_input_tokens": 9044362,
+      "provider_output_tokens": 65221,
+      "cache_hit_tokens": 8931584,
+      "cache_miss_tokens": 112778,
+      "estimated_tokens": 123365,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "01548e9ecd1a3473f34b83c071017718bd067ea8",
+      "head": "ae59f122925defff2a2b474416b98b38ade2e1ea",
+      "commit": "ae59f122925defff2a2b474416b98b38ade2e1ea",
+      "commits": [
+        "ae59f122925defff2a2b474416b98b38ade2e1ea"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214190835_redraw-the-input-frame-cleanly-on-termin.md"
+  }
+}
