@@ -467,6 +467,66 @@
       "decision": "Real-terminal end-to-end verification is mandatory and does not accept stub or simulated input as evidence.",
       "source": "Earlier decisions D-019, D-020, D-051",
       "supersedes": ""
+    },
+    {
+      "id": "D-072",
+      "decision": "All five items of the current message are new work for Forgel and Forgel Code.",
+      "source": "Owner's current message 'Новые замечания в работу'",
+      "supersedes": ""
+    },
+    {
+      "id": "D-073",
+      "decision": "In Forgel Code, pressing Enter in the input window must send the typed message; the current failure to send is a defect to fix.",
+      "source": "Owner's current message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-074",
+      "decision": "After the auditor model gives its verdict, if any unit or end-to-end test exited with a non-zero code while the verdict was PASS, the runtime must call the auditor again and point out that failure.",
+      "source": "Owner's current message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-075",
+      "decision": "The three named no-project terminal end-to-end scenarios that failed in the audit of release 20261214184720470682 must be fixed.",
+      "source": "Owner's current message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-076",
+      "decision": "The old interactive Forgel client invoked by launching the engine without arguments must be removed.",
+      "source": "Owner's current message, item 4",
+      "supersedes": ""
+    },
+    {
+      "id": "D-077",
+      "decision": "On control extraction, the end-to-end launch declaration must follow the scenarios into the acceptance repository; end-to-end commands must run from there against an installed engine version rather than the working repository's engine sources; the QA stage logic stays in the engine; the current code must be checked before the change.",
+      "source": "Owner's current message, item 5a",
+      "supersedes": ""
+    },
+    {
+      "id": "D-078",
+      "decision": "The auditor must measure the diff against the model context limit and, when it does not fit, split it among reviewer subagents that receive the same task and rules limited to their chunk; chunks may overlap and no once-only rule applies; each chunk's scope is stated in the subagent's prompt; the auditor aggregates findings and re-verifies each concrete finding against the full diff before returning the audit result; subagent output is evidence, not an accepted verdict; the audit prompt rules and audit result format are preserved; the current code must be checked before the change.",
+      "source": "Owner's current message, item 5b",
+      "supersedes": ""
+    },
+    {
+      "id": "D-079",
+      "decision": "The planning gate and the release audit must verify that every ambiguity in the owner's request was resolved by a question to the owner and the recorded owner answer, not by a planner assumption; all recorded questions and answers must be in their context; a planner question must pause the plan and continue it from the recorded answer instead of ending in an error; plan notes must cite the recorded owner answer for each ambiguity; the current code must be checked before the change.",
+      "source": "Owner's current message, item 5c",
+      "supersedes": ""
+    },
+    {
+      "id": "D-080",
+      "decision": "Tail truncation of failure contexts (QA output, failed test output, respec issue) must be removed so full text reaches prompts, and long-context tests must verify the tail reaches the prompt.",
+      "source": "Owner's current message, item 5d",
+      "supersedes": ""
+    },
+    {
+      "id": "D-081",
+      "decision": "The four items under item 5 are follow-ups deferred after the release and are now handed to work as recorded.",
+      "source": "Owner's current message, item 5",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -482,5 +542,5 @@
       }
     ]
   },
-  "request_digest": "805c83e2a29108a4a593eb6828711923d468231a33eed9398918c39446a2080b"
+  "request_digest": "076fbf4b1e9be1f6f45a03e6a67910816b64ab602c3a97a6503b5573299a6514"
 }
