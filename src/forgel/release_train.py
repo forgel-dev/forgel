@@ -1855,6 +1855,158 @@ def _write_audit_run(
     write_text(_audit_run_path(layout, release, name), text)
 
 
+_AUDIT_CHECK_RESULT = re.compile(
+    r"(?m)^\$ (?P<command>.+)\nexit (?P<code>-?\d+)\n"
+)
+
+
+def _recorded_failures(
+    text: str | None, kind: str
+) -> list[dict[str, Any]]:
+    """The failing checks recorded in one stored audit run output."""
+
+    if not text:
+        return []
+    matches = list(_AUDIT_CHECK_RESULT.finditer(text))
+    failures: list[dict[str, Any]] = []
+    for index, match in enumerate(matches):
+        code = int(match.group("code"))
+        if code == 0:
+            continue
+        end = (
+            matches[index + 1].start()
+            if index + 1 < len(matches)
+            else len(text)
+        )
+        failures.append(
+            {
+                "kind": kind,
+                "command": match.group("command"),
+                "exit_code": code,
+                "output": text[match.end() : end].strip(),
+            }
+        )
+    return failures
+
+
+def _failure_entries(
+    kind: str, failures: Any
+) -> list[dict[str, Any]]:
+    """Normalize the failure tuples a check runner returns for the audit."""
+
+    entries: list[dict[str, Any]] = []
+    for item in failures or []:
+        if isinstance(item, Mapping):
+            command = str(item.get("command") or "")
+            code = int(item.get("exit_code") or item.get("code") or 0)
+            output = str(item.get("output") or "")
+        elif isinstance(item, (list, tuple)) and len(item) >= 3:
+            command = str(item[0])
+            code = int(item[1])
+            output = str(item[2])
+        else:
+            continue
+        entries.append(
+            {
+                "kind": kind,
+                "command": command,
+                "exit_code": code,
+                "output": output,
+            }
+        )
+    return entries
+
+
+def _failure_name(failure: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": str(failure.get("kind") or ""),
+        "command": str(failure.get("command") or ""),
+        "exit_code": int(failure.get("exit_code") or 0),
+    }
+
+
+def _failure_label(failure: Mapping[str, Any]) -> str:
+    kind = (
+        "unit suite"
+        if str(failure.get("kind") or "") == "unit"
+        else "program end-to-end"
+    )
+    return (
+        f"{kind} check `{failure.get('command') or ''}` exited "
+        f"{failure.get('exit_code')}"
+    )
+
+
+def _failing_results_message(
+    failures: list[dict[str, Any]]
+) -> str:
+    blocks: list[str] = []
+    for failure in failures:
+        kind = (
+            "unit suite"
+            if str(failure.get("kind") or "") == "unit"
+            else "program end-to-end"
+        )
+        output = str(failure.get("output") or "").strip()
+        blocks.append(
+            f"Failing {kind} result for `{failure.get('command') or ''}` "
+            f"(exit {failure.get('exit_code')}):\n"
+            + (output or "(no output recorded)")
+        )
+    return (
+        "Reconcile your verdict with the recorded check results. You "
+        "returned PASS, but these recorded checks exited with failure:\n\n"
+        + "\n\n".join(blocks)
+        + "\n\nReview every failing result above under the same audit "
+        "rules and return the same audit JSON: verdict, summary, "
+        "findings and coverage."
+    )
+
+
+def _unresolved_audit(
+    parsed: Mapping[str, Any],
+    failures: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """The audit result when a fresh PASS leaves failing checks unresolved."""
+
+    findings = [
+        dict(finding)
+        for finding in (parsed.get("findings") or [])
+        if isinstance(finding, Mapping)
+    ]
+    for failure in failures:
+        findings.append(
+            {
+                "kind": "code_defect",
+                "severity": "major",
+                "repo_id": "",
+                "issue": (
+                    "a recorded check exited with failure behind a PASS "
+                    "verdict: "
+                    + _failure_label(failure)
+                ),
+                "behavior": (
+                    "The auditor returned PASS again without accounting "
+                    "for a failing recorded check result."
+                ),
+                "evidence": str(failure.get("output") or ""),
+                "action": "",
+            }
+        )
+    summary = str(parsed.get("summary") or "").strip()
+    note = (
+        "The auditor returned PASS while recorded checks failed: "
+        + "; ".join(_failure_label(item) for item in failures)
+        + "."
+    )
+    return {
+        "verdict": "fail",
+        "summary": f"{summary} {note}".strip() if summary else note,
+        "findings": findings,
+        "coverage": list(parsed.get("coverage") or []),
+    }
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -1891,6 +2043,8 @@ def audit_release(
         return False
     unit_text: str | None = None
     e2e_text: str | None = None
+    unit_failures: Any = None
+    e2e_failures: Any = None
     if same_change and stored_phase in {"model", "done"}:
         unit_text = _read_audit_run(layout, release, "units")
         e2e_text = _read_audit_run(layout, release, "e2e")
@@ -1959,7 +2113,19 @@ def audit_release(
                     "end-to-end failures: " + str(len(e2e_failures)),
                 )
         _write_audit_run(layout, release, "e2e", e2e_text)
+    recorded_failures = (
+        _failure_entries("unit", unit_failures)
+        if unit_failures is not None
+        else _recorded_failures(unit_text, "unit")
+    ) + (
+        _failure_entries("e2e", e2e_failures)
+        if e2e_failures is not None
+        else _recorded_failures(e2e_text, "e2e")
+    )
     audit["phase"] = "model"
+    audit["calls"] = 0
+    audit.pop("reinvoked_for", None)
+    audit.pop("unresolved_failures", None)
     release["audit"] = audit
     save_release(layout, release)
     diffs = {
@@ -2005,6 +2171,10 @@ def audit_release(
     ]
     try:
         corrections = 0
+        reinvocations = 0
+        reinvoked = False
+        unresolved = False
+        calls = 0
         previous_audit = ""
         while True:
             audit_action = activity.begin(
@@ -2017,13 +2187,15 @@ def audit_release(
                 work_id=str(release.get("id") or ""),
                 title=str(release.get("title") or ""),
                 retry_of=previous_audit,
-                attempt=corrections + 1,
+                attempt=corrections + reinvocations + 1,
             )
             try:
                 raw = client.complete(
                     messages,
                     model=project_model_name(layout.control),
                 )
+                calls += 1
+                audit["calls"] = calls
             except ModelError as exc:
                 audit_action.finish(activity.STATE_FAILED, str(exc))
                 raise
@@ -2092,6 +2264,31 @@ def audit_release(
                 activity.STATE_COMPLETED,
                 f"verdict {parsed.get('verdict') or 'unknown'}",
             )
+            if parsed.get("verdict") == "pass" and recorded_failures:
+                if not reinvoked:
+                    reinvoked = True
+                    reinvocations += 1
+                    previous_audit = audit_action.id
+                    audit["reinvoked_for"] = [
+                        _failure_name(entry)
+                        for entry in recorded_failures
+                    ]
+                    release["audit"] = audit
+                    save_release(layout, release)
+                    log(
+                        f"[release] {release['id']}: the auditor answered "
+                        f"PASS while {len(recorded_failures)} recorded "
+                        "check(s) failed; asking the auditor again"
+                    )
+                    messages.append(ModelMessage("assistant", raw))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            _failing_results_message(recorded_failures),
+                        )
+                    )
+                    continue
+                unresolved = True
             break
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
@@ -2105,6 +2302,12 @@ def audit_release(
         return False
     audit["rounds"] = int(audit.get("rounds") or 0) + 1
     audit["errors"] = 0
+    audit["calls"] = calls
+    if unresolved:
+        audit["unresolved_failures"] = [
+            _failure_name(entry) for entry in recorded_failures
+        ]
+        parsed = _unresolved_audit(parsed, recorded_failures)
     audit.update(parsed)
     audit["phase"] = "done"
     audit["at"] = _now()
@@ -2116,6 +2319,17 @@ def audit_release(
     )
     audit["report"] = report
     release["audit"] = audit
+    if unresolved:
+        release["status"] = "blocked"
+        release["detail"] = (
+            "the release audit is not passed: the auditor returned PASS "
+            "while recorded checks failed: "
+            + "; ".join(_failure_label(entry) for entry in recorded_failures)
+        )
+        _clear_release_error(release)
+        save_release(layout, release)
+        log(f"[release] {release['id']}: {release['detail']}")
+        return False
     blocking = [
         finding
         for finding in audit.get("findings") or []

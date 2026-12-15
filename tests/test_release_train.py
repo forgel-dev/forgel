@@ -296,6 +296,32 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         return release, stored
 
+    def _audit_with_results(
+        self,
+        release: dict,
+        task: dict,
+        client,
+        units: tuple[str, list] = ("", []),
+        e2e: tuple[str, list] = ("", []),
+    ) -> bool:
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=units,
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=e2e,
+        ):
+            return audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
     def _audited(self, release: dict, **audit: object) -> dict:
         """Record an audit verdict that covers this release's change set."""
 
@@ -1653,7 +1679,18 @@ class ReleaseTrainTest(unittest.TestCase):
         self,
     ) -> None:
         release, _task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT])
+        client = ScriptedModelClient(
+            [
+                PASS_AUDIT,
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": "The recorded checks failed.",
+                        "findings": [],
+                    }
+                ),
+            ]
+        )
 
         with patch(
             "forgel.release_train._run_program_units",
@@ -1680,8 +1717,9 @@ class ReleaseTrainTest(unittest.TestCase):
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("verdict"), "fail")
         self.assertEqual(audit.get("findings"), [])
+        self.assertEqual(audit.get("calls"), 2)
         prompt = " ".join(
             message.content
             for request in client.requests
@@ -3717,6 +3755,366 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         self.assertIn(
             "a decision recorded in FORGEL.md is the owner's decision", text
+        )
+
+    def test_a_failing_unit_check_behind_pass_reinvokes_the_auditor(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            [
+                PASS_AUDIT,
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": "The unit failure is reported.",
+                        "findings": [],
+                    }
+                ),
+            ]
+        )
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            units=(
+                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+            ),
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 2)
+        request = client.requests[1][-1].content
+        self.assertIn("python3 -m unittest", request)
+        self.assertIn("exit 1", request)
+        self.assertIn("UNIT-FAILURE-OUTPUT", request)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(
+            audit.get("reinvoked_for"),
+            [
+                {
+                    "kind": "unit",
+                    "command": "python3 -m unittest",
+                    "exit_code": 1,
+                }
+            ],
+        )
+        self.assertEqual(audit.get("verdict"), "fail")
+
+    def test_a_failing_e2e_check_behind_pass_reinvokes_the_auditor(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            [
+                PASS_AUDIT,
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": "The e2e failure is reported.",
+                        "findings": [],
+                    }
+                ),
+            ]
+        )
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            e2e=(
+                "$ python3 tests/e2e.py\nexit 2\nE2E-FAILURE-OUTPUT",
+                [("python3 tests/e2e.py", 2, "E2E-FAILURE-OUTPUT")],
+            ),
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 2)
+        request = client.requests[1][-1].content
+        self.assertIn("python3 tests/e2e.py", request)
+        self.assertIn("exit 2", request)
+        self.assertIn("E2E-FAILURE-OUTPUT", request)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(
+            audit.get("reinvoked_for"),
+            [
+                {
+                    "kind": "e2e",
+                    "command": "python3 tests/e2e.py",
+                    "exit_code": 2,
+                }
+            ],
+        )
+
+    def test_a_clean_run_asks_the_auditor_once(self) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT])
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 1)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertNotIn("reinvoked_for", audit)
+        self.assertEqual(stored.get("status"), "ready")
+
+    def test_a_failing_verdict_is_not_reinvoked_for_failing_checks(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([MINOR_AUDIT])
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            units=(
+                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+            ),
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 1)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(len(audit.get("findings") or []), 1)
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertNotIn("reinvoked_for", audit)
+
+    def test_a_pass_after_reinvocation_leaves_an_unresolved_defect(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT, PASS_AUDIT])
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            units=(
+                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+            ),
+        )
+
+        self.assertFalse(passed)
+        self.assertEqual(len(client.requests), 2)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored.get("status"), "blocked")
+        self.assertIn("python3 -m unittest", stored.get("detail") or "")
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(
+            audit.get("unresolved_failures"),
+            [
+                {
+                    "kind": "unit",
+                    "command": "python3 -m unittest",
+                    "exit_code": 1,
+                }
+            ],
+        )
+        blocking = [
+            finding
+            for finding in audit.get("findings") or []
+            if finding.get("severity") == "major"
+        ]
+        self.assertEqual(len(blocking), 1)
+        self.assertEqual(blocking[0].get("kind"), "code_defect")
+        self.assertIn(
+            "UNIT-FAILURE-OUTPUT", blocking[0].get("evidence") or ""
+        )
+        with self.assertRaises(ValueError):
+            finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                stored,
+                log=lambda _m: None,
+            )
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_one_reinvocation_carries_every_failing_recorded_check(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            [
+                PASS_AUDIT,
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": "All recorded check failures are reported.",
+                        "findings": [],
+                    }
+                ),
+            ]
+        )
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            units=(
+                "unit output",
+                [
+                    ("api unit command", 1, "API-UNIT-FAIL"),
+                    ("web unit command", 2, "WEB-UNIT-FAIL"),
+                ],
+            ),
+            e2e=(
+                "e2e output",
+                [("acceptance e2e command", 3, "E2E-FAIL")],
+            ),
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 2)
+        request = client.requests[1][-1].content
+        for marker in (
+            "api unit command",
+            "API-UNIT-FAIL",
+            "web unit command",
+            "WEB-UNIT-FAIL",
+            "acceptance e2e command",
+            "E2E-FAIL",
+        ):
+            self.assertIn(marker, request)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(len(audit.get("reinvoked_for") or []), 3)
+        self.assertEqual(
+            {item.get("kind") for item in audit.get("reinvoked_for") or []},
+            {"unit", "e2e"},
+        )
+
+    def test_findings_from_the_reinvoked_auditor_are_routed_as_before(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT, FAIL_AUDIT])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+            ),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._route_findings",
+            return_value=True,
+        ) as routed:
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertFalse(passed)
+        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(client.requests[0][0].content, AUDIT_PROMPT)
+        self.assertEqual(client.requests[1][0].content, AUDIT_PROMPT)
+        findings = routed.call_args[0][5]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["issue"], "The widget has no test")
+        self.assertEqual(findings[0]["kind"], "requirement_gap")
+        self.assertEqual(findings[0]["severity"], "critical")
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("calls"), 2)
+
+    def test_stored_failing_results_trigger_the_reinvocation_on_resume(
+        self,
+    ) -> None:
+        release, task = self._release()
+        units = patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                "$ python3 -m unittest\nexit 1\nRESUMED-UNIT-FAIL",
+                [("python3 -m unittest", 1, "RESUMED-UNIT-FAIL")],
+            ),
+        )
+        e2e = patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        )
+        with units as unit_mock, e2e as e2e_mock:
+            failed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                _BrokenClient(),
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+            self.assertFalse(failed)
+            client = ScriptedModelClient(
+                [
+                    PASS_AUDIT,
+                    json.dumps(
+                        {
+                            "verdict": "fail",
+                            "summary": "The stored failure is reported.",
+                            "findings": [],
+                        }
+                    ),
+                ]
+            )
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        self.assertEqual(unit_mock.call_count, 1)
+        self.assertEqual(e2e_mock.call_count, 1)
+        self.assertEqual(len(client.requests), 2)
+        self.assertIn(
+            "RESUMED-UNIT-FAIL", client.requests[1][-1].content
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(
+            audit.get("reinvoked_for"),
+            [
+                {
+                    "kind": "unit",
+                    "command": "python3 -m unittest",
+                    "exit_code": 1,
+                }
+            ],
         )
 
     def test_release_control_files_do_not_block_publishing(self) -> None:

@@ -510,6 +510,21 @@ release is a new version, never a rewrite of the published one: a version that
 is already published is refused for a later change, and the published version's
 own record and its entry in the change history stay exactly as published.
 
+**A verdict is reconciled with the recorded checks.** Before an audit
+concludes, the auditor's verdict is compared with the unit suite and program
+end-to-end results the audit executed for the release across its repositories.
+When any recorded result exited with failure while the auditor answered PASS,
+the auditor is asked again for the same change set with every failing result —
+the check, its failure outcome and the recorded output — among its inputs, and
+the earlier PASS never concludes the audit: the result is the verdict returned
+after seeing the failing results. The audit record shows that the auditor
+answered more than once and names the failing result that caused it. When the
+auditor still answers PASS without accounting for a failing result, the audit is
+recorded as not passed, the failing result stays an unresolved release defect,
+and the release does not proceed on the strength of that PASS; the question is
+not repeated indefinitely. A clean run and a verdict other than PASS keep the
+single answer, and the audit rules and result shape are unchanged.
+
 **Audit findings.** A finding does not stop the train by itself. The audit
 model receives the unit and program run results and decides the action for
 each finding: create a new task with its title, functional request, acceptance
@@ -561,6 +576,11 @@ confirm each of the following from the text above:
   no action, the runtime creates no task from a finding or a failed command,
   and a blocking finding without a usable action stops the release for the
   controlling agent;
+- a PASS contradicting a failing recorded check never concludes the audit: the
+  auditor is asked again with every failing result among its inputs, the audit
+  record shows more than one answer and names the failure, a further PASS
+  without accounting for it records the audit as not passed with the failure as
+  an unresolved defect, and a clean run or non-PASS verdict keeps one answer;
 - only a critical or major finding sends the change set back, and a failing
   audit without a blocking finding still publishes with its findings kept in
   the audit report;
