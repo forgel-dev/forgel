@@ -147,7 +147,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -252,16 +252,25 @@
     {
       "status": "pending",
       "at": "2026-12-15T14:44:48+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T14:44:54+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T14:59:01+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T14:44:54+00:00",
+  "finished_at": "2026-12-15T14:59:01+00:00",
   "result": {
-    "summary": "Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.; task review failed",
+    "summary": "Continued from the prior attempt under the rewritten specification, which explicitly makes the engine-side live reporting of runtime operations, task status changes and release stage transitions a product deliverable of this task. The previously delivered real-terminal verification and engine reporting remain in place; this attempt closed the remaining gaps against the new specification. Reporting is now failure-safe: a failing step output stream, a failing step observer, an unreadable release listing or a failing release-stage report no longer interrupts, delays or changes the request work, and the release-stage watcher primes silently after a read failure so it does not invent transitions. The agent closes a research/model action step as failed when the action raises unexpectedly. Every runtime-operation route in the chat request path (the runtime operation action, release_stop and release_replan) reports a running state before the operation starts and completed or failed when it ends. Added unit tests cover failure-safe step reporting, release watcher read/report failures, a failing step observer, and running/completed/failed reporting of runtime operations including failure independence. Verified with the task test command (108 tests OK), related engine/client test modules (217 tests OK), and the real-terminal live_activity scenario against the installed client and real engine (green).",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
     "files_changed": [
       "environment.yaml",
+      "src/forgel/agent.py",
       "src/forgel/chat.py",
       "src/forgel/client_cli.py",
       "tests/e2e/README.md",
@@ -1153,39 +1162,261 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','log','--oneline','-15'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','--stat','HEAD'],capture_output=True,text=True).stdout[:4000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','--stat','338dd8e'],capture_output=True,text=True).stdout[:6000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','log','--oneline','--all','--','src/forgel/chat.py','src/forgel/client_cli.py','tests/e2e/run_client_terminal_e2e.py','tests/e2e/terminal_driver.py','tests/test_client_terminal_verify.py','tests/test_client_terminal_behaviours.py','environment.yaml'],capture_output=True,text=True).stdout[:3000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','diff','--stat','07b1392','HEAD'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; out=subprocess.run(['git','diff','0506d44^','HEAD','--','environment.yaml'],capture_output=True,text=True).stdout; print(out)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','--stat','14f1d5a'],capture_output=True,text=True).stdout[:3000]); print(subprocess.run(['git','show','--stat','4996b6a'],capture_output=True,text=True).stdout[:3000]); print(subprocess.run(['git','show','--stat','fc402b4'],capture_output=True,text=True).stdout[:3000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','14f1d5a','--','src/forgel/chat.py','src/forgel/client_cli.py'],capture_output=True,text=True).stdout[:12000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','0506d44','--stat'],capture_output=True,text=True).stdout[:3000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','0506d44','--','src/forgel/activity.py'],capture_output=True,text=True).stdout[:12000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','14f1d5a','--','tests/test_client_terminal_behaviours.py','tests/test_client_terminal_verify.py','tests/e2e/README.md'],capture_output=True,text=True).stdout[:16000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','07b1392','--stat'],capture_output=True,text=True).stdout[:2000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','0506d44','--','src/forgel/client_cli.py','src/forgel/live.py'],capture_output=True,text=True).stdout[:8000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; print(subprocess.run(['git','show','0506d44','--stat','--','src/forgel/progress.py','src/forgel/release_train.py','src/forgel/tasks.py'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/client_cli.py",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py",
+          "tests/test_client_terminal_verify.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_telegram",
+          "tests.test_agent",
+          "tests.test_live",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................................\n----------------------------------------------------------------------\nRan 102 tests in 0.218s\n\nOK\n",
+    "test_output": "............................................................................................................\n----------------------------------------------------------------------\nRan 108 tests in 1.020s\n\nOK\n",
     "assumptions": [
-      "A loaded library object whose XSetErrorHandler attribute is not callable is treated as not driving a display, so no handler is installed for it; a real ctypes library exposes a callable function and keeps the handler.",
-      "No new tests were added because the existing environment gate test already exercises the library-loading path that failed."
+      "Under the rewritten specification, engine-side live reporting for runtime operations and release stage transitions is an explicit deliverable of this task, proven by the real-terminal gate; the earlier attempt's implementation is retained and was not reimplemented.",
+      "A failing output stream or observer is treated as a reporting failure only: state updates continue and the work, task records and release records remain authoritative."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 253,
-      "estimated_input_tokens": 61738515,
-      "provider_input_tokens": 74590590,
-      "provider_output_tokens": 226033,
-      "cache_hit_tokens": 73922176,
-      "cache_miss_tokens": 668414,
-      "estimated_tokens": 35552,
+      "model_calls": 301,
+      "estimated_input_tokens": 68055353,
+      "provider_input_tokens": 82126742,
+      "provider_output_tokens": 277986,
+      "cache_hit_tokens": 81284224,
+      "cache_miss_tokens": 842518,
+      "estimated_tokens": 183085,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "9ca9e6ce28d8b2a300822d9b30452c22b6924d90",
-      "head": "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc",
-      "commit": "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc",
+      "base": "a28262323cc69a8e87ecc46177a2a0aa7c4427f9",
+      "head": "9405e5486d456a132f66bf9a5c4c594a4564bef0",
+      "commit": "9405e5486d456a132f66bf9a5c4c594a4564bef0",
       "commits": [
         "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
         "4996b6a6826098dc31466b47f5fe6b11ece376ea",
         "fc402b4aed9380593d5b0e77c1ab55451024c245",
-        "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc"
+        "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc",
+        "9405e5486d456a132f66bf9a5c4c594a4564bef0"
       ]
     },
     "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.md",
@@ -1419,6 +1650,7 @@
       "next_at": ""
     },
     "attempts": 0,
-    "spec_rework_count": 1
+    "spec_rework_count": 1,
+    "failure": {}
   }
 }
