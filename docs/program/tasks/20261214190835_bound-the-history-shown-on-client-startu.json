@@ -58,7 +58,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -75,11 +75,15 @@
     {
       "status": "running",
       "at": "2026-12-15T04:04:47+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T04:06:26+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
   "started_at": "2026-12-15T00:40:50+00:00",
-  "finished_at": "2026-12-15T04:04:47+00:00",
+  "finished_at": "2026-12-15T04:06:26+00:00",
   "result": {
     "summary": "Implemented bounded history on Forgel Code startup. The screen painter now knows how many leading composition blocks are restored history, renders that history as the journal would, and when it would fill the window it writes the older part into the terminal's scrollback above the identity while showing only a bounded recent suffix below the identity. The bound is computed from the actual terminal width and height against the wrapped rows, reserving room for the identity, the work state, the live region and the opening state update, so the input window and work-state region stay visible at any size. Short or empty histories take the unchanged painting path, stored history and composition blocks are untouched, and live messages/work output arriving after startup are painted normally.",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
