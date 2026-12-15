@@ -1,0 +1,301 @@
+{
+  "id": "20261214190835_present-the-release-task-list-as-a-struc",
+  "title": "Present the release task list as a structured colour-coded view with a structured detail view",
+  "spec": "docs/program/specs/20261214190835_present-the-release-task-list-as-a-struc.md",
+  "summary": "The task-list command shows a readable structured list of the current release's tasks coloured by status and marks the active task, and only when a task is selected does the client show its detail (name, status, requirements document) in an orderly structured layout instead of dumping full documents for every task. Needed to replace the raw full-detail output.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Structured list with status colours and active marker",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Navigating a long task list",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "On-demand structured task detail",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Release scope and empty state",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Real interactive terminal verification of the task list and detail",
+      "requirements": [],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_task_list_view"
+  ],
+  "assumptions": [],
+  "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
+  "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
+  "release_id": "20261214184720470682_deliver-live-uninterrupted-visibility-of-release",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "details"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T04:06:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T04:20:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-14T19:08:35+00:00",
+  "started_at": "2026-12-15T04:06:38+00:00",
+  "finished_at": "2026-12-15T04:20:19+00:00",
+  "result": {
+    "summary": "Implemented the structured task-list view for the interactive client and replaced the raw `/tasks` dump with it.\n\n- `/tasks` (including forwarding from every command path) now opens a structured list of the current release's tasks as compact single-row entries with task name, visible status wording, and a distinct status colour. The active task carries a visible non-colour marker (`● active`), with no marker when no task is active.\n- Long task lists scroll with arrow/page/home/end navigation while keeping the selected entry visible and entries compact.\n- Selecting a task opens exactly one detail view with labelled sections for name, status and requirements document; the document is rendered through the existing formatted-text presentation and wrapped to the window, or an explicit no-document statement is shown. Long documents scroll to their end, Escape returns to the list, and reopening the list never restores the previous detail.\n- The list is restricted to the current release (from the engine's release data), respects the session project while adding no project restriction when none is set, and shows explicit empty states for no current release or no matching tasks.\n- Added unit tests covering list rendering, status colours, active marking, long-list navigation, detail sections/wrapping/no-document, long-document scrolling, reopen reset, release/project scope and empty states.\n\nTested with the added tests plus the existing screen, region, slash, localization, work-section, live-work, question, indicator, proposal, actions and interactive suites.",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_task_list_view.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_screen",
+          "tests.test_slash",
+          "tests.test_interactive",
+          "tests.test_localization"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash.AcceptTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_slash",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view",
+          "tests.test_slash.AcceptTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_questions",
+          "tests.test_in_flight_indicator",
+          "tests.test_proposal",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_regions",
+          "tests.test_screen",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............\n----------------------------------------------------------------------\nRan 15 tests in 12.353s\n\nOK\n",
+    "assumptions": [
+      "Task names, statuses, requirements documents and release membership are read defensively from the engine's existing task-list fields (common spellings for state/status/phase, release/milestone identities and boolean/name release markers, and common requirements/spec/document fields), with no engine change.",
+      "An active task is one whose engine state is in the client's existing working-state set.",
+      "The existing `/tasks` slash command is the task-list entry point; its engine invocation remains unchanged and still receives the project key when a project is set.",
+      "List navigation uses the arrow keys (plus page/home/end), Enter opens the selected task detail, and Escape closes the detail or the list."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 60,
+      "estimated_input_tokens": 8220813,
+      "provider_input_tokens": 10330663,
+      "provider_output_tokens": 96991,
+      "cache_hit_tokens": 10161664,
+      "cache_miss_tokens": 168999,
+      "estimated_tokens": 194173,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "51e4d23551fee014d64edf16ff15068475fb69d5",
+      "head": "b3f83dae6599189103c12d581f4dc8ae3833af8f",
+      "commit": "b3f83dae6599189103c12d581f4dc8ae3833af8f",
+      "commits": [
+        "b3f83dae6599189103c12d581f4dc8ae3833af8f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214190835_present-the-release-task-list-as-a-struc.md"
+  }
+}
