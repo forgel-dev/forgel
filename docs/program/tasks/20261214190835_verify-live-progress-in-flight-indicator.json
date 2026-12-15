@@ -101,7 +101,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -126,13 +126,21 @@
     {
       "status": "pending",
       "at": "2026-12-15T11:28:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T11:28:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T11:32:42+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T11:28:59+00:00",
+  "finished_at": "2026-12-15T11:32:42+00:00",
   "result": {
-    "summary": "Extended the declared real-terminal gate for the Forgel Code client with five new named scenarios covering the release's five behaviours, and made the real engine/client stack satisfy them without touching the sibling client repository.\n\n- `tests/e2e/run_client_terminal_e2e.py`: added scenarios `live_activity`, `in_flight_indicator`, `task_list`, `bounded_history` and `resize_live`. They drive the installed client against the real engine in real Xvfb/xterm sessions and verify: successive concrete work actions with results arriving over time (read, search, list, edit diff/apply, real QA check command), live task-status and release-stage transition messages while a request is in flight, the persistent current-action indicator from submission to idle, the structured colour-coded current-release task list with active marker and selected-task detail/requirements document, bounded startup history with logo, versions, coloured regions and input border, and single clean input frames across repeated narrow/short resizes during typing and live work. Evidence helpers parse the drawn screen, colour pixels, diff, frame multiplicity and history bounds; missing evidence fails the step.\n- `tests/e2e/terminal_driver.py`: added scripted requests/answers for the new scenarios, a contained reply mapping for narration prompts, a robust X focus/error path and a high, collision-free display range so repeated gate runs are deterministic.\n- `src/forgel/client_cli.py`: enriched the engine task payload with release membership and requirements/spec fields the client renders; serialized request step output; added a release-stage watcher that reports release stage transitions as live request steps while a request runs.\n- `src/forgel/chat.py`: reports runtime operations executed by a request (including verification checks) as live request steps.\n- `environment.yaml`: declared the five new scenarios in the client terminal gate's `e2e_scenarios`.\n- `tests/e2e/README.md`: documented the new real-terminal coverage.\n- `tests/test_client_terminal_verify.py`, `tests/test_client_terminal_behaviours.py`: unit tests for the screen judgements, task payload, step events, release-stage watcher and scenario declarations.\n\nVerification: the full declared real-terminal gate (`env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) ran green end to end; the five new scenarios were also rerun individually/after refinement. Affected unit tests ran green.; task review failed",
+    "summary": "Fixed the review defects in the engine-side step stream for the real-terminal verification task, keeping the earlier verification work unchanged.\n\n- `StepEvents` now pairs each completion with its own start per source thread (with a per-thread stack and action/target match) instead of sharing a single `open` slot, so concurrent release-stage watcher steps and agent/runtime steps no longer overwrite each other's ids.\n- Renamed `_ReleaseStageWatcher`'s stop event from `_stop` to `_stop_event` so it no longer shadows `threading.Thread._stop`, and joined the watcher before the request returns so no stage step can be emitted after the request is handled.\n- Added unit regression tests for concurrent step pairing across threads and for the watcher not shadowing the thread stop attribute while stopping and joining cleanly.\n\nVerification: the task unit test command passed (56 tests), related client/runtime unit tests passed, and the affected real-terminal scenarios `in_flight_indicator,live_activity` passed in the Xvfb/xterm harness.",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
     "files_changed": [
       "environment.yaml",
@@ -729,38 +737,130 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/client_cli.py",
+          "tests/test_client_terminal_verify.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, threading; print(sys.version); print(hasattr(threading.Thread, '_stop')); print([a for a in dir(threading.Thread) if a.startswith('_stop')])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import threading; print([a for a in dir(threading.Thread) if 'stop' in a.lower() or 'delete' in a.lower()])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_live",
+          "tests.test_activity_stream",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/client_cli.py",
+          "tests/test_client_terminal_verify.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=in_flight_indicator,live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................\n----------------------------------------------------------------------\nRan 54 tests in 0.010s\n\nOK\n",
+    "test_output": "........................................................\n----------------------------------------------------------------------\nRan 56 tests in 0.011s\n\nOK\n",
     "assumptions": [
-      "The task list shows the active task marker and the session's current-action indicator while the list is open; the client list itself does not render a per-row action field.",
-      "Release-stage transitions and runtime operations are reported through the client's existing request step stream so the real client displays them live without changing the sibling client repository.",
-      "The engine task payload carries release membership and requirements/spec documents because the client reads those fields from the existing task-list response.",
-      "Existing real-terminal helpers were adjusted only to tolerate the newly delivered in-flight indicator rows and activity transition rows without weakening their assertions."
+      "Step start/completion pairing is tracked per source thread because both agent/runtime steps and release-stage watcher steps issue their start and completion on the same thread."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 163,
-      "estimated_input_tokens": 56346004,
-      "provider_input_tokens": 68355932,
-      "provider_output_tokens": 175745,
-      "cache_hit_tokens": 67883136,
-      "cache_miss_tokens": 472796,
-      "estimated_tokens": 501753,
+      "model_calls": 194,
+      "estimated_input_tokens": 57693659,
+      "provider_input_tokens": 69989515,
+      "provider_output_tokens": 192389,
+      "cache_hit_tokens": 69480576,
+      "cache_miss_tokens": 508939,
+      "estimated_tokens": 50233,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "0e6082f8972e05bd347743fe0ef68c78c0147b36",
-      "head": "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
-      "commit": "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
+      "base": "4b4fe37ab40fb50d063be95da881cfd13b35c8c3",
+      "head": "4996b6a6826098dc31466b47f5fe6b11ece376ea",
+      "commit": "4996b6a6826098dc31466b47f5fe6b11ece376ea",
       "commits": [
-        "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72"
+        "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
+        "4996b6a6826098dc31466b47f5fe6b11ece376ea"
       ]
     },
     "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.md",
@@ -891,6 +991,7 @@
       "kind": "review",
       "message": "The verification work itself is solid: the real Xvfb + xterm harness is retained, five new scenarios (live_activity, in_flight_indicator, task_list, bounded_history, resize_live) are added to the declared client terminal gate in environment.yaml alongside every previously declared scenario, the new unit tests only exercise the gate's screen-reading helpers, the README text describes observable behaviour without volatile detail, and QA reports both the task test command and the environment e2e passing. However, the engine side of the diff introduces a concurrency defect in the machine-readable step stream: StepEvents keeps a single shared `open` slot, and the new `_ReleaseStageWatcher` thread now emits steps concurrently with the agent's own steps (the runtime-operation step added in chat.py). When a release-stage transition fires while an agent step is open, the watcher's pair overwrites and clears `open`, so the agent's completion is emitted with the watcher's id — the client receives a result for a call it never started and a started call that is never completed, which can leave a live action entry, and with it the in-flight indicator of D-070/AC-5, stuck after the request ends. That breaks one of the five behaviours this release is meant to guarantee and must be fixed before the task is done.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
