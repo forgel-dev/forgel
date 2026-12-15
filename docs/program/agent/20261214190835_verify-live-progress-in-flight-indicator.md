@@ -3,8 +3,8 @@
 - Task: `20261214190835_verify-live-progress-in-flight-indicator`
 - Status: `done`
 - Repository: `main`
-- Steps: 246
-- Finished: 2026-12-15T14:18:28+00:00
+- Steps: 253
+- Finished: 2026-12-15T14:30:04+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- A loaded X11 library exposes a callable XSetErrorHandler; non-callable test doubles skip handler installation without affecting the returned library pair.
+- A loaded library object whose XSetErrorHandler attribute is not callable is treated as not driving a display, so no handler is installed for it; a real ctypes library exposes a callable function and keeps the handler.
+- No new tests were added because the existing environment gate test already exercises the library-loading path that failed.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 246
-- Estimated input tokens (all calls): 61504437
-- Provider input/output tokens: 74330383 / 223481
-- Provider cache hit/miss tokens: 73684224 / 646159
-- Estimated prompt at the end: 42479 tokens
+- Model calls: 253
+- Estimated input tokens (all calls): 61738515
+- Provider input/output tokens: 74590590 / 226033
+- Provider cache hit/miss tokens: 73922176 / 668414
+- Estimated prompt at the end: 35552 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261214190835_verify-live-progress-in-flight-indicator.md`)
@@ -244,11 +245,11 @@ The owner starts Forgel Code in a real terminal: the screen opens with a limited
 
 ## Summary
 
-Repaired the X error-handler installation in the real-terminal driver so the environment gate's unit test passes again while preserving the focus-retry behaviour and all five new terminal scenarios. `x_libraries()` now installs the transient-error handler through `_install_x_error_handler()`, which only calls `XSetErrorHandler` when the loaded object exposes a callable function (as a real ctypes library does), so a test double whose attributes are non-callable objects no longer raises `TypeError` and `x_libraries()` returns the loaded libraries as before. The engine-side step-stream fix and the settled-screen wait for the no-project scenario from earlier attempts remain unchanged.; reverted temporary files: tests/e2e/terminal_driver.py
+Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.
 
 ## Files Changed
 
-- none
+- `tests/e2e/terminal_driver.py`
 
 ## Commands
 
@@ -339,13 +340,16 @@ Repaired the X error-handler installation in the real-terminal driver so the env
 - `["python3", "-m", "unittest", "tests.test_client_terminal_verify", "tests.test_client_terminal_behaviours"]` → exit 0
 - `["python3", "-c", "import ctypes; lib = ctypes.CDLL(None); print(callable(lib.getpid))"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_environment", "tests.test_client_terminal_verify", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_environment", "tests.test_client_terminal_verify", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=in_flight_indicator", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_environment", "tests.test_client_terminal_verify", "tests.test_client_terminal_behaviours"]` → exit 0
 
 ## Final Test Output
 
 ```
 ......................................................................................................
 ----------------------------------------------------------------------
-Ran 102 tests in 0.199s
+Ran 102 tests in 0.218s
 
 OK
 
@@ -353,16 +357,12 @@ OK
 
 ## Actions
 
-- search_files: _X_ERROR_HANDLER_REF|XSetErrorHandler|def x_libraries @ tests/e2e/terminal_driver.py — Locate the failing handler installation in x_libraries
-- read_file: tests/e2e/terminal_driver.py — Read the handler setup code
-- read_file: tests/e2e/terminal_driver.py — Read x_libraries and the loaded library setup
-- search_files: x_libraries|TerminalGateDriverTest @ tests — Find the unit test using x_libraries with a fake loader
-- read_file: tests/test_environment.py — Read the TerminalGateDriverTest to see the fake library shape
-- search_files: XSetErrorHandler|XGetInputFocus|XSetInputFocus|focus @ tests/e2e/terminal_driver.py — Understand how the X error handler and focus retry fit together
-- read_file: tests/e2e/terminal_driver.py — Read focus retry code to preserve it
-- edit_file: tests/e2e/terminal_driver.py — Install the X error handler through a helper that only calls a real function
-- edit_file: tests/e2e/terminal_driver.py — Add a helper that skips handler installation when the loaded object is not callable
-- read_file: tests/e2e/terminal_driver.py — Verify both edits landed consistently
-- run: ['python3', '-m', 'unittest', 'tests.test_environment'] — Verify the repaired handler installation passes the environment gate test
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_verify', 'tests.test_client_terminal_behaviours'] — Confirm the five terminal scenarios' unit tests still pass
-- run: ['python3', '-c', 'import ctypes; lib = ctypes.CDLL(None); print(callable(lib.getpid))'] — Check that a real ctypes function handle is callable so the handler is installed on the real path
+- search_files: _X_ERROR_HANDLER|XSetErrorHandler|def x_libraries|def _install_x_error_handler @ tests/e2e/terminal_driver.py — Inspect the current state of the X error handler installation in the terminal driver.
+- read_file: tests/e2e/terminal_driver.py — Read the X error handler setup region.
+- read_file: tests/e2e/terminal_driver.py — Read x_libraries implementation.
+- read_file: tests/test_environment.py — Read the test double used by the environment gate test.
+- edit_file: tests/e2e/terminal_driver.py
+- edit_file: tests/e2e/terminal_driver.py
+- run: ['python3', '-m', 'unittest', 'tests.test_environment', 'tests.test_client_terminal_verify', 'tests.test_client_terminal_behaviours'] — Verify the task test command passes with the conditional handler installation.
+- search_files: _install_x_error_handler|_X_ERROR_HANDLER_REF|XSetErrorHandler @ tests/e2e/terminal_driver.py — Confirm both edits are present in the final file.
+- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=in_flight_indicator', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the real ctypes library path installs the handler and a real-terminal scenario still passes.

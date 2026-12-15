@@ -102,7 +102,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -187,13 +187,21 @@
     {
       "status": "pending",
       "at": "2026-12-15T14:28:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T14:28:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T14:30:04+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T14:28:48+00:00",
+  "finished_at": "2026-12-15T14:30:04+00:00",
   "result": {
-    "summary": "Repaired the X error-handler installation in the real-terminal driver so the environment gate's unit test passes again while preserving the focus-retry behaviour and all five new terminal scenarios. `x_libraries()` now installs the transient-error handler through `_install_x_error_handler()`, which only calls `XSetErrorHandler` when the loaded object exposes a callable function (as a real ctypes library does), so a test double whose attributes are non-callable objects no longer raises `TypeError` and `x_libraries()` returns the loaded libraries as before. The engine-side step-stream fix and the settled-screen wait for the no-project scenario from earlier attempts remain unchanged.; reverted temporary files: tests/e2e/terminal_driver.py; task QA failed: task test command [task main @ /Users/okalistratov/Documents/sites/metaharness]: $ python3 -m unittest tests.test_environment tests.test_client_terminal_verify tests.test_client_terminal_behaviours # cwd: /Users/okalistratov/Documents/sites/metaharness .............................................E........................................................ ====================================================================== ERROR: test_the_client_library_and_its_input_extension_are_one_installation (tests.test_environment.TerminalGateDriverTest.test_the_client_library_and_its_input_extension_are_one_installation) ---------------------------------------------------------------------- Traceback (most recent call last): File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_environment.py\", line 506, in test_the_client_library_and_its_input_extension_are_one_installation lib, xtst = driver.x_libraries(loader=loader) ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^ File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/terminal_driver.py\", line 1046, in x_libraries lib.XSetErrorHandler(_X_ERROR_HANDLER_REF) ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^ TypeError: 'Function' object is not callable ---------------------------------------------------------------------",
+    "summary": "Made the X error-handler installation in the real-terminal driver conditional so the environment gate's library-loading test passes again. `x_libraries()` now calls a new `_install_x_error_handler(lib)` helper, which installs the transient-error handler only when the loaded object actually exposes a callable `XSetErrorHandler` (a real ctypes library does; the test double's non-callable attributes do not) and otherwise leaves the library untouched. The loaded library pair is returned on both paths and the focus-retry behaviour and the real-terminal scenarios are unchanged. Verified with the task test command (102 tests OK) and one real-terminal scenario against the real X11 library.",
     "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
     "files_changed": [
       "environment.yaml",
@@ -1055,37 +1063,72 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=in_flight_indicator",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................................\n----------------------------------------------------------------------\nRan 102 tests in 0.199s\n\nOK\n",
+    "test_output": "......................................................................................................\n----------------------------------------------------------------------\nRan 102 tests in 0.218s\n\nOK\n",
     "assumptions": [
-      "A loaded X11 library exposes a callable XSetErrorHandler; non-callable test doubles skip handler installation without affecting the returned library pair."
+      "A loaded library object whose XSetErrorHandler attribute is not callable is treated as not driving a display, so no handler is installed for it; a real ctypes library exposes a callable function and keeps the handler.",
+      "No new tests were added because the existing environment gate test already exercises the library-loading path that failed."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 246,
-      "estimated_input_tokens": 61504437,
-      "provider_input_tokens": 74330383,
-      "provider_output_tokens": 223481,
-      "cache_hit_tokens": 73684224,
-      "cache_miss_tokens": 646159,
-      "estimated_tokens": 42479,
+      "model_calls": 253,
+      "estimated_input_tokens": 61738515,
+      "provider_input_tokens": 74590590,
+      "provider_output_tokens": 226033,
+      "cache_hit_tokens": 73922176,
+      "cache_miss_tokens": 668414,
+      "estimated_tokens": 35552,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "47508c0b5a6a9f1a515a1e5df78bd48a3cd44793",
-      "head": "47508c0b5a6a9f1a515a1e5df78bd48a3cd44793",
-      "commit": "",
+      "base": "9ca9e6ce28d8b2a300822d9b30452c22b6924d90",
+      "head": "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc",
+      "commit": "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc",
       "commits": [
         "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
         "4996b6a6826098dc31466b47f5fe6b11ece376ea",
-        "fc402b4aed9380593d5b0e77c1ab55451024c245"
+        "fc402b4aed9380593d5b0e77c1ab55451024c245",
+        "338dd8ee279b5d9ee7fbe88eae97512f2d4eb3cc"
       ]
     },
     "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.md",
@@ -1237,6 +1280,7 @@
       "attempts": 1,
       "next_at": ""
     },
-    "attempts": 0
+    "attempts": 0,
+    "failure": {}
   }
 }
