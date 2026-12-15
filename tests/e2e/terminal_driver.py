@@ -66,6 +66,24 @@ LIVE_MESSAGE = "Describe the fixture while the work moves."
 # A message whose answer the model service holds while the window is resized,
 # so a resize is judged while an answer is being drawn.
 RESIZE_MESSAGE = "Describe the fixture while the window changes size."
+# The request whose actions and delayed answer prove successive live work
+# entries, the persistent current-action indicator and clean redraws while
+# work content is on screen.
+WORK_MESSAGE = "Read the fixture notes and search the greeting module."
+WORK_ANSWER = "I read the fixture notes and searched the greeting module."
+INDICATOR_MESSAGE = "Read the fixture notes and search the greeting module once more."
+INDICATOR_ANSWER = "I read the notes and searched the greeting again."
+RESIZE_WORK_MESSAGE = "Read the fixture notes while the window changes size."
+RESIZE_WORK_ANSWER = "The fixture notes stayed readable across the resizes."
+CHECK_MESSAGE = "Run the verification checks for the fixture task."
+CHECK_ANSWER = "The verification checks passed."
+# A change of the fixture note, decided by the owner, so an edit and its
+# result are shown in the live work session without touching the greeting.
+NOTE_EDIT_MESSAGE = "Change the fixture note into an edited one."
+NOTE_EDIT_REPLY = "Replace the fixture note with the edited one."
+NOTE_EDIT_PATH = "app/note.txt"
+NOTE_EDIT_BEFORE = "A plain fixture note.\n"
+NOTE_EDIT_AFTER = "An edited fixture note.\n"
 # The block the run pastes into the session as a genuine terminal paste. Every
 # line is short enough to stand on one row of the input window, so the block can
 # be read back exactly as it was pasted.
@@ -174,6 +192,18 @@ REPLIES: dict[str, dict[str, Any]] = {
     RESIZE_MESSAGE: {"kind": "answer", "reply": RESIZE_ANSWER},
     PASTED_TEXT: {"kind": "answer", "reply": PASTED_ANSWER},
     ORDINARY_MESSAGE: {"kind": "answer", "reply": ANSWER},
+    WORK_MESSAGE: {"kind": "answer", "reply": WORK_ANSWER},
+    INDICATOR_MESSAGE: {"kind": "answer", "reply": INDICATOR_ANSWER},
+    RESIZE_WORK_MESSAGE: {"kind": "answer", "reply": RESIZE_WORK_ANSWER},
+    CHECK_MESSAGE: {"kind": "answer", "reply": CHECK_ANSWER},
+    NOTE_EDIT_MESSAGE: {
+        "kind": "file_changes",
+        "repo_id": "main",
+        "reply": NOTE_EDIT_REPLY,
+        "files": [
+            {"path": NOTE_EDIT_PATH, "content": NOTE_EDIT_AFTER}
+        ],
+    },
 }
 
 # A request the model answers with an action of its own first. The engine takes
@@ -195,6 +225,45 @@ SEQUENCES: dict[str, list[dict[str, Any]]] = {
             "action_args": {"path": ACTIVITY_PATH},
         },
         {"kind": "answer", "reply": ACTIVITY_AGAIN_ANSWER},
+    ],
+    WORK_MESSAGE: [
+        {
+            "kind": "action",
+            "action": "read_file",
+            "action_args": {"path": ACTIVITY_PATH},
+        },
+        {
+            "kind": "action",
+            "action": "search_files",
+            "action_args": {"pattern": "greet", "path": "app"},
+        },
+        {
+            "kind": "action",
+            "action": "list_files",
+            "action_args": {"path": "app"},
+        },
+        {"kind": "answer", "reply": WORK_ANSWER},
+    ],
+    INDICATOR_MESSAGE: [
+        {
+            "kind": "action",
+            "action": "read_file",
+            "action_args": {"path": ACTIVITY_PATH},
+        },
+        {
+            "kind": "action",
+            "action": "search_files",
+            "action_args": {"pattern": "greet", "path": "app"},
+        },
+        {"kind": "answer", "reply": INDICATOR_ANSWER},
+    ],
+    RESIZE_WORK_MESSAGE: [
+        {
+            "kind": "action",
+            "action": "read_file",
+            "action_args": {"path": ACTIVITY_PATH},
+        },
+        {"kind": "answer", "reply": RESIZE_WORK_ANSWER},
     ],
 }
 
@@ -245,6 +314,7 @@ class Bridge(threading.Thread):
         self.sequences: dict[str, list[dict[str, Any]]] = {
             text: list(replies) for text, replies in SEQUENCES.items()
         }
+        self.contains: dict[str, dict[str, Any]] = {}
         self.delays: dict[str, float] = {}
         self.prompts: list[str] = []
         self.requests = 0
@@ -321,6 +391,13 @@ class Bridge(threading.Thread):
         if not carried:
             carried = self._round_message(messages)
         if not carried:
+            for marker, reply in self.contains.items():
+                if any(
+                    marker in str(item.get("content", ""))
+                    for item in messages
+                ):
+                    self._write(name, json.dumps(reply))
+                    return
             self._write(name, json.dumps({"kind": "answer", "reply": ""}))
             return
         sequence = self.sequences.get(carried)
@@ -778,12 +855,24 @@ class _SelectionRequestEvent(ctypes.Structure):
     ]
 
 
+_X_ERROR_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+_X_ERROR_HANDLER_REF: Any = None
+
+
+def _ignore_x_error(_display: Any, _event: Any) -> int:
+    """Keep a transient display error from ending the whole run."""
+
+    return 0
+
+
 def _declare(lib: Any, xtst: Any) -> None:
     """Tell ctypes the shape of every call the driver makes on the library."""
 
     handle = ctypes.c_void_p
     window = ctypes.c_ulong
     atom = ctypes.c_ulong
+    lib.XSetErrorHandler.restype = ctypes.c_void_p
+    lib.XSetErrorHandler.argtypes = [_X_ERROR_HANDLER]
     lib.XOpenDisplay.restype = handle
     lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
     lib.XCloseDisplay.argtypes = [handle]
@@ -822,6 +911,12 @@ def _declare(lib: Any, xtst: Any) -> None:
         ctypes.c_int,
         ctypes.c_ulong,
     ]
+    lib.XGetInputFocus.argtypes = [
+        handle,
+        ctypes.POINTER(window),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    lib.XGetInputFocus.restype = None
     lib.XKeysymToKeycode.restype = ctypes.c_ubyte
     lib.XKeysymToKeycode.argtypes = [handle, ctypes.c_ulong]
     lib.XStringToKeysym.restype = ctypes.c_ulong
@@ -946,6 +1041,9 @@ def x_libraries(
         if len(loaded) == len(paths):
             lib, xtst = loaded
             _declare(lib, xtst)
+            global _X_ERROR_HANDLER_REF
+            _X_ERROR_HANDLER_REF = _X_ERROR_HANDLER(_ignore_x_error)
+            lib.XSetErrorHandler(_X_ERROR_HANDLER_REF)
             return lib, xtst
     raise GateError(
         "the X11 client library (X11 and Xtst) is not installed, so no real "
@@ -1069,13 +1167,23 @@ class _X11:
         return _Geometry(x.value, y.value, width.value, height.value, depth.value)
 
     def focus(self, window: Any) -> None:
-        self.lib.XSetInputFocus(
-            self.display,
-            self._ident(window),
-            _REVERT_TO_PARENT,
-            _CURRENT_TIME,
-        )
-        self.sync()
+        wanted = self._ident(window)
+        for _attempt in range(60):
+            self.lib.XSetInputFocus(
+                self.display,
+                wanted,
+                _REVERT_TO_PARENT,
+                _CURRENT_TIME,
+            )
+            self.sync()
+            focused = ctypes.c_ulong()
+            revert = ctypes.c_int()
+            self.lib.XGetInputFocus(
+                self.display, ctypes.byref(focused), ctypes.byref(revert)
+            )
+            if int(focused.value) == int(wanted):
+                return
+            time.sleep(0.05)
 
     def character(self, character: str) -> None:
         """One character, as the key combination a keyboard needs for it."""

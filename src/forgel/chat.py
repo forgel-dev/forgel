@@ -2176,17 +2176,33 @@ class CommandRouter:
             project = self._selected(chat_id)
             if isinstance(project, Reply):
                 return project
+            operation = str(args.get("operation") or "")
+            target = str(
+                args.get("task_id")
+                or args.get("release_id")
+                or project.get("id")
+                or ""
+            )
+
+            def step(state: str, detail: str = "") -> None:
+                report = getattr(self.agent, "_step_taken", None)
+                if callable(report):
+                    report(operation, target, state, detail)
+
+            step("running")
             try:
                 text = run_operation(
                     self.settings,
                     self.ledger,
                     project,
-                    str(args.get("operation") or ""),
+                    operation,
                     args,
                     self._review_client(),
                 )
             except Exception as exc:  # noqa: BLE001 - answer, do not crash
+                step("failed", str(exc) or type(exc).__name__)
                 return self._error(chat_id, "chat_error", error=exc)
+            step("completed")
             return Reply(text)
         if action == "e2e":
             enabled = args.get("enabled")

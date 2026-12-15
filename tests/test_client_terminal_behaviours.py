@@ -275,6 +275,18 @@ class SuggestionRowsTest(unittest.TestCase):
         rows = ["state: ready", "forgel> a message", "|"]
         self.assertEqual(prompt_row_of(rows), 1)
 
+    def test_the_live_indicator_row_is_not_part_of_the_suggestion_list(
+        self,
+    ) -> None:
+        rows = [
+            "state: ready for the next message",
+            "\u2026 current action: working on the request",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel> /     \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        self.assertEqual(suggestion_rows(rows, 3), [])
+
 
 class FirstFrameTest(unittest.TestCase):
     """A session's first screen is read once the client has drawn its work."""

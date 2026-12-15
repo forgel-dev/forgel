@@ -273,6 +273,26 @@ command, the same command typed by hand gives the same result, and with no list
 open the arrows stay in the input and Enter sends ordinary text. Each of these
 behaviours is a named scenario of its own.
 
+The run also proves the live work visibility of this release. A request made
+through the installed client shows several distinct concrete work actions and
+their results arriving one after another in the terminal rather than in one
+block at the end, together with a message for each task status change and for
+each release stage transition that happens while the request runs, all without
+another request from the owner. A delayed request shows a persistent
+current-action indicator from submission until the answer arrives, naming the
+action in progress, changing as the action changes, and disappearing once the
+session is idle. The task list of the current release is shown as compact
+structured entries coloured by status with the active task marked and the
+session's current action named, without any requirements document expanded;
+selecting one task shows only that task's name, status and requirements
+document, and selecting another replaces it. A client opened with a long
+stored history shows a bounded visible history that leaves the logo, both
+versions, the coloured regions and the input border present. Repeated resizes,
+including narrow and short windows and resizes while typed input and live work
+content are on screen, leave exactly one clean input frame with no stray
+fragments or duplicated borders. Each is a named scenario of its own, and the
+earlier scenarios of the gate keep their behaviour.
+
 The run also carries the owner's own task decisions. In a terminal of its own the
 installed client accepts a finished task and, in another, sends a finished task
 back with the reason the owner states; the run reads the outcome each terminal

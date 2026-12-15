@@ -103,6 +103,8 @@ from terminal_driver import (  # noqa: E402
     AFTER_INTERRUPT,
     AFTER_INTERRUPT_ANSWER,
     ANSWER,
+    CHECK_ANSWER,
+    CHECK_MESSAGE,
     CODE_MESSAGE,
     COMMAND,
     COMMAND_ANSWER,
@@ -115,12 +117,19 @@ from terminal_driver import (  # noqa: E402
     EDIT_MESSAGE,
     GREETING_AFTER,
     GREETING_BEFORE,
+    INDICATOR_ANSWER,
+    INDICATOR_MESSAGE,
     LIVE_ANSWER,
     LIVE_MESSAGE,
     LONG_LINE,
     LONG_MESSAGE,
     MARKED_MESSAGE,
     MESSAGE,
+    NOTE_EDIT_AFTER,
+    NOTE_EDIT_BEFORE,
+    NOTE_EDIT_MESSAGE,
+    NOTE_EDIT_PATH,
+    NOTE_EDIT_REPLY,
     MULTI_COMPOSED,
     MULTI_EDITED,
     MULTI_EDITED_ANSWER,
@@ -132,9 +141,13 @@ from terminal_driver import (  # noqa: E402
     PASTED_TEXT,
     RESIZE_ANSWER,
     RESIZE_MESSAGE,
+    RESIZE_WORK_ANSWER,
+    RESIZE_WORK_MESSAGE,
     SLOW_MESSAGE,
     SLOW_SECONDS,
     TYPING_BOUND,
+    WORK_ANSWER,
+    WORK_MESSAGE,
     Bridge,
     GateError,
     Terminal,
@@ -182,6 +195,62 @@ ENGINE_RELEASE_REQUEST = "Advance the work the engine is doing."
 # The character the long wrapped message is edited with. It appears nowhere in
 # the message, so where it lands is where the caret was.
 LONG_MARK = "7"
+
+# The release and tasks the verification scenarios drive while the session is
+# open. Each task carries a status and a requirement marker that appears only
+# in its requirements document.
+VERIFY_RELEASE_ID = "20260102000000000000_verify-release"
+VERIFY_RELEASE_TITLE = "the verification release"
+VERIFY_RELEASE_REQUEST = "Prove the live work view in a real terminal."
+ACTIVITY_RELEASE_ID = "20260102000000000001_activity-release"
+ACTIVITY_RELEASE_TITLE = "the live activity release"
+ACTIVITY_RELEASE_REQUEST = "Show live work while the request runs."
+VERIFY_TASKS: tuple[tuple[str, str, str], ...] = (
+    ("20260102000001_amethyst-task", "the amethyst task", "done"),
+    ("20260102000002_beryl-task", "the beryl task", "running"),
+    ("20260102000003_cobalt-task", "the cobalt task", "pending"),
+)
+
+
+def verify_requirement(token: str) -> str:
+    """The requirements document text of one verification task."""
+
+    return (
+        f"The {token} requirement must hold "
+        f"({token.upper()}-REQ-MARK)."
+    )
+
+
+def verify_acceptance(token: str) -> str:
+    """The acceptance text of one verification task."""
+
+    return f"The {token} acceptance must hold."
+
+
+# The task whose real check command the live work scenario runs.
+CHECK_TASK_ID = "20260102000004_checks-task"
+CHECK_TEST_MARKER = "fixture checks passed"
+# How many completed turns the bounded startup history is proven against.
+HISTORY_TURNS = 16
+# The marker the client puts before a task activity entry.
+ACTIVITY_MARKER = "\u25b8"
+ACTION_MARKER = "\u2022"
+SELECTED_ROW_MARKER = "\u276f"
+ACTIVE_TASK_MARKER = "\u25cf active"
+CURRENT_ACTION_LABEL = "current action:"
+TASK_SECTION_HEADING = re.compile(r"^\s*[\u2500-]+\s*tasks\s*[\u2500-]+\s*$")
+TASK_ENTRY = re.compile(
+    r"^\s*(?P<selected>\u276f)?\s*(?P<active>\u25cf active\s+)?"
+    r"(?P<id>\S+)\s+(?P<title>.*?)\s{2,}(?P<status>[A-Za-z]+)\s*$"
+)
+ACTION_ENTRY = re.compile(
+    r"^\s*\u2022\s*(?P<tool>\S+)\s+(?P<target>.*?)\s{2,}"
+    r"(?P<state>running|completed|done|failed)\s*$"
+)
+TRANSITION_ROW = re.compile(
+    r"^\s*\u25b8\s*(?P<work>task|release)\b(?P<rest>.*)$",
+    re.IGNORECASE,
+)
 
 # The agent that holds the question capability and asks the run's questions.
 # The questions are recorded through the engine's own question store, so the
@@ -872,6 +941,238 @@ def row_with(screen: str, needle: str) -> str:
     return ""
 
 
+def indicator_text(screen: str) -> str:
+    """The current-action text the in-flight indicator draws, or nothing."""
+
+    for row in reversed(screen_lines(screen)):
+        text = row.strip()
+        lower = text.casefold()
+        at = lower.find(CURRENT_ACTION_LABEL)
+        if at >= 0:
+            return text[at + len(CURRENT_ACTION_LABEL) :].strip()
+    return ""
+
+
+def action_entries(screen: str) -> list[dict[str, Any]]:
+    """The action entries the session draws with the tool and its result."""
+
+    entries: list[dict[str, Any]] = []
+    for index, row in enumerate(screen_lines(screen)):
+        match = ACTION_ENTRY.match(row)
+        if not match:
+            continue
+        entries.append(
+            {
+                "row": index,
+                "tool": match.group("tool"),
+                "target": match.group("target").strip(),
+                "state": match.group("state"),
+            }
+        )
+    return entries
+
+
+def transition_rows(screen: str) -> list[dict[str, Any]]:
+    """The task-status and release-stage activity rows on a screen."""
+
+    found: list[dict[str, Any]] = []
+    for index, row in enumerate(screen_lines(screen)):
+        match = TRANSITION_ROW.match(row)
+        if not match:
+            continue
+        rest = match.group("rest").strip()
+        if "\u2192" not in rest and "->" not in rest:
+            continue
+        found.append(
+            {
+                "row": index,
+                "work": match.group("work").casefold(),
+                "rest": rest,
+                "text": row.strip(),
+            }
+        )
+    return found
+
+
+def task_section_rows(rows: Sequence[str]) -> list[tuple[int, str]]:
+    """The rows of the newest structured task list on a screen."""
+
+    starts = [index for index, row in enumerate(rows) if TASK_SECTION_HEADING.match(row)]
+    if not starts:
+        return []
+    section: list[tuple[int, str]] = []
+    for index in range(starts[-1] + 1, len(rows)):
+        text = rows[index].strip()
+        if not text:
+            break
+        if (
+            text.startswith(INPUT_TOP_LEFT)
+            or text.startswith(INPUT_SIDE)
+            or text.startswith(INPUT_BOTTOM_LEFT)
+            or text.startswith("\u2191/\u2193")
+        ):
+            break
+        section.append((index, rows[index]))
+    return section
+
+
+def task_entries(screen: str) -> list[dict[str, Any]]:
+    """The structured task-list entries a screen draws."""
+
+    entries: list[dict[str, Any]] = []
+    for index, row in task_section_rows(screen_lines(screen)):
+        match = TASK_ENTRY.match(row)
+        if not match:
+            continue
+        entries.append(
+            {
+                "row": index,
+                "id": match.group("id"),
+                "title": match.group("title").strip(),
+                "status": match.group("status").casefold(),
+                "active": bool(match.group("active")),
+                "selected": bool(match.group("selected")),
+            }
+        )
+    return entries
+
+
+def detail_section(screen: str, heading: str) -> list[str]:
+    """The text under one labelled heading of the selected task's detail."""
+
+    rows = screen_lines(screen)
+    wanted = heading.casefold()
+    at: int | None = None
+    for index, row in enumerate(rows):
+        text = row.strip().casefold()
+        if (
+            text.startswith(("\u2500", "-"))
+            and wanted in text
+            and text.rstrip().endswith(("\u2500", "-"))
+        ):
+            at = index
+            break
+    if at is None:
+        return []
+    collected: list[str] = []
+    for row in rows[at + 1 :]:
+        text = row.strip()
+        if not text:
+            break
+        if text.startswith(("\u2500", "-")) and text.rstrip().endswith(("\u2500", "-")):
+            break
+        if text.startswith(("\u2191/\u2193", "esc")) or text.startswith(
+            (INPUT_TOP_LEFT, INPUT_SIDE, INPUT_BOTTOM_LEFT)
+        ):
+            break
+        collected.append(text)
+    return collected
+
+
+def detail_text(screen: str, heading: str) -> str:
+    """One detail section's text, joined across its wrapped rows."""
+
+    return " ".join(detail_section(screen, heading))
+
+
+def single_input_frame(rows: Sequence[str], prompt_row: int) -> tuple[bool, str]:
+    """Whether the screen holds exactly one complete input frame and no stray one."""
+
+    ok, why = clean_frame(rows, prompt_row)
+    if not ok:
+        return ok, why
+    frame = input_frame(rows, prompt_row)
+    if not frame:
+        return False, "the input window is not enclosed by a frame"
+    tops = [
+        index
+        for index, row in enumerate(rows)
+        if row.strip().startswith(INPUT_TOP_LEFT)
+        and row.strip().endswith(INPUT_TOP_RIGHT)
+    ]
+    bottoms = [
+        index
+        for index, row in enumerate(rows)
+        if row.strip().startswith(INPUT_BOTTOM_LEFT)
+        and row.strip().endswith(INPUT_BOTTOM_RIGHT)
+    ]
+    corners = sum(
+        row.count(character)
+        for row in rows
+        for character in (
+            INPUT_TOP_LEFT,
+            INPUT_TOP_RIGHT,
+            INPUT_BOTTOM_LEFT,
+            INPUT_BOTTOM_RIGHT,
+        )
+    )
+    if len(tops) != 1 or len(bottoms) != 1 or corners != 4:
+        return False, (
+            "expected exactly one input frame with its four corners once; "
+            "found top edge row(s) %s, bottom edge row(s) %s and %d corner "
+            "character(s) on the screen" % (tops, bottoms, corners)
+        )
+    if tuple(range(tops[0], bottoms[0] + 1)) != frame:
+        return False, (
+            "the input frame rows %s are not the single box from row %d to "
+            "row %d" % (frame, tops[0], bottoms[0])
+        )
+    return True, why
+
+
+def history_turns_visible(screen: str, message: str) -> list[str]:
+    """The rendered rows that carry one previous owner message."""
+
+    return [row for row in screen_lines(screen) if message in row]
+
+
+def visible_history_bound(
+    screen: str, message: str, total_turns: int
+) -> tuple[bool, list[str], list[str]]:
+    """Whether a startup screen shows a bounded history and the rows it shows."""
+
+    rows = screen_lines(screen)
+    identity = identity_parts(rows)
+    identity_last = identity.last_row if identity is not None else -1
+    state_at = next(
+        (
+            index
+            for index, row in enumerate(rows)
+            if index > identity_last
+            and (
+                row.strip().startswith("\u2500\u2500 state")
+                or row.strip().startswith("project:")
+            )
+        ),
+        len(rows),
+    )
+    history_region = rows[identity_last + 1 : state_at]
+    history_rows = [row for row in history_region if row.strip()]
+    visible = history_turns_visible(screen, message)
+    bounded = (
+        bool(visible)
+        and len(visible) < total_turns
+        and len(history_rows) <= max(0, len(rows) - 12)
+    )
+    return bounded, visible, history_rows
+
+
+def input_content_rows(screen: str) -> list[str]:
+    """The text rows the input window currently holds on a screen."""
+
+    rows = screen_lines(screen)
+    prompt_row = prompt_row_of(rows)
+    collected: list[str] = []
+    for row in rows[prompt_row:]:
+        text = row.strip()
+        if not text or INPUT_SIDE not in text:
+            break
+        if all(character in BORDER_CHARS for character in text):
+            break
+        collected.append(row)
+    return collected
+
+
 def identity_parts(rows: Sequence[str]) -> Identity | None:
     """The logo and both labelled versions of the screen's identity block.
 
@@ -1093,6 +1394,7 @@ def suggestion_rows(rows: Sequence[str], prompt_row: int) -> list[str]:
             WORK_ROW.match(text)
             or PROJECT_ROW.match(text)
             or TASK_ROW.match(text)
+            or CURRENT_ACTION_LABEL in text.casefold()
         ):
             break
         start -= 1
@@ -1327,6 +1629,7 @@ def prepare_project(
     (repo / "app").mkdir(parents=True, exist_ok=True)
     (repo / "README.md").write_text("# fixture\n", encoding="utf-8")
     (repo / "app" / "greeting.py").write_text(GREETING_BEFORE, encoding="utf-8")
+    (repo / NOTE_EDIT_PATH).write_text(NOTE_EDIT_BEFORE, encoding="utf-8")
     notes = repo / ACTIVITY_PATH
     notes.parent.mkdir(parents=True, exist_ok=True)
     notes.write_text(ACTIVITY_CONTENT, encoding="utf-8")
@@ -1434,8 +1737,10 @@ def engine_wrapper(home: Path) -> Path:
 
 
 def display_number() -> str:
-    # A display of its own, so two runs never share a server or a selection.
-    return ":%d" % (90 + (os.getpid() % 400))
+    # A display of its own, in a high range so two runs and earlier runs never
+    # share a server or a selection.
+    base = 1000 + (os.getpid() * 7919 + time.time_ns()) % 50000
+    return ":%d" % base
 
 
 # --------------------------------------------------------------------------
@@ -1538,9 +1843,20 @@ class Steps:
 
     # -- what the working state of a screen says --------------------------
     def _area(self, screen: str) -> list[tuple[int, str]]:
-        """The rendered rows of a screen that name a task of a fixture project."""
+        """The compact work-state rows that name a task of a fixture project.
 
-        return self._rows_naming(screen, self.every_token)
+        Activity entries for task and release changes also name tasks, but they
+        are live history rather than the two-row working-state area; only the
+        rows the work area itself draws are read here.
+        """
+
+        wanted = [token.casefold() for token in self.every_token]
+        return [
+            (index, row)
+            for index, row in enumerate(screen_lines(screen))
+            if WORK_AREA_ROW.match(row)
+            and any(token in row.casefold() for token in wanted)
+        ]
 
     def _rows_naming(
         self, screen: str, tokens: Sequence[str]
@@ -1585,6 +1901,16 @@ class Steps:
 
         indices = [index for index, _row in rows]
         return indices == list(range(indices[0], indices[0] + len(indices)))
+
+    @staticmethod
+    def _near_place(place: Sequence[int], before: Sequence[int]) -> bool:
+        """Whether the area still sits where it did, allowing one live row."""
+
+        return (
+            bool(place)
+            and bool(before)
+            and abs(place[-1] - before[-1]) <= 1
+        )
 
     # -- more real sessions on the same engine ----------------------------
     def _select(self, project: str, values: dict[str, str]) -> None:
@@ -1894,7 +2220,8 @@ class Steps:
     def _ready(self, timeout: float = SEND_TIMEOUT) -> bool:
         screen = self.terminal.wait_for(
             lambda value: PROMPT in value
-            and WORKING not in live_state(screen_lines(value)),
+            and WORKING not in live_state(screen_lines(value))
+            and not indicator_text(value),
             timeout=timeout,
         )
         self.screen = screen
@@ -2338,7 +2665,12 @@ class Steps:
         counts = self._counts(rows)
         place = self._place(rows, self.prompt_row)
         everywhere = self._named(
-            list(enumerate(screen_lines(screen))), self.selected_tokens
+            [
+                (index, row)
+                for index, row in enumerate(screen_lines(screen))
+                if not TRANSITION_ROW.match(row)
+            ],
+            self.selected_tokens,
         )
         self._add(
             "work movement: the same area now names the new task in progress, "
@@ -2366,7 +2698,7 @@ class Steps:
             bool(rows)
             and len(rows) <= 2
             and self._contiguous(rows)
-            and place == before_place
+            and self._near_place(place, before_place)
             and everywhere <= wanted,
             "expected the area in the same place, its %d row(s) holding the "
             "moved work and nothing of the finished history; the rows naming a "
@@ -3387,7 +3719,9 @@ class Steps:
             bool(rows)
             and len(rows) <= 2
             and self._contiguous(rows)
-            and self._place(rows, self.prompt_row) == before_place,
+            and self._near_place(
+                self._place(rows, self.prompt_row), before_place
+            ),
             "expected the work in no more than two rows, drawn as one block, "
             "in the place it held before the work moved; the rows naming a "
             "task sit at %s, they sat at %s, and the area holds: %s"
@@ -3416,6 +3750,1136 @@ class Steps:
             ),
         )
         self._stage_release(release, "released")
+
+    # -- verification helpers and scenarios ------------------------------
+    def _verification_values(self, name: str) -> dict[str, str]:
+        """A fresh client home whose session is on the selected project."""
+
+        values = self._client_home(name)
+        self._select(self.fixture.selected, values)
+        return values
+
+    @staticmethod
+    def _token_of(task_id: str, title: str) -> str:
+        for token in ("amethyst", "beryl", "cobalt"):
+            if token in task_id or token in title:
+                return token
+        return ""
+
+    def _seed_verification_tasks(self) -> list[dict[str, Any]]:
+        layout = self.fixture.selected_layout
+        records: list[dict[str, Any]] = []
+        for task_id, title, status in VERIFY_TASKS:
+            token = self._token_of(task_id, title)
+            existing = get_task(layout, task_id)
+            if existing is None:
+                task = create_task(
+                    layout,
+                    title=title,
+                    requirements=[verify_requirement(token)],
+                    acceptance=[verify_acceptance(token)],
+                    task_id=task_id,
+                    repo_id="main",
+                    release_id=VERIFY_RELEASE_ID,
+                    plan_id=VERIFY_RELEASE_ID,
+                    summary=f"the {token} summary",
+                )
+            else:
+                task = existing
+            moment = "2026-01-02T00:00:00+00:00"
+            if status == "done":
+                task = update_task(
+                    layout,
+                    task_id,
+                    status="done",
+                    started_at=moment,
+                    finished_at=moment,
+                )
+            elif status == "running":
+                task = update_task(
+                    layout, task_id, status="running", started_at=moment
+                )
+            else:
+                task = update_task(layout, task_id, status="pending")
+            records.append(task)
+        return records
+
+    def _seed_task_list_release(self) -> dict[str, Any]:
+        layout = self.fixture.selected_layout
+        project = self.fixture.ledger.get_project(self.fixture.selected)
+        if project is None:
+            raise GateError("the selected project is missing from the ledger")
+        records = self._seed_verification_tasks()
+        existing = next(
+            (
+                item
+                for item in list_releases(layout)
+                if str(item.get("id")) == VERIFY_RELEASE_ID
+            ),
+            None,
+        )
+        if existing is None:
+            release = plan_release(
+                layout,
+                project,
+                VERIFY_RELEASE_ID,
+                VERIFY_RELEASE_TITLE,
+                VERIFY_RELEASE_REQUEST,
+                "minor",
+                records,
+            )
+        else:
+            release = existing
+            release["tasks"] = [str(item["id"]) for item in records]
+        release["status"] = "running"
+        save_release(layout, release)
+        return release
+
+    def _seed_activity_release(self) -> dict[str, Any]:
+        layout = self.fixture.selected_layout
+        project = self.fixture.ledger.get_project(self.fixture.selected)
+        if project is None:
+            raise GateError("the selected project is missing from the ledger")
+        existing = next(
+            (
+                item
+                for item in list_releases(layout)
+                if str(item.get("id")) == ACTIVITY_RELEASE_ID
+            ),
+            None,
+        )
+        if existing is None:
+            release = plan_release(
+                layout,
+                project,
+                ACTIVITY_RELEASE_ID,
+                ACTIVITY_RELEASE_TITLE,
+                ACTIVITY_RELEASE_REQUEST,
+                "minor",
+                [],
+            )
+        else:
+            release = existing
+        release["status"] = "running"
+        save_release(layout, release)
+        return release
+
+    def _close_release(self, release: dict[str, Any], stage: str = "released") -> None:
+        release["status"] = stage
+        save_release(self.fixture.selected_layout, release)
+
+    def _seed_check_task(self) -> dict[str, Any]:
+        layout = self.fixture.selected_layout
+        existing = get_task(layout, CHECK_TASK_ID)
+        if existing is None:
+            existing = create_task(
+                layout,
+                title="the checks task",
+                requirements=["The checks task requirement must hold."],
+                acceptance=["The checks task acceptance must hold."],
+                task_id=CHECK_TASK_ID,
+                repo_id="main",
+                test_command=[
+                    "python3",
+                    "-c",
+                    f"print('{CHECK_TEST_MARKER}')",
+                ],
+                summary="the checks summary",
+            )
+        return update_task(
+            layout,
+            CHECK_TASK_ID,
+            status="running",
+            started_at="2026-01-02T00:00:00+00:00",
+        )
+
+    def _prompted_terminal(self, terminal: Terminal, settle: float = 3.0) -> str:
+        deadline = time.monotonic() + settle
+        screen = terminal.screen()
+        while PROMPT not in screen and time.monotonic() < deadline:
+            time.sleep(0.05)
+            screen = terminal.screen()
+        return screen
+
+    def _clean_after_resize(
+        self,
+        terminal: Terminal,
+        columns: int,
+        rows: int,
+        timeout: float = 45.0,
+    ) -> tuple[str, bool, str]:
+        """Resize one terminal and wait for a clean single input frame."""
+
+        terminal.resize(columns, rows)
+        deadline = time.monotonic() + timeout
+        screen = ""
+        while time.monotonic() < deadline:
+            screen = self._prompted_terminal(terminal, settle=1.0)
+            prompt = prompt_row_of(screen_lines(screen))
+            ok, why = single_input_frame(screen_lines(screen), prompt)
+            if ok:
+                time.sleep(0.5)
+                again = self._prompted_terminal(terminal, settle=1.0)
+                if _text(again) == _text(screen):
+                    return screen, True, why
+                screen = again
+            time.sleep(0.2)
+        prompt = prompt_row_of(screen_lines(screen))
+        ok, why = single_input_frame(screen_lines(screen), prompt)
+        return screen, ok, why
+
+    def live_activity(self) -> None:
+        """Live work, its results, task and release transitions reach the terminal.
+
+        The owner submits one request and sends nothing more. The model service
+        returns several distinct concrete actions in turn, spaced in time, and
+        the engine changes an observed task's status and the release stage while
+        the request is still in flight. The same session then runs a real
+        verification check and proposes an edit the owner accepts.
+        """
+
+        layout = self.fixture.selected_layout
+        release = self._seed_activity_release()
+        check_task = self._seed_check_task()
+        values = self._verification_values("live-activity")
+        self.bridge.delays[WORK_MESSAGE] = 1.2
+        self.bridge.delays[CHECK_MESSAGE] = 1.0
+        self.bridge.answers[CHECK_MESSAGE] = {
+            "kind": "answer",
+            "reply": CHECK_ANSWER,
+        }
+        self.bridge.sequences[CHECK_MESSAGE] = [
+            {
+                "kind": "action",
+                "action": "runtime",
+                "action_args": {
+                    "operation": "task_qa",
+                    "task_id": CHECK_TASK_ID,
+                },
+            },
+            {"kind": "answer", "reply": CHECK_ANSWER},
+        ]
+        self.bridge.contains[CHECK_MESSAGE] = {
+            "kind": "answer",
+            "reply": CHECK_ANSWER,
+        }
+        terminal = self._session(values, self.repo)
+        chosen: dict[str, Any] | None = None
+        old_status = ""
+        try:
+            self._still(terminal)
+            observed = [
+                task
+                for task in list_tasks(layout)
+                if str(task.get("id")) != CHECK_TASK_ID
+                and str(task.get("status"))
+                in ("running", "pending", "review", "failed")
+            ]
+            if not observed:
+                raise GateError(
+                    "the selected project holds no observed task whose status "
+                    "can change while the request runs"
+                )
+            chosen = observed[0]
+            old_status = str(chosen["status"])
+            new_status = {
+                "running": "done",
+                "pending": "running",
+                "review": "done",
+                "failed": "pending",
+            }[old_status]
+            terminal.type(WORK_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            started = time.monotonic()
+            action_times: dict[str, float] = {}
+            snapshots: list[tuple[float, str]] = []
+            answer_at: float | None = None
+            changed = False
+            deadline = started + SEND_TIMEOUT + 20
+            while time.monotonic() < deadline:
+                screen = terminal.screen()
+                now = time.monotonic() - started
+                snapshots.append((now, screen))
+                for entry in action_entries(screen):
+                    if entry["state"] in ("done", "completed"):
+                        action_times.setdefault(entry["tool"], now)
+                if (
+                    not changed
+                    and WORKING in screen
+                    and any(
+                        entry["tool"] == "read_file"
+                        for entry in action_entries(screen)
+                    )
+                ):
+                    moment = "2026-01-02T01:00:00+00:00"
+                    if new_status == "done":
+                        update_task(
+                            layout,
+                            str(chosen["id"]),
+                            status="done",
+                            finished_at=moment,
+                        )
+                    else:
+                        update_task(
+                            layout,
+                            str(chosen["id"]),
+                            status=new_status,
+                            started_at=moment,
+                        )
+                    release["status"] = "finalizing"
+                    save_release(layout, release)
+                    changed = True
+                if WORK_ANSWER in screen and PROMPT in screen:
+                    if WORKING not in self._state_row(screen).casefold():
+                        answer_at = now
+                        break
+                time.sleep(0.08)
+            final = self._still(terminal, timeout=30)
+            entries = action_entries(final)
+            by_tool: dict[str, dict[str, Any]] = {}
+            for entry in entries:
+                by_tool.setdefault(entry["tool"], entry)
+            wanted_tools = ("read_file", "search_files", "list_files")
+            results_ok = all(
+                tool in by_tool
+                and by_tool[tool]["state"] in ("done", "completed")
+                and bool(by_tool[tool]["target"])
+                for tool in wanted_tools
+            )
+            self._add(
+                "live activity: the concrete work actions and their results are "
+                "shown as the request runs",
+                results_ok,
+                "expected reading, searching and listing work as separate "
+                "action entries with their results; the action entries are %s; "
+                "the screen shows: %s"
+                % (
+                    " | ".join(
+                        "%s %s %s"
+                        % (
+                            entry["tool"],
+                            entry["target"],
+                            entry["state"],
+                        )
+                        for entry in entries
+                    )
+                    or "none",
+                    tail(final, 700),
+                ),
+            )
+            ordered = sorted(
+                (action_times.get(tool, -1.0), tool) for tool in wanted_tools
+            )
+            successive = (
+                all(value >= 0 for value, _tool in ordered)
+                and answer_at is not None
+                and all(value < answer_at for value, _tool in ordered)
+                and all(
+                    ordered[index + 1][0] - ordered[index][0] >= 0.3
+                    for index in range(len(ordered) - 1)
+                )
+            )
+            self._add(
+                "live activity: the actions arrive successively over time "
+                "rather than in one block at the end",
+                successive,
+                "expected the %s actions to appear one after another before "
+                "the answer; they arrived at %s (seconds after submission) and "
+                "the answer arrived at %s; the screen shows: %s"
+                % (
+                    ", ".join(wanted_tools),
+                    ", ".join(
+                        "%s=%.2fs" % (tool, value)
+                        for value, tool in ordered
+                    ),
+                    "%.2fs" % answer_at if answer_at is not None else "never",
+                    tail(final, 700),
+                ),
+            )
+            transitions = transition_rows(final)
+            task_transition = [
+                item
+                for item in transitions
+                if item["work"] == "task"
+                and str(chosen["id"]) in item["rest"]
+                and new_status in item["rest"]
+            ]
+            release_transition = [
+                item
+                for item in transitions
+                if item["work"] == "release"
+                and "finalizing" in item["rest"]
+            ]
+            release_entries = [
+                row.strip()
+                for row in screen_lines(final)
+                if "release stage" in row.casefold()
+                and "finalizing" in row
+            ]
+            self._add(
+                "live activity: a task status change is shown without the "
+                "owner asking",
+                bool(task_transition),
+                "expected an activity entry naming task %s and its new status "
+                "%s; the activity entries are %s; the screen shows: %s"
+                % (
+                    chosen["id"],
+                    new_status,
+                    " | ".join(item["text"] for item in transitions)
+                    or "none",
+                    tail(final, 700),
+                ),
+            )
+            self._add(
+                "live activity: a release stage transition is shown without "
+                "the owner asking",
+                bool(release_transition or release_entries)
+                and self._last_release_stage(final) == "finalizing",
+                "expected a displayed message naming the release stage %r and "
+                "the release row showing it; the activity entries are %s, the "
+                "release stage entries are %s, the newest release row states "
+                "%r; the screen shows: %s"
+                % (
+                    "finalizing",
+                    " | ".join(item["text"] for item in transitions)
+                    or "none",
+                    " | ".join(release_entries) or "none",
+                    self._last_release_stage(final) or "nothing",
+                    tail(final, 600),
+                ),
+            )
+            self._add(
+                "live activity: the task status change and release stage "
+                "transition appeared while the request was in flight",
+                changed
+                and answer_at is not None
+                and any(
+                    item["work"] == "task"
+                    and str(chosen["id"]) in item["rest"]
+                    for _at, screen in snapshots
+                    for item in transition_rows(screen)
+                    if _at < (answer_at or 0.0)
+                )
+                and any(
+                    "release stage" in row.casefold()
+                    and "finalizing" in row
+                    for _at, screen in snapshots
+                    if _at < (answer_at or 0.0)
+                    for row in screen_lines(screen)
+                ),
+                "the status and stage changed after submission (%s) and before "
+                "the answer at %.2fs; observed screens carried task entries %s "
+                "and release stage entries %s"
+                % (
+                    changed,
+                    answer_at if answer_at is not None else -1.0,
+                    " | ".join(
+                        item["text"]
+                        for _at, screen in snapshots
+                        for item in transition_rows(screen)
+                    )
+                    or "none",
+                    " | ".join(
+                        row.strip()
+                        for _at, screen in snapshots
+                        if _at < (answer_at or 0.0)
+                        for row in screen_lines(screen)
+                        if "release stage" in row.casefold()
+                    )
+                    or "none",
+                ),
+            )
+
+            # A real verification check runs through the client.
+            terminal.type(CHECK_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            check_screen = terminal.wait_for(
+                lambda value: "task_qa" in value
+                and (CHECK_ANSWER in value or "QA pass" in value),
+                timeout=SEND_TIMEOUT,
+            )
+            check_screen = self._still(terminal, timeout=30)
+            check_entries = [
+                entry
+                for entry in action_entries(check_screen)
+                if entry["tool"] == "task_qa"
+            ]
+            stored = get_task(layout, CHECK_TASK_ID) or {}
+            qa = dict((stored.get("result") or {}).get("qa") or {})
+            checks = list(qa.get("checks") or [])
+            check_ran = bool(
+                checks
+                and str(checks[0].get("exit_code")) == "0"
+                and CHECK_TEST_MARKER in str(checks[0].get("command") or "")
+            )
+            self._add(
+                "live activity: running the verification checks is shown as an "
+                "action with its result",
+                bool(check_entries)
+                and any(
+                    entry["state"] in ("done", "completed")
+                    and CHECK_TASK_ID in entry["target"]
+                    for entry in check_entries
+                )
+                and (CHECK_ANSWER in check_screen or "QA pass" in check_screen)
+                and check_ran,
+                "expected a task_qa action entry with its result and the QA "
+                "pass answer after the engine ran the fixture check command; "
+                "the entries are %s; the QA record is %s; the screen shows: %s"
+                % (
+                    " | ".join(
+                        "%s %s %s"
+                        % (entry["tool"], entry["target"], entry["state"])
+                        for entry in check_entries
+                    )
+                    or "none",
+                    checks or "empty",
+                    tail(check_screen, 700),
+                ),
+            )
+
+            # An edit is proposed as a diff and applied on the owner's decision.
+            terminal.type(NOTE_EDIT_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            proposal = terminal.wait_for(
+                lambda value: NOTE_EDIT_PATH in value
+                and "accept" in value.casefold()
+                and "reject" in value.casefold(),
+                timeout=SEND_TIMEOUT,
+            )
+            rows = screen_lines(proposal)
+            added = [row for row in rows if row.strip().startswith("+")]
+            removed = [row for row in rows if row.strip().startswith("-")]
+            before_edit = (self.repo / NOTE_EDIT_PATH).read_text(
+                encoding="utf-8"
+            )
+            terminal.press("a")
+            deadline = time.monotonic() + SEND_TIMEOUT
+            applied = before_edit
+            while applied != NOTE_EDIT_AFTER and time.monotonic() < deadline:
+                time.sleep(0.2)
+                applied = (self.repo / NOTE_EDIT_PATH).read_text(
+                    encoding="utf-8"
+                )
+            decided = self._still(terminal, timeout=30)
+            self._add(
+                "live activity: editing the project is shown as a change and "
+                "its result applies on the owner's decision",
+                bool(added)
+                and bool(removed)
+                and before_edit == NOTE_EDIT_BEFORE
+                and applied == NOTE_EDIT_AFTER
+                and "accepted" in decided.casefold(),
+                "the terminal showed the change of %s with added %s and "
+                "removed %s lines; the file was %r before the decision and is "
+                "%r after it; the screen shows: %s"
+                % (
+                    NOTE_EDIT_PATH,
+                    added[:1],
+                    removed[:1],
+                    before_edit,
+                    applied,
+                    tail(decided, 600),
+                ),
+            )
+            self._ready()
+        finally:
+            self._close_release(release)
+            update_task(
+                layout,
+                CHECK_TASK_ID,
+                status="done",
+                finished_at="2026-01-02T02:00:00+00:00",
+            )
+            if chosen is not None and old_status:
+                if old_status == "done":
+                    update_task(
+                        layout,
+                        str(chosen["id"]),
+                        status="done",
+                        finished_at="2026-01-02T01:00:00+00:00",
+                    )
+                elif old_status == "running":
+                    update_task(
+                        layout,
+                        str(chosen["id"]),
+                        status="running",
+                        started_at="2026-01-02T01:00:00+00:00",
+                    )
+                elif old_status == "review":
+                    update_task(layout, str(chosen["id"]), status="review")
+                elif old_status == "failed":
+                    update_task(layout, str(chosen["id"]), status="failed")
+                else:
+                    update_task(layout, str(chosen["id"]), status=old_status)
+            terminal.close()
+
+    def in_flight_indicator(self) -> None:
+        """A persistent current-action indicator lives from submit to idle."""
+
+        values = self._verification_values("in-flight-indicator")
+        self.bridge.delays[INDICATOR_MESSAGE] = 1.5
+        terminal = self._session(values, self.repo)
+        try:
+            self._still(terminal)
+            terminal.type(INDICATOR_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            started = time.monotonic()
+            first_text = ""
+            first_at: float | None = None
+            first_had_answer = False
+            last_seen = 0.0
+            texts: list[str] = []
+            concrete: set[str] = set()
+            row_counts: list[int] = []
+            answer_at: float | None = None
+            deadline = started + SEND_TIMEOUT + 15
+            while time.monotonic() < deadline:
+                screen = terminal.screen()
+                now = time.monotonic() - started
+                text = indicator_text(screen)
+                if text:
+                    if first_at is None:
+                        first_at = now
+                        first_text = text
+                        first_had_answer = INDICATOR_ANSWER in screen
+                    last_seen = now
+                    if not texts or texts[-1] != text:
+                        texts.append(text)
+                    lowered = text.casefold()
+                    for tool in ("read_file", "search_files"):
+                        if tool in lowered:
+                            concrete.add(tool)
+                    row_counts.append(
+                        sum(
+                            1
+                            for row in screen_lines(screen)
+                            if CURRENT_ACTION_LABEL in row.casefold()
+                        )
+                    )
+                if (
+                    INDICATOR_ANSWER in screen
+                    and PROMPT in screen
+                    and WORKING not in self._state_row(screen).casefold()
+                ):
+                    answer_at = now
+                    break
+                time.sleep(0.05)
+            settle_screen = self._still(terminal, timeout=30)
+            self._add(
+                "in-flight indicator: a visible indicator appears after the "
+                "request is submitted and before any answer arrives",
+                bool(first_text)
+                and first_at is not None
+                and bool(answer_at)
+                and not first_had_answer,
+                "the first indicator named %r at %.2fs after submission and "
+                "the answer had not arrived yet (%s); the request answered at "
+                "%s; the first screen shows: %s"
+                % (
+                    first_text or "nothing",
+                    first_at if first_at is not None else -1.0,
+                    not first_had_answer,
+                    "%.2fs" % answer_at if answer_at is not None else "never",
+                    tail(settle_screen, 500),
+                ),
+            )
+            self._add(
+                "in-flight indicator: the indicator persists while the request "
+                "is in flight and names the changing current action",
+                first_at is not None
+                and answer_at is not None
+                and last_seen - first_at >= 1.0
+                and {"read_file", "search_files"} <= concrete
+                and len(texts) >= 3
+                and all(count <= 1 for count in row_counts),
+                "expected one persistent indicator naming the changing action "
+                "over the wait; it was seen from %.2fs to %.2fs, showed the "
+                "texts %s, named the concrete actions %s, and was drawn in %s "
+                "row(s) per sample; the screens are: %s"
+                % (
+                    first_at if first_at is not None else -1.0,
+                    last_seen,
+                    " | ".join(repr(text) for text in texts) or "nothing",
+                    ", ".join(sorted(concrete)) or "none",
+                    sorted(set(row_counts)),
+                    tail(settle_screen, 600),
+                ),
+            )
+            self._add(
+                "in-flight indicator: the indicator disappears once the "
+                "request is handled and the session is idle",
+                bool(answer_at)
+                and not indicator_text(settle_screen)
+                and CURRENT_ACTION_LABEL not in settle_screen.casefold()
+                and INDICATOR_ANSWER in settle_screen
+                and PROMPT in settle_screen,
+                "after the answer the session was idle with the prompt present; "
+                "the indicator text was %r and the screen still mentions the "
+                "label: %s; the screen shows: %s"
+                % (
+                    indicator_text(settle_screen) or "nothing",
+                    CURRENT_ACTION_LABEL in settle_screen.casefold(),
+                    tail(settle_screen, 600),
+                ),
+            )
+        finally:
+            terminal.close()
+
+    def task_list(self) -> None:
+        """The release task list and the selected task's detail are structured."""
+
+        release = self._seed_task_list_release()
+        values = self._verification_values("task-list")
+        terminal = self._session(values, self.repo)
+        try:
+            self._still(terminal)
+            terminal.type("/tasks", delay=0.01)
+            terminal.press("Return")
+            started = time.monotonic()
+            frames: list[str] = []
+            list_screen = ""
+            expected_ids = {task_id for task_id, _title, _status in VERIFY_TASKS}
+            deadline = started + SEND_TIMEOUT
+            while time.monotonic() < deadline:
+                screen = terminal.screen()
+                entries = task_entries(screen)
+                if (
+                    any(
+                        TASK_SECTION_HEADING.match(row)
+                        for row in screen_lines(screen)
+                    )
+                    and expected_ids <= {entry["id"] for entry in entries}
+                ):
+                    frames.append(screen)
+                    list_screen = screen
+                    if len(frames) >= 8:
+                        break
+                time.sleep(0.1)
+            if not list_screen:
+                list_screen = terminal.screen()
+            entries = task_entries(list_screen)
+            ids = [entry["id"] for entry in entries]
+            fixture_ids = {
+                task_id
+                for task_id in self.fixture.selected_tasks.values()
+            }
+            status_by_id = {
+                task_id: status for task_id, _title, status in VERIFY_TASKS
+            }
+            token_by_id = {
+                task_id: self._token_of(task_id, title)
+                for task_id, title, _status in VERIFY_TASKS
+            }
+            requirement_texts = [
+                verify_requirement(token_by_id[task_id])
+                for task_id in status_by_id
+            ]
+            no_document = all(
+                text not in list_screen for text in requirement_texts
+            )
+            active_ids = [entry["id"] for entry in entries if entry["active"]]
+            active_expected = [
+                task_id
+                for task_id, _title, status in VERIFY_TASKS
+                if status == "running"
+            ]
+            structured = (
+                set(ids) == expected_ids
+                and len(ids) == len(expected_ids)
+                and not (set(ids) & fixture_ids)
+                and all(
+                    entry["status"] == status_by_id.get(entry["id"])
+                    and entry["title"]
+                    for entry in entries
+                )
+                and active_ids == active_expected
+                and no_document
+            )
+            self._add(
+                "task list: the current release's tasks are shown as one "
+                "compact structured entry each with its status and the active "
+                "task marked, and no requirements document is expanded",
+                structured,
+                "expected exactly the release tasks %s with their statuses, "
+                "active marker on %s and no requirements document text; the "
+                "entries are %s; the releases tasks not shown include %s; "
+                "requirements document shown in the list: %s; the screen "
+                "shows: %s"
+                % (
+                    sorted(expected_ids),
+                    active_expected,
+                    " | ".join(
+                        "%s %s %s%s"
+                        % (
+                            entry["id"],
+                            entry["title"],
+                            entry["status"],
+                            " active" if entry["active"] else "",
+                        )
+                        for entry in entries
+                    )
+                    or "none",
+                    sorted(fixture_ids - set(ids))
+                    or "none",
+                    not no_document,
+                    tail(list_screen, 700),
+                ),
+            )
+            colours = {
+                entry["id"]: terminal.colour([entry["row"]])
+                for entry in entries
+                if entry["id"] in expected_ids
+            }
+            distinct_colours = (
+                len(colours) == len(expected_ids)
+                and None not in colours.values()
+                and len(set(colours.values())) == len(set(status_by_id.values()))
+            )
+            self._add(
+                "task list: the task statuses are drawn in different colours",
+                distinct_colours,
+                "expected the %d statuses to be drawn in different colours; "
+                "the colours observed for the task rows are %s"
+                % (
+                    len(set(status_by_id.values())),
+                    "; ".join(
+                        "%s (%s) -> %s"
+                        % (
+                            task_id,
+                            status_by_id.get(task_id, ""),
+                            colour_name(colour)
+                            if colour is not None
+                            else "not observed",
+                        )
+                        for task_id, colour in colours.items()
+                    )
+                    or "no row",
+                ),
+            )
+            with_indicator = next(
+                (
+                    frame
+                    for frame in frames
+                    if indicator_text(frame)
+                ),
+                "",
+            )
+            self._add(
+                "task list: the active task is marked and the session marks "
+                "the current action",
+                bool(active_ids)
+                and all(entry["active"] for entry in entries if entry["id"] in active_ids)
+                and bool(with_indicator),
+                "the active task marker is on %s; a current-action indicator "
+                "beside the list shows %r; the screen shows: %s"
+                % (
+                    active_ids or "no task",
+                    indicator_text(with_indicator) if with_indicator else "",
+                    tail(with_indicator or list_screen, 700),
+                ),
+            )
+            selected = next(
+                (entry for entry in entries if entry["selected"]),
+                entries[0] if entries else None,
+            )
+            if selected is None:
+                raise GateError("the task list drew no selectable task entry")
+            order = [entry["id"] for entry in entries]
+            selected_index = (
+                order.index(selected["id"])
+                if selected["id"] in order
+                else 0
+            )
+            terminal.press("Return")
+            detail = terminal.wait_for(
+                lambda value: selected["id"] in detail_text(value, "name"),
+                timeout=30,
+            )
+            detail = self._still(terminal, timeout=20)
+            selected_token = token_by_id.get(selected["id"], "")
+            name_text = detail_text(detail, "name")
+            status_text = detail_text(detail, "status")
+            document_text = detail_text(detail, "requirements document")
+            other_requirements = [
+                verify_requirement(token_by_id[task_id])
+                for task_id in expected_ids
+                if task_id != selected["id"]
+            ]
+            detail_ok = (
+                selected["id"] in name_text
+                and selected["title"] in name_text
+                and selected["status"] in status_text.casefold()
+                and verify_requirement(selected_token) in document_text
+                and not any(text in document_text for text in other_requirements)
+                and not any(
+                    TASK_SECTION_HEADING.match(row)
+                    for row in screen_lines(detail)
+                )
+            )
+            self._add(
+                "task list: selecting one task shows only that task's detail "
+                "with its name, status and requirements document in an orderly "
+                "layout",
+                detail_ok,
+                "selected %s (%s); the detail name section shows %r, the "
+                "status section %r and the requirements document section %r; "
+                "other tasks' requirements present: %s; the screen shows: %s"
+                % (
+                    selected["id"],
+                    selected["title"],
+                    name_text,
+                    status_text,
+                    document_text,
+                    any(
+                        text in document_text for text in other_requirements
+                    ),
+                    tail(detail, 700),
+                ),
+            )
+            terminal.press("Escape")
+            back = terminal.wait_for(
+                lambda value: any(
+                    TASK_SECTION_HEADING.match(row)
+                    for row in screen_lines(value)
+                )
+                and bool(task_entries(value)),
+                timeout=30,
+            )
+            next_id = order[(selected_index + 1) % len(order)]
+            terminal.press("Down")
+            terminal.press("Return")
+            second = terminal.wait_for(
+                lambda value: next_id in detail_text(value, "name"),
+                timeout=30,
+            )
+            second = self._still(terminal, timeout=20)
+            second_token = token_by_id.get(next_id, "")
+            second_ok = (
+                next_id in detail_text(second, "name")
+                and status_by_id[next_id]
+                in detail_text(second, "status").casefold()
+                and verify_requirement(second_token)
+                in detail_text(second, "requirements document")
+                and verify_requirement(selected_token)
+                not in detail_text(second, "requirements document")
+            )
+            self._add(
+                "task list: selecting another task replaces the detail with "
+                "only that task's detail",
+                second_ok,
+                "after returning to the list and selecting %s the detail shows "
+                "name %r, status %r and document %r; the earlier task's "
+                "document is present: %s; the screen shows: %s"
+                % (
+                    next_id,
+                    detail_text(second, "name"),
+                    detail_text(second, "status"),
+                    detail_text(second, "requirements document"),
+                    verify_requirement(selected_token)
+                    in detail_text(second, "requirements document"),
+                    tail(second, 700),
+                ),
+            )
+            terminal.press("Escape")
+            terminal.press("Escape")
+            time.sleep(0.3)
+        finally:
+            self._close_release(release)
+            for task_id, _title, status in VERIFY_TASKS:
+                if status == "running":
+                    update_task(
+                        self.fixture.selected_layout,
+                        task_id,
+                        status="done",
+                        finished_at="2026-01-02T03:00:00+00:00",
+                    )
+            terminal.close()
+
+    def bounded_history(self) -> None:
+        """A long stored history opens bounded with the identity still present."""
+
+        values = self._verification_values("bounded-history")
+        terminal = self._session(values, self.repo)
+        try:
+            for _turn in range(HISTORY_TURNS):
+                terminal.type(MESSAGE, delay=0.005)
+                terminal.press("Return")
+                terminal.wait_for(
+                    lambda value: ANSWER in value
+                    and PROMPT in value
+                    and WORKING
+                    not in self._state_row(value).casefold(),
+                    timeout=SEND_TIMEOUT,
+                )
+                time.sleep(0.1)
+        finally:
+            terminal.close()
+        terminal = self._session(values, self.repo)
+        try:
+            screen = self._still(terminal, timeout=30)
+            rows = screen_lines(screen)
+            prompt = prompt_row_of(rows)
+            identity = identity_parts(rows)
+            logo = identity.logo if identity is not None else ()
+            identity_ok = (
+                identity is not None
+                and identity.at_top
+                and is_text_art(logo)
+                and identity.client_version == self.client_version
+                and identity.engine_version == self.engine_version
+            )
+            groups = region_rows(rows, prompt)
+            colours = {
+                name: terminal.colour(indices) if indices else None
+                for name, indices in groups.items()
+            }
+            bounded, visible, history_rows = visible_history_bound(
+                screen, MESSAGE, HISTORY_TURNS
+            )
+            frame_ok, frame_why = single_input_frame(rows, prompt)
+            self._add(
+                "bounded history: a long stored history opens with a bounded "
+                "visible history that does not fill the terminal",
+                bounded,
+                "starting with %d completed turns the visible history carried "
+                "%d turn(s) in %d row(s) above the state region of a %d-row "
+                "terminal; expected at least one and fewer than all %d turns, "
+                "with room left for the identity, work state and input; the "
+                "screen shows: %s"
+                % (
+                    HISTORY_TURNS,
+                    len(visible),
+                    len(history_rows),
+                    len(rows),
+                    HISTORY_TURNS,
+                    tail(screen, 700),
+                ),
+            )
+            self._add(
+                "bounded history: the startup screen still shows the logo, both "
+                "versions, the distinct coloured regions and a single input "
+                "border",
+                identity_ok
+                and all(bool(indices) for indices in groups.values())
+                and region_colours_ok(colours)
+                and frame_ok,
+                "the identity was present with a text-art logo above both "
+                "versions (%s, %s) and the versions matched the installed "
+                "client %r and engine %r; the four regions were %s with "
+                "colours %s; the input frame check said: %s; the screen "
+                "shows: %s"
+                % (
+                    identity is not None,
+                    is_text_art(logo),
+                    self.client_version,
+                    self.engine_version,
+                    {name: indices for name, indices in groups.items()},
+                    {
+                        name: colour_name(colour) if colour is not None else "none"
+                        for name, colour in colours.items()
+                    },
+                    frame_why,
+                    tail(screen, 700),
+                ),
+            )
+        finally:
+            terminal.close()
+
+    def resize_live(self) -> None:
+        """Repeated resizes during typing and live work leave one clean frame."""
+
+        values = self._verification_values("resize-live")
+        self.bridge.delays[RESIZE_WORK_MESSAGE] = 6.0
+        terminal = self._session(values, self.repo)
+        try:
+            self._still(terminal)
+            terminal.kill_line()
+            terminal.type(RESIZE_TEXT, delay=0.005)
+            time.sleep(0.3)
+            sizes = (
+                (18, 12),
+                (90, 8),
+                (120, 36),
+                (64, 20),
+                (100, 30),
+            )
+            judged: list[tuple[bool, str]] = []
+            for columns, rows in sizes:
+                _screen, ok, why = self._clean_after_resize(
+                    terminal, columns, rows
+                )
+                judged.append((ok, "%dx%d: %s" % (columns, rows, why)))
+            screen = terminal.screen()
+            held = "".join(window_lines(input_content_rows(screen)))
+            self._add(
+                "resize live: repeated resizes while the input area holds text "
+                "leave exactly one clean input frame and keep the input",
+                all(ok for ok, _why in judged) and held == RESIZE_TEXT,
+                "the resizes reported %s; the input window holds %r, expected "
+                "%r; the screen shows: %s"
+                % (
+                    "; ".join(why for _ok, why in judged),
+                    held,
+                    RESIZE_TEXT,
+                    tail(screen, 600),
+                ),
+            )
+            terminal.kill_line()
+            terminal.type(RESIZE_WORK_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            terminal.wait_for(
+                lambda value: WORKING in value
+                or bool(indicator_text(value))
+                or bool(action_entries(value)),
+                timeout=SEND_TIMEOUT,
+            )
+            work_judged: list[tuple[bool, str]] = []
+            for columns, rows in sizes:
+                resized, ok, why = self._clean_after_resize(
+                    terminal, columns, rows
+                )
+                work_shown = (
+                    WORKING in resized
+                    or bool(indicator_text(resized))
+                    or bool(action_entries(resized))
+                    or RESIZE_WORK_ANSWER in resized
+                )
+                work_judged.append(
+                    (
+                        ok and work_shown,
+                        "%dx%d: %s; work content visible: %s"
+                        % (columns, rows, why, work_shown),
+                    )
+                )
+            answered = terminal.wait_for(
+                lambda value: RESIZE_WORK_ANSWER in value,
+                timeout=SEND_TIMEOUT + 20,
+            )
+            answered = self._still(terminal, timeout=30)
+            rows = screen_lines(answered)
+            prompt = prompt_row_of(rows)
+            frame_ok, frame_why = single_input_frame(rows, prompt)
+            self._add(
+                "resize live: repeated resizes while work content is on screen "
+                "leave exactly one clean input frame without stray fragments "
+                "or duplicated borders",
+                all(ok for ok, _why in work_judged)
+                and answered.count(RESIZE_WORK_ANSWER) == 1
+                and frame_ok,
+                "the resizes reported %s; the answer %r appears %d time(s); "
+                "the final frame check said: %s; the screen shows: %s"
+                % (
+                    "; ".join(why for _ok, why in work_judged),
+                    RESIZE_WORK_ANSWER,
+                    answered.count(RESIZE_WORK_ANSWER),
+                    frame_why,
+                    tail(answered, 700),
+                ),
+            )
+            self._ready()
+        finally:
+            terminal.close()
 
     # -- 7. a long message wrapped over several rows -----------------------
     def long_line(self) -> None:
@@ -5338,6 +6802,11 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ("project_command", steps.project_command),
             ("project_unfiltered", steps.project_unfiltered),
             ("live_progress", steps.live_progress),
+            ("live_activity", steps.live_activity),
+            ("in_flight_indicator", steps.in_flight_indicator),
+            ("task_list", steps.task_list),
+            ("bounded_history", steps.bounded_history),
+            ("resize_live", steps.resize_live),
             ("long_line", steps.long_line),
             ("typing", steps.typing),
             ("command", steps.command),

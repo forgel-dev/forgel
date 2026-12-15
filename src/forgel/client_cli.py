@@ -150,26 +150,79 @@ class StepEvents:
     def __init__(self) -> None:
         self.number = 0
         self.open = ""
+        self._lock = threading.Lock()
 
     def __call__(
         self, action: str, target: str, state: str, detail: str
     ) -> None:
-        if state == "running":
-            self.number += 1
-            self.open = "say.%d" % self.number
-        event: dict[str, Any] = {
-            "kind": "tool" if state == "running" else "tool_result",
-            "id": self.open or "say.%d" % self.number,
-            "tool": str(action),
-            "state": "started" if state == "running" else str(state),
+        with self._lock:
+            if state == "running":
+                self.number += 1
+                self.open = "say.%d" % self.number
+            event: dict[str, Any] = {
+                "kind": "tool" if state == "running" else "tool_result",
+                "id": self.open or "say.%d" % self.number,
+                "tool": str(action),
+                "state": "started" if state == "running" else str(state),
+            }
+            if target:
+                event["target"] = str(target)
+            if state != "running":
+                if detail:
+                    event["error"] = {"message": str(detail)}
+                self.open = ""
+            print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+class _ReleaseStageWatcher(threading.Thread):
+    """Report release stage transitions that happen while a request runs.
+
+    The client shows each reported step while the request is still open, so a
+    release that moves to another stage during the request reaches the client
+    at once rather than after the request ends.
+    """
+
+    def __init__(self, layout: ProjectLayout, report: Any) -> None:
+        super().__init__(daemon=True)
+        self.layout = layout
+        self.report = report
+        self._stop = threading.Event()
+        self._known = self._read()
+
+    def _read(self) -> dict[str, tuple[str, str]]:
+        return {
+            str(release.get("id") or ""): (
+                str(release.get("title") or ""),
+                str(release.get("status") or ""),
+            )
+            for release in release_train.list_releases(self.layout)
         }
-        if target:
-            event["target"] = str(target)
-        if state != "running":
-            if detail:
-                event["error"] = {"message": str(detail)}
-            self.open = ""
-        print(json.dumps(event, ensure_ascii=False), flush=True)
+
+    def poll(self) -> None:
+        """Report every release stage that changed since the last read."""
+
+        current = self._read()
+        for release_id, (title, status) in current.items():
+            previous = self._known.get(release_id, ("", ""))[1]
+            if previous == status:
+                continue
+            self._known[release_id] = (title, status)
+            target = (
+                f"{title or release_id}: {previous or 'planned'} "
+                f"\u2192 {status}"
+            )
+            self.report("release stage", target, "running", "")
+            self.report("release stage", target, "completed", "")
+
+    def run(self) -> None:
+        while not self._stop.wait(0.2):
+            try:
+                self.poll()
+            except Exception:  # noqa: BLE001 - observation never stops the work
+                continue
+
+    def stop(self) -> None:
+        self._stop.set()
 
 
 def fail(args: Any, kind: str, message: str) -> int:
@@ -213,7 +266,18 @@ def task_view(task: dict[str, Any]) -> dict[str, Any]:
         "status": task.get("status"),
         "repo_id": task.get("repo_id") or "",
         "plan_id": task.get("plan_id") or "",
+        "release_id": task.get("release_id") or "",
         "summary": str(result.get("summary") or ""),
+        "requirements": [
+            str(item) for item in (task.get("requirements") or []) if str(item)
+        ],
+        "acceptance": [
+            str(item) for item in (task.get("acceptance") or []) if str(item)
+        ],
+        "constraints": [
+            str(item) for item in (task.get("constraints") or []) if str(item)
+        ],
+        "spec": str(task.get("spec") or ""),
         "created_at": task.get("created_at") or "",
     }
 
@@ -316,12 +380,21 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             # is reported to it as it happens, not only in the closing answer.
             agent.on_step = StepEvents()
     router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
+    watcher: _ReleaseStageWatcher | None = None
+    if decidable and agent is not None:
+        report = getattr(agent, "_step_taken", None)
+        if callable(report):
+            watcher = _ReleaseStageWatcher(layout, report)
+            watcher.start()
     try:
         outcome = handle_outcome(
             router, session_store.ledger_key(key), text, actor
         )
     except Exception as exc:  # noqa: BLE001 - one bad turn must not crash
         return fail(args, "say", str(exc))
+    finally:
+        if watcher is not None:
+            watcher.stop()
     if outcome.kind == "file_changes" and decidable:
         return settle_changes(args, project, key, outcome)
     payload = dict(outcome.payload)
