@@ -62,7 +62,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_verify",
+    "tests.test_client_terminal_behaviours"
+  ],
   "assumptions": [],
   "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
   "plan_goal": "Deliver live, uninterrupted visibility of release work in Forgel Code — the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion — and fix the remaining client defects: stray input-frame artifacts on window resize, unbounded history on start, a task list that dumps full requirements documents instead of a structured colour-coded view with detail shown only for a selected task, and the lack of a live indicator that a request is being processed.",
@@ -95,18 +101,657 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-14T19:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T04:21:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-15T11:17:18+00:00"
     }
   ],
   "created_at": "2026-12-14T19:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-15T04:21:45+00:00",
+  "finished_at": "2026-12-15T11:17:18+00:00",
   "result": {
-    "summary": "plan note: task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
-    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued)."
+    "summary": "Extended the declared real-terminal gate for the Forgel Code client with five new named scenarios covering the release's five behaviours, and made the real engine/client stack satisfy them without touching the sibling client repository.\n\n- `tests/e2e/run_client_terminal_e2e.py`: added scenarios `live_activity`, `in_flight_indicator`, `task_list`, `bounded_history` and `resize_live`. They drive the installed client against the real engine in real Xvfb/xterm sessions and verify: successive concrete work actions with results arriving over time (read, search, list, edit diff/apply, real QA check command), live task-status and release-stage transition messages while a request is in flight, the persistent current-action indicator from submission to idle, the structured colour-coded current-release task list with active marker and selected-task detail/requirements document, bounded startup history with logo, versions, coloured regions and input border, and single clean input frames across repeated narrow/short resizes during typing and live work. Evidence helpers parse the drawn screen, colour pixels, diff, frame multiplicity and history bounds; missing evidence fails the step.\n- `tests/e2e/terminal_driver.py`: added scripted requests/answers for the new scenarios, a contained reply mapping for narration prompts, a robust X focus/error path and a high, collision-free display range so repeated gate runs are deterministic.\n- `src/forgel/client_cli.py`: enriched the engine task payload with release membership and requirements/spec fields the client renders; serialized request step output; added a release-stage watcher that reports release stage transitions as live request steps while a request runs.\n- `src/forgel/chat.py`: reports runtime operations executed by a request (including verification checks) as live request steps.\n- `environment.yaml`: declared the five new scenarios in the client terminal gate's `e2e_scenarios`.\n- `tests/e2e/README.md`: documented the new real-terminal coverage.\n- `tests/test_client_terminal_verify.py`, `tests/test_client_terminal_behaviours.py`: unit tests for the screen judgements, task payload, step events, release-stage watcher and scenario declarations.\n\nVerification: the full declared real-terminal gate (`env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) ran green end to end; the five new scenarios were also rerun individually/after refinement. Affected unit tests ran green.",
+    "plan_note": "task Stream real model and runtime activity plus state transitions to the client: the dependency scout failed: the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window (bytes_read 0, bytes_written fixed at 36391), and the process tree is static apart from the judge's own ps sampling, with the worker thread parked in a socket poll that is delivering no data.; the release requirements review found defects: task 0 [completeness]: Task 0 ('Stream real model and runtime activity plus state transitions to the client', repository main) is a placeholder, not a specification: Scope 'none', Requirements 'none', Acceptance 'none', Non-goals 'none', User decisions 'none', End-to-end scope 'none', and Outcome reads 'The owner decides this task's scope before it can be implemented.' with Constraint 'Blocked on a product decision'. The recorded blocking cause is not a product decision but a failed dependency scout — 'the watchdog stopped the call: The tracked model call's transport counters have not moved for the entire 600-second window ... the worker thread is parked in a socket poll that is delivering no data' — while Open questions is empty. The engine-side emission of the real model/runtime actions plus task status and release stage transitions (D-066: 'the actual actions of the model and runtime at each stage plus status and stage transition messages') is the prerequisite contract that tasks 1 and 6 consume, and it is delivered by no task. Correction: the blocked requirement-writing call must be retried so the engine task gets real requirements, acceptance criteria, constraints and its declared end-to-end scope in repository main; a tooling/watchdog failure is not an owner product question to be handed to the owner or left as 'the owner decides the scope'.; task -1 [coverage]: The milestone goal's first and largest outcome — 'the real actions of the models and the runtime at every stage, together with task status changes and release stage transitions, from request submission to release completion' — has no delivering task with requirements or acceptance: only task 0 owns the engine emission and it is empty and blocked (Scope none / Requirements none / Acceptance none), while task 1 only renders a stream the engine never produces and task 6 only verifies it in the real terminal. If the set starts as is, tasks 1–6 can pass while the engine emits nothing and D-066 remains unmet. Correction: deliver task 0 as a complete specification (or, if it cannot be written, an explicit owner decision narrowing the scope is required before any later task is queued).",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/chat.py",
+      "src/forgel/client_cli.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_behaviours.py",
+      "tests/test_client_terminal_verify.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-name",
+          "*20261214190835*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.path.isdir('../code/forgel_code'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_terminal.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_tasks.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/chat.py",
+          "src/forgel/client_cli.py",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=in_flight_indicator",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=task_list",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/client_cli.py",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=bounded_history",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=resize_live",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_live",
+          "tests.test_activity_stream",
+          "tests.test_tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress,live_activity,in_flight_indicator,task_list",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_progress,live_activity,in_flight_indicator,task_list",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; out=subprocess.run(['ps','-axo','pid,ppid,command'],capture_output=True,text=True).stdout.splitlines(); rows=[r for r in out if 'Xvfb' in r or 'xterm' in r or 'run_client_terminal_e2e' in r]; print('\\n'.join(rows))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os, signal, subprocess, re; out=subprocess.run(['ps','-axo','pid,ppid,command'],capture_output=True,text=True).stdout.splitlines(); rows=[r.strip() for r in out]; xs=[]; displays=set();\nfor r in rows:\n    parts=r.split(None,2)\n    if len(parts)<3: continue\n    pid,ppid,cmd=parts\n    if 'xterm' in cmd and 'forgel-client-terminal' in cmd:\n        xs.append(int(pid)); m=re.search(r'-display\\s+(:\\d+)', cmd)\n        if m: displays.add(m.group(1))\nfor r in rows:\n    parts=r.split(None,2)\n    if len(parts)<3: continue\n    pid,ppid,cmd=parts\n    if cmd.startswith('Xvfb ') and any(re.search(r'(^|\\s)'+re.escape(d)+r'(\\s|$)', cmd) for d in displays):\n        xs.append(int(pid))\nfor pid in xs:\n    try: os.kill(pid, signal.SIGTERM)\n    except OSError: pass\nprint('terminated', len(xs))"
+        ],
+        "exit_code": -15
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=task_list,answer,slash,edit_line,question_typed",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=edit_line",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=edit_line,live_activity,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions",
+          "tests.test_e2e_policy",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_live",
+          "tests.test_activity_stream",
+          "tests.test_controller",
+          "tests.test_tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions",
+          "tests.test_e2e_policy",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_live",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................\n----------------------------------------------------------------------\nRan 54 tests in 0.010s\n\nOK\n",
+    "assumptions": [
+      "The task list shows the active task marker and the session's current-action indicator while the list is open; the client list itself does not render a per-row action field.",
+      "Release-stage transitions and runtime operations are reported through the client's existing request step stream so the real client displays them live without changing the sibling client repository.",
+      "The engine task payload carries release membership and requirements/spec documents because the client reads those fields from the existing task-list response.",
+      "Existing real-terminal helpers were adjusted only to tolerate the newly delivered in-flight indicator rows and activity transition rows without weakening their assertions."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 163,
+      "estimated_input_tokens": 56346004,
+      "provider_input_tokens": 68355932,
+      "provider_output_tokens": 175745,
+      "cache_hit_tokens": 67883136,
+      "cache_miss_tokens": 472796,
+      "estimated_tokens": 501753,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0e6082f8972e05bd347743fe0ef68c78c0147b36",
+      "head": "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
+      "commit": "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72",
+      "commits": [
+        "14f1d5a75186c9cbb84070334e84b8f0bcdc3b72"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.md"
   }
 }
