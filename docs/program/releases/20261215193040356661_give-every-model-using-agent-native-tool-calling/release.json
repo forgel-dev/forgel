@@ -1,0 +1,64 @@
+{
+  "id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "project": "forgel-1d2bf685",
+  "title": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
+  "request": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+  "release_class": "minor",
+  "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
+  "scope": {
+    "release": {
+      "title": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
+      "functionality": "Add the shared layer every role will use: a per-role declaration of the actions it may take, sent to the model through the provider's native tool-calling API, execution of the structured tool calls it returns, and the existing text/JSON path kept as the fallback for clients without tool support. Move the controlling agent (its decision and read-only inspection tools, including context-page requests) and the chat agent onto it so they stop depending on the model guessing JSON in free text and the controller stops cycling on re-asks. No hard limit or counter of repeated attempts that interrupts the development loop. Unit tests for the shared layer and both roles.",
+      "position": 1,
+      "count": 3
+    },
+    "later": [
+      {
+        "title": "Native tool calling for the planning and requirement roles",
+        "functionality": "Declare and execute native tools for the roles that turn the owner's request into work: the product agent, the planner, the requirement/spec writer and the planner gates that filter review findings and judge specification deviations, plus the question-and-answer handling those roles use. Each role announces its own actions through the provider's tool API and executes the structured calls; the JSON text form stays as the fallback. Tests per role."
+      },
+      {
+        "title": "Native tool calling for the audit, review and remaining engine roles, with real verification",
+        "functionality": "Move the auditor, the reviewer (task review), the release train, the prerelease, adoption, repository-init and dependency roles, and the watchdog judge, onto native tool declarations and structured call execution, keeping the JSON fallback. Verify in real runs that no role falls back to emitting tool markup or fixed JSON when native tools are available, and add the end-to-end verification that fails on regression."
+      }
+    ]
+  },
+  "created_at": "2026-12-15T19:36:37+00:00",
+  "status": "planned",
+  "tasks": [
+    "20261215193637_add-a-shared-native-tool-calling-foundat",
+    "20261215193637_move-the-controlling-agent-onto-native-t",
+    "20261215193637_move-the-chat-agent-onto-native-tool-cal"
+  ],
+  "repos": {
+    "main": {
+      "base_sha": "0bfd8500f58e15791e601ef72c8017f3930f2214",
+      "base_version": "0.8.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "0.9.0",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    }
+  },
+  "audit": {
+    "rounds": 0,
+    "verdict": "",
+    "summary": "",
+    "report": "",
+    "task_ids": []
+  },
+  "control_push": {},
+  "finalized_at": "",
+  "detail": "",
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-15T19:36:37+00:00"
+    }
+  ]
+}
