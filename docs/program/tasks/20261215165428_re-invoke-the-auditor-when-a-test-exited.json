@@ -72,7 +72,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -85,6 +85,10 @@
     {
       "status": "done",
       "at": "2026-12-15T17:49:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-15T17:49:05+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
@@ -199,6 +203,161 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.md"
+    "report": "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_release_train tests.test_e2e_policy",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_release_train tests.test_e2e_policy",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements verdict reconciliation in the release audit: recorded unit and program e2e results of the audit run are collected (from freshly executed checks, or recovered from the stored audit run outputs on a same-change run), and when any of them exited non-zero while the auditor answered PASS, the auditor is asked exactly once more with every failing check, its exit code and its recorded output appended to the same audit conversation and the unchanged change set and rules. The first PASS can no longer conclude the audit: the loop continues until the re-invoked verdict is taken as the result, and a fresh PASS that leaves the failure unaccounted for records the audit as not passed (verdict fail plus an unresolved-failure marker, release blocked, no publish path) without looping. Clean runs, non-PASS verdicts, the audit rules, the result shape; finding routing and classification, and the prompt construction are untouched, and the audit record shows the call count and the failing checks that caused the re-invocation. The behavior is documented as observable behavior in docs/engine-behaviour.md without volatile implementation detail, and no test was added that reads documentation. The one replaced test asserted the old behaviour that D-074 explicitly overturns, and the named replacement tests are present in the attributed change; QA and the task test command pass.",
+      "requirements": [
+        {
+          "requirement": "FR-1 Verdict reconciliation compares the auditor's verdict with the recorded unit and e2e results of the audit run across the release's repositories",
+          "verdict": "pass",
+          "note": "recorded_failures is built from the freshly executed check results when the audit ran them and from the stored audit run outputs when the same-change run reuses them, for both unit and e2e kinds and across repositories."
+        },
+        {
+          "requirement": "FR-2 Clean runs and non-PASS verdicts behave exactly as before, with a single auditor answer",
+          "verdict": "pass",
+          "note": "The re-invocation branch is guarded by verdict == pass and a non-empty recorded failure list; otherwise the loop breaks on the first answer as before."
+        },
+        {
+          "requirement": "FR-3 A failing check behind PASS causes the auditor to be asked again with the failing check, its exit code and recorded output among its inputs",
+          "verdict": "pass",
+          "note": "The second request repeats the same messages with the failing checks, exit codes and recorded outputs appended as structured evidence for the same change set."
+        },
+        {
+          "requirement": "FR-4 The first PASS never concludes the audit; the result is the verdict after seeing the failing results",
+          "verdict": "pass",
+          "note": "On the first PASS with recorded failures the loop continues and the audit result is taken from the subsequent answer."
+        },
+        {
+          "requirement": "FR-5 A further PASS leaving the failure unaccounted records the audit as not passed, keeps the failure as an unresolved defect and does not repeat indefinitely",
+          "verdict": "pass",
+          "note": "reinvoked is set once, the second PASS sets unresolved, the parsed result is rewritten to fail with the failing checks recorded as unresolved_failures, the release is blocked and audit_release returns False before any publish path."
+        },
+        {
+          "requirement": "FR-6 Every recorded failing check (unit or e2e, one or several, any repository) triggers one re-invocation carrying all of them",
+          "verdict": "pass",
+          "note": "All failing entries of both kinds are concatenated into one message and one re-invocation is issued."
+        },
+        {
+          "requirement": "FR-7 Audit rules and audit result format are preserved",
+          "verdict": "pass",
+          "note": "AUDIT_PROMPT and _parse_audit are unchanged; the reconciliation message reuses the same result shape and finding classification."
+        },
+        {
+          "requirement": "FR-8 The audit record shows more than one answer and names the failing result that caused it, without changing the report format",
+          "verdict": "pass",
+          "note": "audit['calls'] counts the answers and audit['reinvoked_for'] names kind, command and exit code of each triggering failure."
+        },
+        {
+          "requirement": "FR-9 Other audit behaviour (coverage, findings routing, verdict classification, publish and finalize) is unchanged",
+          "verdict": "pass",
+          "note": "Routing, coverage and the non-failing paths run the same code; findings from a re-invoked non-PASS verdict proceed to _route_findings as before."
+        },
+        {
+          "requirement": "AC-1 Failing unit suite behind first PASS triggers a second call carrying the failing unit result, two auditor calls in the record",
+          "verdict": "pass",
+          "note": "Covered by the implementation and the named replacement test test_a_failing_unit_check_behind_pass_reinvokes_the_auditor; calls is incremented per successful completion."
+        },
+        {
+          "requirement": "AC-2 Failing e2e run behind first PASS triggers a second call carrying the failing e2e result",
+          "verdict": "pass",
+          "note": "e2e failures are collected through the same path and the named test test_a_failing_e2e_check_behind_pass_reinvokes_the_auditor covers it."
+        },
+        {
+          "requirement": "AC-3 Clean run with PASS answers once and yields the same result",
+          "verdict": "pass",
+          "note": "recorded_failures is empty and the loop breaks on the first answer."
+        },
+        {
+          "requirement": "AC-4 Failing check with a first FAIL takes the FAIL without a second call from this rule",
+          "verdict": "pass",
+          "note": "The re-invocation branch requires verdict pass; a FAIL breaks immediately."
+        },
+        {
+          "requirement": "AC-5 Second PASS yields an audit recorded as not passed with an unresolved defect",
+          "verdict": "pass",
+          "note": "unresolved_failures is recorded, the verdict rewritten to fail, the release blocked and the function returns False; covered by test_a_pass_after_reinvocation_leaves_an_unresolved_defect."
+        },
+        {
+          "requirement": "AC-6 The first PASS never decides the audit while a check failed",
+          "verdict": "pass",
+          "note": "The audit result always derives from the post-reconciliation verdict or the unresolved defect."
+        },
+        {
+          "requirement": "AC-7 Several mixed failing checks across repositories arrive in one re-invocation",
+          "verdict": "pass",
+          "note": "All recorded failures of both kinds are assembled into a single reconciliation message."
+        },
+        {
+          "requirement": "AC-8 Audit rules, finding kinds and severities and routing are unchanged",
+          "verdict": "pass",
+          "note": "No change to AUDIT_PROMPT, the parser or the routing function."
+        },
+        {
+          "requirement": "AC-9 Clean and non-PASS paths unchanged, findings from the re-invoked auditor still route",
+          "verdict": "pass",
+          "note": "The break-out path falls through to the existing routing and blocking logic unchanged."
+        },
+        {
+          "requirement": "Documentation is judged by review; no test reads documentation",
+          "verdict": "pass",
+          "note": "docs/engine-behaviour.md adds a behavior description without volatile internals; the added tests exercise product code only."
+        },
+        {
+          "requirement": "Changed test replaces a scenario whose assertion contradicted D-074 and names present replacements",
+          "verdict": "pass",
+          "note": "The old single-PASS-over-failed-checks expectation is invalidated by the owner decision, and the three named replacement tests are in the attributed change."
+        },
+        {
+          "requirement": "No unrelated, temporary, debug or generated files in the attributed change",
+          "verdict": "pass",
+          "note": "Only release_train.py, docs/engine-behaviour.md and the two test files are attributed; control artifacts stay uncommitted for the runtime."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261215165428_re-invoke-the-auditor-when-a-test-exited.review.md"
+    },
+    "prerelease": {
+      "version": "0.9.0-alpha.1",
+      "tag": "v0.9.0-alpha.1",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.9.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
