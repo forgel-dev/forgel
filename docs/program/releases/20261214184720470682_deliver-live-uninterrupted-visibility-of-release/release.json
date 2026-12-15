@@ -7,7 +7,7 @@
   "plan_id": "20261214184801_deliver-live-uninterrupted-visibility-of",
   "scope": {},
   "created_at": "2026-12-14T19:08:36+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261214190835_stream-real-model-and-runtime-activity-p",
     "20261214190835_render-the-live-activity-stream-continuo",
@@ -24,12 +24,14 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.8.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "version": "0.8.0",
+      "status": "released",
+      "tag": "v0.8.0",
+      "sha": "67d7c5942e2eea7cac54a30f10eabea999333d72",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.8.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "code": {
       "base_sha": "44f8273d9babb45c7b143103959351d33705f780",
@@ -37,12 +39,14 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.10.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "version": "0.10.0",
+      "status": "released",
+      "tag": "v0.10.0",
+      "sha": "70f8f09dcdeb66ae318570e7ef6f46b728711fa2",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.10.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -153,7 +157,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-15T16:00:13+00:00",
   "detail": "",
   "state_history": [
     {
@@ -171,6 +175,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-15T15:59:33+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-15T16:00:13+00:00"
     }
   ],
   "next_at": "",
