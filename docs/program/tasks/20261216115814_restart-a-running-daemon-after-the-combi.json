@@ -77,7 +77,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -94,11 +94,15 @@
     {
       "status": "running",
       "at": "2026-12-16T21:02:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T21:05:37+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-16T20:48:16+00:00",
-  "finished_at": "2026-12-16T21:02:38+00:00",
+  "finished_at": "2026-12-16T21:05:37+00:00",
   "result": {
     "summary": "The combined installer now replaces a running engine background worker after placing the client and settling the engine. It asks the installed engine's daemon interface for the worker state, ends a running worker through the engine's bounded stop action, verifies no worker remains, starts a replacement from the installed engine copy, and verifies the new worker reports the installed engine version and a new process. When no worker was running it starts none; `--client-only` leaves engine and worker untouched; repeated combined runs remain safe with one worker. Success output reports either \"Worker: running worker replaced on engine <version>.\" or \"Worker: no worker was running on engine <version>.\"; worker failure reports the cause, installed engine version and next action on stderr and prints no installation or engine success statements. Existing engine installation outcomes and messages are preserved, with the engine/client success statement now emitted only after the whole combined run succeeds. The engine contract, README and changelog document the behavior and daemon worker interface, and the engine test stand-in plus new installation worker tests exercise every acceptance case.; escalated unrelated changes for the planner: forgel_code/interactive.py, tests/test_idle_session.py, tests/test_interactive.py, tests/test_localization.py, tests/test_project.py, tests/test_release_audit_session.py",
     "files_changed": [
