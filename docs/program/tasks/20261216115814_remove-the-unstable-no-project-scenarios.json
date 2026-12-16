@@ -1,0 +1,569 @@
+{
+  "id": "20261216115814_remove-the-unstable-no-project-scenarios",
+  "title": "Remove the unstable no_project scenarios from the declared end-to-end set",
+  "spec": "docs/program/specs/20261216115814_remove-the-unstable-no-project-scenarios.md",
+  "summary": "The intermittently passing/failing no_project scenarios are removed from the declared end-to-end set so the release gate stops depending on an unreproducible outcome, and the task report records the justification; existing unit tests of no-project behaviour remain untouched. This replaces the cancelled repair of those scenarios.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The unstable no-project scenarios leave the declared end-to-end set",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The removal is justified and no-project coverage is preserved",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The declaration stays consistent with the gate and the remaining scenarios stay order-independent",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_verify",
+    "tests.test_client_terminal_project_modes",
+    "tests.test_client_terminal_behaviours",
+    "tests.test_client_terminal_work_state",
+    "tests.test_client_terminal_identity",
+    "tests.test_client_terminal_decisions",
+    "tests.test_client_terminal_resume",
+    "tests.test_e2e.DeclaredE2ETest",
+    "tests.test_e2e_policy"
+  ],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T12:00:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T12:07:57+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "2026-12-16T12:00:57+00:00",
+  "finished_at": "2026-12-16T12:07:57+00:00",
+  "result": {
+    "summary": "Removed the two unstable no-project scenarios from the Forgel Code terminal end-to-end gate's declared set and from the scenarios the gate executes, keeping every other declared scenario, the no-project product behaviour and all unit tests of that behaviour untouched.\n\nWhat changed:\n- Declared scenario set: dropped `no_project` and `project_unfiltered` from `e2e_scenarios`; the declared set now names exactly the 42 scenarios the gate executes.\n- Terminal gate runner: removed the `no_project` and `project_unfiltered` steps, the `_unfiltered_wait` and `_project_records` helpers used only by them, the now-unused `clear_session_project` import and a section comment that referred to the removed step; the runner's executable sequence now matches the declared set, and the helper judgements the unit tests of no-project behaviour exercise (`_unfiltered_block`, `_stated_state`, `_same_state` and the module-level unfiltered/no-project helpers) are kept unchanged.\n- Justification (written down for review in the runner next to the sequence and in `tests/e2e/README.md`, and recorded here): `project_unfiltered` — a session with no project set showing each project's own state unfiltered as each project's work changes — failed its three checks in the audit of release 20261214184720470682 (\"no project: every project's own state appears unfiltered while the session states that no project is set and names no project of its own\", \"no project: a change of one project's work appears for that project and leaves the other project's state in place\", \"no project: the other project's own change appears too, so no project's message is hidden or dropped\") and passed the same checks in other recorded runs; `no_project` — a session with no project selected showing the daemon's work for every project — failed two of its three checks in a recent real-terminal run (task 20261215165428 QA) and passed them in the next run. Under the binding rule that every declared end-to-end scenario has a deterministic outcome (change the criterion to a verifiable one, or remove the scenario with justification when that is impossible), both scenarios were removed rather than redefined. `no_inheritance`, the remaining scenario that starts with no project, was not reported intermittent in the recent runs and stays declared unchanged.\n- State and order: the remaining scenarios never relied on state from the removed steps (both restored work, releases and session state in their `finally` blocks); each remaining project-mode scenario parks and restores fixture work and releases and uses its own client home, so execution order is unaffected at no added reset cost.\n- Added a unit test asserting the declared terminal scenario set contains neither removed scenario.\n\nVerification: py_compile on the edited Python files; the added/scenario-declaration tests plus the pre-existing unit tests of no-project behaviour and e2e contract all pass (115 tests OK). No end-to-end run was added or executed by this task; the release audit owns the full declared set run.",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_client_terminal_verify.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "releases/0.8.0"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261214184720470682_deliver-live-uninterrupted-visibility-of-release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "no_project|work_movement|other_project|no_inheritance|FAIL|fail|unknown|scenario",
+          "docs/program/releases/20261214184720470682_deliver-live-uninterrupted-visibility-of-release/audit-e2e.txt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rl",
+          "project_unfiltered",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no project: every project's own state appears unfiltered",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no project:",
+          "docs/program/releases/20261214184720470682_deliver-live-uninterrupted-visibility-of-release/audit-e2e.txt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no project:",
+          "docs/program/releases/20261213103725905113_size-a-large-product-request-by-volume-into-a-li/audit-e2e.txt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FAIL no project:",
+          "docs/program/agent",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FAIL no project\\|PASS no project",
+          "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FAIL no project\\|client terminal e2e is red\\|Verdict",
+          "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FAIL no inheritance\\|FAIL project by\\|FAIL project by command\\|FAIL project by folder",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "\"step\": [0-9]*\\|Verdict: \\*\\*[A-Z]*\\*\\*\\|\"action\": \"[a-z_]*\"",
+          "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "unfiltered_names_no_project|unfiltered_attribution_ok|unfiltered_mode_ok|unfiltered_block|_stated_state|_same_state|_unfiltered_wait|_project_records|_hold_live_work|_park_work|_park_releases|_restore_work|_restore_releases",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "unfiltered_names_no_project|unfiltered_attribution_ok|unfiltered_mode_ok|unfiltered_block|stated_state|same_state",
+          "tests/test_client_terminal_behaviours.py",
+          "tests/test_client_terminal_project_modes.py",
+          "tests/test_client_terminal_work_state.py",
+          "tests/test_client_terminal_identity.py",
+          "tests/test_client_terminal_decisions.py",
+          "tests/test_client_terminal_resume.py",
+          "tests/test_client_terminal_verify.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def (_session|_work_session|_second_session|_client_home|_select|_still|__init__|close|_add|start|_ready|_locate_prompt|_area|_project_rows)|self\\.screen|self\\.prompt_row|self\\.repo|self\\.display|self\\.work_values|self\\.client_home|self\\._sessions",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "project_unfiltered|no_project|no_inheritance|environment\\.scenarios|\\.scenarios\\(",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "project_unfiltered|no_project",
+          "README.md",
+          "docs/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "run [0-9] rc [0-9]* sec [0-9.]* fails [0-9]*\\|total fails [0-9]*\\|FAIL [^\\\\]*",
+          "docs/program/agent/20261214190835_verify-live-progress-in-flight-indicator.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "250,270p",
+          "docs/program/releases/20261214184720470682_deliver-live-uninterrupted-visibility-of-release/audit-e2e.txt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "# --",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "e2e_scenarios|scenarios\\(|FORGEL_E2E_SCENARIOS|ScenarioDeclaration",
+          "tests/test_e2e.py",
+          "tests/test_client_terminal_verify.py",
+          "tests/test_client_terminal_decisions.py",
+          "tests/test_e2e_policy.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "steps\\.no_project|steps\\.project_unfiltered|\\.no_project\\b|\\.project_unfiltered\\b",
+          "tests",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "clear_session_project|set_session_project|daemon_projects_of|unfiltered_mode_ok|unfiltered_attribution_ok|unfiltered_names_no_project|project_origin\\(",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Callable",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "no project\\|unfiltered\\|inherit",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_verify.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "no_project|project_unfiltered|_unfiltered_wait|_project_records",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "environment.yaml",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_resume",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "(\"[a-z_]*\", steps\\.[a-z_]*)",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          ":: .*\"",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.DeclaredE2ETest",
+          "tests.test_client_terminal_verify.ScenarioDeclarationTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "5",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "\"e2e\"",
+          "docs/program/tasks/20261216115814_remove-the-unstable-no-project-scenarios.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "unfiltered\\|terminal gate\\|client terminal",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/engine-contract.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_resume",
+          "tests.test_e2e.DeclaredE2ETest",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_resume",
+          "tests.test_e2e.DeclaredE2ETest",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................................................................................................................\n----------------------------------------------------------------------\nRan 115 tests in 1.654s\n\nOK\n",
+    "assumptions": [
+      "The unstable no-project scenarios removed are exactly the two terminal-gate scenarios whose outcome was reported intermittent in recorded runs: project_unfiltered (its three checks failed in the audit of release 20261214184720470682 and passed in other runs) and no_project (two of its checks failed in a recent real-terminal run and passed in the next).",
+      "no_inheritance stays declared because no recent real-terminal run reported its outcome as intermittent; every other previously declared terminal scenario stays declared unchanged.",
+      "The removed scenarios' step code and helpers used only by them belong to the removal; the helper judgements exercised by the pre-existing unit tests of no-project behaviour stay unchanged.",
+      "No end-to-end run belongs to this task; the release audit runs the full declared set once."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 76,
+      "estimated_input_tokens": 27375512,
+      "provider_input_tokens": 23532202,
+      "provider_output_tokens": 50086,
+      "cache_hit_tokens": 23087488,
+      "cache_miss_tokens": 444714,
+      "estimated_tokens": 569106,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "no_project real-terminal scenario step (tests/e2e/run_client_terminal_e2e.py)",
+        "reason": "removed",
+        "replacement": "No replacement; per the owner's replan the unstable no-project terminal scenarios are removed from the declared end-to-end set, and the pre-existing unit tests of no-project behaviour stay in place."
+      },
+      {
+        "test": "project_unfiltered real-terminal scenario step (tests/e2e/run_client_terminal_e2e.py)",
+        "reason": "removed",
+        "replacement": "No replacement; its three checks failed in the audit of release 20261214184720470682 and passed in other runs, so the scenario was removed from the declared end-to-end set with its justification written down; the pre-existing unit tests of no-project behaviour stay in place."
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "2e4615e9b567829ec3a7a5f20105387a9d290648",
+      "head": "6443bf6455cc2daca1236d4b75911347d2b9ad7a",
+      "commit": "6443bf6455cc2daca1236d4b75911347d2b9ad7a",
+      "commits": [
+        "6443bf6455cc2daca1236d4b75911347d2b9ad7a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261216115814_remove-the-unstable-no-project-scenarios.md"
+  }
+}
