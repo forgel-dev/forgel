@@ -63,7 +63,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -80,11 +80,15 @@
     {
       "status": "running",
       "at": "2026-12-16T12:22:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T12:24:28+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-16T12:15:24+00:00",
-  "finished_at": "2026-12-16T12:22:00+00:00",
+  "finished_at": "2026-12-16T12:24:28+00:00",
   "result": {
     "summary": "Removed the legacy no-argument interactive launch. `forgel` with no operation no longer maps to `chat`; it prints a localized description of the operations the engine actually offers (derived from the real entry, client and legacy parsers), exits unsuccessfully, and never opens the console or waits for input. Unknown operations and invalid parameters still report an error and exit unsuccessfully without starting a session, while every explicitly parameterized operation, including `forgel chat`, `forgel say` and `forgel telegram`, is unchanged. Updated user-facing documentation (README entry-point and M0 sections, install and deploy docs, PLAN compatibility, setup hint and console docstring) to present the parameterized operation surface as the engine entry point, stop describing a no-request launch as interactive, and attribute interactive terminal work to Forgel Code.\n\nAdded `tests/test_cli_entry.py`: no-request launch lists only real operations and fails, no launch path calls the console, unrecognized operations and invalid parameters fail without a session, and a launch attached to a real pty finishes on its own without a prompt. Ran the new tests and the existing client, console, locale and version test modules; all passed.",
     "files_changed": [
@@ -399,6 +403,15 @@
         "tag": "v0.9.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
