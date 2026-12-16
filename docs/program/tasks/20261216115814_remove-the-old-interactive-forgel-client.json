@@ -1,0 +1,310 @@
+{
+  "id": "20261216115814_remove-the-old-interactive-forgel-client",
+  "title": "Remove the old interactive Forgel client started without a command",
+  "spec": "docs/program/specs/20261216115814_remove-the-old-interactive-forgel-client.md",
+  "summary": "Launching the engine with no arguments no longer starts the legacy interactive client; the parameterized command surface stays and is the only engine entry, so the interactive experience lives solely in Forgel Code as decided.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "No-request launch behaviour",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Parameterized operation surface preserved",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Complete removal and consistency",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_cli_entry"
+  ],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T12:15:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T12:22:00+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "2026-12-16T12:15:24+00:00",
+  "finished_at": "2026-12-16T12:22:00+00:00",
+  "result": {
+    "summary": "Removed the legacy no-argument interactive launch. `forgel` with no operation no longer maps to `chat`; it prints a localized description of the operations the engine actually offers (derived from the real entry, client and legacy parsers), exits unsuccessfully, and never opens the console or waits for input. Unknown operations and invalid parameters still report an error and exit unsuccessfully without starting a session, while every explicitly parameterized operation, including `forgel chat`, `forgel say` and `forgel telegram`, is unchanged. Updated user-facing documentation (README entry-point and M0 sections, install and deploy docs, PLAN compatibility, setup hint and console docstring) to present the parameterized operation surface as the engine entry point, stop describing a no-request launch as interactive, and attribute interactive terminal work to Forgel Code.\n\nAdded `tests/test_cli_entry.py`: no-request launch lists only real operations and fails, no launch path calls the console, unrecognized operations and invalid parameters fail without a session, and a launch attached to a real pty finishes on its own without a prompt. Ran the new tests and the existing client, console, locale and version test modules; all passed.",
+    "files_changed": [
+      "PLAN.md",
+      "README.md",
+      "docs/deploy.md",
+      "docs/install.md",
+      "src/forgel/cli.py",
+      "src/forgel/console.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "tests/test_cli_entry.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import argcomplete"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tools"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel, sys; print(forgel.__file__); print(sys.version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_existing_commands_are_not_taken_over"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "not-an-operation"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry.NoRequestLaunchTest.test_a_no_request_launch_finishes_in_a_real_terminal"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_i18n",
+          "tests.test_engine_version",
+          "tests.test_client",
+          "tests.test_console"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/cli.py",
+          "src/forgel/console.py",
+          "tests/test_cli_entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 0.710s\n\nOK\n",
+    "assumptions": [
+      "Per the specification assumption, `forgel chat` remains an explicitly parameterized console operation and is still listed among the engine's offered operations; only the bare no-request launch no longer opens it.",
+      "The no-request launch prints its operation description to standard output and returns exit code 2.",
+      "The operation list is derived from the real dispatch tables (entry operations, client commands and legacy CLI parser) so it names only operations the engine offers."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 68,
+      "estimated_input_tokens": 11142050,
+      "provider_input_tokens": 10603742,
+      "provider_output_tokens": 63453,
+      "cache_hit_tokens": 10445440,
+      "cache_miss_tokens": 158302,
+      "estimated_tokens": 215338,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "ec86e31ba1b9078e340574e490e6abe7a9ce91cb",
+      "head": "7da6c5dba87a1e07da1cb656e0d81d096ff4e5be",
+      "commit": "7da6c5dba87a1e07da1cb656e0d81d096ff4e5be",
+      "commits": [
+        "7da6c5dba87a1e07da1cb656e0d81d096ff4e5be"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261216115814_remove-the-old-interactive-forgel-client.md"
+  }
+}
