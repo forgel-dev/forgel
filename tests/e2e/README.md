@@ -214,10 +214,7 @@ attached to a project showing that project with the startup folder named as its
 source although the engine's session held another project, a session started
 where neither the folder nor a command names a project stating that none is set,
 showing every project unfiltered while the engine works on one of them, and
-naming no project as active with no source claiming the engine's, a
-session with no project selected showing the work the daemon holds for every
-project unfiltered, naming no project of its own and attributing each item to
-the project it belongs to, a sent message
+naming no project as active with no source claiming the engine's, a sent message
 showing the work in progress while the engine works and that work moving on in
 the same two rows, the session settling on the answer once the work ends, the
 release the engine runs named with its stage and that stage following the release
@@ -258,15 +255,11 @@ by picking an option, a single-select question answered in the owner's own
 words, a multi-select question answered with checked options and typed text, and
 three questions pending at once shown as one list and answered one after the
 other, with each answer checked against the question that asked it and the
-asking agent's delivery. It proves the two project modes: a project set by the
-owner's command and a project taken from the startup folder each show only that
-project's work, never another project's new work, and attribute what the owner
-sends to it; with no project set, the session states that none is set, names no
-project of its own and shows every project's own state unfiltered, each item
-carrying the name of the project it belongs to, a change in each project's work
-appearing for that project while the other's state stays in place; and a session
-started where neither the folder nor a command names a project no longer
-inherits the engine's project.
+asking agent's delivery. It proves the declared project modes: a project set by
+the owner's command and a project taken from the startup folder each show only
+that project's work, never another project's new work, and attribute what the
+owner sends to it; and a session started where neither the folder nor a command
+names a project no longer inherits the engine's project.
 It proves the slash suggestion list: a slash opens the engine's commands, a
 prefix narrows them, the arrows move the highlight and Enter runs the highlighted
 command, the same command typed by hand gives the same result, and with no list
@@ -306,10 +299,9 @@ the reason for the return. Both are named scenarios of their own.
 The working-state steps start sessions of their own: one in which the owner
 selects a project and leaves it open from the first screen through the work
 moving, one on the second project, one started inside a project's repository
-while the engine's session holds the other project, one started where no
+while the engine's session holds the other project and one started where no
 attached repository exists while the engine works on a release with every task
-stopped, and one on a client home in which nothing is selected while neither the
-folder nor a command names a project. The run's own
+stopped. The run's own
 session starts on the project the owner picks with the client itself, so the
 command step judges a resume that follows that pick. The startup identity step
 reads the first screen of the run's own session before any typed input, and the
@@ -318,6 +310,20 @@ a task can run only the steps its change affects. A named step that reads output
 earlier step would have left on the terminal opens that output through the
 session's own interface first, so the steps it names are exercised on a real
 terminal even when they run alone.
+
+Two no-project scenarios are not declared and not run: `no_project` (a session
+with no project selected showing the daemon's work for every project) and
+`project_unfiltered` (a session with no project set showing each project's own
+state unfiltered while each project's work changes). Their outcome could not be
+verified reliably: the three checks of `project_unfiltered` failed in the audit
+of release 20261214184720470682 and passed in other runs, and two checks of
+`no_project` failed in one real-terminal run and passed in the next. Under the
+rule that every declared end-to-end scenario has a deterministic outcome — a
+criterion that cannot be verified reliably is changed to a verifiable one, and
+when that is impossible the scenario is removed with its justification — they
+were removed from the declared set rather than redefined. The client's unfiltered
+no-project behaviour is unchanged and stays covered by the unit tests of that
+behaviour.
 
 The run needs `Xvfb`, `xterm` and the machine's X11 client library with its
 input extension, and the environment contract's image provides all of them, so

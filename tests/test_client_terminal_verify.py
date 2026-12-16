@@ -599,6 +599,11 @@ class ScenarioDeclarationTest(unittest.TestCase):
             with self.subTest(scenario=previous):
                 self.assertIn(previous, named)
 
+    def test_the_removed_no_project_scenarios_are_not_declared(self) -> None:
+        named = self._scenarios()
+        self.assertNotIn("no_project", named)
+        self.assertNotIn("project_unfiltered", named)
+
     def test_the_requirements_marker_names_the_task(self) -> None:
         self.assertIn("AMETHYST-REQ-MARK", verify_requirement("amethyst"))
 

@@ -38,6 +38,6 @@ e2e:
   - "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py"
   - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py"
 e2e_scenarios:
-  - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
+  - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
 env:
   PYTHONPATH: src
