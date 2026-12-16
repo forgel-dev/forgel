@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -86,11 +86,15 @@
     {
       "status": "running",
       "at": "2026-12-16T20:42:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T20:48:05+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-16T20:31:17+00:00",
-  "finished_at": "2026-12-16T20:42:14+00:00",
+  "finished_at": "2026-12-16T20:48:05+00:00",
   "result": {
     "summary": "The engine installer now restarts a running daemon on the newly installed version as part of installation.\n\n- install.sh discovers a live daemon in the engine home (`FORGEL_HOME` or `~/.forgel`), asks it to stop, starts a new daemon through the installed `forgel` command, and verifies that the live daemon process is serving the newly published launcher path before reporting success. It reports the restart on stderr while keeping stdout as the single version line, leaves installations with no daemon untouched, and fails clearly naming the daemon when it does not stop. On restart failure it rolls back the new installation and restores the previous daemon/launcher.\n- src/forgel/daemon.py handles SIGTERM by stopping the loop and releasing the single-daemon lock, so a replaced daemon yields promptly and no stale owner remains.\n- docs/install.md documents the behavior: restart on install, same-version reinstall, no-daemon install, state continuation, and failure reporting.\n- tests/test_install.py covers upgrade restart, same-version reinstall, no-daemon install, non-yielding daemon failure, single-daemon enforcement, and durable state preservation.\n- tests/test_daemon_lock.py covers SIGTERM stopping the daemon and releasing the lock.",
     "files_changed": [
@@ -403,6 +407,15 @@
         "tag": "v0.9.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
