@@ -1,0 +1,359 @@
+{
+  "id": "20261216115814_re-invoke-the-auditor-when-a-test-failed",
+  "title": "Re-invoke the auditor when a test failed despite a PASS verdict",
+  "spec": "docs/program/specs/20261216115814_re-invoke-the-auditor-when-a-test-failed.md",
+  "summary": "After the auditor model returns its verdict, the runtime checks the recorded unit and end-to-end test outcomes; when any of them exited non-zero while the verdict is PASS, the auditor is called again with that failing evidence instead of the passing verdict standing as the audit result.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Recognising a passing verdict that contradicts recorded failing tests",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Asking the auditor again with the failing evidence",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Reporting the repeated audit and holding the release",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        7,
+        9
+      ]
+    },
+    {
+      "title": "Preserving existing audit behaviour and coverage",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        3,
+        8,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_release_train.py",
+    "-k",
+    "reinvok",
+    "-k",
+    "against_failing",
+    "-k",
+    "contradicted",
+    "-k",
+    "trigger_the_reinvocation"
+  ],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Configured model service used by the release auditor",
+      "interface": "Use the release auditor's existing structured reply exchange to obtain the verdict; when unit or end-to-end test outcomes exited non-zero while the verdict is PASS, invoke the same exchange again with the failing test evidence added to the context already supplied. Tests use scripted structured replies through the project's token-free model test path rather than the real configured model.",
+      "docs": "AGENTS.md — Guardrails and Project Rules",
+      "mode": "direct",
+      "evidence": "AGENTS.md states: \"The orchestrator is deterministic; the LLM works only inside a step.\" It also states: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" This establishes the existing configured model exchange and a deterministic, scripted, token-free test path.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T12:10:20+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T12:14:16+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "2026-12-16T12:10:20+00:00",
+  "finished_at": "2026-12-16T12:14:16+00:00",
+  "result": {
+    "summary": "Aligned release-audit handling with the specification: a PASS returned while recorded unit or end-to-end checks failed is never accepted; the auditor is asked again with every failing check's name, exit code and full output, and any further contradicted PASS triggers another call with no added limit, counter or backoff. The repeated auditor judgment becomes the recorded audit result under the existing publication policy (removed the synthetic blocking verdict and blocked-release path). The audit report now includes a recorded-check reconciliation section with the failing evidence, the number of repeated calls, and the repeated audit outcome. Updated docs/engine-behaviour.md to describe this behavior and replaced the capped-stop test with coverage for repeated PASS loops, persistent contradictions, and report contents.",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/release_train.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "reinvok"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_e2e_policy.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "against_failing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "audit_report"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "audit"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_activity_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/release_train.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "contradicted"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "against_failing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "reinvok",
+          "-k",
+          "against_failing",
+          "-k",
+          "contradicted"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-nE",
+          "def test_.*(reinvok|against_failing|contradicted)",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "reinvok",
+          "-k",
+          "against_failing",
+          "-k",
+          "contradicted",
+          "-k",
+          "trigger_the_reinvocation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_release_train.py",
+          "-k",
+          "reinvok",
+          "-k",
+          "against_failing",
+          "-k",
+          "contradicted",
+          "-k",
+          "trigger_the_reinvocation"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "........\n----------------------------------------------------------------------\nRan 8 tests in 8.678s\n\nOK\n",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 30,
+      "estimated_input_tokens": 2985874,
+      "provider_input_tokens": 2463703,
+      "provider_output_tokens": 17606,
+      "cache_hit_tokens": 2385280,
+      "cache_miss_tokens": 78423,
+      "estimated_tokens": 120475,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_release_train.py: ReleaseTrainTest.test_a_pass_after_reinvocation_leaves_an_unresolved_defect",
+        "reason": "replaced",
+        "replacement": "tests/test_release_train.py: test_a_repeated_pass_against_failing_checks_keeps_asking, test_a_persistently_contradicted_pass_never_concludes_the_audit, and test_the_audit_report_records_the_reinvoked_judgment"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "48c5b970f4e087d986bfe6b7926a3be47f5ad0ae",
+      "head": "e92c50b118f3398b83dfb68755e6b0f7dd42b24d",
+      "commit": "e92c50b118f3398b83dfb68755e6b0f7dd42b24d",
+      "commits": [
+        "e92c50b118f3398b83dfb68755e6b0f7dd42b24d"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261216115814_re-invoke-the-auditor-when-a-test-failed.md"
+  }
+}
