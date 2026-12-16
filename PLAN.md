@@ -1308,11 +1308,12 @@ marks the selected one, and `forgel history` returns the recent conversation of
 the session as JSON, so the client can show a short history without reading
 project files.
 
-**Compatibility.** `forgel chat`, `forgel telegram`, bare `forgel` and the
-interactive commands keep working unchanged; `status`, `task`, `plan`, `pause`,
-`resume` and `daemon` are taken over by the client only when `--json` is given.
-The written contract for the future client repository is
-`docs/program/commands.md`.
+**Compatibility.** `forgel chat`, `forgel telegram` and the interactive
+commands keep working unchanged; a bare `forgel` with no operation lists the
+available operations and ends unsuccessfully instead of opening an interactive
+session. `status`, `task`, `plan`, `pause`, `resume` and `daemon` are taken
+over by the client only when `--json` is given. The written contract for the
+future client repository is `docs/program/commands.md`.
 
 **Transport, not the product (D-103).** These commands are the transport for
 the interactive client. The product is an interactive agent client modeled on

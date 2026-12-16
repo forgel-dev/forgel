@@ -1,8 +1,9 @@
 """Local console channel.
 
-One client, no separate utilities: start `forgel` in a repository, `/adopt`
-it, describe the milestone, and watch the daemon work. The console and the
-Telegram gateway share one command router, so every command behaves the same.
+The engine's explicit local console operation: start `forgel chat` in a
+repository, `/adopt` it, describe the milestone, and watch the daemon work.
+The console and the Telegram gateway share one command router, so every
+command behaves the same.
 
 The console also answers `/cost`, which reads totals straight from the ledger.
 

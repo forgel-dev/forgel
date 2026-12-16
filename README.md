@@ -31,7 +31,7 @@ That single step puts the engine under `~/.local/share/forgel` and its entry
 point at `~/.local/bin/forgel`, and adds one delimited block to your shell
 start-up file that puts `~/.local/bin` ahead of the rest of `PATH`. Start a new
 terminal session — the one you are in has already read its start-up settings —
-and run `forgel`. The installer also checks a newly started session, states what
+and run `forgel version`. The installer also checks a newly started session, states what
 that session resolved for `forgel`, and stops with the cause and the next action
 when the name does not reach the installed engine. When `forgel` is still not
 found in your own session, run
@@ -78,61 +78,59 @@ reaches `forgel`, and your configuration and project material under `~/.forgel`
 are kept. Target source, target reference, runtime interpreter and locations
 are inputs with documented defaults. See [docs/install.md](docs/install.md).
 
-## One Client
+## Engine Entry Point
 
-Run `forgel` in the repository you want to hand over. It opens the local
-console; there are no separate utilities to remember.
+The engine's entry point is its parameterized operation surface: run
+`forgel <operation> [arguments]`. A launch with no operation lists the
+operations the engine offers and exits unsuccessfully without opening a session.
+Interactive terminal work is Forgel Code (`forgel-code`), the separate client
+that drives these operations.
 
 ```bash
 cd /path/to/repo
 forgel setup            # creates .env.local (gitignored)
 # put FORGEL_MODEL_API_KEY in .env.local
-forgel
-forgel> /adopt .
-forgel> plan the milestone: bring the project to M1
-# the daemon works; then:
-forgel> what is happening?
-forgel> quit
+forgel say --project <id> "add a health endpoint"
+forgel live --project <id> --progress
+forgel status <id> --json
 ```
 
-After adoption the client is driven in plain language: describe a change, ask
-what is happening, say "send it back: <reason>", "retry the failed task",
-"work in peak hours", "pause". The model chooses the operation; you do
-not need to remember commands. `/adopt`, `/new`, `/secret` and `/config` stay
-explicit because they are entry points or touch sensitive state.
+After adoption, describe a change or ask what is happening as the free text of
+`forgel say`. The model chooses the operation; see
+[Scripted Client](#scripted-client) for the full surface.
 
-- `/plan` needs a model key: set `FORGEL_MODEL_API_KEY` in `.env.local` (the
-  client loads it automatically), in the environment, or with
-  `/secret set model.api_key` inside the client.
-- `.env.local` is the local client setup (model, GitHub, task pipeline, peak
-  hours, sandbox). SSH and other deployment settings live only in
-  `.env.deploy` and are not needed locally; see `docs/deploy.md`.
+- `forgel plan` needs a model key: set `FORGEL_MODEL_API_KEY` in `.env.local`
+  (loaded automatically), in the environment, or with
+  `forgel secret set model.api_key`.
+- `.env.local` is the local setup (model, GitHub, task pipeline, peak hours,
+  sandbox). SSH and other deployment settings live only in `.env.deploy` and
+  are not needed locally; see `docs/deploy.md`.
 - One runtime works a queue at a time. The daemon holds a lock row in the
   ledger and renews it every five minutes; a lock whose heartbeat is ten
   minutes old, or whose process is gone on this host, is taken over. A second
-  daemon refuses to start while a live lock exists, and the console's run
-  takes the same lease. `forgel daemon --ensure` starts a background daemon
-  when none is running and reports the pid; Forgel Code asks for it before a
-  request that changes work.
+  daemon refuses to start while a live lock exists, and the local console
+  operation takes the same lease. `forgel daemon --ensure` starts a background
+  daemon when none is running and reports the pid; Forgel Code asks for it
+  before a request that changes work.
 - After each command the daemon runs until it reaches a real stop: a task in
   review, a stalled or finished milestone, or a scheduled retry (it waits
   through the backoff; Ctrl-C returns to the prompt). Review is the last stage,
   so a task is finished as soon as its review passes.
-- Answers follow the language of your message. After a task the console
+- Answers follow the language of your message. After a task the engine
   explains what actually broke and why, using the agent's actions, command
   exits, QA report, review defects and milestone state; it names the concrete
   cause or says which evidence is missing instead of restating the status.
 - The home defaults to `FORGEL_HOME` (usually `~/.forgel`).
-- Every console command also exists as a `forgel` subcommand for scripts; add
+- Every operation has a parameterized `forgel` subcommand for scripts; add
   `--json` for one machine-readable object per call (see
   [Scripted Client](#scripted-client)).
 
 ## Scripted Client
 
-Every operation of the local client is also a parameterized `forgel` subcommand
-that needs no interactive prompt. With `--json` a command writes exactly one
-JSON object to stdout and nothing else; without the flag the human-readable
-text is the output, unchanged from before.
+Every engine operation is a parameterized `forgel` subcommand that needs no
+interactive prompt; Forgel Code drives the same operations. With `--json` a
+command writes exactly one JSON object to stdout and nothing else; without the
+flag the human-readable text is the output, unchanged from before.
 
 ```text
 forgel say --project <id> --text "..." [--session <key>] [--json]
@@ -226,17 +224,19 @@ The full contract is in
 
 Requires Python 3.11+.
 
-The local console needs no Telegram bot, no token and no server:
+The engine needs no Telegram bot, no token and no server. Interactive terminal
+work is Forgel Code; the engine's parameterized operations drive the same work
+from a script or terminal:
 
 ```bash
-make chat
-# forgel> /new My app | A minimal SaaS with a landing page and a health check
-# forgel> /status
-# forgel> /approve <project-id> staging
+PYTHONPATH=src python3 -m forgel init "My app" \
+  --brief "A minimal SaaS with a landing page and a health check" \
+  --home .forgel-demo
+PYTHONPATH=src python3 -m forgel list --home .forgel-demo
 ```
 
-The console creates `.forgel-demo/`; the daemon runs the project through the
-pipeline to the staging gate.
+The project lives in `.forgel-demo/`; the daemon runs it through the pipeline
+to the staging gate.
 
 For continuous work without a prompt, run the daemon in another terminal:
 

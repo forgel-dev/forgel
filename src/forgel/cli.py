@@ -12,7 +12,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, TextIO
 
 from . import __version__, git_ops, language, specs, tasks
 from .adopt import (
@@ -2309,13 +2309,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _operation_names(parser: argparse.ArgumentParser) -> list[str]:
+    """Names of every top-level operation the engine offers."""
+
+    from . import client
+
+    names = {"cost", "version"}
+    names.update(client.CLIENT_COMMANDS)
+    names.update(client.JSON_COMMANDS)
+    for action in getattr(parser, "_actions", ()):
+        choices = getattr(action, "choices", None)
+        if getattr(action, "dest", "") == "command" and choices:
+            names.update(choices)
+            break
+    return sorted(names)
+
+
+def describe_operations(output: TextIO | None = None) -> int:
+    """Show the operations the engine offers after a launch with no request."""
+
+    target = sys.stdout if output is None else output
+    print(_say("cli_no_operation"), file=target)
+    print(_say("cli_operations_header"), file=target)
+    print("  " + ", ".join(_operation_names(build_parser())), file=target)
+    return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = list(argv) if argv is not None else sys.argv[1:]
-    if not arguments:
-        # `forgel` alone is the local client, like opening a chat.
-        arguments = ["chat"]
     _set_ui_language(arguments)
+    if not arguments:
+        return describe_operations()
     args = parser.parse_args(arguments)
     try:
         return int(args.func(args))

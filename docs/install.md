@@ -14,8 +14,8 @@ sh install.sh
 
 Progress, advice and failures go to standard error. Standard output carries
 exactly one line on success: the installed engine version as a plain value.
-Start a new terminal session and run `forgel`; no start-up setting needs to be
-edited by hand.
+Start a new terminal session and run `forgel version`; no start-up setting
+needs to be edited by hand.
 
 ## Placing the engine and reaching it
 

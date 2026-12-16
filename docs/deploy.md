@@ -1,8 +1,9 @@
 # Deploying the Forgel Daemon
 
-A server is not required to try Forgel: `forgel chat` runs the same commands
-and the same daemon on a laptop with no bot token. This deployment is the
-always-on mode, where Telegram becomes a remote control.
+A server is not required to try Forgel: Forgel Code is the interactive
+terminal client, and the engine's `forgel chat` operation runs the same
+commands and the same daemon on a laptop with no bot token. This deployment is
+the always-on mode, where Telegram becomes a remote control.
 
 The recommended path is one local command. `forgel deploy` reads
 `.env.deploy`, talks to the server over SSH, prepares the image, writes the
