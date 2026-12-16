@@ -517,13 +517,13 @@ When any recorded result exited with failure while the auditor answered PASS,
 the auditor is asked again for the same change set with every failing result —
 the check, its failure outcome and the recorded output — among its inputs, and
 the earlier PASS never concludes the audit: the result is the verdict returned
-after seeing the failing results. The audit record shows that the auditor
-answered more than once and names the failing result that caused it. When the
-auditor still answers PASS without accounting for a failing result, the audit is
-recorded as not passed, the failing result stays an unresolved release defect,
-and the release does not proceed on the strength of that PASS; the question is
-not repeated indefinitely. A clean run and a verdict other than PASS keep the
-single answer, and the audit rules and result shape are unchanged.
+after seeing the failing results. The audit report shows the failing evidence,
+that the auditor was asked again, the number of repeated calls and the outcome
+of the repeated audit. A further PASS that is still contradicted by the failing
+results is followed by another auditor call, without any added limit or counter:
+the audit ends only through the causes that already end it. A clean run and a
+verdict other than PASS keep the single answer, and the audit rules and result
+shape are unchanged.
 
 **Audit findings.** A finding does not stop the train by itself. The audit
 model receives the unit and program run results and decides the action for
@@ -578,9 +578,9 @@ confirm each of the following from the text above:
   controlling agent;
 - a PASS contradicting a failing recorded check never concludes the audit: the
   auditor is asked again with every failing result among its inputs, the audit
-  record shows more than one answer and names the failure, a further PASS
-  without accounting for it records the audit as not passed with the failure as
-  an unresolved defect, and a clean run or non-PASS verdict keeps one answer;
+  report shows the failing evidence, the repeated calls and the repeated
+  outcome, a further contradicted PASS is followed by another auditor call with
+  no added limit, and a clean run or non-PASS verdict keeps one answer;
 - only a critical or major finding sends the change set back, and a failing
   audit without a blocking finding still publishes with its findings kept in
   the audit report;

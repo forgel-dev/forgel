@@ -1710,6 +1710,34 @@ def _render_audit(
         for item in findings
     )
     scope = product_layer.scope_statement(audit.get("scope"))
+    reconciliation = ""
+    evidence = [
+        entry
+        for entry in (audit.get("failing_evidence") or [])
+        if isinstance(entry, Mapping)
+    ]
+    if audit.get("reinvoked_for") or evidence:
+        repeats = int(audit.get("reinvocations") or 0) or len(
+            audit.get("reinvoked_for") or []
+        )
+        blocks = []
+        for entry in evidence:
+            output = str(entry.get("output") or "").strip()
+            blocks.append(
+                f"- {_failure_label(entry)}:\n\n"
+                + (output or "(no output recorded)")
+            )
+        reconciliation = (
+            "\n## Recorded check reconciliation\n\n"
+            "The release auditor returned PASS while recorded checks failed. "
+            f"The auditor was asked again {repeats} time(s) with the failing "
+            "evidence.\n\n"
+            "### Failing recorded checks\n\n"
+            + ("\n\n".join(blocks) or "- none recorded")
+            + "\n\n### Repeated audit outcome\n\n"
+            f"- Verdict: {audit.get('verdict')}\n"
+            f"- Summary: {audit.get('summary') or '—'}\n"
+        )
     return f"""# Release audit {release.get('id')}
 
 - Round: {audit.get('rounds')}
@@ -1727,7 +1755,7 @@ def _render_audit(
 ## Findings
 
 {lines or '- none'}
-"""
+{reconciliation}"""
 
 
 def _run_program_e2e(
@@ -1963,50 +1991,6 @@ def _failing_results_message(
     )
 
 
-def _unresolved_audit(
-    parsed: Mapping[str, Any],
-    failures: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """The audit result when a fresh PASS leaves failing checks unresolved."""
-
-    findings = [
-        dict(finding)
-        for finding in (parsed.get("findings") or [])
-        if isinstance(finding, Mapping)
-    ]
-    for failure in failures:
-        findings.append(
-            {
-                "kind": "code_defect",
-                "severity": "major",
-                "repo_id": "",
-                "issue": (
-                    "a recorded check exited with failure behind a PASS "
-                    "verdict: "
-                    + _failure_label(failure)
-                ),
-                "behavior": (
-                    "The auditor returned PASS again without accounting "
-                    "for a failing recorded check result."
-                ),
-                "evidence": str(failure.get("output") or ""),
-                "action": "",
-            }
-        )
-    summary = str(parsed.get("summary") or "").strip()
-    note = (
-        "The auditor returned PASS while recorded checks failed: "
-        + "; ".join(_failure_label(item) for item in failures)
-        + "."
-    )
-    return {
-        "verdict": "fail",
-        "summary": f"{summary} {note}".strip() if summary else note,
-        "findings": findings,
-        "coverage": list(parsed.get("coverage") or []),
-    }
-
-
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -2125,7 +2109,8 @@ def audit_release(
     audit["phase"] = "model"
     audit["calls"] = 0
     audit.pop("reinvoked_for", None)
-    audit.pop("unresolved_failures", None)
+    audit.pop("reinvocations", None)
+    audit.pop("failing_evidence", None)
     release["audit"] = audit
     save_release(layout, release)
     diffs = {
@@ -2172,8 +2157,6 @@ def audit_release(
     try:
         corrections = 0
         reinvocations = 0
-        reinvoked = False
-        unresolved = False
         calls = 0
         previous_audit = ""
         while True:
@@ -2265,30 +2248,35 @@ def audit_release(
                 f"verdict {parsed.get('verdict') or 'unknown'}",
             )
             if parsed.get("verdict") == "pass" and recorded_failures:
-                if not reinvoked:
-                    reinvoked = True
-                    reinvocations += 1
-                    previous_audit = audit_action.id
-                    audit["reinvoked_for"] = [
-                        _failure_name(entry)
-                        for entry in recorded_failures
-                    ]
-                    release["audit"] = audit
-                    save_release(layout, release)
-                    log(
-                        f"[release] {release['id']}: the auditor answered "
-                        f"PASS while {len(recorded_failures)} recorded "
-                        "check(s) failed; asking the auditor again"
+                reinvocations += 1
+                previous_audit = audit_action.id
+                audit["reinvoked_for"] = [
+                    _failure_name(entry) for entry in recorded_failures
+                ]
+                audit["reinvocations"] = reinvocations
+                audit["failing_evidence"] = [
+                    {
+                        **_failure_name(entry),
+                        "output": str(entry.get("output") or ""),
+                    }
+                    for entry in recorded_failures
+                ]
+                release["audit"] = audit
+                save_release(layout, release)
+                log(
+                    f"[release] {release['id']}: the auditor answered "
+                    f"PASS while {len(recorded_failures)} recorded "
+                    f"check(s) failed; asking the auditor again "
+                    f"({reinvocations})"
+                )
+                messages.append(ModelMessage("assistant", raw))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        _failing_results_message(recorded_failures),
                     )
-                    messages.append(ModelMessage("assistant", raw))
-                    messages.append(
-                        ModelMessage(
-                            "user",
-                            _failing_results_message(recorded_failures),
-                        )
-                    )
-                    continue
-                unresolved = True
+                )
+                continue
             break
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
@@ -2303,11 +2291,6 @@ def audit_release(
     audit["rounds"] = int(audit.get("rounds") or 0) + 1
     audit["errors"] = 0
     audit["calls"] = calls
-    if unresolved:
-        audit["unresolved_failures"] = [
-            _failure_name(entry) for entry in recorded_failures
-        ]
-        parsed = _unresolved_audit(parsed, recorded_failures)
     audit.update(parsed)
     audit["phase"] = "done"
     audit["at"] = _now()
@@ -2319,17 +2302,6 @@ def audit_release(
     )
     audit["report"] = report
     release["audit"] = audit
-    if unresolved:
-        release["status"] = "blocked"
-        release["detail"] = (
-            "the release audit is not passed: the auditor returned PASS "
-            "while recorded checks failed: "
-            + "; ".join(_failure_label(entry) for entry in recorded_failures)
-        )
-        _clear_release_error(release)
-        save_release(layout, release)
-        log(f"[release] {release['id']}: {release['detail']}")
-        return False
     blocking = [
         finding
         for finding in audit.get("findings") or []
