@@ -1,0 +1,200 @@
+{
+  "id": "20261216115814_remove-local-ordinary-text-interception-",
+  "title": "Remove local ordinary-text interception in Forgel Code",
+  "spec": "docs/program/specs/20261216115814_remove-local-ordinary-text-interception-.md",
+  "summary": "The client no longer inspects ordinary owner text: the branch that answers that a request names a task but no action and any other local branch that parses or intercepts plain text are removed. Owner input is limited to a `/` command, a local session-ending command, or a model request forwarded to the engine, even when the text contains task identifiers or command-like words.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Free text reaches the engine",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The closed set of input paths and unchanged behaviour",
+      "requirements": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "ordinary_input"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T12:24:39+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-16T13:58:13+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "2026-12-16T12:24:39+00:00",
+  "finished_at": "2026-12-16T13:58:13+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 6 attempts: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "tests/test_idle_session.py",
+      "tests/test_interactive.py",
+      "tests/test_localization.py",
+      "tests/test_project.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_project",
+          "tests.test_localization",
+          "tests.test_slash"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_enter_send",
+          "tests.test_harness_isolation",
+          "tests.test_paste"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 80,
+      "estimated_input_tokens": 12711748,
+      "provider_input_tokens": 11902003,
+      "provider_output_tokens": 74567,
+      "cache_hit_tokens": 11736320,
+      "cache_miss_tokens": 165683,
+      "estimated_tokens": 263106,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "720fd89e9d20934791a29416a95786418489ed1a",
+      "head": "720fd89e9d20934791a29416a95786418489ed1a",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 6 attempts: <urlopen error [Errno 8] nodename nor servname provided, or not known>"
+    },
+    "report": "docs/program/agent/20261216115814_remove-local-ordinary-text-interception-.md"
+  }
+}
