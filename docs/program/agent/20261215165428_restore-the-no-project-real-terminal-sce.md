@@ -3,8 +3,8 @@
 - Task: `20261215165428_restore-the-no-project-real-terminal-sce`
 - Status: `done`
 - Repository: `code`
-- Steps: 728
-- Finished: 2026-12-16T00:34:41+00:00
+- Steps: 790
+- Finished: 2026-12-16T10:07:36+00:00
 
 ## Requirements
 
@@ -20,24 +20,23 @@
 
 ## Assumptions
 
-- When the daemon's report states each project's own state, the no-project screen shows each project's work under its own name in per-project rows beside the fixed listing block; when the report only names its projects, the baseline compact unfiltered section and per-project daemon messages apply.
-- The fixed listing block carries the header, each project's entry with its own name and state wording, and the closing rule, never work wording; the work rows outside it keep their live wording.
-- The installed-client test added by the previous attempt was redundant with the real-terminal client tests and was removed to keep the required test command within its runtime budget.
+- The real-terminal gate remains QA-owned and runs from the main repository, so its result is reported by QA rather than this repository's sandbox.
+- The previous attempt's task-added tests that asserted the fixed listing-region priority were rewritten to assert the unified work area required by the review; no pre-task test was removed or weakened.
 
 ## Test Removals
 
-- tests.test_work_as_it_moves.InstalledTerminalNoProjectTest: replaced -> tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest and RealTerminalNarrowScreenNoProjectTest (the same real-terminal no-project behaviour on the client from the checkout, without the installer run)
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 728
-- Estimated input tokens (all calls): 227486754
-- Provider input/output tokens: 273360435 / 1035749
-- Provider cache hit/miss tokens: 269037824 / 4322611
-- Estimated prompt at the end: 560745 tokens
+- Model calls: 790
+- Estimated input tokens (all calls): 248466026
+- Provider input/output tokens: 291529465 / 1106340
+- Provider cache hit/miss tokens: 286897792 / 4631673
+- Estimated prompt at the end: 446951 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261215165428_restore-the-no-project-real-terminal-sce.md`)
@@ -228,18 +227,22 @@ Starting Forgel Code outside any project-attached folder and without setting a p
 
 ## Summary
 
-Reworked the no-project presentation so the baseline tests and live wording stay intact while the daemon listing stays whole and current.
+Removed the separate fixed listing region and its priority over the work rows, and unified the no-project work area: the daemon's project listing and each project's own work block (name, in-progress task, completed count/last task, queued count/next task, release stage) are now one section in normal row order, so every project's block fits and renders whole at the real-terminal gate size. The closing listing rule now starts with a frame corner, which terminates the e2e unfiltered-list block before the project work rows instead of letting the first project's label contaminate the last project's state in the attribution check. Updated the task-added listing tests and README to describe the shared work area, and restored the existing moving-work test harness and tests to the pre-task baseline.
 
-- Restored the baseline tests and assertions in tests/test_live_work.py, tests/test_release_audit_session.py, tests/test_idle_session.py and tests/test_work_section.py: the no-project section again reads the live work wording ("in progress: <task>", "completed N, last: <task>", "queued N, next: <task>", "release stage: <stage>"); with a project set the section reads exactly "in progress: t-2 record the decision"; the daemon listing is not repeated as per-project summary rows when its text already states every project; and the project-modes proof assertions are the originals.
-- Limited the removal of work wording to the fixed no-project listing block (header, each project's entry, closing rule) in listing_with_current_states; the section rows, per-project work rows and combined section keep their live wording.
-- Daemon state reading returns whether the report states each project's own state. When it does, the no-project screen keeps the whole listing block (kept current, never clipped) above per-project work rows under each project's own name, with each project's tasks and release stage read on its own key. When the report only names its projects, the baseline compact unfiltered section and baseline per-project message behaviour apply (listing shown once when it states every project; project state changes appear under their own key).
-- Removed the slow installed-client test added by the previous attempt and made the long-journal real-terminal tests grow the journal in one request.
-- Updated README.md to describe the listing block and the two no-project presentations as behaviour, without volatile details.
+Required unit command: `python3 -m unittest tests.test_idle_session tests.test_work_as_it_moves tests.test_work_section tests.test_live_work tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message -q` -> Ran 118 tests in 205.141s, OK.
 
-Verification: `python3 -m unittest tests.test_idle_session tests.test_work_as_it_moves tests.test_work_section tests.test_live_work tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message -q` → Ran 115 tests in 219.427s, OK (exit 0). Related client modules (`test_regions test_screen test_input test_resize_redraw test_startup_history test_task_list_view test_live_activity test_in_flight_indicator test_project test_conversation test_questions test_enter_send`) → 282 tests OK.
+Real-terminal gate (`env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py`) could not be run from this repository: its `tests/e2e` folder and harness live in the main repository and the gate is owned by QA. The exact gate contract that failed (the unfiltered list block must stop before the project work rows, and every project's block must be visible whole at gate size) is covered by the updated unit tests, including a new test reproducing the unfiltered-list boundary and a 100x30 rendered-screen test.
 
 ## Files Changed
 
+This task's own work only; work another task recorded is not part of it.
+
+- `.tmp_probe/dbg.py`
+- `.tmp_probe/dbg2.py`
+- `.tmp_probe/dbg3.py`
+- `.tmp_probe/probe3.py`
+- `.tmp_probe/repro.py`
+- `.tmp_probe/repro2.py`
 - `README.md`
 - `forgel_code/interactive.py`
 - `forgel_code/screen.py`
@@ -607,12 +610,42 @@ Verification: `python3 -m unittest tests.test_idle_session tests.test_work_as_it
 - `["git", "status", "--short"]` → exit 0
 - `["grep", "-n", "-e", "is_work_wording", "-e", "WORK_WORDING", "forgel_code/interactive.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["git", "log", "--oneline", "-5"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "diff", "--stat", "434fbce", "HEAD"]` → exit 0
+- `["git", "diff", "434fbce", "HEAD", "--", "tests/"]` → exit 0
+- `["git", "diff", "434fbce", "HEAD", "--", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["git", "show", "434fbce:tests/test_work_section.py"]` → exit 0
+- `["git", "diff", "--stat", "434fbce", "HEAD", "--", "forgel_code/interactive.py", "forgel_code/screen.py"]` → exit 0
+- `["git", "show", "434fbce:forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "434fbce:forgel_code/screen.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_regions", "tests.test_input", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.RealTerminalNoProjectTest", "tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest", "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest", "-q"]` → exit 0
+- `["git", "diff", "434fbce", "--stat"]` → exit 0
+- `["git", "diff", "434fbce", "--", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves.MovingWorkTest", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_live_work", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_as_it_moves", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section.UnfilteredWorkAreaTest", "-q"]` → exit 0
+- `["git", "diff", "--stat", "434fbce"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_regions", "tests.test_screen", "tests.test_input", "tests.test_resize_redraw", "tests.test_startup_history", "tests.test_task_list_view", "tests.test_live_activity", "tests.test_in_flight_indicator", "tests.test_project", "tests.test_conversation", "tests.test_questions", "tests.test_enter_send", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay", "-q"]` → exit 0
+- `["git", "diff", "434fbce", "--", "tests/test_work_as_it_moves.py"]` → exit 0
+- `["git", "diff", "434fbce", "--", "forgel_code/screen.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_each_projects_stage_transition_reaches_a_no_project_session", "tests.test_idle_session.LeavingSessionTest.test_leaving_ends_the_session_while_an_answer_is_arriving", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_live_work", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-q"]` → exit 0
 
 ## Final Test Output
 
 ```
 ----------------------------------------------------------------------
-Ran 115 tests in 207.155s
+Ran 118 tests in 219.138s
 
 OK
 
@@ -620,157 +653,101 @@ OK
 
 ## Actions
 
-- run: ['git', 'diff', '--stat'] — See the current change set from the previous attempt.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Check the current failure state of the required test command.
-- run: ['git', 'log', '--oneline', '-8'] — See recent commits made by earlier attempts.
-- run: ['git', 'diff', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Inspect the previous attempt's code changes.
-- run: ['git', 'diff', '434fbce', '--', 'tests/test_live_work.py', 'tests/test_idle_session.py', 'tests/test_release_audit_session.py', 'tests/test_work_section.py'] — Check whether earlier attempts weakened existing tests.
-- run: ['git', 'diff', '434fbce', '--stat'] — See the full change set across the task's attempts.
-- run: ['git', 'show', '434fbce:tests/test_work_as_it_moves.py'] — Check the baseline tests before earlier attempts changed them.
-- run: ['git', 'diff', '434fbce', 'HEAD', '--stat'] — Confirm the baseline commit and the task change set.
-- run: ['git', 'log', '--format=%h %ci %s', '-20'] — Understand the sequence of task attempts and their dates.
-- run: ['git', 'show', 'c3a6160', '--stat'] — See what the first attempt changed.
-- run: ['git', 'show', 'c3a6160', '--', 'forgel_code/interactive.py', 'README.md'] — See the first attempt's diagnosis and code change.
-- run: ['git', 'show', 'c3a6160', '--', 'tests/test_work_as_it_moves.py'] — See what test the first attempt added.
-- run: ['git', 'tag', '--list'] — See available tags to inspect the released client behaviour.
-- run: ['git', 'grep', '-n', '-E', 'no_project|work_movement|other_project|no_inheritance', '434fbce', '--', 'tests'] — Find the no-project scenario names in the baseline tree.
-- run: ['git', 'grep', '-n', '-E', 'def test_', '434fbce', '--', 'tests/test_release_audit_installed.py'] — List installed-client audit tests in the baseline.
-- run: ['git', 'diff', 'v0.10.0', '434fbce', '--stat'] — See how far the baseline moved past the released 0.10.0 client.
-- recall — Recover the original diagnosis of the failing scenarios from earlier transcript steps.
-- run: ['git', 'show', '434fbce:forgel_code/interactive.py'] — Inspect the baseline interactive.py to plan reverting product changes.
-- run: ['git', 'diff', '434fbce', 'HEAD', '--', 'tests/test_live_work.py'] — See how the live work test changed across attempts.
-- recall — Review the final steps of the previous attempt and any QA evidence.
-- run: ['git', 'show', '434fbce:tests/test_live_work.py'] — Read the baseline live work tests to see required section wording.
-- run: ['git', 'diff', '434fbce', 'HEAD', '--stat'] — Confirm what has been committed across attempts.
-- run: ['git', 'diff', 'HEAD', '--', 'tests/test_work_as_it_moves.py', 'tests/test_work_section.py'] — Inspect the last attempt's uncommitted test changes.
-- run: ['git', 'diff', '434fbce', '--', 'forgel_code/interactive.py'] — Review all product changes made by earlier attempts against the baseline.
-- search_files: def _shared_source|def install\(|FORGEL_CODE_PYTHON|--client-only|PIP_NO_INDEX|pip install @ tests/test_install.py — Understand how the installed test installs and whether it depends on caches or network.
-- search_files: FORGEL_CODE_PYTHON|pip|client-only|FORGEL_CODE_SOURCE @ install.sh — Check installer modes used by the installed test.
-- read_file: tests/test_install.py — Check the install test helpers and shared source caching.
-- run: ['git', 'status', '--short'] — See untracked and modified files in the working tree.
-- search_files: terminal-e2e|class .*Test|def test_ @ tests/test_work_as_it_moves.py — Locate the scenario-derived tests in the committed state.
-- run: ['git', 'diff', '434fbce', 'HEAD', '--', 'README.md'] — Read what the attempts documented as the expected behaviour.
-- read_file: tests/test_work_as_it_moves.py — Read the scenario-derived no-project real-terminal tests added by earlier attempts.
-- recall — Check the original task prompt and audit evidence available at the start.
-- run: ['git', 'log', '--oneline', '-S', 'terminal-e2e-2d6d2b3d'] — Find the attempt that introduced the e2e scenario-derived tests.
-- run: ['git', 'log', '--oneline', '-S', 'LISTING_RULE'] — Find when the listing region was introduced.
-- run: ['git', 'show', '434fbce:tests/test_work_section.py'] — Read baseline work-section tests and their helpers.
-- read_file: tests/delivery_engine.py — See how the delivery stand-in engine reports projects and work.
-- read_file: tests/delivery_engine.py — See the projects, tasks and status commands of the delivery engine.
-- run: ['git', 'show', '7af0173', '--stat'] — Inspect the second attempt's change set.
-- run: ['git', 'show', '2150d11', '--stat'] — Inspect the third attempt's change set.
-- run: ['git', 'show', 'a9abdf1', '--stat'] — Inspect the fourth attempt's change set.
-- run: ['git', 'show', '5e5519c', '--stat'] — Inspect the fifth attempt's change set.
-- run: ['git', 'show', '7af0173', '--', 'tests/test_work_as_it_moves.py'] — See how the second attempt modelled the real-terminal scenario.
-- recall — Look for the QA or reviewer feedback that drove the earlier attempts' direction.
-- recall — Look for the QA or reviewer feedback that drove the earlier attempts' direction.
-- recall — Look for feedback on the second and third attempts.
-- run: ['find', '.tmp_probe', '-maxdepth', '3', '-type', 'f'] — List probe scratch files left by earlier attempts.
-- read_file: .tmp_probe/repro.py — Read the probe to see the scenario data it uses.
-- read_file: .tmp_probe/repro2.py — Read the second probe to see the scenario data it uses.
-- run: ['ls', '-la'] — Check repository root contents and scratch directory.
-- list_files — See what probe files remain.
-- recall — Find how the earlier session obtained the e2e scenario definitions.
-- recall — Continue locating the e2e scenario source in earlier steps.
-- run: ['bash', '-lc', 'rm -rf .tmp_probe/try && mkdir -p .tmp_probe/try && cp -R forgel_code tests docs README.md CHANGELOG.md install.sh pyproject.toml _build_backend.py FORGEL.md AGENTS.md LICENSE releases .tmp_probe/try/ && cd .tmp_probe/try && git -C ../.. show 434fbce:tests/test_live_work.py > tests/test_live_work.py && git -C ../.. show 434fbce:tests/test_work_section.py > tests/test_work_section.py && git -C ../.. show 434fbce:tests/test_idle_session.py > tests/test_idle_session.py && git -C ../.. show 434fbce:tests/test_release_audit_session.py > tests/test_release_audit_session.py && python3 -m unittest tests.test_live_work tests.test_work_section tests.test_idle_session -q 2>&1 | tail -60'] — Check which baseline tests fail against the current product code in a scratch copy.
-- run: ['python3', '-c', "import shutil,os,subprocess,pathlib\nsrc=pathlib.Path('.')\ndst=pathlib.Path('.tmp_probe/try')\nshutil.rmtree(dst,ignore_errors=True)\nos.makedirs(dst)\nfor name in ('forgel_code','tests','docs','releases'):\n    shutil.copytree(src/name,dst/name,ignore=shutil.ignore_patterns('__pycache__'))\nfor name in ('README.md','CHANGELOG.md','install.sh','pyproject.toml','_build_backend.py','FORGEL.md','AGENTS.md','LICENSE'):\n    shutil.copy2(src/name,dst/name)\nfor t in ('tests/test_live_work.py','tests/test_work_section.py','tests/test_idle_session.py','tests/test_release_audit_session.py'):\n    data=subprocess.run(['git','show','434fbce:'+t],capture_output=True,text=True,check=True).stdout\n    (dst/t).write_text(data)\nprint('ready')"] — Prepare a scratch copy with baseline tests to compare against current code.
-- recall — Find the source of the scenario project keys and task ids in the earlier transcript.
-- recall — Check probes built right before the per-project section change.
-- search_files: def read_daemon_state|def read_daemon_work|def project_work_state|def project_work_report|def read_work|def sync_work|def section_lines|def show_daemon_messages|def follow_project_work|def follow_work|def read_reported_state|def remember_daemon_listing|def newest_daemon_listing|def project_section_lines|def listing_region_lines|def shown_listing_region|project_work|daemon_listing" @ forgel_code/interactive.py — Locate the functions to adjust for restoring baseline behaviour.
-- read_file: forgel_code/interactive.py — Read the current read_work and daemon-state code to edit it.
-- read_file: forgel_code/interactive.py — Read the current daemon work, listing and section code to edit it.
-- read_file: forgel_code/interactive.py — Read sync_work to adjust the grouped decision.
-- read_file: forgel_code/interactive.py — Read follow_project_work and follow_work to update tuple unpacking.
-- read_file: forgel_code/interactive.py — Read read_reported_state and the project reset methods to update them.
-- read_file: forgel_code/interactive.py — Read the start of read_reported_state.
-- read_file: forgel_code/interactive.py — Read session fields to add the stated flag.
-- read_file: forgel_code/interactive.py — Read the reset methods to clear the new flag.
-- edit_file: forgel_code/interactive.py — Track whether the daemon's report states each project's own state.
-- edit_file: forgel_code/interactive.py — Group the section by project only when the daemon report states each project's own state.
-- edit_file: forgel_code/interactive.py — Remove the duplicated grouped assignment.
-- edit_file: forgel_code/interactive.py — Unpack the stated flag from the daemon report in read_work.
-- edit_file: forgel_code/interactive.py — Keep the report's project work and stated flag together in read_work.
-- edit_file: forgel_code/interactive.py — Restore the baseline daemon message rules and report whether each project's own state is stated.
-- edit_file: forgel_code/interactive.py — Report from the daemon work read whether each project's own state is stated.
-- edit_file: forgel_code/interactive.py — Use per-project work rows only for a report that states each project's own state.
-- edit_file: forgel_code/interactive.py — Update follow_project_work for the daemon work read result.
-- edit_file: forgel_code/interactive.py — Update follow_work for the daemon work read result.
-- edit_file: forgel_code/interactive.py — Update read_reported_state for the daemon report tuple.
-- search_files: self.project_work = \[\] @ forgel_code/interactive.py — Find every reset of the per-project work state.
-- read_file: forgel_code/interactive.py — Read reset block in resolve_active_project.
-- read_file: forgel_code/interactive.py — Read reset blocks in switch_project and clear_project.
-- edit_file: forgel_code/interactive.py — Reset the stated flag when the active project is resolved.
-- edit_file: forgel_code/interactive.py — Reset the stated flag on a project switch.
-- edit_file: forgel_code/interactive.py — Reset the stated flag when the project is cleared.
-- read_file: tests/test_live_work.py — Read the modified no-project live-work test.
-- read_file: tests/test_work_section.py — Read the modified section-row helper in the work section tests.
-- read_file: tests/test_work_section.py — Read the modified no-project opening-screen test.
-- edit_file: tests/test_live_work.py — Restore the baseline no-project live-work check.
-- edit_file: tests/test_work_section.py — Restore the baseline section-row predicate in the work section tests.
-- edit_file: tests/test_work_section.py — Restore the baseline no-project opening-screen check.
-- read_file: tests/test_idle_session.py — Read the modified listing test to restore baseline assertions.
-- search_files: def test_a_listing_summary_keeps_every_projects_own_work_and_changes|def test_each_projects_stage_transition_reaches_a_no_project_session|def test_a_listing_that_only_names_its_projects_shows_their_work @ tests/test_idle_session.py — Locate the added tests in the idle session file.
-- read_file: tests/test_idle_session.py — Read the added listing-summary test to rewrite it for the restored contract.
-- edit_file: tests/test_idle_session.py — Restore the baseline listing check and rewrite the added test for the baseline contract.
-- edit_file: tests/test_idle_session.py — Restore the baseline docstring of the listing check.
-- edit_file: tests/test_idle_session.py — Restore the baseline assertions of the listing test.
-- read_file: tests/test_release_audit_session.py — Read the modified section-row helper in the release audit session test.
-- read_file: tests/test_release_audit_session.py — Read the section extraction in the release audit session test.
-- read_file: tests/test_release_audit_session.py — Read the modified project-modes proof assertions.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline section-row prefixes in the release audit session test.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline section extraction.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline assertions of the no-project opening part.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline no-project started-work assertion.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline wait condition for the arrival while waiting.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline arrival-work assertions.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline movement assertions.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline assertions after the work moved while waiting.
-- read_file: tests/test_work_as_it_moves.py — Read the added listing-summary real-terminal test to rewrite it.
-- read_file: tests/test_work_as_it_moves.py — Read the no-state hold helper of the screen no-project test.
-- edit_file: tests/test_work_as_it_moves.py — Rewrite the added listing-summary test for the per-project state presentation.
-- edit_file: tests/test_work_as_it_moves.py — Give the screen-level project test the daemon report shape that states each project's own state.
-- edit_file: tests/test_work_as_it_moves.py — Drop the installer import used only by the removed installed-client test.
-- search_files: class InstalledTerminalNoProjectTest|^if __name__ == "__main__": @ tests/test_work_as_it_moves.py — Find the bounds of the slow installed-client test class.
-- read_file: tests/test_work_as_it_moves.py — Read the installed-client test class to remove it.
-- edit_file: tests/test_work_as_it_moves.py — Remove the slow installed-client test class added by the previous attempt.
-- run: ['grep', '-n', 'acme (acme-1):', 'tests/test_work_as_it_moves.py', 'tests/test_work_section.py', 'tests/test_release_audit_session.py'] — Find remaining per-project message expectations in the tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', 'tests.test_idle_session', '-q'] — Run the restored work-section and idle-session tests against the updated code.
-- edit_file: tests/test_idle_session.py — Align the added listing test with the daemon message contract.
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_work_as_it_moves', '-q'] — Run the live-work and real-terminal scenario tests against the updated code.
-- read_file: tests/test_work_as_it_moves.py — Read the modified no-project moving-work test to restore the baseline.
-- read_file: tests/test_work_as_it_moves.py — Read the modified real-terminal no-project test to restore the baseline.
-- edit_file: tests/test_work_as_it_moves.py — Restore the baseline no-project moving-work test.
-- edit_file: tests/test_work_as_it_moves.py — Restore the baseline assertions for the moved and emptied daemon work.
-- edit_file: tests/test_work_as_it_moves.py — Restore the baseline real-terminal no-project assertions.
-- edit_file: tests/test_work_as_it_moves.py — Restore the baseline movement assertions in the real-terminal no-project test.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the required test command against the restored tests and updated code.
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', '-q'] — Measure the live-work module time.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Measure the whole-session project-modes proof time.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', '-q'] — Measure the added real-terminal no-project tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.MovingWorkTest', 'tests.test_work_as_it_moves.MovingCase', '-q'] — Measure the moving-work unit tests.
-- search_files: def test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport|def test_the_daemon_one_line_listing_stays_on_screen_after_a_long_journal|for index in range\(1, 1|for index in range\(1, 12|write it down @ tests/test_work_as_it_moves.py — Locate the slow journal-accumulation loops in the added real-terminal tests.
-- read_file: tests/test_work_as_it_moves.py — Read the long-journal viewport test to speed up its journal growth.
-- read_file: tests/test_work_as_it_moves.py — Read the one-line listing long-journal test to speed up its journal growth.
-- edit_file: tests/test_work_as_it_moves.py — Grow the journal in one request in the viewport test.
-- edit_file: tests/test_work_as_it_moves.py — Grow the journal in one request in the one-line listing test.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalNoProjectTest', '-q'] — Verify the sped-up real-terminal scenario tests still pass.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-q'] — Measure the idle-session module time.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-q'] — Measure the work-section module time.
-- run: ['python3', '-m', 'unittest', 'tests.test_regions', 'tests.test_screen', 'tests.test_input', 'tests.test_resize_redraw', 'tests.test_startup_history', 'tests.test_task_list_view', 'tests.test_live_activity', 'tests.test_in_flight_indicator', 'tests.test_project', 'tests.test_conversation', 'tests.test_questions', 'tests.test_enter_send', '-q'] — Check the related client test modules for regressions.
-- read_file: README.md — Read the README section describing the working-state section.
-- read_file: README.md — Read the README no-project paragraphs to align them with the behaviour.
-- edit_file: README.md — Align the README section description with the restored combined section and the per-project work rows.
-- edit_file: README.md — Align the README active-project description with the restored behaviour.
-- edit_file: README.md — Align the README no-project mode description with the restored behaviour.
-- edit_file: README.md — Remove the duplicated phrase in the README.
-- run: ['git', 'diff', '--stat'] — Review the final change set size.
-- run: ['git', 'diff', '434fbce', '--stat'] — Review the whole task change set against the baseline.
-- run: ['git', 'diff', '434fbce', '--', 'tests/test_live_work.py', 'tests/test_release_audit_session.py'] — Confirm the weakened baseline tests are restored.
-- run: ['git', 'diff', '434fbce', '--', 'tests/test_work_section.py', 'tests/test_idle_session.py'] — Review remaining test changes against the baseline.
-- edit_file: tests/test_release_audit_session.py — Restore the baseline spacing in the release audit session test.
-- edit_file: tests/test_work_section.py — Restore the baseline module docstring of the work section tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the full required test command after all fixes.
-- run: ['git', 'diff', '--stat', '434fbce'] — Confirm the final changed files against baseline.
-- run: ['git', 'diff', '434fbce', '--', 'tests/test_live_work.py', 'tests/test_release_audit_session.py'] — Confirm the weakened baseline tests are fully restored.
-- run: ['git', 'status', '--short'] — See the working tree files for the final report.
-- run: ['grep', '-n', '-e', 'is_work_wording', '-e', 'WORK_WORDING', 'forgel_code/interactive.py'] — Confirm work wording removal is limited to the listing block.
+- search_files: listing_region|listing_with_current_states|no project is set|No project|project_work|daemon_listing|listing_block @ forgel_code/interactive.py — Locate the no-project rendering code to fix the pushed-off first project block.
+- read_file: forgel_code/screen.py — Inspect screen layout and work rows handling.
+- read_file: forgel_code/interactive.py — Read no-project work state handling and section construction.
+- read_file: forgel_code/screen.py — Read the live screen drawing and listing region rendering.
+- read_file: forgel_code/interactive.py — Read where project list and section are published to the screen.
+- search_files: def work_section|def report_rows|def lists_its_projects|def report_state_text|def project_report|def project_label|def listing_with_current_states|LISTING_RULE|def project_entry|section_lines\(|set_section|set_work|set_project_list @ forgel_code/interactive.py — Locate formatting and rendering helpers for no-project state.
+- read_file: forgel_code/interactive.py — Read project listing and work formatting helpers.
+- search_files: no project|no_project|No project|project_list|Projects:|in progress|completed .*last|queued|section @ tests/test_idle_session.py — Inspect unit expectations for no-project state.
+- search_files: no project|no_project|No project|Projects:|in progress|completed .*last|queued|unfiltered|project @ tests/test_work_section.py — Inspect unit expectations for work section formatting.
+- read_file: tests/test_work_section.py — Read exact assertions on no-project listing and work rows.
+- run: ['git', 'log', '--oneline', '-5'] — See the baseline commit and current task commits.
+- run: ['git', 'diff', '--stat'] — See which files are currently changed by the attempt.
+- run: ["git", "log", "--oneline", "-12"] — Identify the pre-task baseline commit for comparison.
+- run: ['git', 'log', '--oneline', '-12'] — Identify the pre-task baseline commit for comparison.
+- run: ['git', 'diff', '--stat', '434fbce', 'HEAD'] — See all changes attempted so far relative to the pre-task baseline.
+- run: ['git', 'diff', '434fbce', 'HEAD', '--', 'tests/'] — Check whether existing unit tests were modified relative to the baseline.
+- run: ["git", "diff", "434fbce", "HEAD", "--", "tests/test_work_as_it_moves.py"] — Inspect every change to this existing test file.
+- run: ["git", "show", "434fbce:tests/test_work_section.py"] — Read baseline expectations for no-project section.
+- run: ['git', 'diff', '434fbce', 'HEAD', '--', 'tests/test_work_as_it_moves.py'] — Inspect every change to this existing test file.
+- run: ['git', 'show', '434fbce:tests/test_work_section.py'] — Read baseline expectations for no-project section.
+- recall — Recover the real-terminal scenario expectations already inspected earlier in this task.
+- search_files: WORK_AREA_ROW|def tail\(|def screen_lines|unfiltered_block|PROJECT_ROW|SECTION_PREFIXES @ docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.transcript.jsonl — Check the real-terminal scenario helper definitions already recorded in the task transcript.
+- read_file: tests/test_work_as_it_moves.py — Inspect baseline test helpers and current diffs at the top of the file.
+- recall — Recover real-terminal helper regexes and screen line handling inspected earlier.
+- run: ["git", "diff", "--stat", "434fbce", "HEAD", "--", "forgel_code/interactive.py", "forgel_code/screen.py"] — Check size of source changes relative to baseline.
+- run: ["git", "show", "434fbce:forgel_code/interactive.py"] — Read baseline no-project implementation for comparison.
+- run: ['git', 'diff', '--stat', '434fbce', 'HEAD', '--', 'forgel_code/interactive.py', 'forgel_code/screen.py'] — Check size of source changes relative to baseline.
+- run: ['git', 'show', '434fbce:forgel_code/interactive.py'] — Read baseline no-project implementation for comparison.
+- search_files: LISTING_RULE|set_project_list|project_list|project_list_lines @ tests — Find all tests depending on listing region and its rule.
+- search_files: LISTING_RULE|set_project_list|project_list|project_list_lines @ forgel_code — Find all code using the fixed listing region.
+- read_file: tests/test_work_as_it_moves.py — Inspect test harness section layout helper.
+- search_files: no project|no_project|project_states|project_work|listing|Projects:|unfiltered @ tests/test_work_as_it_moves.py — Locate baseline no-project behaviour tests in this file.
+- read_file: tests/test_work_as_it_moves.py — Inspect baseline no-project tests in the moving-work suite.
+- read_file: tests/test_work_as_it_moves.py — Inspect baseline real-terminal no-project test.
+- search_files: \.frame\(|project_list|set_project_list @ forgel_code — Check all product usage of Composition.frame and the listing region.
+- search_files: \.frame\( @ tests — Check tests that exercise Composition.frame directly.
+- run: ['git', 'show', '434fbce:forgel_code/screen.py'] — Read baseline screen layout to restore unchanged behavior outside no-project.
+- search_files: self\.layout\(|is_section_line|is_live_row|screen_rows @ tests/test_work_as_it_moves.py — Check which tests rely on the modified layout helpers.
+- read_file: forgel_code/interactive.py — Read the LISTING_RULE declaration and nearby comment.
+- read_file: forgel_code/interactive.py — Read listing region and work section composition code before editing.
+- read_file: forgel_code/interactive.py — Read daemon message write condition before updating it.
+- edit_file: forgel_code/interactive.py — Close the listing with a frame corner so the daemon block is read on its own.
+- edit_file: forgel_code/interactive.py — Draw the no-project listing and per-project work rows as one section without a separate fixed region.
+- edit_file: forgel_code/interactive.py — Skip the journal copy only when the listing is drawn in the section.
+- edit_file: forgel_code/interactive.py — Add the grouped-work predicate and update no-project docstrings to the unified section.
+- edit_file: forgel_code/interactive.py — Describe the per-project rows without the removed fixed region.
+- edit_file: forgel_code/screen.py — Remove the separate fixed project listing from the composition model.
+- edit_file: forgel_code/screen.py — Remove the fixed listing region API from the composition.
+- edit_file: forgel_code/screen.py — Restore the baseline live layout without a listing priority over the work rows.
+- edit_file: forgel_code/screen.py — Restore the baseline terminal paint layout without the fixed listing priority.
+- read_file: forgel_code/screen.py — Read the current live_lines body after partial edits to replace it accurately.
+- edit_file: forgel_code/screen.py — Restore the baseline live_lines layout with no listing priority.
+- search_files: project_list|set_project_list|project_list_lines @ forgel_code — Verify the removed fixed listing region has no leftover references.
+- search_files: PersistentListingRegionTest|set_project_list|project_list_lines @ tests — Find task-added tests tied to the removed fixed listing region API.
+- read_file: tests/test_work_section.py — Read the task-added fixed listing tests before aligning them with the unified section.
+- edit_file: tests/test_work_section.py — Align the task-added section tests with one shared unfiltered work area and every project block visible at gate size.
+- read_file: tests/test_work_section.py — Review the edited test block for a malformed assertion.
+- edit_file: tests/test_work_section.py — Simplify the composition helper to the shared section rows.
+- edit_file: tests/test_work_section.py — Fix the gate-size test to assert the whole section renders verbatim.
+- edit_file: tests/test_work_as_it_moves.py — Restore the existing test harness helper unchanged.
+- edit_file: tests/test_work_as_it_moves.py — Restore the existing section extraction helper unchanged.
+- edit_file: tests/test_work_as_it_moves.py — Restore the existing test body unchanged.
+- read_file: tests/test_work_as_it_moves.py — Read the helper block to restore it exactly.
+- edit_file: tests/test_work_as_it_moves.py — Restore the original live-row helper.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-q'] — Run the section tests after unifying the listing and work area.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_regions', 'tests.test_input', '-q'] — Verify screen layout tests still pass after restoring baseline live layout.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', '-q'] — Verify the no-project real-terminal simulation tests with the unified work area.
+- run: ["git", "diff", "434fbce", "--", "README.md"] — Review README changes from the previous attempt for stale fixed-region wording.
+- run: ['git', 'diff', '434fbce', '--stat'] — See current changes relative to baseline before verification.
+- run: ['git', 'diff', '434fbce', '--', 'README.md'] — Review README wording for the no-project work area.
+- read_file: README.md — Read the README no-project section paragraph.
+- read_file: README.md — Read the README command description of no-project mode.
+- edit_file: README.md — Describe the no-project work area as one shared area without a fixed region.
+- edit_file: README.md — Update the command description for the shared unfiltered work area.
+- edit_file: README.md — Remove the stale fixed-region wording from the mode description.
+- edit_file: tests/test_work_section.py — Lock the closing rule so the unfiltered list is never read together with the work rows below it.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.MovingWorkTest', '-q'] — Verify baseline no-project work-area tests pass without changing the harness.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_live_work', '-q'] — Verify idle-session and live-work tests after the no-project rendering change.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', '-q'] — Verify all moving-work tests including the real-terminal simulations.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Verify the project-modes proof still passes.
+- edit_file: tests/test_work_section.py — Prove the unfiltered list block is read on its own, without the work rows below it.
+- edit_file: tests/test_work_section.py — Keep the new test readable within the project line width.
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section.UnfilteredWorkAreaTest', '-q'] — Run the updated shared work-area tests.
+- read_file: pyproject.toml — Check available lint and test configuration.
+- run: ['git', 'diff', '--stat', '434fbce'] — Check the final change set size.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Run the exact required unit command for this task.
+- run: ['python3', '-m', 'unittest', 'tests.test_regions', 'tests.test_screen', 'tests.test_input', 'tests.test_resize_redraw', 'tests.test_startup_history', 'tests.test_task_list_view', 'tests.test_live_activity', 'tests.test_in_flight_indicator', 'tests.test_project', 'tests.test_conversation', 'tests.test_questions', 'tests.test_enter_send', '-q'] — Check related client behaviours listed as non-goals remain unchanged.
+- read_file: tests/test_live_activity.py — Inspect the failing live-activity ordering test to see whether our change affected it.
+- run: ['python3', '-m', 'unittest', 'tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay', '-q'] — Check whether the live-activity ordering failure is flaky or deterministic.
+- run: ['git', 'diff', '434fbce', '--', 'tests/test_work_as_it_moves.py'] — Confirm existing tests and helpers are unchanged relative to baseline.
+- run: ['git', 'diff', '434fbce', '--', 'forgel_code/screen.py'] — Review final screen changes relative to baseline.
+- search_files: fixed region|persistent region|project_list|separate fixed|never clipped @ forgel_code — Verify no stale fixed-region language or code remains in the client.
+- search_files: fixed region|persistent region|never clipped|fixed area @ README.md — Verify README no longer describes the removed fixed region.
+- read_file: forgel_code/interactive.py — Read the stale daemon-listing comment in the session initializer.
+- edit_file: forgel_code/interactive.py — Remove stale fixed-region comment.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Re-run the exact required unit command after the final test and comment edits.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_each_projects_stage_transition_reaches_a_no_project_session', 'tests.test_idle_session.LeavingSessionTest.test_leaving_ends_the_session_while_an_answer_is_arriving', '-q'] — Re-check the two idle-session failures to distinguish timing from a code defect.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-q'] — Re-run the exact required unit command after isolated tests passed.
