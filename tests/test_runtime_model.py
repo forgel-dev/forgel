@@ -7,11 +7,53 @@ from pathlib import Path
 from forgel.artifacts import write_json
 from forgel.layout import ProjectLayout
 from forgel.runtime_model import (
+    E2E_RULES,
     HANDOFFS,
     HANDOFF_ACTORS,
     HANDOFF_RULE,
     ROLES,
     process_model,
+)
+
+E2E_BOUND_ROLES = (
+    "planner",
+    "requirements writer",
+    "coding agent",
+    "qa",
+    "reviewer",
+    "release audit",
+    "controlling agent",
+)
+
+E2E_BINDING_REACH = (
+    "every plan, specification, acceptance criterion, implementation, "
+    "verification, review and release audit"
+)
+
+DETERMINISTIC_OUTCOME_FRAGMENTS = (
+    "deterministic and can be verified reliably",
+    "criterion is changed to one that can be verified reliably",
+    "removed from the declared end-to-end set",
+    "recorded together with its justification",
+    E2E_BINDING_REACH,
+)
+
+STATE_ISOLATION_FRAGMENTS = (
+    "fully reset between end-to-end scenarios, or between related groups",
+    "order in which scenarios run cannot affect any outcome",
+    "proportionate to the goal it serves",
+    "approach must change instead of the cost being accepted",
+    E2E_BINDING_REACH,
+)
+
+EXISTING_E2E_FRAGMENTS = (
+    "real user experience on the full product stack",
+    "never replaced by a stub",
+    "genuinely external call",
+    "A product with a UI is verified through that UI",
+    "several independent user surfaces",
+    "no UI at all",
+    "skipped end-to-end check is never a pass",
 )
 
 
@@ -61,6 +103,50 @@ class RuntimeModelTest(unittest.TestCase):
             self.assertIn(
                 "several independent user surfaces", text, role
             )
+            for fragment in (
+                DETERMINISTIC_OUTCOME_FRAGMENTS
+                + STATE_ISOLATION_FRAGMENTS
+            ):
+                self.assertIn(fragment, text, role)
+
+    def test_rules_require_deterministic_outcomes_and_both_remedies(
+        self,
+    ) -> None:
+        rules = " ".join(E2E_RULES)
+        for fragment in DETERMINISTIC_OUTCOME_FRAGMENTS:
+            self.assertIn(fragment, rules)
+
+    def test_rules_require_state_isolation_and_proportionate_cost(
+        self,
+    ) -> None:
+        rules = " ".join(E2E_RULES)
+        for fragment in STATE_ISOLATION_FRAGMENTS:
+            self.assertIn(fragment, rules)
+
+    def test_named_roles_receive_both_obligations_intact(self) -> None:
+        for role in E2E_BOUND_ROLES:
+            text = process_model(
+                self.layout, {"id": "demo"}, role=role
+            )
+            self.assertIn(
+                "End-to-end verification rules (binding on "
+                + E2E_BINDING_REACH + ")",
+                text,
+                role,
+            )
+            for fragment in (
+                DETERMINISTIC_OUTCOME_FRAGMENTS
+                + STATE_ISOLATION_FRAGMENTS
+            ):
+                self.assertIn(fragment, text, role)
+
+    def test_named_roles_keep_every_existing_e2e_rule(self) -> None:
+        for role in E2E_BOUND_ROLES:
+            text = process_model(
+                self.layout, {"id": "demo"}, role=role
+            )
+            for fragment in EXISTING_E2E_FRAGMENTS:
+                self.assertIn(fragment, text, role)
 
     def test_the_gate_may_not_narrow_a_recorded_decision(self) -> None:
         text = process_model(

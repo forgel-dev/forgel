@@ -283,6 +283,21 @@ E2E_RULES: tuple[str, ...] = (
     "A missing capability for the real end-to-end verification blocks the "
     "work: the owner must provide the capability or explicitly decide to "
     "change the product scope. A skipped end-to-end check is never a pass.",
+    "Every scenario exercised end-to-end must have an outcome that is "
+    "deterministic and can be verified reliably. When an outcome cannot be "
+    "verified reliably, the criterion is changed to one that can be verified "
+    "reliably; when that is not possible, the scenario is removed from the "
+    "declared end-to-end set, and the removal is always recorded together "
+    "with its justification so nothing is dropped silently. This rule binds "
+    "every plan, specification, acceptance criterion, implementation, "
+    "verification, review and release audit.",
+    "State must be fully reset between end-to-end scenarios, or between "
+    "related groups of scenarios, so that the order in which scenarios run "
+    "cannot affect any outcome. The cost of the reset must stay proportionate "
+    "to the goal it serves; when the cost of a reset would grow out of "
+    "proportion to that goal, the approach must change instead of the cost "
+    "being accepted. This rule binds every plan, specification, acceptance "
+    "criterion, implementation, verification, review and release audit.",
 )
 
 CONTROL: tuple[str, ...] = (
@@ -635,7 +650,8 @@ def process_model(
     )
     lines.append(
         "End-to-end verification rules (binding on every plan, specification, "
-        "acceptance criterion and review):"
+        "acceptance criterion, implementation, verification, review and "
+        "release audit):"
     )
     for item in E2E_RULES:
         lines.append(f"- {item}")
