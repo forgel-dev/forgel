@@ -1,0 +1,160 @@
+{
+  "id": "20261216115814_verify-the-release-s-client-behaviour-in",
+  "title": "Verify the release's client behaviour in the real-terminal gate",
+  "spec": "docs/program/specs/20261216115814_verify-the-release-s-client-behaviour-in.md",
+  "summary": "The declared real-terminal end-to-end gate proves the release's client behaviours in a real interactive terminal session, on the now deterministic scenario set with isolated state: a message typed in the input window is sent by Enter (including after a task-list command with an empty result), and the release's ordinary input, project-mode and terminal behaviours still hold. A missing capability or a skipped scenario is a failure, not a pass.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The gate runs the release's deterministic declared set",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "State isolation and order independence",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Enter sends the typed message and free text reaches the engine",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Ordinary input, command entry and the client's only input paths",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Project modes, screen and interactive behaviours",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "title": "Scope guard",
+      "requirements": [
+        15,
+        16
+      ],
+      "acceptance": [
+        16,
+        17
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "startup_identity",
+        "screen_regions",
+        "work_state",
+        "work_movement",
+        "other_project",
+        "folder_project",
+        "no_inheritance",
+        "project_command",
+        "project_unfiltered",
+        "live_progress",
+        "live_activity",
+        "in_flight_indicator",
+        "task_list",
+        "bounded_history",
+        "resize_live",
+        "long_line",
+        "typing",
+        "command",
+        "slash",
+        "hand_typed",
+        "ordinary_input",
+        "answer",
+        "details",
+        "markup",
+        "select_and_copy",
+        "diff",
+        "multi_line",
+        "paste",
+        "edit_line",
+        "edit_multi_line",
+        "long_answer",
+        "scrolling",
+        "idle",
+        "resize",
+        "resize_cleanup",
+        "interrupt",
+        "continuing",
+        "question_pick",
+        "question_typed",
+        "question_multi",
+        "question_list",
+        "task_accept",
+        "task_send_back"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
