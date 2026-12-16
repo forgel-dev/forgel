@@ -63,7 +63,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -75,6 +75,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-16T12:22:00+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-16T12:22:00+00:00"
     }
   ],
@@ -305,6 +309,96 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261216115814_remove-the-old-interactive-forgel-client.md"
+    "report": "docs/program/agent/20261216115814_remove-the-old-interactive-forgel-client.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261216115814_remove-the-old-interactive-forgel-client.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_cli_entry",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_cli_entry",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change removes the implicit default that turned a bare `forgel` into the console: `cli.main` now prints a short no-operation message plus the list of operations and returns exit code 2, without touching any explicitly parameterized operation. The operation list is derived from the client command sets, the cost/version entry points and the CLI parser's subcommand choices, so it names only offered operations. The English and Russian locale entries and the setup hint were updated to point at a `forgel` operation or Forgel Code, and the user-facing documentation (README, PLAN.md, docs/install.md, docs/deploy.md) now presents the parameterized surface as the engine entry point and attributes interactive work to Forgel Code, with no remaining description of a bare `forgel` launch as an interactive client. A new test module covers the no-request launch (unit-level plus a real pseudo-terminal run), the absence of any launch path into the console, and unrecognised-operation and invalid-parameter failures, and the QA gate (local + environment.yaml) plus the task test command pass with no weakened or removed checks.",
+      "requirements": [
+        {
+          "requirement": "FR-1 / AC-1, AC-2: a launch with no request shows a description of the offered operations and finishes by itself, unsuccessfully, without presenting a prompt or waiting for input",
+          "verdict": "pass",
+          "note": "`describe_operations` prints the no-operation message and the operation list to stdout and `main` returns 2; the test `test_a_launch_with_no_request_lists_operations_and_fails` asserts a non-zero exit and the message, and `test_a_no_request_launch_finishes_in_a_real_terminal` launches the engine in a real pseudo-terminal and confirms it exits on its own with no `forgel>` prompt."
+        },
+        {
+          "requirement": "FR-3 / AC-3: the shown description names only operations the engine actually offers and contains no retired interactive entry",
+          "verdict": "pass",
+          "note": "`_operation_names` unions `cost`, `version`, the client command sets and the parser's subcommand choices, all of which are reachable operations; the console remains available only as an explicit operation. The test asserting the exact set re-derives the expectation with the same logic as the implementation, so it is a weak cross-check, but the companion test pins concrete operations (say, status, plan, live, questions, version) and the message text names no interactive entry."
+        },
+        {
+          "requirement": "FR-4 / AC-4: every explicitly parameterized operation keeps its name, inputs and observable outcome",
+          "verdict": "pass",
+          "note": "The diff only changes the empty-argument branch of `cli.main`; argument parsing, dispatch and output paths are untouched, and the repository test gate covering these operations passes unchanged."
+        },
+        {
+          "requirement": "FR-5 / AC-5: the free-text entry operation still accepts text and returns the same recorded result",
+          "verdict": "pass",
+          "note": "`say` lives in the client dispatcher and is not modified; the gate passes."
+        },
+        {
+          "requirement": "FR-6 / AC-6: an unrecognised operation or invalid parameter reports an error and ends unsuccessfully without an interactive session",
+          "verdict": "pass",
+          "note": "argparse still rejects both, and the new tests assert non-zero exit, the `invalid choice` report on stderr, empty stdout, and that the console runner is never called."
+        },
+        {
+          "requirement": "FR-7 / AC-7: no launch path may begin a retired interactive session, and checks of that behaviour are removed or updated without weakening others",
+          "verdict": "pass",
+          "note": "The only implicit path (bare `forgel` mapped to `chat`) is gone; `chat` itself remains an explicit operation, which is consistent with the recorded non-goals. `test_no_launch_path_starts_the_console` asserts both `cli.main` and `entry.main` never invoke the console. No existing test was removed or skipped in the attributed change."
+        },
+        {
+          "requirement": "FR-8 / AC-8 (review-only): user-facing documentation presents the parameterized operation surface as the entry point, no longer describes a no-request launch as an interactive client, and attributes the interactive experience to Forgel Code",
+          "verdict": "pass",
+          "note": "README replaces the 'One Client' section with 'Engine Entry Point', states that a launch with no operation lists operations and exits unsuccessfully, and names Forgel Code as the interactive terminal client; docs/install.md and docs/deploy.md now point at `forgel version` / Forgel Code; PLAN.md records the new no-operation behaviour. No automated check reads these files."
+        },
+        {
+          "requirement": "Mine: no unrelated feature, temporary, debug or generated file in the change set",
+          "verdict": "pass",
+          "note": "The commit touches only the CLI entry behaviour, its locale strings, the console module docstring, three documentation files, PLAN.md and one new test module; all of them belong to this change."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261216115814_remove-the-old-interactive-forgel-client.review.md"
+    },
+    "prerelease": {
+      "version": "0.9.0-alpha.5",
+      "tag": "v0.9.0-alpha.5",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.9.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   }
 }
