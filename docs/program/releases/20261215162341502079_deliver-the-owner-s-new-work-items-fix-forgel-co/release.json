@@ -26,8 +26,11 @@
   "created_at": "2026-12-16T11:58:14+00:00",
   "status": "planned",
   "tasks": [
+    "20261215165428_send-the-typed-message-when-enter-is-pre",
     "20261216115814_declare-deterministic-outcome-and-state-",
+    "20261215165428_re-invoke-the-auditor-when-a-test-exited",
     "20261216115814_remove-the-unstable-no-project-scenarios",
+    "20261215165428_restore-the-no-project-real-terminal-sce",
     "20261216115814_re-invoke-the-auditor-when-a-test-failed",
     "20261216115814_remove-the-old-interactive-forgel-client",
     "20261216115814_remove-local-ordinary-text-interception-",
@@ -68,15 +71,33 @@
     "verdict": "",
     "summary": "",
     "report": "",
-    "task_ids": []
+    "task_ids": [
+      "20261216115814_declare-deterministic-outcome-and-state-",
+      "20261216115814_remove-the-unstable-no-project-scenarios",
+      "20261216115814_re-invoke-the-auditor-when-a-test-failed",
+      "20261216115814_remove-the-old-interactive-forgel-client",
+      "20261216115814_remove-local-ordinary-text-interception-",
+      "20261216115814_restart-a-running-daemon-after-the-engin",
+      "20261216115814_restart-a-running-daemon-after-the-combi",
+      "20261216115814_verify-the-release-s-client-behaviour-in"
+    ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "",
+  "detail": "replanned",
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-16T11:58:14+00:00"
     }
+  ],
+  "superseded_tasks": [
+    "20261215165428_remove-the-old-interactive-forgel-client",
+    "20261215165428_verify-enter-to-send-and-no-project-beha"
+  ],
+  "carried_tasks": [
+    "20261215165428_send-the-typed-message-when-enter-is-pre",
+    "20261215165428_re-invoke-the-auditor-when-a-test-exited",
+    "20261215165428_restore-the-no-project-real-terminal-sce"
   ]
 }

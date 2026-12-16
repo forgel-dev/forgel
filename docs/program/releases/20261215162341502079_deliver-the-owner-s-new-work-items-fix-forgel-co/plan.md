@@ -26,10 +26,10 @@ Deliver the owner's new work items: fix Forgel Code so pressing Enter sends the 
 ## Tasks
 
 - `20261215165428_re-invoke-the-auditor-when-a-test-exited` — Re-invoke the auditor when a test exited non-zero behind a PASS verdict (main, done)
-- `20261215165428_remove-the-old-interactive-forgel-client` — Remove the old interactive Forgel client started with no arguments (main, pending)
+- `20261215165428_remove-the-old-interactive-forgel-client` — Remove the old interactive Forgel client started with no arguments (main, cancelled)
 - `20261215165428_restore-the-no-project-real-terminal-sce` — Restore the no-project real-terminal scenarios in the client (code, done)
 - `20261215165428_send-the-typed-message-when-enter-is-pre` — Send the typed message when Enter is pressed in Forgel Code (code, done)
-- `20261215165428_verify-enter-to-send-and-no-project-beha` — Verify Enter-to-send and no-project behaviour in the real-terminal gate (main, pending)
+- `20261215165428_verify-enter-to-send-and-no-project-beha` — Verify Enter-to-send and no-project behaviour in the real-terminal gate (main, cancelled)
 - `20261216115814_declare-deterministic-outcome-and-state-` — Declare deterministic-outcome and state-isolation rules for end-to-end work (main, pending)
 - `20261216115814_re-invoke-the-auditor-when-a-test-failed` — Re-invoke the auditor when a test failed despite a PASS verdict (main, pending)
 - `20261216115814_remove-local-ordinary-text-interception-` — Remove local ordinary-text interception in Forgel Code (code, pending)
