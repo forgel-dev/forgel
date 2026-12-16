@@ -4,15 +4,15 @@
 - Request: Fix immediate Forgel Code and release-audit defects and remove the legacy client
 - Class: minor
 - Status: planned
-- Created: 2026-12-15T16:54:28+00:00
-- Plan: `20261215162516_fix-immediate-forgel-code-and-release-au`
+- Created: 2026-12-16T11:58:14+00:00
+- Plan: `20261216102138_fix-immediate-forgel-code-and-release-au`
 
 ## Release scope
 
-Release 1 of 3: Fix immediate Forgel Code and release-audit defects and remove the legacy client — Make Enter send the typed client message; re-invoke the auditor when any unit or end-to-end test exits non-zero despite a PASS verdict; repair the three failing no-project terminal scenarios from the 20261214184720470682 release audit; and remove the old interactive engine client launched with no arguments.
+Release 1 of 3: Fix immediate Forgel Code and release-audit defects and remove the legacy client — Fix Enter-to-send in Forgel Code; re-invoke the release auditor when any unit or end-to-end test exits non-zero despite a PASS verdict; repair the three failing no-project terminal end-to-end scenarios from the audit of release 20261214184720470682; and remove the old interactive Forgel client started by invoking the engine without a command.
 Later releases, in recorded order, out of scope for this release:
-- Harden audit and failure-context handling — Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts and long-context tests prove the tail arrives; and enforce resolution of request ambiguities through recorded owner questions and answers in planning and release audit.
-- Move the end-to-end launch contract into the acceptance repository — On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version instead of working-repository sources, and keep QA stage logic in the engine.
+- Harden audit and failure-context handling — Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.
+- Move the end-to-end launch contract into the acceptance repository — On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.
 
 ## Request
 
@@ -25,11 +25,19 @@ Deliver the owner's new work items: fix Forgel Code so pressing Enter sends the 
 
 ## Tasks
 
-- `20261215165428_re-invoke-the-auditor-when-a-test-exited` — Re-invoke the auditor when a test exited non-zero behind a PASS verdict (main, pending)
+- `20261215165428_re-invoke-the-auditor-when-a-test-exited` — Re-invoke the auditor when a test exited non-zero behind a PASS verdict (main, done)
 - `20261215165428_remove-the-old-interactive-forgel-client` — Remove the old interactive Forgel client started with no arguments (main, pending)
-- `20261215165428_restore-the-no-project-real-terminal-sce` — Restore the no-project real-terminal scenarios in the client (code, pending)
-- `20261215165428_send-the-typed-message-when-enter-is-pre` — Send the typed message when Enter is pressed in Forgel Code (code, pending)
+- `20261215165428_restore-the-no-project-real-terminal-sce` — Restore the no-project real-terminal scenarios in the client (code, done)
+- `20261215165428_send-the-typed-message-when-enter-is-pre` — Send the typed message when Enter is pressed in Forgel Code (code, done)
 - `20261215165428_verify-enter-to-send-and-no-project-beha` — Verify Enter-to-send and no-project behaviour in the real-terminal gate (main, pending)
+- `20261216115814_declare-deterministic-outcome-and-state-` — Declare deterministic-outcome and state-isolation rules for end-to-end work (main, pending)
+- `20261216115814_re-invoke-the-auditor-when-a-test-failed` — Re-invoke the auditor when a test failed despite a PASS verdict (main, pending)
+- `20261216115814_remove-local-ordinary-text-interception-` — Remove local ordinary-text interception in Forgel Code (code, pending)
+- `20261216115814_remove-the-old-interactive-forgel-client` — Remove the old interactive Forgel client started without a command (main, pending)
+- `20261216115814_remove-the-unstable-no-project-scenarios` — Remove the unstable no_project scenarios from the declared end-to-end set (main, pending)
+- `20261216115814_restart-a-running-daemon-after-the-combi` — Restart a running daemon after the combined client install or update (code, pending)
+- `20261216115814_restart-a-running-daemon-after-the-engin` — Restart a running daemon after the engine is installed or updated (main, pending)
+- `20261216115814_verify-the-release-s-client-behaviour-in` — Verify the release's client behaviour in the real-terminal gate (main, pending)
 
 ## Audit
 
