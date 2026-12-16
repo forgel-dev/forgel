@@ -82,7 +82,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -271,11 +271,15 @@
     {
       "status": "running",
       "at": "2026-12-16T10:07:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T10:16:23+00:00"
     }
   ],
   "created_at": "2026-12-15T16:54:28+00:00",
   "started_at": "2026-12-16T00:44:30+00:00",
-  "finished_at": "2026-12-16T10:07:36+00:00",
+  "finished_at": "2026-12-16T10:16:23+00:00",
   "result": {
     "summary": "Removed the separate fixed listing region and its priority over the work rows, and unified the no-project work area: the daemon's project listing and each project's own work block (name, in-progress task, completed count/last task, queued count/next task, release stage) are now one section in normal row order, so every project's block fits and renders whole at the real-terminal gate size. The closing listing rule now starts with a frame corner, which terminates the e2e unfiltered-list block before the project work rows instead of letting the first project's label contaminate the last project's state in the attribution check. Updated the task-added listing tests and README to describe the shared work area, and restored the existing moving-work test harness and tests to the pre-task baseline.\n\nRequired unit command: `python3 -m unittest tests.test_idle_session tests.test_work_as_it_moves tests.test_work_section tests.test_live_work tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message -q` -> Ran 118 tests in 205.141s, OK.\n\nReal-terminal gate (`env FORGEL_E2E_SCENARIOS=no_project,work_movement,other_project,no_inheritance env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py`) could not be run from this repository: its `tests/e2e` folder and harness live in the main repository and the gate is owned by QA. The exact gate contract that failed (the unfiltered list block must stop before the project work rows, and every project's block must be visible whole at gate size) is covered by the updated unit tests, including a new test reproducing the unfiltered-list boundary and a 100x30 rendered-screen test.",
     "plan_note": "the release review correction returned no respec changes",
