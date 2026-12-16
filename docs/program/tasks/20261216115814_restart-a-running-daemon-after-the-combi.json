@@ -1,0 +1,281 @@
+{
+  "id": "20261216115814_restart-a-running-daemon-after-the-combi",
+  "title": "Restart a running daemon after the combined client install or update",
+  "spec": "docs/program/specs/20261216115814_restart-a-running-daemon-after-the-combi.md",
+  "summary": "The combined installer that places the engine and Forgel Code together restarts an already running daemon on the installed engine version after the update, idempotently, so the pair takes effect without manual steps and a running process never continues on an older installed copy.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A running worker is replaced by the installed engine copy",
+      "requirements": [
+        0,
+        1,
+        7
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Ending an unresponsive worker within a bound and reporting an impossible replacement",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "No worker started, client-only untouched, repeated runs safe",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Visible worker outcome, strict working scope and unchanged installation outcomes",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install_worker",
+    "tests.test_install_engine"
+  ],
+  "assumptions": [],
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T20:48:16+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T21:02:38+00:00"
+    }
+  ],
+  "created_at": "2026-12-16T11:58:14+00:00",
+  "started_at": "2026-12-16T20:48:16+00:00",
+  "finished_at": "2026-12-16T21:02:38+00:00",
+  "result": {
+    "summary": "The combined installer now replaces a running engine background worker after placing the client and settling the engine. It asks the installed engine's daemon interface for the worker state, ends a running worker through the engine's bounded stop action, verifies no worker remains, starts a replacement from the installed engine copy, and verifies the new worker reports the installed engine version and a new process. When no worker was running it starts none; `--client-only` leaves engine and worker untouched; repeated combined runs remain safe with one worker. Success output reports either \"Worker: running worker replaced on engine <version>.\" or \"Worker: no worker was running on engine <version>.\"; worker failure reports the cause, installed engine version and next action on stderr and prints no installation or engine success statements. Existing engine installation outcomes and messages are preserved, with the engine/client success statement now emitted only after the whole combined run succeeds. The engine contract, README and changelog document the behavior and daemon worker interface, and the engine test stand-in plus new installation worker tests exercise every acceptance case.; escalated unrelated changes for the planner: forgel_code/interactive.py, tests/test_idle_session.py, tests/test_interactive.py, tests/test_localization.py, tests/test_project.py, tests/test_release_audit_session.py",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "install.sh",
+      "tests/stub_engine/install.sh",
+      "tests/test_install.py",
+      "tests/test_install_engine.py",
+      "tests/test_install_worker.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_worker",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_worker.StubbornWorkerTest.test_a_stop_that_leaves_the_worker_running_fails_the_run",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_engine",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_acquisition",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest",
+          "tests.test_install.InstallerOptOutTest",
+          "tests.test_install.InstallerUninstallTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_worker",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed.InstalledCopyTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_worker",
+          "tests.test_install_engine"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "................................\n----------------------------------------------------------------------\nRan 32 tests in 142.488s\n\nOK\n",
+    "assumptions": [
+      "The installed engine exposes its background worker through the recorded daemon interface: `forgel daemon --status --json` reports `running`, `pid`, `engine` and `version`; `forgel daemon --stop --json` ends its own worker forcibly within the engine's bound; `forgel daemon --ensure --json` starts one worker from the answering engine copy.",
+      "The installer bounds the stop action to 10 seconds and treats a missing, failed or inconsistent worker report, stop or start as a replacement failure; no new user-facing configuration was added.",
+      "The final installation success statement is deferred until the engine and worker parts of a combined run both succeed, so a failed worker replacement presents neither the pair nor the engine as successfully installed."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 27,
+      "estimated_input_tokens": 4928888,
+      "provider_input_tokens": 4741513,
+      "provider_output_tokens": 73800,
+      "cache_hit_tokens": 4583680,
+      "cache_miss_tokens": 157833,
+      "estimated_tokens": 230413,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [
+      {
+        "path": "forgel_code/interactive.py",
+        "reason": "Unrelated interactive-client changes outside the combined-installation worker restart task; belong to another change set."
+      },
+      {
+        "path": "tests/test_idle_session.py",
+        "reason": "Unrelated client-session test changes outside the combined-installation worker restart task."
+      },
+      {
+        "path": "tests/test_interactive.py",
+        "reason": "Unrelated interactive-client test changes outside the combined-installation worker restart task."
+      },
+      {
+        "path": "tests/test_localization.py",
+        "reason": "Unrelated localization test changes outside the combined-installation worker restart task."
+      },
+      {
+        "path": "tests/test_project.py",
+        "reason": "Unrelated project-selection test changes outside the combined-installation worker restart task."
+      },
+      {
+        "path": "tests/test_release_audit_session.py",
+        "reason": "Unrelated release-audit session test changes outside the combined-installation worker restart task."
+      }
+    ],
+    "git": {
+      "base": "720fd89e9d20934791a29416a95786418489ed1a",
+      "head": "7e4bfaff9b013d8183ea1782619153b63ccee659",
+      "commit": "7e4bfaff9b013d8183ea1782619153b63ccee659",
+      "commits": [
+        "7e4bfaff9b013d8183ea1782619153b63ccee659"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261216115814_restart-a-running-daemon-after-the-combi.md"
+  }
+}
