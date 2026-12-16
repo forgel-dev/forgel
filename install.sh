@@ -31,6 +31,7 @@ BLOCK_STATE='absent'
 ROOT_CREATED=0
 BIN_CREATED=0
 PY=''
+DAEMON_STOPPED=0
 
 HELPER=$(cat <<'PYTHON'
 """The installer's parsing and probing, kept in one program.
@@ -51,12 +52,16 @@ import re
 import shlex
 import shutil
 import signal
+import socket
+import sqlite3
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.error
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NoReturn
 
@@ -89,6 +94,11 @@ SESSION_RUNNERS = {"sh", "dash"}
 # does not answer within the limit fails the check; the limit never passes it.
 SESSION_LIMIT = 30
 SESSION_DRAIN = 5
+
+# The daemon lock's heartbeat window matches the engine's own stale window.
+DAEMON_STALE = 1_200.0
+DAEMON_STOP_LIMIT = 10.0
+DAEMON_START_LIMIT = 60.0
 
 PYTHON_LAUNCHER = '''"""Start the installed engine from its own tree."""
 
@@ -820,6 +830,200 @@ def session(
     )
 
 
+def daemon_stale_seconds() -> float:
+    raw = os.environ.get("FORGEL_DAEMON_STALE", "")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DAEMON_STALE
+    return value if value > 0 else DAEMON_STALE
+
+
+def process_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+    state = process_field(str(pid), "stat")
+    return not state.startswith("Z")
+
+
+def process_args(pid: int) -> str:
+    for field in ("args", "command"):
+        value = process_field(str(pid), field)
+        if value:
+            return value
+    return ""
+
+
+def daemon_owner(home: str) -> dict[str, object] | None:
+    """The live daemon holding the lock in this engine home, or None."""
+
+    path = Path(home).expanduser() / "ledger.sqlite3"
+    if not path.is_file():
+        return None
+    uri = path.resolve().as_uri() + "?mode=ro"
+    try:
+        conn = sqlite3.connect(uri, uri=True, timeout=5)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = conn.execute(
+                "SELECT pid, host, started_at, heartbeat_at "
+                "FROM daemon_lock WHERE id = 1"
+            ).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    record = dict(row)
+    try:
+        beat = datetime.fromisoformat(str(record["heartbeat_at"]))
+    except (TypeError, ValueError):
+        return None
+    if beat.tzinfo is None:
+        beat = beat.replace(tzinfo=timezone.utc)
+    age = (datetime.now(timezone.utc) - beat).total_seconds()
+    if age > daemon_stale_seconds():
+        return None
+    try:
+        pid = int(record["pid"])
+    except (TypeError, ValueError):
+        return None
+    if str(record["host"]) == socket.gethostname() and not process_alive(pid):
+        return None
+    record["pid"] = pid
+    return record
+
+
+def daemon_check(home: str) -> None:
+    owner = daemon_owner(home)
+    if owner is None:
+        print("none")
+        return
+    pid = int(owner["pid"])
+    host = str(owner["host"])
+    if host != socket.gethostname():
+        fail(
+            f"the running daemon (pid {pid} on {host}) cannot be replaced "
+            "from this machine",
+            f"run the installer on '{host}' or stop that daemon there, then "
+            "run the installer again",
+        )
+    print(pid)
+
+
+def stop_daemon_pid(pid: int, limit: float) -> bool:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return not process_alive(pid)
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        if not process_alive(pid):
+            return True
+        time.sleep(0.1)
+    return not process_alive(pid)
+
+
+def daemon_stop(home: str, pid_text: str) -> None:
+    try:
+        int(pid_text)
+    except ValueError:
+        fail(
+            f"the installer cannot identify the running daemon '{pid_text}'",
+            "run the installer again; if it repeats, report the daemon process",
+        )
+    owner = daemon_owner(home)
+    if owner is None:
+        return
+    pid = int(owner["pid"])
+    host = str(owner["host"])
+    if host != socket.gethostname():
+        fail(
+            f"the running daemon (pid {pid} on {host}) cannot be replaced "
+            "from this machine",
+            f"run the installer on '{host}' or stop that daemon there, then "
+            "run the installer again",
+        )
+    if stop_daemon_pid(pid, DAEMON_STOP_LIMIT):
+        return
+    details = process_args(pid)
+    shown = f" ({details})" if details else ""
+    fail(
+        f"the running daemon (pid {pid} on {host}) did not stop when asked "
+        f"to restart on the newly installed engine{shown}",
+        f"stop that daemon (pid {pid}) and run the installer again",
+    )
+
+
+def daemon_restart(
+    home: str,
+    command: str,
+    published: str,
+    version: str,
+    previous_pid: str,
+) -> None:
+    launcher = Path(published) / "forgel-launcher.py"
+    engines = {str(launcher), str(launcher.resolve())}
+    engine = str(launcher.resolve())
+    try:
+        completed = subprocess.run(
+            [command, "daemon", "--home", home, "--ensure"],
+            capture_output=True,
+            text=True,
+            timeout=DAEMON_START_LIMIT,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        fail(
+            f"the running daemon (pid {previous_pid}) could not be restarted on "
+            f"Forgel {version}: {exc}",
+            "start a new terminal session, run 'forgel daemon --ensure', then "
+            "run the installer again",
+        )
+    if completed.returncode != 0:
+        lines = (completed.stderr or completed.stdout).strip().splitlines()
+        hint = lines[-1] if lines else "the installed engine did not start a daemon"
+        fail(
+            f"the running daemon (pid {previous_pid}) could not be restarted on "
+            f"Forgel {version}: {hint}",
+            f"start a new terminal session, run '{command} daemon --ensure', "
+            "then run the installer again",
+        )
+    owner = daemon_owner(home)
+    if owner is None:
+        fail(
+            f"the running daemon (pid {previous_pid}) was stopped but no daemon "
+            f"started on Forgel {version}",
+            "start a new terminal session, run 'forgel daemon --ensure', then "
+            "run the installer again",
+        )
+    new_pid = int(owner["pid"])
+    host = str(owner["host"])
+    args = process_args(new_pid)
+    if not process_alive(new_pid) or not any(
+        candidate in args for candidate in engines
+    ):
+        stop_daemon_pid(new_pid, DAEMON_STOP_LIMIT)
+        fail(
+            f"the running daemon (pid {previous_pid}) could not be replaced: "
+            f"pid {new_pid} on {host} is not serving the newly installed Forgel "
+            f"{version} at '{engine}'",
+            "start a new terminal session, run 'forgel daemon --ensure', then "
+            "run the installer again",
+        )
+    print(new_pid)
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         fail("the installer helper was called without a step", "run install.sh")
@@ -845,6 +1049,18 @@ def main(argv: list[str]) -> int:
                 arguments[3],
                 arguments[4],
                 arguments[5],
+            )
+        elif step == "daemon-check":
+            daemon_check(arguments[0])
+        elif step == "daemon-stop":
+            daemon_stop(arguments[0], arguments[1])
+        elif step == "daemon-restart":
+            daemon_restart(
+                arguments[0],
+                arguments[1],
+                arguments[2],
+                arguments[3],
+                arguments[4],
             )
         else:
             fail(f"unknown installer step '{step}'", "run install.sh")
@@ -1053,16 +1269,39 @@ do_install() {
         die "the engine command cannot be placed at '$BIN/forgel'" \
             "check that you own '$BIN', then run the installer again"
     fi
-    if [ -n "$BACKUP" ]; then
-        rm -f "$BACKUP"
-        BACKUP=''
-    fi
-
     STEP='reachability'
     info "Checking a newly started terminal session of the kind this user starts"
     if ! "$PY" -c "$HELPER" session "$SESSION_SHELL" "$BIN/forgel" "$version" "$HOME" "$PROFILE" "$SESSION_KIND"; then
         rollback
         exit 1
+    fi
+
+    STEP='daemon'
+    DAEMON_HOME=${FORGEL_HOME:-$HOME/.forgel}
+    if ! daemon_pid=$("$PY" -c "$HELPER" daemon-check "$DAEMON_HOME"); then
+        rollback
+        exit 1
+    fi
+    if [ "$daemon_pid" != none ]; then
+        info "Restarting the running daemon (pid $daemon_pid) on Forgel $version"
+        if ! "$PY" -c "$HELPER" daemon-stop "$DAEMON_HOME" "$daemon_pid"; then
+            rollback
+            exit 1
+        fi
+        DAEMON_STOPPED=1
+        if ! daemon_new=$("$PY" -c "$HELPER" daemon-restart "$DAEMON_HOME" "$BIN/forgel" "$PUBLISHED" "$version" "$daemon_pid"); then
+            rollback
+            if [ "$DAEMON_STOPPED" -eq 1 ] && [ -x "$BIN/forgel" ]; then
+                "$BIN/forgel" daemon --home "$DAEMON_HOME" --ensure >/dev/null 2>&1 || true
+            fi
+            exit 1
+        fi
+        info "Restarted the running daemon (pid $daemon_pid) on Forgel $version (pid $daemon_new)."
+    fi
+
+    if [ -n "$BACKUP" ]; then
+        rm -f "$BACKUP"
+        BACKUP=''
     fi
 
     STEP='clean up'

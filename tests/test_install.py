@@ -7,13 +7,18 @@ version, which is the value the contract promises.
 """
 
 import json
+import os
 import shutil
+import signal
+import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import tomllib
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -131,6 +136,163 @@ class InstallerTest(unittest.TestCase):
 
     def _installed_versions(self) -> list[str]:
         return sorted(path.name for path in (self.root / "versions").iterdir())
+
+    def _daemon_home(self) -> Path:
+        return self.home / ".forgel"
+
+    def _daemon_env(self) -> dict[str, str]:
+        return {
+            "HOME": str(self.home),
+            "PATH": SYSTEM_PATH,
+            "LC_ALL": "C",
+            "FORGEL_HOME": str(self._daemon_home()),
+        }
+
+    def _daemon_pid(self) -> int | None:
+        database = self._daemon_home() / "ledger.sqlite3"
+        if not database.is_file():
+            return None
+        conn = sqlite3.connect(str(database), timeout=5)
+        try:
+            row = conn.execute(
+                "SELECT pid FROM daemon_lock WHERE id = 1"
+            ).fetchone()
+        except sqlite3.Error:
+            return None
+        finally:
+            conn.close()
+        return int(row[0]) if row else None
+
+    def _alive(self, pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except (PermissionError, OSError):
+            return True
+        completed = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return not completed.stdout.strip().startswith("Z")
+
+    def _process_args(self, pid: int) -> str:
+        completed = subprocess.run(
+            ["ps", "-o", "args=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return completed.stdout.strip()
+
+    def _processes_under_root(self) -> list[int]:
+        completed = subprocess.run(
+            ["ps", "-axo", "pid=,args="],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        found: list[int] = []
+        for line in completed.stdout.splitlines():
+            parts = line.strip().split(None, 1)
+            if len(parts) < 2:
+                continue
+            try:
+                pid = int(parts[0])
+            except ValueError:
+                continue
+            if str(self.root) in parts[1] and self._alive(pid):
+                found.append(pid)
+        return sorted(found)
+
+    def _kill_pid(self, pid: int) -> None:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+
+    def _stop_daemons(self) -> None:
+        for pid in self._processes_under_root():
+            self._kill_pid(pid)
+        pid = self._daemon_pid()
+        if pid is not None:
+            self._kill_pid(pid)
+
+    def _start_daemon(self) -> int:
+        completed = subprocess.run(
+            [
+                str(self.bin / "forgel"),
+                "daemon",
+                "--home",
+                str(self._daemon_home()),
+                "--ensure",
+            ],
+            env=self._daemon_env(),
+            cwd=str(self.tmp),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        pid = self._daemon_pid()
+        self.assertIsNotNone(pid)
+        assert pid is not None
+        self.addCleanup(self._stop_daemons)
+        return pid
+
+    def _fake_daemon(self) -> subprocess.Popen[str]:
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-u",
+                "-c",
+                "import signal, time\n"
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                "print('ready', flush=True)\n"
+                "time.sleep(300)\n",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+
+        def cleanup() -> None:
+            process.kill()
+            process.wait(timeout=10)
+            if process.stdout is not None:
+                process.stdout.close()
+
+        self.addCleanup(cleanup)
+        assert process.stdout is not None
+        self.assertEqual(process.stdout.readline().strip(), "ready")
+        return process
+
+    def _write_daemon_lock(self, pid: int) -> None:
+        database = self._daemon_home() / "ledger.sqlite3"
+        database.parent.mkdir(parents=True, exist_ok=True)
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        conn = sqlite3.connect(str(database), timeout=5)
+        try:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS daemon_lock ("
+                "id INTEGER PRIMARY KEY CHECK (id = 1), "
+                "pid INTEGER NOT NULL, "
+                "host TEXT NOT NULL DEFAULT '', "
+                "started_at TEXT NOT NULL, "
+                "heartbeat_at TEXT NOT NULL)"
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO daemon_lock "
+                "(id, pid, host, started_at, heartbeat_at) "
+                "VALUES (1, ?, ?, ?, ?)",
+                (pid, socket.gethostname(), now, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
     def test_resolve_reports_the_declared_version_and_changes_nothing(
         self,
@@ -417,6 +579,129 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("error:", failed.stderr)
         self.assertEqual(self._engine_version(), DECLARED)
         self.assertEqual(len(self._installed_versions()), 1)
+
+    def test_install_with_no_daemon_running_starts_none(self) -> None:
+        completed = self._run()
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIsNone(self._daemon_pid())
+        self.assertEqual(self._processes_under_root(), [])
+
+    def test_upgrade_restarts_a_running_daemon_on_the_new_version(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_pid = self._start_daemon()
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        upgraded = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        self.assertEqual(upgraded.stdout, f"{newer}\n")
+        self.assertIn("Restarted the running daemon", upgraded.stderr)
+        self.assertIn(newer, upgraded.stderr)
+        self.assertIn(f"pid {old_pid}", upgraded.stderr)
+        new_pid = self._daemon_pid()
+        assert new_pid is not None
+        self.assertNotEqual(new_pid, old_pid)
+        self.assertTrue(self._alive(new_pid))
+        self.assertFalse(self._alive(old_pid))
+        self.assertIn(
+            f"{self.root}/versions/{newer}-", self._process_args(new_pid)
+        )
+        self.assertEqual(self._processes_under_root(), [new_pid])
+        self.assertEqual(self._engine_version(), newer)
+
+    def test_reinstalling_the_same_version_restarts_the_single_daemon(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_pid = self._start_daemon()
+
+        second = self._run()
+
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout, f"{DECLARED}\n")
+        self.assertIn("Restarted the running daemon", second.stderr)
+        self.assertIn(DECLARED, second.stderr)
+        new_pid = self._daemon_pid()
+        assert new_pid is not None
+        self.assertNotEqual(new_pid, old_pid)
+        self.assertTrue(self._alive(new_pid))
+        self.assertFalse(self._alive(old_pid))
+        self.assertIn(
+            f"{self.root}/versions/{DECLARED}-", self._process_args(new_pid)
+        )
+        self.assertEqual(self._processes_under_root(), [new_pid])
+
+    def test_a_daemon_that_does_not_stop_fails_the_installation(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        fake = self._fake_daemon()
+        self._write_daemon_lock(fake.pid)
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        failed = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, "")
+        self.assertIn(f"pid {fake.pid}", failed.stderr)
+        self.assertIn("did not stop", failed.stderr)
+        self.assertIn("error:", failed.stderr)
+        self.assertIn("next:", failed.stderr)
+        self.assertIsNone(fake.poll())
+        self.assertEqual(self._engine_version(), DECLARED)
+        self.assertEqual(len(self._installed_versions()), 1)
+
+    def test_restart_keeps_recorded_state_and_durable_work(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        created = subprocess.run(
+            [
+                str(self.bin / "forgel"),
+                "init",
+                "Kept",
+                "--brief",
+                "Keep the recorded work.",
+                "--home",
+                str(self._daemon_home()),
+            ],
+            env=self._daemon_env(),
+            cwd=str(self.tmp),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(created.returncode, 0, created.stderr)
+        project_id = created.stdout.strip()
+        marker = (
+            self._daemon_home()
+            / "projects"
+            / project_id
+            / "program"
+            / "work-state.txt"
+        )
+        marker.write_text("in progress\n", encoding="utf-8")
+        (self._daemon_home() / "control.json").write_text(
+            json.dumps({"paused": True}), encoding="utf-8"
+        )
+        old_pid = self._start_daemon()
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        upgraded = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        new_pid = self._daemon_pid()
+        assert new_pid is not None
+        self.assertNotEqual(new_pid, old_pid)
+        self.assertTrue(self._alive(new_pid))
+        self.assertEqual(marker.read_text(encoding="utf-8"), "in progress\n")
+        conn = sqlite3.connect(
+            str(self._daemon_home() / "ledger.sqlite3"), timeout=5
+        )
+        try:
+            projects = conn.execute("SELECT id FROM projects").fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(projects, [(project_id,)])
 
 
 if __name__ == "__main__":

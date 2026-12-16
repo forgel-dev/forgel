@@ -8,6 +8,7 @@ on again; new work starts a new iteration.
 from __future__ import annotations
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -1947,6 +1948,10 @@ def ensure_daemon(
     }
 
 
+class _DaemonStopped(BaseException):
+    """The daemon was asked to stop by a signal."""
+
+
 def run_daemon(
     settings: Settings,
     ledger: Ledger,
@@ -1963,6 +1968,14 @@ def run_daemon(
         return 0
     pid, _host, _stop, lost, _thread = lease
     cycles = 0
+    previous = None
+    if threading.current_thread() is threading.main_thread():
+        previous = signal.getsignal(signal.SIGTERM)
+
+        def stop_on_signal(_signum: int, _frame: Any) -> None:
+            raise _DaemonStopped()
+
+        signal.signal(signal.SIGTERM, stop_on_signal)
     try:
         while True:
             if lost.is_set():
@@ -1983,5 +1996,10 @@ def run_daemon(
                     wait = retry_wait
                 log(f"[daemon] idle; next poll in {wait:g}s")
             time.sleep(wait)
+    except _DaemonStopped:
+        log("[daemon] stopped")
+        return cycles
     finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
         release_daemon(ledger, lease)

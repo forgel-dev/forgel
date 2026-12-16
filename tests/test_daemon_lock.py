@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -138,6 +140,56 @@ class DaemonLockTest(unittest.TestCase):
         self.assertTrue(info["running"])
         self.assertFalse(info["started"])
         self.assertEqual(info["pid"], os.getpid())
+
+    def test_sigterm_stops_the_daemon_and_releases_the_lock(self) -> None:
+        script = (
+            "from pathlib import Path\n"
+            "from forgel.config import Settings\n"
+            "from forgel.ledger import Ledger\n"
+            "from forgel.daemon import run_daemon\n"
+            f"root = Path({str(REPO_ROOT)!r})\n"
+            f"home = Path({str(self.settings.home)!r})\n"
+            "settings = Settings(\n"
+            "    home=home,\n"
+            "    registry_path=root / 'registry' / 'recipes.json',\n"
+            "    templates_path=root / 'src' / 'forgel' / 'templates',\n"
+            "    jurisdiction_path=root / 'jurisdiction',\n"
+            ")\n"
+            "ledger = Ledger(settings.db_path)\n"
+            "run_daemon(settings, ledger, interval=5.0, log=lambda _m: None)\n"
+        )
+        environment = {
+            **os.environ,
+            "PYTHONPATH": str(REPO_ROOT / "src"),
+        }
+        process = subprocess.Popen(
+            [sys.executable, "-c", script],
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        def cleanup() -> None:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=10)
+
+        self.addCleanup(cleanup)
+        deadline = time.monotonic() + 15
+        owner = None
+        while time.monotonic() < deadline:
+            owner = self.ledger.daemon_lock_owner()
+            if owner is not None or process.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert owner is not None
+        self.assertEqual(owner["pid"], process.pid)
+
+        process.terminate()
+
+        self.assertEqual(process.wait(timeout=15), 0)
+        self.assertIsNone(self.ledger.daemon_lock_owner())
 
 
 if __name__ == "__main__":

@@ -164,6 +164,24 @@ and leaves no older engine competing. No prior removal is needed and no run
 leaves a partially replaced installation: the chosen target is prepared and
 checked before anything live is replaced.
 
+## Replacing a running daemon
+
+When a daemon of this user's engine home is running at installation time, the
+installation restarts that daemon on the newly installed version as part of the
+installation and reports the restart. The previous daemon process no longer
+serves the engine afterwards, and only one daemon serves the project. The
+owner does not stop, start or reconfigure the daemon.
+
+Repeating an installation of the same version while a daemon runs restarts it
+on that installed version and leaves one working daemon. An installation with
+no daemon running starts none. Work that was in progress when the installation
+ran continues on the restarted daemon, and recorded work and durable state are
+kept without loss or duplication.
+
+When the running daemon cannot be replaced, the installation ends
+unsuccessfully with a message naming the daemon it could not replace, instead
+of reporting success while the previous copy keeps serving.
+
 ## Failure safety
 
 Every failure or interruption ends unsuccessfully with a message naming the
