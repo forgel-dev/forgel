@@ -68,7 +68,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -85,11 +85,15 @@
     {
       "status": "running",
       "at": "2026-12-16T12:07:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-16T12:10:08+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-16T12:00:57+00:00",
-  "finished_at": "2026-12-16T12:07:57+00:00",
+  "finished_at": "2026-12-16T12:10:08+00:00",
   "result": {
     "summary": "Removed the two unstable no-project scenarios from the Forgel Code terminal end-to-end gate's declared set and from the scenarios the gate executes, keeping every other declared scenario, the no-project product behaviour and all unit tests of that behaviour untouched.\n\nWhat changed:\n- Declared scenario set: dropped `no_project` and `project_unfiltered` from `e2e_scenarios`; the declared set now names exactly the 42 scenarios the gate executes.\n- Terminal gate runner: removed the `no_project` and `project_unfiltered` steps, the `_unfiltered_wait` and `_project_records` helpers used only by them, the now-unused `clear_session_project` import and a section comment that referred to the removed step; the runner's executable sequence now matches the declared set, and the helper judgements the unit tests of no-project behaviour exercise (`_unfiltered_block`, `_stated_state`, `_same_state` and the module-level unfiltered/no-project helpers) are kept unchanged.\n- Justification (written down for review in the runner next to the sequence and in `tests/e2e/README.md`, and recorded here): `project_unfiltered` — a session with no project set showing each project's own state unfiltered as each project's work changes — failed its three checks in the audit of release 20261214184720470682 (\"no project: every project's own state appears unfiltered while the session states that no project is set and names no project of its own\", \"no project: a change of one project's work appears for that project and leaves the other project's state in place\", \"no project: the other project's own change appears too, so no project's message is hidden or dropped\") and passed the same checks in other recorded runs; `no_project` — a session with no project selected showing the daemon's work for every project — failed two of its three checks in a recent real-terminal run (task 20261215165428 QA) and passed them in the next run. Under the binding rule that every declared end-to-end scenario has a deterministic outcome (change the criterion to a verifiable one, or remove the scenario with justification when that is impossible), both scenarios were removed rather than redefined. `no_inheritance`, the remaining scenario that starts with no project, was not reported intermittent in the recent runs and stays declared unchanged.\n- State and order: the remaining scenarios never relied on state from the removed steps (both restored work, releases and session state in their `finally` blocks); each remaining project-mode scenario parks and restores fixture work and releases and uses its own client home, so execution order is unaffected at no added reset cost.\n- Added a unit test asserting the declared terminal scenario set contains neither removed scenario.\n\nVerification: py_compile on the edited Python files; the added/scenario-declaration tests plus the pre-existing unit tests of no-project behaviour and e2e contract all pass (115 tests OK). No end-to-end run was added or executed by this task; the release audit owns the full declared set run.",
     "files_changed": [
@@ -658,6 +662,15 @@
         "tag": "v0.9.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
