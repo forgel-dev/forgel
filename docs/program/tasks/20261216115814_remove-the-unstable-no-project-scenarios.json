@@ -68,7 +68,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -80,6 +80,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-16T12:07:57+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-16T12:07:57+00:00"
     }
   ],
@@ -564,6 +568,96 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261216115814_remove-the-unstable-no-project-scenarios.md"
+    "report": "docs/program/agent/20261216115814_remove-the-unstable-no-project-scenarios.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261216115814_remove-the-unstable-no-project-scenarios.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_client_terminal_verify tests.test_client_terminal_project_modes tests.test_client_terminal_behaviours tests.test_client_terminal_work_state tests.test_client_terminal_identity tests.test_client_terminal_decisions tests.test_client_terminal_resume tests.test_e2e.DeclaredE2ETest tests.test_e2e_policy",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_client_terminal_verify tests.test_client_terminal_project_modes tests.test_client_terminal_behaviours tests.test_client_terminal_work_state tests.test_client_terminal_identity tests.test_client_terminal_decisions tests.test_client_terminal_resume tests.test_e2e.DeclaredE2ETest tests.test_e2e_policy",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change removes exactly the two unstable no-project terminal scenarios (`no_project` and `project_unfiltered`) from the declared end-to-end scenario set in `environment.yaml` and deletes their implementations from `tests/e2e/run_client_terminal_e2e.py` together with the helpers and imports that only they used, while keeping the shared unfiltered-mode judgement functions that the pre-existing unit tests of no-project behaviour exercise. `tests/e2e/README.md` and the driver docstring are updated so they no longer describe the removed scenarios, and a dedicated paragraph names both removed scenarios and grounds the removal in the deterministic-outcome rule. Every other declared terminal scenario remains declared unchanged, no pre-existing test of no-project behaviour was removed, skipped or weakened, and `tests/test_client_terminal_verify.py` keeps the declaration/implementation consistency checks that make the removed scenarios impossible to declare again. The repository unit gate and the task test command pass.",
+      "requirements": [
+        {
+          "requirement": "FR-1 / AC-1: the declared end-to-end scenario set of the Forgel Code terminal gate no longer lists the unstable no-project scenarios.",
+          "verdict": "pass",
+          "note": "`environment.yaml` drops `no_project` and `project_unfiltered` from `e2e_scenarios`; the corresponding scenario methods are deleted from the terminal driver, so the declared set, the driver and the declaration checks stay well-formed (repository unit gate and task test command passed)."
+        },
+        {
+          "requirement": "FR-2 / AC-2: every other previously declared terminal scenario stays declared unchanged.",
+          "verdict": "pass",
+          "note": "The remainder of the `e2e_scenarios` list is byte-for-byte identical apart from the two removed names; no other declared scenario, and no other declared e2e command in `environment.yaml`, was touched."
+        },
+        {
+          "requirement": "FR-3 / AC-3: each removed scenario is named and justified, grounded in the deterministic-outcome rule.",
+          "verdict": "pass",
+          "note": "`tests/e2e/README.md` names `no_project` and `project_unfiltered`, cites the intermittent failures (the audit of release 20261214184720470682 for `project_unfiltered`, a flip between runs for `no_project`) and states that under the deterministic-outcome rule they were removed rather than redefined."
+        },
+        {
+          "requirement": "FR-4 / AC-4: pre-existing tests of no-project behaviour remain present, unweakened and passing; no test altered or dropped.",
+          "verdict": "pass",
+          "note": "`tests/test_client_terminal_project_modes.py` and the unfiltered judgement helpers it imports (`unfiltered_block`, `unfiltered_mode_ok`, `unfiltered_names_no_project`, `unfiltered_attribution_ok`) are untouched; no test removal was flagged, and the test gate passed."
+        },
+        {
+          "requirement": "FR-5 / AC-5: the declared set names only scenarios the gate can execute and the gate is not asked to run an undeclared scenario.",
+          "verdict": "pass",
+          "note": "The scenarios were removed from both the declaration in `environment.yaml` and the driver's step implementation, and the declaration checks in `tests/test_client_terminal_verify.py` remain in place and pass."
+        },
+        {
+          "requirement": "FR-6 / AC-6: remaining declared scenarios do not rely on state left by the removed ones and reset their own shared state completely and proportionately.",
+          "verdict": "pass",
+          "note": "The removed scenarios were self-contained (`_park_work`/`_park_releases`/`_restore_*` inside their own `try/finally`); the remaining scenarios keep their own parking and restoration, and the shared `_park_work`/`_park_releases` helpers are retained for the project scenarios."
+        },
+        {
+          "requirement": "FR-7 / AC-7: the no-project product behaviour is unchanged and still covered by the pre-existing tests.",
+          "verdict": "pass",
+          "note": "No product/client source file is in the diff; only the declaration, the terminal driver's scenario implementations, the reviewable e2e documentation and the scenario declaration test surface changed."
+        },
+        {
+          "requirement": "Constraints: no change to the canonical e2e rules block or instruction documents; no documentation-reading automated check added; no unrelated, temporary or generated file committed.",
+          "verdict": "pass",
+          "note": "The attributed diff touches only `environment.yaml`, `tests/e2e/README.md`, `tests/e2e/run_client_terminal_e2e.py` and `tests/test_client_terminal_verify.py`; `FORGEL.md`, `AGENTS.md`, `src/forgel/runtime_model.py` and any volatile implementation documentation are untouched, and no test reads a documentation file."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261216115814_remove-the-unstable-no-project-scenarios.review.md"
+    },
+    "prerelease": {
+      "version": "0.9.0-alpha.3",
+      "tag": "v0.9.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.9.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
