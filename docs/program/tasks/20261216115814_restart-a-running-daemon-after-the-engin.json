@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,11 +106,15 @@
     {
       "status": "running",
       "at": "2026-12-17T14:28:04+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T14:36:18+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-17T14:18:05+00:00",
-  "finished_at": "2026-12-17T14:28:03+00:00",
+  "finished_at": "2026-12-17T14:36:18+00:00",
   "result": {
     "summary": "Reworked the installer's daemon replacement to verify daemon identity before signalling, addressing the reviewer feedback.\n\n- install.sh's embedded helper now identifies the lock holder as a Forgel daemon of this installation and engine home before any signal: its command line must name an installed engine launcher under the install root, the `daemon` step, and (when given) the same engine home. A lock whose pid is not that daemon is treated as stale and is never signalled, so `daemon-check` reports no running daemon and `daemon-stop` leaves the process alone.\n- The same identity check guards the mismatch path in `daemon-restart`: the replacement pid is signalled on a mismatch only when it is a Forgel daemon published by this installation on this host; otherwise it is left untouched and the installation fails naming the daemon it could not replace.\n- The helper's daemon steps now receive the install root alongside the engine home.\n- tests/test_install.py: the non-yielding daemon test now drives a real installed daemon patched to ignore SIGTERM (a genuine daemon process of the engine home); added tests proving a lock naming an unrelated process is not signalled and the installation proceeds without a restart, and that a replacement lock naming an unrelated process is not signalled and the installation fails cleanly. Removed the now-unused fake-daemon helper.\n- All tests in tests.test_install and tests.test_daemon_lock pass (37 tests).",
     "files_changed": [
@@ -560,7 +564,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
