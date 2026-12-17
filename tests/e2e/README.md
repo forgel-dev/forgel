@@ -174,6 +174,37 @@ three planned tasks does not reach completion — including a run whose record
 ends the release with the second task — is reported as that failure, naming the
 behaviour that is missing, and no step of the three is ever reported as skipped.
 
+The same run also declares named scenarios for next-release selection, roadmap
+entry activation and version timing, listed in `e2e_scenarios` in
+`environment.yaml` so a task can run one scenario or the set in another order:
+
+- `release_lifecycle` — the release lifecycle steps above;
+- `selection_none` — with no release active and no candidate, no release is
+  selected and no work starts;
+- `selection_single_planned` and `selection_single_roadmap` — one candidate
+  becomes the active release by itself without a selection-agent consultation;
+- `selection_multi_releases`, `selection_multi_roadmap` and
+  `selection_release_and_roadmap` — several candidates are offered to the
+  selection agent, it chooses, and exactly the chosen candidate becomes the
+  active release;
+- `selection_criterion_dependency`, `selection_criterion_continuation` and
+  `selection_criterion_importance` — the owner's criteria in their order decide
+  which candidate becomes active;
+- `roadmap_activation` — the chosen roadmap entry leaves the roadmap, is carried
+  exactly once as the active release and its description reaches the planner and
+  shapes the plan;
+- `version_timing_at_start` — the planned version is derived from the actual
+  latest version at the moment active work begins, not from the planning-time
+  record.
+
+Each named scenario starts from its own fresh, short-lived project state and
+discards it afterwards, so running it alone, repeatedly or in another order
+gives the same outcome, and the reset stays proportionate by preparing only a
+small temporary project. The run executes the named scenarios again in the
+opposite order and requires every outcome to match. The previously declared
+release-lifecycle steps and their assertions remain in force and unchanged; no
+scenario was removed from the declared set.
+
 ## Client terminal gate
 
 The sixth `e2e` command drives the **installed** client on a **real interactive

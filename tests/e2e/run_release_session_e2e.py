@@ -50,7 +50,7 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from forgel import product as product_layer  # noqa: E402
+from forgel import product as product_layer, release_train, tasks  # noqa: E402
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
@@ -719,6 +719,8 @@ class Bridge(threading.Thread):
         if SPEC_MARKER in system:
             changes = _section(prompt, REPLACE_MARKER, "\n\nRewrite the")
             return _json(_spec(_known_title(prompt), changes))
+        if SELECTION_MARKER in system:
+            return _selection_response(prompt)
         if GATE_MARKER in system:
             return _json(RELEASE_REVIEW)
         if PLANNER_MARKER in system:
@@ -2187,6 +2189,1402 @@ def prove(steps: Steps) -> None:
         shutil.rmtree(home, ignore_errors=True)
 
 
+# ------------------------------------------------- selection scenarios
+
+
+RELEASE_LIFECYCLE_SCENARIO = "release_lifecycle"
+SELECTION_MARKER = "You are the selection agent."
+PLANNER_GOAL_PREFIX = (
+    "Product request (a summary; the real conversation below is the "
+    "source of truth):\n"
+)
+CRITERIA_ORDER = (
+    "dependency-free",
+    "direct continuation",
+    "importance",
+    "queue order",
+)
+SCENARIO_DAEMON_TIMEOUT = 60.0
+RESET_SHARE_LIMIT = 0.75
+
+
+class ScenarioSelectionError(ValueError):
+    """A scenario selection names a scenario the gate cannot run."""
+
+
+def scenario_selection(raw: str) -> list[str]:
+    """The scenarios one run exercises, in the order they are requested.
+
+    Without a selection the whole declared set runs in its declared order; a
+    selection names scenarios in the order the run executes them. An unknown
+    scenario is refused instead of being skipped.
+    """
+
+    names = [item.strip() for item in raw.split(",") if item.strip()]
+    if not names:
+        return list(SCENARIOS)
+    unknown = sorted(set(names) - set(SCENARIOS))
+    if unknown:
+        raise ScenarioSelectionError(
+            "unknown e2e scenario(s): " + ", ".join(unknown)
+        )
+    selected: list[str] = []
+    for name in names:
+        if name not in selected:
+            selected.append(name)
+    return selected
+
+
+def _depends_on(candidate: dict[str, Any]) -> bool:
+    dependencies = candidate.get("depends_on")
+    if isinstance(dependencies, str):
+        return bool(dependencies.strip())
+    return bool(dependencies)
+
+
+def _continues(candidate: dict[str, Any]) -> bool:
+    return bool(candidate.get("continues") or candidate.get("continuation"))
+
+
+def _importance_rank(candidate: dict[str, Any]) -> float:
+    value = candidate.get("importance")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    text = " ".join(str(value or "").split()).casefold()
+    return {
+        "critical": 4.0,
+        "high": 3.0,
+        "medium": 2.0,
+        "normal": 2.0,
+        "low": 1.0,
+    }.get(text, 0.0)
+
+
+def _queue_position(index: int, candidate: dict[str, Any]) -> int:
+    try:
+        return int(candidate.get("queue_position"))
+    except (TypeError, ValueError):
+        return index + 1
+
+
+def choose_offered(
+    offered: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str]:
+    """The candidate the owner's criteria order selects, and the criterion.
+
+    A criterion decides only when the offered information distinguishes the
+    candidates by it; otherwise the next criterion applies. Queue order is
+    the order the candidates were offered in.
+    """
+
+    if not offered:
+        return None, ""
+    pool = list(enumerate(offered))
+    criteria: tuple[tuple[str, Callable[[dict[str, Any]], Any]], ...] = (
+        ("dependency-free", lambda c: 1 if _depends_on(c) else 0),
+        ("direct continuation", lambda c: 0 if _continues(c) else 1),
+        ("importance", lambda c: -_importance_rank(c)),
+    )
+    for name, score in criteria:
+        best_score = min(score(candidate) for _index, candidate in pool)
+        pool = [
+            (index, candidate)
+            for index, candidate in pool
+            if score(candidate) == best_score
+        ]
+        if len(pool) == 1:
+            return pool[0][1], name
+    _index, best = min(
+        pool,
+        key=lambda pair: (_queue_position(pair[0], pair[1]), pair[0]),
+    )
+    return best, "queue order"
+
+
+def offered_candidates(prompt: str) -> list[dict[str, Any]]:
+    body = _section(
+        prompt,
+        "The offered candidates, in queue order:\n",
+        "\n\nChoose one offered candidate",
+    )
+    if not body:
+        return []
+    try:
+        value, _end = json.JSONDecoder().raw_decode(body)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(value, list):
+        return []
+    return [dict(item) for item in value if isinstance(item, dict)]
+
+
+def _selection_response(prompt: str) -> str:
+    offered = offered_candidates(prompt)
+    chosen, criterion = choose_offered(offered)
+    if chosen is None:
+        return _json(
+            {
+                "candidate": "",
+                "criterion": "",
+                "reason": "No candidate was offered.",
+            }
+        )
+    return _json(
+        {
+            "candidate": str(chosen.get("id") or chosen.get("title") or ""),
+            "criterion": criterion,
+            "reason": f"Chosen by {criterion}.",
+        }
+    )
+
+
+def _planner_response(prompt: str) -> str:
+    goal = _section(
+        prompt, PLANNER_GOAL_PREFIX, "\n\nReal conversation history:"
+    )
+    goal = goal or "The recorded roadmap entry."
+    return _json(
+        {
+            "notes": "The recorded description is the product request.",
+            "repositories": [],
+            "tasks": [
+                {
+                    "title": "Deliver the recorded work",
+                    "summary": goal,
+                    "repo_id": "main",
+                    "depends_on": [],
+                }
+            ],
+        }
+    )
+
+
+def _spec_response(prompt: str) -> str:
+    goal = _section(prompt, "Product request:\n", "\n\nPlan notes:")
+    body = _section(prompt, "Task intent:\n", "\n\nUser decision log:")
+    try:
+        intent = json.loads(body) if body else {}
+    except json.JSONDecodeError:
+        intent = {}
+    title = str(intent.get("title") or "the task")
+    statement = goal or str(intent.get("summary") or "") or title
+    return _json(_spec(title, statement))
+
+
+def criteria_in_order(system: str) -> bool:
+    positions = [system.find(name) for name in CRITERIA_ORDER]
+    return all(position >= 0 for position in positions) and positions == sorted(
+        positions
+    )
+
+
+class SelectionBridge(threading.Thread):
+    """Answer the model roles of a selection scenario through the bridge."""
+
+    def __init__(self, directory: Path) -> None:
+        super().__init__(daemon=True)
+        self.directory = directory
+        self.selection_systems: list[str] = []
+        self.selection_prompts: list[str] = []
+        self.planner_prompts: list[str] = []
+        self.spec_prompts: list[str] = []
+        self.gate_prompts: list[str] = []
+        self.unhandled: list[str] = []
+        self._stop = threading.Event()
+        self._answered: set[str] = set()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        while not self._stop.is_set():
+            for path in sorted(self.directory.glob("*.request.json")):
+                name = path.name[: -len(".request.json")]
+                if name in self._answered:
+                    continue
+                try:
+                    request = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                self._answered.add(name)
+                threading.Thread(
+                    target=self._guard, args=(name, request), daemon=True
+                ).start()
+            time.sleep(0.01)
+
+    def _guard(self, name: str, request: dict[str, Any]) -> None:
+        try:
+            self._reply(name, request)
+        except Exception:  # noqa: BLE001 - reported with the result
+            self.unhandled.append(traceback.format_exc(limit=2))
+
+    def _reply(self, name: str, request: dict[str, Any]) -> None:
+        messages = request.get("messages") or []
+        system = str(messages[0].get("content", "")) if messages else ""
+        prompt = str(messages[-1].get("content", "")) if messages else ""
+        answer = self._answer(system, prompt)
+        if answer is None:
+            if CODING_MARKER in system:
+                # The scenario stops the runtime once the selection is
+                # recorded, so no coding work is answered or started.
+                return
+            self.unhandled.append(system[:120])
+            self._write(
+                name,
+                _json({"error": "no answer for this model role"}),
+                suffix=".error.json",
+            )
+            return
+        self._write(name, _json({"content": answer}))
+
+    def _answer(self, system: str, prompt: str) -> str | None:
+        if SELECTION_MARKER in system:
+            self.selection_systems.append(system)
+            self.selection_prompts.append(prompt)
+            return _selection_response(prompt)
+        if PLANNER_MARKER in system:
+            self.planner_prompts.append(prompt)
+            return _planner_response(prompt)
+        if SPEC_MARKER in system:
+            self.spec_prompts.append(prompt)
+            return _spec_response(prompt)
+        if GATE_MARKER in system:
+            self.gate_prompts.append(prompt)
+            return _json(RELEASE_REVIEW)
+        return None
+
+    def _write(
+        self, name: str, text: str, suffix: str = ".response.json"
+    ) -> None:
+        path = self.directory / f"{name}{suffix}"
+        temporary = self.directory / f"{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+def _selection_settings(home: Path) -> Settings:
+    return Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="off_peak",
+    )
+
+
+def _add_version_history(root: Path, version: str) -> None:
+    (root / "CHANGELOG.md").write_text(
+        f"# Changelog\n\n## [{version}] - 2026-11-01\n\n### Fixed\n\n- one\n",
+        encoding="utf-8",
+    )
+    _git(root, "add", "-A")
+    _git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "changelog",
+    )
+    _publish_version(root, version)
+
+
+def _publish_version(root: Path, version: str) -> None:
+    _git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "tag",
+        "-a",
+        f"v{version}",
+        "-m",
+        f"v{version}",
+    )
+    _git(root, "push", "-q", "origin", "--tags")
+
+
+def _roadmap(layout: ProjectLayout, items: list[tuple[str, str]]) -> None:
+    data = product_layer.load(layout)
+    data["roadmap"] = {
+        "milestones": [
+            {
+                "title": title,
+                "status": product_layer.RECORDED_RELEASE,
+                "release": "",
+                "functionality": functionality,
+                "request_digest": "",
+            }
+            for title, functionality in items
+        ]
+    }
+    product_layer.save(layout, data)
+
+
+def _planned_release(
+    layout: ProjectLayout,
+    project: dict[str, Any],
+    settings: Settings,
+    ledger: Ledger,
+    release_id: str,
+    title: str,
+    request: str = "",
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    request = request or f"Deliver {title}."
+    task = tasks.create_task(
+        layout,
+        f"{title} task",
+        [f"Deliver: {title}"],
+        [f"{title} is delivered"],
+        repo_id="main",
+        release_id=release_id,
+        release_class="minor",
+        task_id=f"{release_id}_task",
+        summary=request,
+    )
+    # The task stays pending and not runnable in this cycle, so the scenario
+    # observes the selection stage without work beginning on the task.
+    tasks.update_task(
+        layout,
+        str(task["id"]),
+        result={"retry_after": "2999-01-01T00:00:00+00:00"},
+    )
+    stored = tasks.get_task(layout, str(task["id"])) or task
+    release = release_train.plan_release(
+        layout,
+        project,
+        release_id,
+        title=title,
+        request=request,
+        release_class="minor",
+        task_items=[stored],
+        ledger=ledger,
+        settings=settings,
+    )
+    if extra:
+        # A candidate carries the recorded information the owner's criteria
+        # are judged from: dependencies, continuation of earlier work and
+        # importance of the affected functionality.
+        release = release_train.load_release(layout, release_id) or release
+        release.update(dict(extra))
+        release_train.save_release(layout, release)
+    return release
+
+
+def _released_release(
+    layout: ProjectLayout,
+    project: dict[str, Any],
+    settings: Settings,
+    ledger: Ledger,
+    release_id: str,
+    title: str,
+) -> dict[str, Any]:
+    release = release_train.plan_release(
+        layout,
+        project,
+        release_id,
+        title=title,
+        request=f"Deliver {title}.",
+        release_class="minor",
+        task_items=[],
+        ledger=ledger,
+        settings=settings,
+    )
+    release["status"] = "released"
+    release_train.save_release(layout, release)
+    return release
+
+
+def _selection_records(layout: ProjectLayout) -> list[dict[str, Any]]:
+    directory = layout.artifact("docs/program/selections")
+    if not directory.is_dir():
+        return []
+    return [
+        data
+        for data in (
+            _read_json(path) for path in sorted(directory.glob("*.json"))
+        )
+        if data.get("id")
+    ]
+
+
+def _planning_reflects(
+    layout: ProjectLayout, description: str, release_id: str
+) -> bool:
+    if not description:
+        return False
+    report = recorded(layout)
+    tasks_of_release = _release_tasks(report, release_id)
+    texts: list[str] = []
+    for task in tasks_of_release:
+        texts.append(str(task.get("summary") or ""))
+        spec_ref = str(task.get("spec") or "")
+        if spec_ref:
+            path = layout.artifact(spec_ref)
+            if path.is_file():
+                texts.append(path.read_text(encoding="utf-8"))
+    plan_dir = layout.artifact("docs/program/plans")
+    if plan_dir.is_dir():
+        for path in sorted(plan_dir.glob("*.md")):
+            texts.append(path.read_text(encoding="utf-8"))
+    release_plan = layout.artifact(
+        f"{RELEASES_DIR}/{release_id}/plan.md"
+    )
+    if release_plan.is_file():
+        texts.append(release_plan.read_text(encoding="utf-8"))
+    return description in "\n".join(texts)
+
+
+def _result(
+    checks: list[tuple[str, bool, str]],
+    signature: dict[str, Any],
+    reset_seconds: float = 0.0,
+) -> dict[str, Any]:
+    return {
+        "checks": checks,
+        "signature": signature,
+        "reset_seconds": reset_seconds,
+    }
+
+
+def _fact(
+    checks: list[tuple[str, bool, str]],
+    name: str,
+    ok: bool,
+    detail: str = "",
+) -> None:
+    checks.append((name, bool(ok), detail))
+
+
+class SelectionRun:
+    """One scenario's fresh, short-lived project state."""
+
+    def __init__(self, name: str, version: str = "") -> None:
+        started = time.monotonic()
+        self.name = name
+        self.home = Path(
+            tempfile.mkdtemp(prefix=f"forgel-selection-{name}-")
+        )
+        self.fixture_root = self.home / "fixture"
+        _fixture(self.fixture_root)
+        if version:
+            _add_version_history(self.fixture_root, version)
+        self.settings = _selection_settings(self.home)
+        self.ledger = Ledger(self.settings.db_path)
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(self.fixture_root),
+            brief="A small local tool for the selection scenario.",
+            name="tool",
+        )
+        project = self.ledger.get_project(adopted.project_id)
+        if project is None:
+            raise AssertionError("the project is missing from the ledger")
+        self.project = project
+        self.layout = ProjectLayout.detect(project["workspace"])
+        self.bridge = SelectionBridge(self.home / "bridge")
+        self.bridge.start()
+        self.reset_seconds = time.monotonic() - started
+
+    def close(self) -> None:
+        started = time.monotonic()
+        self.bridge.stop()
+        self.bridge.join(timeout=1.0)
+        self.ledger.close()
+        shutil.rmtree(self.home, ignore_errors=True)
+        self.reset_seconds += time.monotonic() - started
+
+    def run_daemon(
+        self,
+        *,
+        stop_after_selection: bool = False,
+        timeout: float = SCENARIO_DAEMON_TIMEOUT,
+    ) -> tuple[int, str]:
+        log_path = self.home / "runtime.log"
+        with log_path.open("wb") as handle:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "daemon",
+                    "--once",
+                    "--home",
+                    str(self.home),
+                ],
+                cwd=str(ROOT),
+                env=_child_environment(self.home),
+                stdin=subprocess.DEVNULL,
+                stdout=handle,
+                stderr=subprocess.STDOUT,
+            )
+            deadline = time.monotonic() + timeout
+            interrupted = False
+            while process.poll() is None and time.monotonic() < deadline:
+                if stop_after_selection and _selection_records(self.layout):
+                    _interrupt(process)
+                    interrupted = True
+                    break
+                time.sleep(0.02)
+            if process.poll() is None:
+                if not interrupted:
+                    _interrupt(process)
+                try:
+                    process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=30)
+            code = process.returncode
+        text = (
+            log_path.read_text(encoding="utf-8", errors="replace")
+            if log_path.is_file()
+            else ""
+        )
+        return (code if code is not None else -1), text
+
+
+def scenario_selection_none() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_none")
+    try:
+        code, _log = run.run_daemon()
+        report = recorded(run.layout)
+        selections = _selection_records(run.layout)
+        agent_prompts = len(run.bridge.selection_prompts)
+        ok = (
+            code == 0
+            and not selections
+            and not report["releases"]
+            and not report["tasks"]
+            and agent_prompts == 0
+        )
+        _fact(
+            checks,
+            "with no release active and no candidate, no release is selected "
+            "and no work starts",
+            ok,
+            f"the runtime exited {code} with {len(selections)} selection(s), "
+            f"{len(report['releases'])} release(s) and "
+            f"{len(report['tasks'])} task(s); selection-agent requests: "
+            f"{agent_prompts}",
+        )
+        signature = {
+            "exit": code,
+            "selections": len(selections),
+            "releases": len(report["releases"]),
+            "tasks": len(report["tasks"]),
+            "roadmap": [item["title"] for item in report["roadmap"]],
+            "selection_agent_prompts": agent_prompts,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_single_planned() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_single_planned")
+    release_id = "20260101000000_only_planned"
+    try:
+        before = _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            release_id,
+            "Only planned release",
+        )
+        code, _log = run.run_daemon()
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        stored = release_train.load_release(run.layout, release_id) or {}
+        agent_prompts = len(run.bridge.selection_prompts)
+        chosen = selection.get("chosen") or {}
+        ok = (
+            code == 0
+            and str(before.get("status") or "") == "planned"
+            and len(selections) == 1
+            and str(selection.get("source") or "") == "automatic"
+            and str(selection.get("criterion") or "") == "only candidate"
+            and str(chosen.get("kind") or "") == "planned_release"
+            and str(chosen.get("release_id") or "") == release_id
+            and agent_prompts == 0
+            and str(stored.get("status") or "") == "running"
+            and stored.get("plan_id") == before.get("plan_id")
+            and stored.get("tasks") == before.get("tasks")
+        )
+        _fact(
+            checks,
+            "with no release active and one pending planned release, it "
+            "becomes the active release without a selection-agent consultation",
+            ok,
+            f"the release was {before.get('status')} before and "
+            f"{stored.get('status')} after; selection source "
+            f"{selection.get('source') or '—'} criterion "
+            f"{selection.get('criterion') or '—'}; selection-agent requests: "
+            f"{agent_prompts}",
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_kind": str(chosen.get("kind") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "release_status": str(stored.get("status") or ""),
+            "selection_agent_prompts": agent_prompts,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_single_roadmap() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_single_roadmap")
+    title = "Single roadmap entry"
+    description = (
+        "The single roadmap entry's recorded description reaches the planner."
+    )
+    try:
+        _roadmap(run.layout, [(title, description)])
+        code, _log = run.run_daemon(stop_after_selection=True)
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        report = recorded(run.layout)
+        roadmap_titles = [item["title"] for item in report["roadmap"]]
+        releases = report["releases"]
+        release = releases[0] if releases else {}
+        release_id = str(release.get("id") or "")
+        agent_prompts = len(run.bridge.selection_prompts)
+        planner_got = any(
+            description in prompt for prompt in run.bridge.planner_prompts
+        )
+        reflects = _planning_reflects(run.layout, description, release_id)
+        facts = {
+            "the single candidate was selected automatically": (
+                len(selections) == 1
+                and str(selection.get("source") or "") == "automatic"
+                and str(selection.get("criterion") or "") == "only candidate"
+                and str(chosen.get("kind") or "") == "roadmap_entry"
+                and str(chosen.get("title") or "") == title
+            ),
+            "no selection agent was consulted": agent_prompts == 0,
+            "the entry is no longer on the roadmap": roadmap_titles == [],
+            "exactly one active release carries the entry": (
+                len(releases) == 1
+                and str(release.get("status") or "") == "running"
+                and str(release.get("title") or "") == title
+                and str(release.get("request") or "") == description
+                and sum(
+                    1
+                    for item in releases
+                    if str(item.get("title") or "") == title
+                )
+                == 1
+            ),
+            "the entry's description reached the planner": planner_got,
+            "the planning reflects the entry's description": reflects,
+        }
+        _fact(
+            checks,
+            "with no release active and one unplanned roadmap entry, it becomes "
+            "the active release automatically, leaves the roadmap, and its "
+            "description reaches and shapes the plan",
+            code == 0 and all(facts.values()),
+            (f"the runtime exited {code}; " if code == 0 else "")
+            + (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            ),
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_kind": str(chosen.get("kind") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "release_status": str(release.get("status") or ""),
+            "release_title": str(release.get("title") or ""),
+            "release_request": str(release.get("request") or ""),
+            "roadmap_after": roadmap_titles,
+            "release_count": len(releases),
+            "selection_agent_prompts": agent_prompts,
+            "planner_got_description": planner_got,
+            "planning_reflects_description": reflects,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_multi_releases() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_multi_releases")
+    first_id = "20260101000000_first_planned"
+    second_id = "20260101000001_second_planned"
+    try:
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            first_id,
+            "First pending release",
+        )
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            second_id,
+            "Second pending release",
+        )
+        code, _log = run.run_daemon()
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        first = release_train.load_release(run.layout, first_id) or {}
+        second = release_train.load_release(run.layout, second_id) or {}
+        agent_prompts = len(run.bridge.selection_prompts)
+        systems = run.bridge.selection_systems
+        ordered = bool(systems) and all(
+            criteria_in_order(system) for system in systems
+        )
+        facts = {
+            "the selection agent was consulted": agent_prompts >= 1,
+            "it stated the owner's criteria in order": ordered,
+            "it chose exactly one candidate": (
+                len(selections) == 1
+                and str(selection.get("source") or "") == "model"
+                and str(selection.get("criterion") or "") == "queue order"
+                and str(chosen.get("release_id") or "") == first_id
+            ),
+            "only the chosen release became active": (
+                str(first.get("status") or "") == "running"
+                and str(second.get("status") or "") == "planned"
+            ),
+        }
+        _fact(
+            checks,
+            "with several pending planned releases, the selection agent "
+            "chooses and the earliest in queue order becomes the active release",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; chosen {chosen.get('title') or '—'} by "
+            + f"{selection.get('criterion') or '—'}",
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "statuses": {
+                "First pending release": str(first.get("status") or ""),
+                "Second pending release": str(second.get("status") or ""),
+            },
+            "selection_agent_prompts": agent_prompts,
+            "criteria_in_order": ordered,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_multi_roadmap() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_multi_roadmap")
+    entries = [
+        ("First roadmap entry", "First roadmap entry functionality."),
+        ("Second roadmap entry", "Second roadmap entry functionality."),
+    ]
+    try:
+        _roadmap(run.layout, entries)
+        code, _log = run.run_daemon(stop_after_selection=True)
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        report = recorded(run.layout)
+        roadmap_titles = [item["title"] for item in report["roadmap"]]
+        active = next(
+            (
+                item
+                for item in report["releases"]
+                if str(item.get("status") or "") == "running"
+            ),
+            {},
+        )
+        agent_prompts = len(run.bridge.selection_prompts)
+        facts = {
+            "the selection agent was consulted": agent_prompts >= 1,
+            "it chose one of the roadmap entries": (
+                len(selections) == 1
+                and str(selection.get("source") or "") == "model"
+                and str(chosen.get("kind") or "") == "roadmap_entry"
+                and str(chosen.get("title") or "") == entries[0][0]
+            ),
+            "the chosen entry became the active release": (
+                str(active.get("title") or "") == entries[0][0]
+                and str(active.get("request") or "") == entries[0][1]
+            ),
+            "the chosen entry left the roadmap and the other stayed": (
+                roadmap_titles == [entries[1][0]]
+            ),
+        }
+        _fact(
+            checks,
+            "with several unplanned roadmap entries, the selection agent "
+            "chooses one and only that entry becomes the active release",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            ),
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "active_title": str(active.get("title") or ""),
+            "active_request": str(active.get("request") or ""),
+            "roadmap_after": roadmap_titles,
+            "selection_agent_prompts": agent_prompts,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_release_and_roadmap() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("selection_release_and_roadmap")
+    release_id = "20260101000000_dependent"
+    entry_title = "Roadmap piece"
+    description = "The roadmap piece reaches the planner and shapes its plan."
+    try:
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            release_id,
+            "Dependent planned release",
+            extra={"depends_on": ["Another piece"]},
+        )
+        _roadmap(run.layout, [(entry_title, description)])
+        code, _log = run.run_daemon(stop_after_selection=True)
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        report = recorded(run.layout)
+        dependent = next(
+            (
+                item
+                for item in report["releases"]
+                if str(item.get("id") or "") == release_id
+            ),
+            {},
+        )
+        active = next(
+            (
+                item
+                for item in report["releases"]
+                if str(item.get("title") or "") == entry_title
+            ),
+            {},
+        )
+        roadmap_titles = [item["title"] for item in report["roadmap"]]
+        agent_prompts = len(run.bridge.selection_prompts)
+        planner_got = any(
+            description in prompt for prompt in run.bridge.planner_prompts
+        )
+        reflects = _planning_reflects(
+            run.layout, description, str(active.get("id") or "")
+        )
+        facts = {
+            "the selection agent was consulted and chose the roadmap entry": (
+                agent_prompts >= 1
+                and len(selections) == 1
+                and str(selection.get("source") or "") == "model"
+                and str(selection.get("criterion") or "") == "dependency-free"
+                and str(chosen.get("kind") or "") == "roadmap_entry"
+                and str(chosen.get("title") or "") == entry_title
+            ),
+            "the roadmap entry became the active release and left the roadmap": (
+                str(active.get("status") or "") == "running"
+                and str(active.get("request") or "") == description
+                and roadmap_titles == []
+            ),
+            "the pending release stayed planned": (
+                str(dependent.get("status") or "") == "planned"
+            ),
+            "the entry's description reached the planner": planner_got,
+            "the planning reflects the entry's description": reflects,
+        }
+        _fact(
+            checks,
+            "with a pending release and a roadmap entry both offered, the "
+            "selection agent chooses the dependency-free roadmap entry and it "
+            "becomes the active release with its description planned",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            ),
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_kind": str(chosen.get("kind") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "active_title": str(active.get("title") or ""),
+            "active_request": str(active.get("request") or ""),
+            "dependent_status": str(dependent.get("status") or ""),
+            "roadmap_after": roadmap_titles,
+            "planner_got_description": planner_got,
+            "planning_reflects_description": reflects,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def _criterion_scenario(
+    name: str,
+    first_title: str,
+    second_title: str,
+    first_extra: dict[str, Any] | None,
+    second_extra: dict[str, Any] | None,
+    expected_criterion: str,
+    *,
+    previous_title: str = "",
+) -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun(name)
+    first_id = "20260101000000_first"
+    second_id = "20260101000001_second"
+    try:
+        if previous_title:
+            _released_release(
+                run.layout,
+                run.project,
+                run.settings,
+                run.ledger,
+                "20251201000000_previous",
+                previous_title,
+            )
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            first_id,
+            first_title,
+            extra=first_extra,
+        )
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            second_id,
+            second_title,
+            extra=second_extra,
+        )
+        code, _log = run.run_daemon()
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        first = release_train.load_release(run.layout, first_id) or {}
+        second = release_train.load_release(run.layout, second_id) or {}
+        agent_prompts = len(run.bridge.selection_prompts)
+        ok = (
+            code == 0
+            and agent_prompts >= 1
+            and len(selections) == 1
+            and str(selection.get("source") or "") == "model"
+            and str(selection.get("criterion") or "") == expected_criterion
+            and str(chosen.get("title") or "") == second_title
+            and str(first.get("status") or "") == "planned"
+            and str(second.get("status") or "") == "running"
+        )
+        _fact(
+            checks,
+            f"among candidates the criterion '{expected_criterion}' selects "
+            f"'{second_title}' as the active release",
+            ok,
+            f"the selection record shows "
+            f"{selection.get('criterion') or '—'} choosing "
+            f"{chosen.get('title') or '—'}; '{first_title}' is "
+            f"{first.get('status') or 'missing'} and '{second_title}' is "
+            f"{second.get('status') or 'missing'}; selection-agent requests: "
+            f"{agent_prompts}",
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "statuses": {
+                first_title: str(first.get("status") or ""),
+                second_title: str(second.get("status") or ""),
+            },
+            "selection_agent_prompts": agent_prompts,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_selection_criterion_dependency() -> dict[str, Any]:
+    return _criterion_scenario(
+        "selection_criterion_dependency",
+        "Dependent candidate",
+        "Independent candidate",
+        {"depends_on": ["Foundation"]},
+        None,
+        "dependency-free",
+    )
+
+
+def scenario_selection_criterion_continuation() -> dict[str, Any]:
+    return _criterion_scenario(
+        "selection_criterion_continuation",
+        "Unrelated candidate",
+        "Continuation candidate",
+        None,
+        {"continues": "Earlier work"},
+        "direct continuation",
+        previous_title="Earlier work",
+    )
+
+
+def scenario_selection_criterion_importance() -> dict[str, Any]:
+    return _criterion_scenario(
+        "selection_criterion_importance",
+        "Low importance candidate",
+        "High importance candidate",
+        {"importance": "low"},
+        {"importance": "high"},
+        "importance",
+    )
+
+
+def scenario_roadmap_activation() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("roadmap_activation")
+    entries = [
+        ("First roadmap entry", "First roadmap entry functionality."),
+        (
+            "Second roadmap entry",
+            "Second roadmap entry functionality reaches the planner.",
+        ),
+    ]
+    chosen_title, chosen_description = entries[0]
+    kept_title, kept_description = entries[1]
+    try:
+        _roadmap(run.layout, entries)
+        code, _log = run.run_daemon(stop_after_selection=True)
+        selections = _selection_records(run.layout)
+        selection = selections[-1] if selections else {}
+        chosen = selection.get("chosen") or {}
+        report = recorded(run.layout)
+        releases = report["releases"]
+        active = next(
+            (
+                item
+                for item in releases
+                if str(item.get("title") or "") == chosen_title
+            ),
+            {},
+        )
+        roadmap = [
+            (item["title"], item["functionality"])
+            for item in report["roadmap"]
+        ]
+        agent_prompts = len(run.bridge.selection_prompts)
+        planner_got = any(
+            chosen_description in prompt
+            for prompt in run.bridge.planner_prompts
+        )
+        reflects = _planning_reflects(
+            run.layout, chosen_description, str(active.get("id") or "")
+        )
+        copies = sum(
+            1
+            for item in releases
+            if str(item.get("title") or "") == chosen_title
+            or str(item.get("request") or "") == chosen_description
+        )
+        facts = {
+            "the selection agent chose the roadmap entry": (
+                agent_prompts >= 1
+                and len(selections) == 1
+                and str(selection.get("source") or "") == "model"
+                and str(chosen.get("kind") or "") == "roadmap_entry"
+                and str(chosen.get("title") or "") == chosen_title
+            ),
+            "the entry is no longer on the roadmap": all(
+                title != chosen_title for title, _functionality in roadmap
+            ),
+            "the other roadmap entry is kept whole and in order": roadmap
+            == [(kept_title, kept_description)],
+            "the active release carries the entry exactly once": (
+                len(releases) == 1
+                and copies == 1
+                and str(active.get("status") or "") == "running"
+                and str(active.get("title") or "") == chosen_title
+                and str(active.get("request") or "") == chosen_description
+            ),
+            "the entry's description reached the planner": planner_got,
+            "the planning reflects the entry's description": reflects,
+        }
+        _fact(
+            checks,
+            "a selected roadmap entry leaves the roadmap, becomes the active "
+            "release with its content exactly once and reaches the planner",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            ),
+        )
+        signature = {
+            "exit": code,
+            "selection_source": str(selection.get("source") or ""),
+            "selection_criterion": str(selection.get("criterion") or ""),
+            "chosen_title": str(chosen.get("title") or ""),
+            "active_status": str(active.get("status") or ""),
+            "active_title": str(active.get("title") or ""),
+            "active_request": str(active.get("request") or ""),
+            "roadmap_after": roadmap,
+            "release_count": len(releases),
+            "copies": copies,
+            "planner_got_description": planner_got,
+            "planning_reflects_description": reflects,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_version_timing_at_start() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = SelectionRun("version_timing_at_start", version="1.2.3")
+    release_id = "20260101000000_version_timing"
+    try:
+        _planned_release(
+            run.layout,
+            run.project,
+            run.settings,
+            run.ledger,
+            release_id,
+            "Version timing work",
+            request="Deliver the version timing work.",
+        )
+        planned = release_train.load_release(run.layout, release_id) or {}
+        repos = planned.setdefault("repos", {}).setdefault("main", {})
+        planning_base = str(repos.get("base_version") or "")
+        # The planning record holds an older value; the actual latest version
+        # changes after planning and before active work begins.
+        repos["planned_version"] = "1.3.0"
+        release_train.save_release(run.layout, planned)
+        planning_planned = str(repos.get("planned_version") or "")
+        planning_version = str(repos.get("version") or "")
+        _publish_version(run.fixture_root, "1.5.0")
+        code, _log = run.run_daemon()
+        stored = release_train.load_release(run.layout, release_id) or {}
+        stored_repos = dict((stored.get("repos") or {}).get("main") or {})
+        plan_path = run.layout.artifact(
+            f"{RELEASES_DIR}/{release_id}/plan.md"
+        )
+        plan_text = (
+            plan_path.read_text(encoding="utf-8")
+            if plan_path.is_file()
+            else ""
+        )
+        facts = {
+            "planning worked from the earlier latest version": (
+                planning_base == "1.2.3"
+                and planning_planned == "1.3.0"
+                and planning_version == ""
+            ),
+            "active work began at the actual latest version": (
+                str(stored.get("status") or "") == "running"
+                and str(stored_repos.get("base_version") or "") == "1.5.0"
+                and str(stored_repos.get("version") or "") == "1.6.0"
+                and str(stored_repos.get("planned_version") or "") == "1.6.0"
+            ),
+            "the planning-time value did not determine the version": (
+                "releases 1.6.0" in plan_text
+                and "base 1.5.0" in plan_text
+                and "1.3.0" not in plan_text
+            ),
+        }
+        _fact(
+            checks,
+            "the planned version is derived from the actual latest version at "
+            "the start of active work, not from the planning-time record",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; planning base {planning_base}, planning value "
+            f"{planning_planned}; after activation base "
+            f"{stored_repos.get('base_version')}, version "
+            f"{stored_repos.get('version')}, planned "
+            f"{stored_repos.get('planned_version')}",
+        )
+        signature = {
+            "exit": code,
+            "planning_base": planning_base,
+            "planning_planned": planning_planned,
+            "planning_version": planning_version,
+            "release_status": str(stored.get("status") or ""),
+            "base_version": str(stored_repos.get("base_version") or ""),
+            "planned_version": str(stored_repos.get("planned_version") or ""),
+            "version": str(stored_repos.get("version") or ""),
+            "plan_has_released_version": "releases 1.6.0" in plan_text,
+            "plan_has_stale_value": "1.3.0" in plan_text,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
+    "selection_none": scenario_selection_none,
+    "selection_single_planned": scenario_selection_single_planned,
+    "selection_single_roadmap": scenario_selection_single_roadmap,
+    "selection_multi_releases": scenario_selection_multi_releases,
+    "selection_multi_roadmap": scenario_selection_multi_roadmap,
+    "selection_release_and_roadmap": scenario_selection_release_and_roadmap,
+    "selection_criterion_dependency": scenario_selection_criterion_dependency,
+    "selection_criterion_continuation": (
+        scenario_selection_criterion_continuation
+    ),
+    "selection_criterion_importance": scenario_selection_criterion_importance,
+    "roadmap_activation": scenario_roadmap_activation,
+    "version_timing_at_start": scenario_version_timing_at_start,
+}
+SCENARIOS: tuple[str, ...] = (
+    RELEASE_LIFECYCLE_SCENARIO,
+    *SCENARIO_RUNNERS,
+)
+
+
+def _run_scenario(name: str) -> dict[str, Any]:
+    started = time.monotonic()
+    runner = SCENARIO_RUNNERS.get(name)
+    if runner is None:
+        raise ScenarioSelectionError(f"unknown e2e scenario: {name}")
+    try:
+        result = runner()
+    except Exception as exc:  # noqa: BLE001 - reported as a failed scenario
+        checks = [
+            (
+                f"{name}: the scenario could be exercised",
+                False,
+                f"the scenario could not be exercised: "
+                f"{type(exc).__name__}: {exc}",
+            )
+        ]
+        return {
+            "checks": checks,
+            "signature": {"error": type(exc).__name__},
+            "reset_seconds": 0.0,
+            "elapsed": time.monotonic() - started,
+        }
+    result["elapsed"] = time.monotonic() - started
+    return result
+
+
+def _run_scenarios(
+    selected: list[str],
+) -> tuple[list[tuple[str, bool, str]], str, list[str]]:
+    checks: list[tuple[str, bool, str]] = []
+    failure = ""
+    transcript: list[str] = []
+    first_signatures: dict[str, dict[str, Any]] = {}
+    new_names: list[str] = []
+    reset_seconds = 0.0
+    scenario_seconds = 0.0
+    for name in selected:
+        if name == RELEASE_LIFECYCLE_SCENARIO:
+            steps = Steps()
+            try:
+                prove(steps)
+            except Exception as exc:  # noqa: BLE001 - report the failure
+                failure = f"{type(exc).__name__}: {exc}"
+            checks.extend(steps.checks)
+            transcript = steps.transcript
+            if failure:
+                return checks, failure, transcript
+            continue
+        result = _run_scenario(name)
+        checks.extend(result["checks"])
+        first_signatures[name] = result["signature"]
+        new_names.append(name)
+        reset_seconds += float(result.get("reset_seconds") or 0.0)
+        scenario_seconds += float(result.get("elapsed") or 0.0)
+    if new_names:
+        replay: dict[str, dict[str, Any]] = {}
+        for name in reversed(new_names):
+            result = _run_scenario(name)
+            replay[name] = result["signature"]
+            reset_seconds += float(result.get("reset_seconds") or 0.0)
+            scenario_seconds += float(result.get("elapsed") or 0.0)
+        for name in new_names:
+            same = first_signatures[name] == replay[name]
+            checks.append(
+                (
+                    f"{name}: repeated in another order gives the same outcome",
+                    same,
+                    f"first run: {first_signatures[name]}; repeated run: "
+                    f"{replay[name]}",
+                )
+            )
+        allowed = max(2.0, scenario_seconds * RESET_SHARE_LIMIT)
+        checks.append(
+            (
+                "state reset: every scenario starts from a fresh project "
+                "state and the reset stays proportionate",
+                reset_seconds <= allowed,
+                f"the scenarios ran {len(new_names)} time(s) in two orders "
+                f"taking {scenario_seconds:.1f}s and their fresh-state reset "
+                f"took {reset_seconds:.2f}s (limit {allowed:.2f}s)",
+            )
+        )
+    return checks, failure, transcript
+
+
 def _wait_for(
     probe: Callable[[], Any], timeout: float, interval: float = 0.2
 ) -> Any:
@@ -2200,13 +3598,17 @@ def _wait_for(
 
 
 def main() -> int:
-    steps = Steps()
+    checks: list[tuple[str, bool, str]] = []
     failure = ""
+    transcript: list[str] = []
     try:
-        prove(steps)
+        selected = scenario_selection(
+            os.environ.get("FORGEL_E2E_SCENARIOS", "")
+        )
+        checks, failure, transcript = _run_scenarios(selected)
     except Exception as exc:  # noqa: BLE001 - report the failure, never crash
         failure = f"{type(exc).__name__}: {exc}"
-    return report(steps.checks, failure=failure, transcript=steps.transcript)
+    return report(checks, failure=failure, transcript=transcript)
 
 
 if __name__ == "__main__":
