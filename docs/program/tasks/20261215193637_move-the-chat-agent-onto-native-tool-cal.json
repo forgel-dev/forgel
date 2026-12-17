@@ -64,7 +64,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_agent_native"
+  ],
   "assumptions": [],
   "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
   "plan_goal": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
@@ -97,18 +102,198 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-15T19:36:37+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T16:02:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T16:15:00+00:00"
     }
   ],
   "created_at": "2026-12-15T19:36:37+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-17T16:02:24+00:00",
+  "finished_at": "2026-12-17T16:15:00+00:00",
   "result": {
-    "summary": "plan note: the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}",
-    "plan_note": "the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}"
+    "summary": "Moved the chat agent (ProjectAgent) onto the shared native tool-calling foundation.\n\n- Added a single chat action declaration (`chat_declaration`) covering exactly the chat agent's existing actions (`AGENT_ACTIONS` and `RESEARCH_ACTIONS`), with native descriptions/schemas; the existing file-change proposal action is declared only when the session allows proposals.\n- Added a native system prompt and native request ending that declare the actions to a tool-capable model and ask it to act through tool calls, while preserving the chat agent's role boundary, context provenance, runtime process/live work state and product-request rules.\n- Added a native exchange loop that calls `complete_with_tools`, executes research calls in returned order and feeds their observations back as tool results, records terminal chat actions in order, rejects undeclared/malformed calls with failure results without ending the work, ignores free-text JSON/markup when native tools are available, and returns plain-text owner replies as ordinary answers.\n- Kept the existing text answer path unchanged for clients without tool support and reused one answer finalizer so native and text paths record requests, history and calls the same way.\n- Kept the coding agent unchanged and added no attempt/retry counter.\n- Added tests in `tests/test_agent_native.py` for the offered action set, native prompt, plain replies, structured plan requests with all fields, research call ordering and feedback, multiple actions in order, malformed/undeclared calls, plan validation, markup without re-asks, text fallback equivalence, repeated calls without a cap, and native change proposals.\n\nTests run: `python3 -m unittest tests.test_agent_native`, plus affected existing modules (`test_agent`, `test_controller_native`, `test_native_tools`, `test_roadmap_edits`, `test_proposed_changes`, `test_work_state`, `test_console`, `test_telegram`) and `python3 -m compileall -q -x templates src tests` — all passed.",
+    "plan_note": "the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}",
+    "files_changed": [
+      "src/forgel/agent.py",
+      "tests/test_agent_native.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent",
+          "tests.test_native_tools",
+          "tests.test_controller_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent",
+          "tests.test_agent_native",
+          "tests.test_controller_native",
+          "tests.test_native_tools",
+          "tests.test_roadmap_edits",
+          "tests.test_proposed_changes",
+          "tests.test_conversation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native",
+          "tests.test_agent",
+          "tests.test_controller_native",
+          "tests.test_native_tools"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native",
+          "tests.test_agent",
+          "tests.test_controller_native",
+          "tests.test_native_tools",
+          "tests.test_roadmap_edits",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state",
+          "tests.test_console",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............\n----------------------------------------------------------------------\nRan 15 tests in 0.724s\n\nOK\n",
+    "assumptions": [
+      "The chat agent's default announced action set is exactly its existing `AGENT_ACTIONS` and `RESEARCH_ACTIONS`; the existing file-change proposal capability is announced only when the session allows proposals.",
+      "Structured clarification batches remain on the text answer path; the native prompt instructs the model to record reversible ambiguity as plan assumptions rather than introducing an unnamed action."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 90,
+      "estimated_input_tokens": 13032345,
+      "provider_input_tokens": 16675905,
+      "provider_output_tokens": 106758,
+      "cache_hit_tokens": 16491264,
+      "cache_miss_tokens": 184641,
+      "estimated_tokens": 209799,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "39d84c181a9e6937487d970e776bedc6a26f98b0",
+      "head": "34db1dac7a0e68f40f073a91f1f0ad5ce875b520",
+      "commit": "34db1dac7a0e68f40f073a91f1f0ad5ce875b520",
+      "commits": [
+        "34db1dac7a0e68f40f073a91f1f0ad5ce875b520"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261215193637_move-the-chat-agent-onto-native-tool-cal.md"
   }
 }
