@@ -1,0 +1,202 @@
+{
+  "id": "20261217191009_compute-the-planned-version-when-active-",
+  "title": "Compute the planned version when active work on the release begins",
+  "spec": "docs/program/specs/20261217191009_compute-the-planned-version-when-active-.md",
+  "summary": "The planned version of a release is determined at the moment active work on that release starts, from the actual latest version at that time, rather than being carried over from planning time, because the planning record can be stale by the time the release becomes active.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Version determined at the start of active work",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "One stable version for the remainder of the release",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Boundaries of the change",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_version_timing"
+  ],
+  "assumptions": [],
+  "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
+  "plan_goal": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T19:10:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T19:36:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T19:44:59+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T19:10:09+00:00",
+  "started_at": "2026-12-17T19:36:22+00:00",
+  "finished_at": "2026-12-17T19:44:59+00:00",
+  "result": {
+    "summary": "Implemented release version timing at the start of active work:\n- Planning no longer computes a planned version; the release record carries no version until active work begins.\n- Added release-lifecycle helper `fix_release_versions` that derives each repository's version from the latest actually published version at that moment, records it as the fixed release version, and is invoked when a planned release is activated and when a release stopped before active work is resumed.\n- Finalization keeps the version fixed at the start of active work and no longer lets a planning-time value determine it; resume of an already-started release keeps the fixed version.\n- Pre-release alpha assignment and version context prefer the fixed release version over any earlier planning value.\n- Added unit tests for version determination at activation, newer versions published after planning, planning-value replacement, stable reporting through completion, pause/resume stability, and releases that never begin active work.\n\nTests: `python3 -m unittest tests.test_release_version_timing` and related release-lifecycle modules (`test_release_train`, `test_next_release_selection`, `test_prerelease`, `test_activity_stream`, `test_runtime_model`, `test_progress`, `test_work_state`) pass.",
+    "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
+    "files_changed": [
+      "src/forgel/prerelease.py",
+      "src/forgel/release_train.py",
+      "src/forgel/selection.py",
+      "tests/test_release_version_timing.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "docs/program/releases",
+          "-maxdepth",
+          "2",
+          "-name",
+          "release.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_version_timing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_version_timing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_next_release_selection",
+          "tests.test_prerelease",
+          "tests.test_activity_stream",
+          "tests.test_runtime_model",
+          "tests.test_progress",
+          "tests.test_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_version_timing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_version_timing"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 3.577s\n\nOK\n",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 51,
+      "estimated_input_tokens": 4594147,
+      "provider_input_tokens": 5608356,
+      "provider_output_tokens": 40310,
+      "cache_hit_tokens": 5498112,
+      "cache_miss_tokens": 110244,
+      "estimated_tokens": 120356,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "848f1d7ed71960545396d8dfbf2705112c7e8bec",
+      "head": "bf13aaa355fd69fab3872de91f8f37e970b7e5ce",
+      "commit": "bf13aaa355fd69fab3872de91f8f37e970b7e5ce",
+      "commits": [
+        "bf13aaa355fd69fab3872de91f8f37e970b7e5ce"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217191009_compute-the-planned-version-when-active-.md"
+  }
+}
