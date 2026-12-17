@@ -1,0 +1,66 @@
+{
+  "id": "20261217215138_keep-live-work-activity-in-the-order-it-",
+  "title": "Keep live work activity in the order it happened",
+  "spec": "docs/program/specs/20261217215138_keep-live-work-activity-in-the-order-it-.md",
+  "summary": "In the client's live view of running work, every status entry — task changes, tool activity and release-stage changes — must appear in the order it actually occurred, and once shown must stay in that order as later entries arrive, so the newest state is always presented after the older ones.",
+  "requirements": [
+    "R1: Every status entry shown in the client's live work view — a task change, a tool activity and a release-stage change alike — is presented in the order in which it actually occurred, and the newest state is always presented after the older ones.",
+    "R2: Entries that have already been shown keep their relative position as later entries arrive: a later update never inserts an entry before an earlier one and never reshuffles entries that are already displayed.",
+    "R3: When a task change, a tool activity and a release-stage change all arrive for the same answer, the live view lists all three in the order they happened, with the release-stage change appearing after the entries that preceded it.",
+    "R4: When the work settles, the resting status may still summarise the current state without disturbing the order in which the entries that led to it were shown.",
+    "R5: The live work view keeps its existing behaviour apart from the ordering: entries still appear on their own while work runs without the owner asking, the same kinds of entry carry the same content as before, and the client's existing unit tests covering live activity keep passing with none removed or weakened."
+  ],
+  "acceptance": [
+    "A1: When a task change, a tool activity and a release-stage change all arrive for the same answer, the live view lists them in the order they happened, with the release-stage change after the entries that preceded it.",
+    "A2: Subsequent updates do not reorder entries that were already shown; entries already displayed keep their relative position as new ones are added after them.",
+    "A3: The final resting status may still summarise the current state, and the entries that led to it remain in the order they were shown.",
+    "A4: The client unit suite covering live activity runs green, with no live-activity test removed, skipped or weakened."
+  ],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T21:51:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T21:51:38+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T21:51:38+00:00",
+  "started_at": "2026-12-17T21:51:38+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
