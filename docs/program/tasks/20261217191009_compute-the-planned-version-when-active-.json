@@ -65,7 +65,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -82,11 +82,15 @@
     {
       "status": "running",
       "at": "2026-12-17T19:44:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T19:46:23+00:00"
     }
   ],
   "created_at": "2026-12-17T19:10:09+00:00",
   "started_at": "2026-12-17T19:36:22+00:00",
-  "finished_at": "2026-12-17T19:44:59+00:00",
+  "finished_at": "2026-12-17T19:46:23+00:00",
   "result": {
     "summary": "Implemented release version timing at the start of active work:\n- Planning no longer computes a planned version; the release record carries no version until active work begins.\n- Added release-lifecycle helper `fix_release_versions` that derives each repository's version from the latest actually published version at that moment, records it as the fixed release version, and is invoked when a planned release is activated and when a release stopped before active work is resumed.\n- Finalization keeps the version fixed at the start of active work and no longer lets a planning-time value determine it; resume of an already-started release keeps the fixed version.\n- Pre-release alpha assignment and version context prefer the fixed release version over any earlier planning value.\n- Added unit tests for version determination at activation, newer versions published after planning, planning-value replacement, stable reporting through completion, pause/resume stability, and releases that never begin active work.\n\nTests: `python3 -m unittest tests.test_release_version_timing` and related release-lifecycle modules (`test_release_train`, `test_next_release_selection`, `test_prerelease`, `test_activity_stream`, `test_runtime_model`, `test_progress`, `test_work_state`) pass.",
     "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
@@ -326,6 +330,15 @@
         "tag": "v0.10.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
