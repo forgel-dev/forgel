@@ -186,7 +186,7 @@ def assign(
     if not (repo / ".git").exists():
         return {}
     data = dict((release.get("repos") or {}).get(repo_id) or {})
-    final = str(data.get("planned_version") or data.get("version") or "")
+    final = str(data.get("version") or data.get("planned_version") or "")
     if not is_final(final):
         return {}
     number = next_alpha_number(repo, final)
@@ -355,7 +355,7 @@ def version_context(layout: Any, release: Mapping[str, Any]) -> str:
     for entry in manifest_entries(layout):
         repo_id = str(entry.get("id") or "")
         data = dict((release.get("repos") or {}).get(repo_id) or {})
-        final = str(data.get("planned_version") or data.get("version") or "")
+        final = str(data.get("version") or data.get("planned_version") or "")
         if not is_final(final):
             continue
         tags = alpha_tags(layout.repo_path(repo_id), final)

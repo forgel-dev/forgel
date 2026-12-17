@@ -26,6 +26,7 @@ from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
 from .release_train import (
     TERMINAL_RELEASE_STATUSES,
+    fix_release_versions,
     list_releases,
     load_release,
     release_task_ids,
@@ -375,6 +376,10 @@ def _activate_release(layout: ProjectLayout, release_id: str) -> bool:
             str(origin.get("functionality") or ""),
             int(origin.get("index") or 0),
         )
+    if str(release.get("status") or "") == "planned":
+        # Active work begins now: the version is fixed from the latest actual
+        # version at this moment, never from the planning record.
+        fix_release_versions(layout, release)
     release["status"] = "running"
     release["detail"] = ""
     release["next_at"] = ""

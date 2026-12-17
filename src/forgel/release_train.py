@@ -513,6 +513,35 @@ def next_version(base: str | None, release_class: str) -> str:
     return "%d.%d.%d" % (major, minor, patch + 1)
 
 
+def fix_release_versions(
+    layout: ProjectLayout, release: dict[str, Any]
+) -> bool:
+    """Fix each repository's version when active work on a release begins.
+
+    The version is derived from the latest version actually published at this
+    moment, never from a value recorded while the release was being planned.
+    The fixed value stays on the release for the remainder of its life,
+    including after a pause and a resume.
+    """
+
+    kind = str(release.get("release_class") or "minor")
+    changed = False
+    for repo_id, data in (release.get("repos") or {}).items():
+        if not isinstance(data, dict):
+            continue
+        repo = layout.repo_path(str(repo_id))
+        base_version, source = discover_base(repo)
+        version = _version_after(
+            base_version, discover_planned(repo), kind
+        )
+        data["base_version"] = base_version or ""
+        data["base_source"] = source
+        data["planned_version"] = version
+        data["version"] = version
+        changed = True
+    return changed
+
+
 def release_dir(layout: ProjectLayout, release_id: str) -> Path:
     return layout.artifact(f"{RELEASES_DIR}/{release_id}")
 
@@ -856,7 +885,9 @@ def plan_release(
             "preset": _preset_id(
                 settings, repo, entries.get(repo_id, {})
             ),
-            "planned_version": next_version(base_version, kind),
+            # Determined when active work on the release begins, never at
+            # planning time.
+            "planned_version": "",
             "version": "",
             "status": "pending",
             "tag": "",
@@ -1266,6 +1297,13 @@ def resume_release(
             finished_at="",
             result=result,
         )
+    if not any(
+        str(data.get("version") or "")
+        for data in (release.get("repos") or {}).values()
+        if isinstance(data, dict)
+    ):
+        # A release stopped before active work began has no fixed version yet.
+        fix_release_versions(layout, release)
     release["status"] = "running"
     release["detail"] = ""
     release["next_at"] = ""
@@ -2944,10 +2982,9 @@ def _finalize_repo(
             str(release.get("release_class") or "minor"),
         )
         result["version"] = version
+        result["planned_version"] = version
         result["base_version"] = base_version or ""
         result["base_source"] = source
-        if planned:
-            result["planned_version"] = planned
     try:
         preset_paths = write_paths(
             preset_list, repo, entry, version
