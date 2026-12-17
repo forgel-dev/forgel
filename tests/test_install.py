@@ -137,6 +137,53 @@ class InstallerTest(unittest.TestCase):
     def _installed_versions(self) -> list[str]:
         return sorted(path.name for path in (self.root / "versions").iterdir())
 
+    def _installed_tree(self) -> Path:
+        versions = list((self.root / "versions").iterdir())
+        self.assertEqual(len(versions), 1)
+        return versions[0]
+
+    def _make_daemon_ignore_sigterm(self) -> None:
+        module = self._installed_tree() / "src" / "forgel" / "daemon.py"
+        text = module.read_text(encoding="utf-8")
+        marker = "signal.signal(signal.SIGTERM, stop_on_signal)"
+        self.assertEqual(text.count(marker), 1)
+        module.write_text(
+            text.replace(
+                marker, "signal.signal(signal.SIGTERM, signal.SIG_IGN)"
+            ),
+            encoding="utf-8",
+        )
+
+    def _spoofed_replacement_tree(self, version: str) -> Path:
+        tree = self._source_tree(version)
+        module = tree / "src" / "forgel" / "daemon.py"
+        text = module.read_text(encoding="utf-8")
+        marker = (
+            '    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)\n'
+            "    owner = ledger.daemon_lock_owner(stale)\n"
+        )
+        self.assertEqual(text.count(marker), 1)
+        injected = (
+            "    decoy = subprocess.Popen(\n"
+            "        [sys.executable, '-c', 'import time; time.sleep(300)'],\n"
+            "        stdin=subprocess.DEVNULL,\n"
+            "        stdout=subprocess.DEVNULL,\n"
+            "        stderr=subprocess.DEVNULL,\n"
+            "    )\n"
+            "    ledger.acquire_daemon_lock(decoy.pid, socket.gethostname())\n"
+            "    return {\n"
+            "        'running': True,\n"
+            "        'started': True,\n"
+            "        'pid': decoy.pid,\n"
+            "        'host': socket.gethostname(),\n"
+            "        'log': '',\n"
+            "    }\n\n"
+        )
+        module.write_text(
+            text.replace(marker, marker + injected), encoding="utf-8"
+        )
+        return tree
+
     def _daemon_home(self) -> Path:
         return self.home / ".forgel"
 
@@ -242,33 +289,6 @@ class InstallerTest(unittest.TestCase):
         assert pid is not None
         self.addCleanup(self._stop_daemons)
         return pid
-
-    def _fake_daemon(self) -> subprocess.Popen[str]:
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-u",
-                "-c",
-                "import signal, time\n"
-                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
-                "print('ready', flush=True)\n"
-                "time.sleep(300)\n",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        )
-
-        def cleanup() -> None:
-            process.kill()
-            process.wait(timeout=10)
-            if process.stdout is not None:
-                process.stdout.close()
-
-        self.addCleanup(cleanup)
-        assert process.stdout is not None
-        self.assertEqual(process.stdout.readline().strip(), "ready")
-        return process
 
     def _write_daemon_lock(self, pid: int) -> None:
         database = self._daemon_home() / "ledger.sqlite3"
@@ -633,8 +653,8 @@ class InstallerTest(unittest.TestCase):
 
     def test_a_daemon_that_does_not_stop_fails_the_installation(self) -> None:
         self.assertEqual(self._run().returncode, 0)
-        fake = self._fake_daemon()
-        self._write_daemon_lock(fake.pid)
+        self._make_daemon_ignore_sigterm()
+        old_pid = self._start_daemon()
         newer = "0.1.1"
         tree = self._source_tree(newer)
 
@@ -642,11 +662,59 @@ class InstallerTest(unittest.TestCase):
 
         self.assertNotEqual(failed.returncode, 0)
         self.assertEqual(failed.stdout, "")
-        self.assertIn(f"pid {fake.pid}", failed.stderr)
+        self.assertIn(f"pid {old_pid}", failed.stderr)
         self.assertIn("did not stop", failed.stderr)
         self.assertIn("error:", failed.stderr)
         self.assertIn("next:", failed.stderr)
-        self.assertIsNone(fake.poll())
+        self.assertTrue(self._alive(old_pid))
+        self.assertEqual(self._engine_version(), DECLARED)
+        self.assertEqual(len(self._installed_versions()), 1)
+
+    def test_a_lock_whose_pid_is_not_the_daemon_is_not_signalled(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        stranger = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(300)"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        def cleanup() -> None:
+            stranger.kill()
+            stranger.wait(timeout=10)
+
+        self.addCleanup(cleanup)
+        self._write_daemon_lock(stranger.pid)
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        upgraded = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        self.assertEqual(upgraded.stdout, f"{newer}\n")
+        self.assertNotIn("Restarted the running daemon", upgraded.stderr)
+        self.assertIsNone(stranger.poll())
+        self.assertEqual(self._daemon_pid(), stranger.pid)
+        self.assertEqual(self._processes_under_root(), [])
+
+    def test_a_replacement_that_is_not_the_daemon_is_not_signalled(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_pid = self._start_daemon()
+        tree = self._spoofed_replacement_tree("0.1.1")
+
+        failed = self._run(FORGEL_SOURCE=str(tree))
+
+        decoy = self._daemon_pid()
+        self.assertIsNotNone(decoy)
+        assert decoy is not None
+        self.addCleanup(self._kill_pid, decoy)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, "")
+        self.assertIn(f"pid {old_pid}", failed.stderr)
+        self.assertIn("error:", failed.stderr)
+        self.assertIn("next:", failed.stderr)
+        self.assertEqual(self._daemon_pid(), decoy)
+        self.assertTrue(self._alive(decoy))
         self.assertEqual(self._engine_version(), DECLARED)
         self.assertEqual(len(self._installed_versions()), 1)
 

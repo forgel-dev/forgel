@@ -862,7 +862,70 @@ def process_args(pid: int) -> str:
     return ""
 
 
-def daemon_owner(home: str) -> dict[str, object] | None:
+def process_tokens(pid: int) -> list[str]:
+    args = process_args(pid)
+    if not args:
+        return []
+    try:
+        return shlex.split(args)
+    except ValueError:
+        return args.split()
+
+
+def same_path(left: str, right: str) -> bool:
+    first = os.path.abspath(os.path.expanduser(left))
+    second = os.path.abspath(os.path.expanduser(right))
+    if first == second:
+        return True
+    try:
+        return os.path.realpath(first) == os.path.realpath(second)
+    except OSError:
+        return False
+
+
+def engine_launchers(root: str) -> set[str]:
+    """The engine launchers this installation has published."""
+
+    launchers: set[str] = set()
+    versions = Path(root) / "versions"
+    if not versions.is_dir():
+        return launchers
+    for path in versions.glob("*/forgel-launcher.py"):
+        launchers.add(str(path))
+        try:
+            launchers.add(str(path.resolve()))
+        except OSError:
+            continue
+    return launchers
+
+
+def is_engine_daemon(pid: int, root: str, home: str) -> bool:
+    """Whether ``pid`` is the Forgel daemon this installation published.
+
+    The command line must name an engine launcher this installation placed and
+    the daemon step; when it names an engine home, that home must be this one.
+    A process that only holds a lock record without being that daemon is never
+    signalled and the record is treated as stale.
+    """
+
+    tokens = process_tokens(pid)
+    if not tokens or "daemon" not in tokens:
+        return False
+    launchers = engine_launchers(root)
+    if not any(token in launchers for token in tokens):
+        return False
+    explicit = ""
+    for index, token in enumerate(tokens):
+        if token == "--home" and index + 1 < len(tokens):
+            explicit = tokens[index + 1]
+        elif token.startswith("--home="):
+            explicit = token.split("=", 1)[1]
+    if explicit and not same_path(explicit, home):
+        return False
+    return True
+
+
+def daemon_owner(home: str, root: str) -> dict[str, object] | None:
     """The live daemon holding the lock in this engine home, or None."""
 
     path = Path(home).expanduser() / "ledger.sqlite3"
@@ -897,14 +960,17 @@ def daemon_owner(home: str) -> dict[str, object] | None:
         pid = int(record["pid"])
     except (TypeError, ValueError):
         return None
-    if str(record["host"]) == socket.gethostname() and not process_alive(pid):
-        return None
+    if str(record["host"]) == socket.gethostname():
+        if not process_alive(pid):
+            return None
+        if not is_engine_daemon(pid, root, home):
+            return None
     record["pid"] = pid
     return record
 
 
-def daemon_check(home: str) -> None:
-    owner = daemon_owner(home)
+def daemon_check(home: str, root: str) -> None:
+    owner = daemon_owner(home, root)
     if owner is None:
         print("none")
         return
@@ -935,7 +1001,7 @@ def stop_daemon_pid(pid: int, limit: float) -> bool:
     return not process_alive(pid)
 
 
-def daemon_stop(home: str, pid_text: str) -> None:
+def daemon_stop(home: str, root: str, pid_text: str) -> None:
     try:
         int(pid_text)
     except ValueError:
@@ -943,7 +1009,7 @@ def daemon_stop(home: str, pid_text: str) -> None:
             f"the installer cannot identify the running daemon '{pid_text}'",
             "run the installer again; if it repeats, report the daemon process",
         )
-    owner = daemon_owner(home)
+    owner = daemon_owner(home, root)
     if owner is None:
         return
     pid = int(owner["pid"])
@@ -968,6 +1034,7 @@ def daemon_stop(home: str, pid_text: str) -> None:
 
 def daemon_restart(
     home: str,
+    root: str,
     command: str,
     published: str,
     version: str,
@@ -999,7 +1066,7 @@ def daemon_restart(
             f"start a new terminal session, run '{command} daemon --ensure', "
             "then run the installer again",
         )
-    owner = daemon_owner(home)
+    owner = daemon_owner(home, root)
     if owner is None:
         fail(
             f"the running daemon (pid {previous_pid}) was stopped but no daemon "
@@ -1013,7 +1080,12 @@ def daemon_restart(
     if not process_alive(new_pid) or not any(
         candidate in args for candidate in engines
     ):
-        stop_daemon_pid(new_pid, DAEMON_STOP_LIMIT)
+        if (
+            host == socket.gethostname()
+            and process_alive(new_pid)
+            and is_engine_daemon(new_pid, root, home)
+        ):
+            stop_daemon_pid(new_pid, DAEMON_STOP_LIMIT)
         fail(
             f"the running daemon (pid {previous_pid}) could not be replaced: "
             f"pid {new_pid} on {host} is not serving the newly installed Forgel "
@@ -1051,9 +1123,9 @@ def main(argv: list[str]) -> int:
                 arguments[5],
             )
         elif step == "daemon-check":
-            daemon_check(arguments[0])
+            daemon_check(arguments[0], arguments[1])
         elif step == "daemon-stop":
-            daemon_stop(arguments[0], arguments[1])
+            daemon_stop(arguments[0], arguments[1], arguments[2])
         elif step == "daemon-restart":
             daemon_restart(
                 arguments[0],
@@ -1061,6 +1133,7 @@ def main(argv: list[str]) -> int:
                 arguments[2],
                 arguments[3],
                 arguments[4],
+                arguments[5],
             )
         else:
             fail(f"unknown installer step '{step}'", "run install.sh")
@@ -1278,18 +1351,18 @@ do_install() {
 
     STEP='daemon'
     DAEMON_HOME=${FORGEL_HOME:-$HOME/.forgel}
-    if ! daemon_pid=$("$PY" -c "$HELPER" daemon-check "$DAEMON_HOME"); then
+    if ! daemon_pid=$("$PY" -c "$HELPER" daemon-check "$DAEMON_HOME" "$ROOT"); then
         rollback
         exit 1
     fi
     if [ "$daemon_pid" != none ]; then
         info "Restarting the running daemon (pid $daemon_pid) on Forgel $version"
-        if ! "$PY" -c "$HELPER" daemon-stop "$DAEMON_HOME" "$daemon_pid"; then
+        if ! "$PY" -c "$HELPER" daemon-stop "$DAEMON_HOME" "$ROOT" "$daemon_pid"; then
             rollback
             exit 1
         fi
         DAEMON_STOPPED=1
-        if ! daemon_new=$("$PY" -c "$HELPER" daemon-restart "$DAEMON_HOME" "$BIN/forgel" "$PUBLISHED" "$version" "$daemon_pid"); then
+        if ! daemon_new=$("$PY" -c "$HELPER" daemon-restart "$DAEMON_HOME" "$ROOT" "$BIN/forgel" "$PUBLISHED" "$version" "$daemon_pid"); then
             rollback
             if [ "$DAEMON_STOPPED" -eq 1 ] && [ -x "$BIN/forgel" ]; then
                 "$BIN/forgel" daemon --home "$DAEMON_HOME" --ensure >/dev/null 2>&1 || true
