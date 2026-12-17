@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -91,6 +91,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-17T14:57:59+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-17T14:57:59+00:00"
     }
   ],
@@ -136,7 +140,112 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261217141803_star-the-binding-end-to-end-rules-in-the.md"
+    "report": "docs/program/agent/20261217141803_star-the-binding-end-to-end-rules-in-the.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "documentation-only",
+      "report": "docs/program/agent/20261217141803_star-the-binding-end-to-end-rules-in-the.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": true,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change adds exactly two binding bullets to the Native Rules section of FORGEL.md, immediately after the existing end-to-end verification rule, and touches nothing else. The wording mirrors the canonical end-to-end rule block every role receives in condition, remedy and bound set (deterministic, reliably verifiable outcome with the criterion changed or the scenario removed with a recorded justification; full state reset between scenarios or related groups, with a proportionate cost and a required change of approach when the cost becomes disproportionate), and both bullets name the same bound set: every plan, specification, acceptance criterion, implementation, verification, review and release audit. No existing text was removed, softened or contradicted, the statement stays general with no scenario, incident, provider, tool, credential or environment, it is in English, and no test or automated documentation check was added. Documentation-only change confirmed by reading the text; no extra files or unrelated edits.",
+      "requirements": [
+        {
+          "requirement": "R1: FORGEL.md requires every end-to-end scenario to have a deterministic, reliably verifiable outcome",
+          "verdict": "pass",
+          "note": "The added bullet states 'every scenario exercised end-to-end must have an outcome that is deterministic and can be verified reliably'."
+        },
+        {
+          "requirement": "R2: FORGEL.md states both remedies: change the criterion to a reliably verifiable one, or remove the scenario from the declared end-to-end set with the removal recorded together with its justification",
+          "verdict": "pass",
+          "note": "The text gives the criterion change first, then removal from the declared end-to-end set, and requires the removal to be 'always recorded together with its justification so nothing is dropped silently'."
+        },
+        {
+          "requirement": "R3: FORGEL.md requires full state reset between scenarios or related groups so scenario order cannot affect any outcome",
+          "verdict": "pass",
+          "note": "The second bullet states 'state must be fully reset between end-to-end scenarios, or between related groups of scenarios, so that the order in which scenarios run cannot affect any outcome'."
+        },
+        {
+          "requirement": "R4: FORGEL.md states the approach must change when reset cost grows out of proportion to the goal",
+          "verdict": "pass",
+          "note": "The bullet requires the cost to stay proportionate and, when it would grow out of proportion, 'the approach must change instead of the cost being accepted'."
+        },
+        {
+          "requirement": "R5: Both obligations are presented as binding rules of the same standing as the other end-to-end rules in the document",
+          "verdict": "pass",
+          "note": "Both are bullets in the same Native Rules list, in the same bold-lead normative style and 'must' phrasing as the existing D-112 end-to-end rule, and each ends with 'This rule binds ...'."
+        },
+        {
+          "requirement": "R6: The document names the bound roles, stages and gates",
+          "verdict": "pass",
+          "note": "Each added bullet ends with 'This rule binds every plan, specification, acceptance criterion, implementation, verification, review and release audit'."
+        },
+        {
+          "requirement": "R7: The pre-existing end-to-end rules remain in force and unchanged in meaning",
+          "verdict": "pass",
+          "note": "The diff is purely additive; the D-112 real-user-experience bullet (real UI, no stub/fake screen/recorded transcript/simulated input/bypass, separate verification per user surface, missing capability blocks the work, no skipped e2e) is untouched."
+        },
+        {
+          "requirement": "R8: The two obligations do not contradict the canonical end-to-end rule block and state no differing condition, remedy or bound set",
+          "verdict": "pass",
+          "note": "The added text is word-for-word identical to the canonical block in the project instructions (FORGEL.md and AGENTS.md End-to-End Verification Rules), including the bound set."
+        },
+        {
+          "requirement": "R9: The statement stays general",
+          "verdict": "pass",
+          "note": "No concrete scenario, incident, failure example, named provider, tool, credential or environment appears in the added text."
+        },
+        {
+          "requirement": "R10: The added text is in English",
+          "verdict": "pass",
+          "note": "The added lines are written in English, consistent with the artifact language."
+        },
+        {
+          "requirement": "A1-A3: Both obligations, both remedies, and the reset coverage/order/proportionality are visible on reading the document",
+          "verdict": "pass",
+          "note": "Verified by reading the added bullets in FORGEL.md; all elements are present and unambiguous."
+        },
+        {
+          "requirement": "A4-A6: Bound set named, prior rules unchanged, agreement with the canonical rule block",
+          "verdict": "pass",
+          "note": "The bound list appears verbatim in both bullets, the diff adds no deletions or edits to existing rules, and the wording matches the canonical block exactly."
+        },
+        {
+          "requirement": "A7: Added text is English and carries no concrete scenario, incident, failure example, named provider, tool, credential or environment",
+          "verdict": "pass",
+          "note": "Confirmed by reading the added text."
+        },
+        {
+          "requirement": "A8: Correctness established by reading the text; no automated check of documentation text added",
+          "verdict": "pass",
+          "note": "Only FORGEL.md is attributed to this task; QA was skipped for the documentation-only change and no test, guard or assertion reading documentation was added."
+        },
+        {
+          "requirement": "Non-goals and scope: no change to product behaviour, other documents, or tests",
+          "verdict": "pass",
+          "note": "The single attributed commit modifies only FORGEL.md with two additive bullets; no other instruction or documentation file and no code or test file is touched."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261217141803_star-the-binding-end-to-end-rules-in-the.review.md"
+    },
+    "prerelease": {
+      "version": "0.9.0-alpha.10",
+      "tag": "v0.9.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.9.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
