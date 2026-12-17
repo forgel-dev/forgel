@@ -917,23 +917,46 @@ def _release_replan(
     except Exception as exc:  # noqa: BLE001 - the refresh is best effort
         log(f"[release] request refresh failed: {exc}")
     added = _requested_changes(args)
-    goal = str(release.get("request") or release.get("title") or "")
-    planned = plan_project(
-        settings,
-        ledger,
-        dict(project),
-        goal,
-        client=client,
-        release_id=str(release["id"]),
-        release_class=str(release.get("release_class") or "minor"),
-        product_intent=(
-            "The owner added this requirement to the running release: "
-            + added
-            if added
-            else ""
-        ),
-        log=log,
-    )
+    base_goal = str(
+        release.get("request") or release.get("title") or ""
+    ).strip()
+    goal = base_goal
+    if added:
+        goal = (
+            f"{base_goal}\n\nRequirements added to this release during the "
+            f"replan:\n{added}"
+            if base_goal
+            else added
+        )
+    from .planner import PlanningError
+
+    try:
+        planned = plan_project(
+            settings,
+            ledger,
+            dict(project),
+            goal,
+            client=client,
+            release_id=str(release["id"]),
+            release_class=str(release.get("release_class") or "minor"),
+            product_intent=(
+                "Replan of the existing release (binding): the release keeps "
+                "its previous scope and the owner's added requirements below "
+                "are part of its scope. Every added requirement must be "
+                "delivered by this plan's tasks within this one release; no "
+                "separate plan or release is created for them.\n"
+                "Owner added: " + added
+                if added
+                else ""
+            ),
+            log=log,
+            confined=True,
+        )
+    except PlanningError as exc:
+        raise PlanningError(
+            f"Release {release['id']}: no plan was produced; nothing was "
+            f"changed around the replan: {exc}"
+        ) from exc
     for task_id in superseded_ids:
         # Only a successful plan replaces the old work. The records of the
         # superseded tasks say by what they were replaced.
@@ -1014,6 +1037,19 @@ def _release_replan(
         # A completed task belongs to the release the replan produced: it
         # keeps its result and its completed state.
         tasks.update_task(layout, task_id, plan_id=planned.plan_id)
+    if added:
+        scope = dict(release.get("scope") or {})
+        scoped_release = dict(scope.get("release") or {})
+        if scoped_release.get("title") or scoped_release.get("functionality"):
+            functionality = str(
+                scoped_release.get("functionality") or ""
+            ).strip()
+            if added not in functionality:
+                scoped_release["functionality"] = (
+                    f"{functionality}; {added}" if functionality else added
+                )
+            scope["release"] = scoped_release
+            release["scope"] = scope
     release["plan_id"] = planned.plan_id
     release["status"] = "planned"
     release["detail"] = "replanned"

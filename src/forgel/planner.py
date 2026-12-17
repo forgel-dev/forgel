@@ -755,8 +755,15 @@ def plan_project(
     user_experience: str = "",
     roadmap: Sequence[str] | None = None,
     announce: Callable[[str], None] | None = None,
+    confined: bool = False,
 ) -> PlanResult:
-    """Ask the model for an ordered backlog and queue it as tasks."""
+    """Ask the model for an ordered backlog and queue it as tasks.
+
+    A confined plan re-plans one existing release in place: it does not
+    refresh the product description, size the request, record releases on the
+    roadmap or touch any other release. It works from the release's own
+    description and the requirements the owner added during the replan.
+    """
 
     goal = goal.strip()
     if not goal:
@@ -851,7 +858,8 @@ def plan_project(
             "no model configured; set FORGEL_MODEL_API_KEY or a secret"
         )
     if (
-        settings.product_agent
+        not confined
+        and settings.product_agent
         and product.has_product(layout)
         and product.needs_refresh(layout, goal)
     ):
@@ -881,54 +889,86 @@ def plan_project(
     # The volume of the request is sized before any plan for it exists. A
     # recorded sizing of the same request is the decision planning works from;
     # a sized request is sized again only when the owner sends another one.
-    sizing = product.current_sizing(layout, goal)
-    if settings.product_agent:
-        try:
-            sizing = product.size(
-                settings,
-                ledger,
-                dict(project),
-                goal,
-                model_client,
-                log,
-            )
-        except ValueError as exc:
-            raise PlanningError(str(exc)) from exc
-    sizing_statement = product.sizing_statement(sizing)
-    if sizing_statement and announce is not None:
-        # The owner learns the sizing while no plan for the request exists;
-        # the planning that follows works from the sizing just stated.
-        announce(sizing_statement)
+    # A confined replan neither sizes nor records any sizing outcome.
+    sizing: dict[str, Any] = {}
+    sizing_statement = ""
+    if not confined:
+        sizing = product.current_sizing(layout, goal)
+        if settings.product_agent:
+            try:
+                sizing = product.size(
+                    settings,
+                    ledger,
+                    dict(project),
+                    goal,
+                    model_client,
+                    log,
+                )
+            except ValueError as exc:
+                raise PlanningError(str(exc)) from exc
+        sizing_statement = product.sizing_statement(sizing)
+        if sizing_statement and announce is not None:
+            # The owner learns the sizing while no plan for the request exists;
+            # the planning that follows works from the sizing just stated.
+            announce(sizing_statement)
     plan_goal = goal
-    # The bounded scope of the release being planned comes from the recorded
-    # split, so planning the same recorded release again works from the same
-    # scope and never sizes, splits or records the request anew.
-    scope = product.release_scope(layout, goal)
+    scope: dict[str, Any] = {}
     scope_note = ""
-    if scope:
-        release = scope["release"]
-        plan_goal = release["title"]
-        covered = release["functionality"]
-        intent_note += (
-            "Release sizing (binding): the request is several releases. "
-            f"Plan only its first release: {release['title']}"
-            + (f" — {covered}" if covered else "")
-            + ". The later releases are already sized and are out of "
-            "scope for this plan; they must not become tasks.\n\n"
-        )
+    if confined:
+        from .release_train import load_release
+
+        existing = load_release(layout, release_id) or {}
+        previous_title = str(existing.get("title") or "").strip()
+        if previous_title:
+            plan_goal = previous_title
+        scope = dict(existing.get("scope") or {})
+        if goal != plan_goal:
+            intent_note += (
+                "Release description (binding): this existing release is "
+                "re-planned in place; it keeps its previous scope and covers "
+                f"every requirement added during the replan:\n{goal}\n\n"
+            )
         scope_note = (
-            "Bounded release scope (binding): this plan delivers one release "
-            "of a request the sizing split into several, never the owner's "
-            "whole request. Plan that release's functionality together with "
-            "the part of the owner's request that belongs to it; the request "
-            "history below is context for that release.\n"
-            + product.scope_statement(scope)
-            + "\n\n"
+            "Replanned release scope (binding): this plan is the new plan "
+            "of one existing release, worked in place. The release keeps its "
+            "previous scope together with every requirement the owner added "
+            "during the replan; every added requirement must be delivered by "
+            "this plan's tasks. No separate plan or release is created for "
+            "the added requirements.\n"
+            + (product.scope_statement(scope) + "\n" if scope else "")
+            + "\n"
         )
-    elif sizing.get("kind") == "one_release":
-        intent_note += (
-            "Release sizing (binding): the request is one release.\n\n"
-        )
+    else:
+        # The bounded scope of the release being planned comes from the
+        # recorded split, so planning the same recorded release again works
+        # from the same scope and never sizes, splits or records the request
+        # anew.
+        scope = product.release_scope(layout, goal)
+        if scope:
+            release_scope = scope["release"]
+            plan_goal = release_scope["title"]
+            covered = release_scope["functionality"]
+            intent_note += (
+                "Release sizing (binding): the request is several releases. "
+                f"Plan only its first release: {release_scope['title']}"
+                + (f" — {covered}" if covered else "")
+                + ". The later releases are already sized and are out of "
+                "scope for this plan; they must not become tasks.\n\n"
+            )
+            scope_note = (
+                "Bounded release scope (binding): this plan delivers one "
+                "release of a request the sizing split into several, never "
+                "the owner's whole request. Plan that release's functionality "
+                "together with the part of the owner's request that belongs "
+                "to it; the request history below is context for that "
+                "release.\n"
+                + product.scope_statement(scope)
+                + "\n\n"
+            )
+        elif sizing.get("kind") == "one_release":
+            intent_note += (
+                "Release sizing (binding): the request is one release.\n\n"
+            )
     usage = UsageCounter(model_client)
     model_client = usage
     from . import conversation as conversation_store
