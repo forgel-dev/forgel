@@ -1,0 +1,213 @@
+{
+  "id": "20261217171237_stop-the-daemon-reliably-on-an-operator-",
+  "title": "Stop the daemon reliably on an operator interrupt regardless of inherited signal disposition",
+  "spec": "docs/program/specs/20261217171237_stop-the-daemon-reliably-on-an-operator-.md",
+  "summary": "When the engine's background daemon is asked to stop by an operator interrupt, it must always stop promptly and release the live work lock it holds, even when the environment it was started from had the interrupt ignored. Today the daemon only installs its stop handling for the terminate signal, so a daemon launched from an environment that ignores the interrupt keeps running and keeps its lock, and messages that arrive afterwards are deferred instead of being answered. This task delivers: the daemon stops and releases its lock on the interrupt signal as well as on the terminate signal, regardless of the inherited disposition, restoring both handlers afterwards; and repository tests proving that an interrupt stops the daemon and frees its lock even when the interrupt was ignored before startup. Escalated uncommitted paths from the chat-agent native tool-calling task carry this change: src/forgel/daemon.py and tests/test_daemon_lock.py.",
+  "requirements": [
+    "A running daemon that receives an operator interrupt stops promptly instead of continuing to run.",
+    "Whenever a running daemon stops through an interrupt or through a terminate, the live work slot it holds is freed, so the slot is available as soon as the daemon is gone.",
+    "After the daemon has stopped, work that arrives for the engine is picked up by a later run instead of waiting because a stopped daemon still holds the slot.",
+    "Both the interrupt and the terminate stop the daemon; neither signal is the only way to stop it.",
+    "A daemon whose environment had the interrupt ignored before it started still stops on an interrupt.",
+    "The daemon accepts the stop request on the interrupt and on the terminate regardless of what each signal did in the environment before the daemon started.",
+    "When the daemon's stop handling ends, the signal behaviour that was in force before it started is restored for both the interrupt and the terminate.",
+    "Normal daemon operation is unchanged: a daemon that receives neither an interrupt nor a terminate keeps working as before, and the existing rules of the work slot still apply.",
+    "The repository's tests prove that an interrupt stops a daemon and frees the work slot, and that this also holds when the interrupt was ignored before startup.",
+    "Existing daemon and work-slot tests remain in force and are not removed or weakened."
+  ],
+  "acceptance": [
+    "A running daemon that holds the work slot stops with a successful outcome promptly after an interrupt is delivered to it, judged by the repository's own checks.",
+    "Immediately after an interrupt stops the daemon, no live work slot is held and a later run can take it, judged by the repository's own checks.",
+    "A terminate delivered to a running daemon still stops it and frees the work slot, exactly as before this change, judged by the repository's own checks.",
+    "A daemon started from an environment where the interrupt was ignored before startup stops promptly on the interrupt and frees the work slot, judged by the repository's own checks.",
+    "After the daemon's stop handling ends, the interrupt and terminate behaviour it inherited is restored, judged by the repository's own checks.",
+    "The repository's own checks include and pass proof that an interrupt stops the daemon and frees the work slot, for both the ordinary case and the case where the interrupt was ignored before startup, judged by the repository's own checks.",
+    "Existing behaviour is preserved: a daemon does not start while a live slot is held elsewhere, the slot keeps being renewed, a failed renewal keeps being retried, and the stale window is unchanged, judged by the repository's own checks."
+  ],
+  "work_packages": [
+    {
+      "title": "Interrupt stops a running daemon and frees its work slot",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Stop behaviour independent of the inherited signal state, and restoration of that state",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Proof of the new behaviour and preservation of existing behaviour",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [
+    "This is one change in the engine repository only.",
+    "Existing tests are not removed or weakened.",
+    "No new limit or counter that interrupts normal development work is added.",
+    "The existing rules of the work slot's ownership, renewal and staleness stay as they are."
+  ],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_lock"
+  ],
+  "assumptions": [
+    "Freeing the work slot is part of the daemon's normal stop path, so having the interrupt take the same stop path is what frees it.",
+    "The behaviour of the declared end-to-end surface is not touched by this change, so the repository's own checks suffice as proof.",
+    "The change already prepared for the engine repository carries the intended behaviour; this specification states what that behaviour must deliver."
+  ],
+  "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
+  "plan_goal": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261215193637_move-the-chat-agent-onto-native-tool-cal"
+    ],
+    "files": [
+      "src/forgel/daemon.py",
+      "tests/test_daemon_lock.py"
+    ],
+    "diff": "diff --git a/src/forgel/daemon.py b/src/forgel/daemon.py\nindex 348481b..522cd1e 100644\n--- a/src/forgel/daemon.py\n+++ b/src/forgel/daemon.py\n@@ -1968,14 +1968,18 @@ def run_daemon(\n         return 0\n     pid, _host, _stop, lost, _thread = lease\n     cycles = 0\n-    previous = None\n+    previous: dict[int, Any] = {}\n     if threading.current_thread() is threading.main_thread():\n-        previous = signal.getsignal(signal.SIGTERM)\n \n         def stop_on_signal(_signum: int, _frame: Any) -> None:\n             raise _DaemonStopped()\n \n+        previous[signal.SIGTERM] = signal.getsignal(signal.SIGTERM)\n         signal.signal(signal.SIGTERM, stop_on_signal)\n+        # An inherited ignored disposition (a background launch or a\n+        # supervisor) never stops the daemon on the operator's interrupt.\n+        previous[signal.SIGINT] = signal.getsignal(signal.SIGINT)\n+        signal.signal(signal.SIGINT, stop_on_signal)\n     try:\n         while True:\n             if lost.is_set():\n@@ -2000,6 +2004,6 @@ def run_daemon(\n         log(\"[daemon] stopped\")\n         return cycles\n     finally:\n-        if previous is not None:\n-            signal.signal(signal.SIGTERM, previous)\n+        for signum, handler in previous.items():\n+            signal.signal(signum, handler)\n         release_daemon(ledger, lease)\n\n\ndiff --git a/tests/test_daemon_lock.py b/tests/test_daemon_lock.py\nindex 5190e72..c59b45f 100644\n--- a/tests/test_daemon_lock.py\n+++ b/tests/test_daemon_lock.py\n@@ -1,6 +1,7 @@\n from __future__ import annotations\n \n import os\n+import signal\n import socket\n import subprocess\n import sys\n@@ -191,6 +192,58 @@ class DaemonLockTest(unittest.TestCase):\n         self.assertEqual(process.wait(timeout=15), 0)\n         self.assertIsNone(self.ledger.daemon_lock_owner())\n \n+    def test_sigint_stops_the_daemon_even_when_it_was_ignored(self) -> None:\n+        script = (\n+            \"import signal\\n\"\n+            \"from pathlib import Path\\n\"\n+            \"from forgel.config import Settings\\n\"\n+            \"from forgel.ledger import Ledger\\n\"\n+            \"from forgel.daemon import run_daemon\\n\"\n+            f\"root = Path({str(REPO_ROOT)!r})\\n\"\n+            f\"home = Path({str(self.settings.home)!r})\\n\"\n+            \"settings = Settings(\\n\"\n+            \"    home=home,\\n\"\n+            \"    registry_path=root / 'registry' / 'recipes.json',\\n\"\n+            \"    templates_path=root / 'src' / 'forgel' / 'templates',\\n\"\n+            \"    jurisdiction_path=root / 'jurisdiction',\\n\"\n+            \")\\n\"\n+            \"signal.signal(signal.SIGINT, signal.SIG_IGN)\\n\"\n+            \"ledger = Ledger(settings.db_path)\\n\"\n+            \"run_daemon(settings, ledger, interval=5.0, log=lambda _m: None)\\n\"\n+        )\n+        environment = {\n+            **os.environ,\n+            \"PYTHONPATH\": str(REPO_ROOT / \"src\"),\n+        }\n+        process = subprocess.Popen(\n+            [sys.executable, \"-c\", script],\n+            env=environment,\n+            stdin=subprocess.DEVNULL,\n+            stdout=subprocess.DEVNULL,\n+            stderr=subprocess.DEVNULL,\n+        )\n+\n+        def cleanup() -> None:\n+            if process.poll() is None:\n+                process.kill()\n+            process.wait(timeout=10)\n+\n+        self.addCleanup(cleanup)\n+        deadline = time.monotonic() + 15\n+        owner = None\n+        while time.monotonic() < deadline:\n+            owner = self.ledger.daemon_lock_owner()\n+            if owner is not None or process.poll() is not None:\n+                break\n+            time.sleep(0.05)\n+        assert owner is not None\n+        self.assertEqual(owner[\"pid\"], process.pid)\n+\n+        process.send_signal(signal.SIGINT)\n+\n+        self.assertEqual(process.wait(timeout=15), 0)\n+        self.assertIsNone(self.ledger.daemon_lock_owner())\n+\n \n if __name__ == \"__main__\":\n     unittest.main()\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T17:12:37+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T17:12:37+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T17:14:18+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T17:12:37+00:00",
+  "started_at": "2026-12-17T17:12:37+00:00",
+  "finished_at": "2026-12-17T17:14:18+00:00",
+  "result": {
+    "summary": "The carried-over daemon change now installs the stop handler on both the interrupt and the terminate regardless of the disposition the process inherited, restores both inherited handlers when stop handling ends, and releases the work slot through the shared stop path. Added the missing repository proof in tests/test_daemon_lock.py: an ordinary interrupt stops the daemon, frees the lock and lets a later run take the slot; a terminate still stops it and frees the slot when the terminate was ignored before startup; and the inherited interrupt and terminate behaviour is restored after the stop. Added a small test helper for spawning the daemon subprocess and asserting the slot is free for a later run. Ran the daemon lock suite and the installation stop check; both pass.",
+    "files_changed": [
+      "src/forgel/daemon.py",
+      "tests/test_daemon_lock.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lock",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallTest.test_a_daemon_that_does_not_stop_fails_the_installation"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_a_daemon_that_does_not_stop_fails_the_installation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "tests/test_daemon_lock.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".............\n----------------------------------------------------------------------\nRan 13 tests in 2.967s\n\nOK\n",
+    "assumptions": [
+      "Freeing the work slot is part of the daemon's normal stop path, so having the interrupt take the same stop path is what frees it.",
+      "The behaviour of the declared end-to-end surface is not touched by this change, so the repository's own checks suffice as proof.",
+      "The change already prepared for the engine repository carries the intended behaviour; this specification states what that behaviour must deliver.",
+      "The carried-over change in src/forgel/daemon.py carries the intended stop behaviour; the new work added the missing proof for ordinary interrupt, terminate under inherited ignore and signal restoration."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 18,
+      "estimated_input_tokens": 894667,
+      "provider_input_tokens": 772881,
+      "provider_output_tokens": 11881,
+      "cache_hit_tokens": 741120,
+      "cache_miss_tokens": 31761,
+      "estimated_tokens": 56938,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "69fc8c432fb6f6c9cc2f767b7e37434691198d42",
+      "head": "67b928a4e4a407e6f23a804cf6b899e01e9ae783",
+      "commit": "67b928a4e4a407e6f23a804cf6b899e01e9ae783",
+      "commits": [
+        "67b928a4e4a407e6f23a804cf6b899e01e9ae783"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217171237_stop-the-daemon-reliably-on-an-operator-.md"
+  }
+}
