@@ -1330,6 +1330,63 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("You are the release audit.", prompts)
         self.assertIn("Control handoffs:", prompts)
 
+    def test_an_unroutable_audit_finding_goes_to_the_controller(
+        self,
+    ) -> None:
+        _release, _task = self._release()
+        audit = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The change set has a finding.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "critical",
+                        "repo_id": "forgel",
+                        "issue": "A missing behaviour",
+                        "behavior": "The behaviour is present.",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Add the missing behaviour",
+                            "request": "The behaviour is present.",
+                            "acceptance": ["The behaviour is present."],
+                            "repo_id": "forgel",
+                        },
+                    }
+                ],
+            }
+        )
+        decision = json.dumps(
+            {
+                "operation": "block",
+                "reason": "The finding names an unknown repository",
+            }
+        )
+        client = ScriptedModelClient([audit, decision])
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+
+        stored = list_releases(self.layout)[0]
+        self.assertEqual(stored["status"], "blocked")
+        self.assertIn("unknown repository", stored["detail"])
+        self.assertEqual(stored["audit"]["verdict"], "fail")
+        self.assertNotIn("controller_retry", stored)
+        # The audit ran once, then the controller decided; the auditor was
+        # not asked again.
+        self.assertEqual(len(client.requests), 2)
+        controller_prompt = " ".join(
+            message.content for message in client.requests[1]
+        )
+        self.assertIn("Stage: release_audit", controller_prompt)
+        self.assertIn("unknown repository", controller_prompt)
+
     def test_a_code_defect_returns_its_task_to_implementation(self) -> None:
         release, task = self._release()
         audit = json.dumps(

@@ -368,6 +368,186 @@ def _hand_back_audit(
     )
 
 
+def _hand_audit_failure_to_controller(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    layout: ProjectLayout,
+    release: dict[str, Any],
+    items: list[dict[str, Any]],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> str:
+    """Let the controlling agent decide after audit findings failed to route.
+
+    A routing failure is an internal error, not a verdict: the auditor is
+    not asked again. The controller receives the recorded audit findings and
+    the routing error and chooses the next operation; the flag is cleared
+    only after that decision is applied.
+    """
+
+    audit = dict(release.get("audit") or {})
+    blocking = [
+        finding
+        for finding in audit.get("findings") or []
+        if str(finding.get("severity") or "").lower()
+        in {"critical", "major"}
+    ]
+    if ledger is None or client is None:
+        error = "no model is configured for the controlling agent"
+        decision = None
+    else:
+        from . import controller
+
+        error = ""
+        try:
+            decision = controller.decide(
+                settings,
+                ledger,
+                project,
+                layout,
+                "release_audit",
+                {
+                    "release": {
+                        "id": release.get("id"),
+                        "title": release.get("title"),
+                        "request": release.get("request"),
+                        "status": release.get("status"),
+                        "detail": release.get("detail"),
+                        "next_at": release.get("next_at"),
+                        "retry_at": release.get("next_at"),
+                        "error_retries": release.get(
+                            "error_retries", 0
+                        ),
+                        "last_error": release.get("last_error") or {},
+                        "repos": release.get("repos") or {},
+                    },
+                    "last_error": release.get("last_error") or {},
+                    "audit": {
+                        "rounds": audit.get("rounds"),
+                        "verdict": audit.get("verdict"),
+                        "summary": audit.get("summary"),
+                        "findings": blocking,
+                    },
+                    "tasks": [
+                        {
+                            "id": item.get("id"),
+                            "title": item.get("title"),
+                            "status": item.get("status"),
+                        }
+                        for item in items
+                    ],
+                },
+                client,
+                log,
+            )
+        except Exception as exc:  # noqa: BLE001 - report the failure
+            decision = None
+            error = str(exc)
+            log(
+                f"[controller] release audit decision failed: {exc}"
+            )
+    if decision is None:
+        _record_release_error(
+            release, "audit_controller", error or "no decision"
+        )
+        release["status"] = "failed"
+        release["detail"] = (
+            "the controlling agent was unavailable: "
+            + (error or "no decision")
+        )
+        release["next_at"] = ""
+        release.pop("controller_retry", None)
+        save_release(layout, release)
+        log(
+            f"[release] {release['id']}: {release['detail']}; "
+            "no automatic retry"
+        )
+        return "failed"
+    from . import controller
+
+    action = controller.release_action(decision.operation)
+    if action == "audit":
+        release["status"] = "running"
+        release["detail"] = ""
+        release["next_at"] = ""
+        release.pop("controller_retry", None)
+        _clear_release_error(release)
+        save_release(layout, release)
+        log(
+            f"[release] {release['id']}: controller chose "
+            f"{decision.operation}: audit the release again"
+        )
+        return "audit"
+    if action == "ask_user":
+        release["status"] = "blocked"
+        release["detail"] = (
+            decision.question
+            or decision.reason
+            or audit.get("summary")
+            or "the audit failed"
+        )
+        release.pop("controller_retry", None)
+        _clear_release_error(release)
+        save_release(layout, release)
+        log(
+            f"[release] {release['id']}: needs the owner: "
+            f"{release['detail']}"
+        )
+        return "blocked"
+    if action == "block":
+        release["status"] = "blocked"
+        release["detail"] = (
+            decision.reason
+            or decision.summary
+            or audit.get("summary")
+            or "the audit failed"
+        )
+        release.pop("controller_retry", None)
+        _clear_release_error(release)
+        save_release(layout, release)
+        log(
+            f"[release] {release['id']}: blocked by the controller: "
+            f"{release['detail']}"
+        )
+        return "blocked"
+    if action == "fix":
+        try:
+            routed = _route_findings(
+                settings,
+                ledger,
+                project,
+                layout,
+                release,
+                blocking,
+                client,
+                log,
+            )
+        except Exception as exc:  # noqa: BLE001 - keep the train
+            _record_release_error(release, "audit_fix", exc)
+            _hand_back_audit(release, layout, log)
+            return "controller"
+        if routed:
+            release["status"] = "running"
+            release["detail"] = ""
+            release["next_at"] = ""
+            release.pop("controller_retry", None)
+            _clear_release_error(release)
+            save_release(layout, release)
+            return "audit"
+    release["status"] = "blocked"
+    release["detail"] = (
+        decision.reason
+        or decision.summary
+        or audit.get("summary")
+        or "the audit failed"
+    )
+    release.pop("controller_retry", None)
+    _clear_release_error(release)
+    save_release(layout, release)
+    return "blocked"
+
+
 def _clear_release_error(release: dict[str, Any]) -> None:
     release.pop("last_error", None)
     release["error_retries"] = 0
@@ -4285,6 +4465,20 @@ def process_releases(
             and dict(audit.get("revisions") or {}) == revisions
         )
         if status != "finalizing" and not passed:
+            if release.get("controller_retry"):
+                outcome = _hand_audit_failure_to_controller(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    release,
+                    items,
+                    client,
+                    log,
+                )
+                actions.append(f"{outcome}:{release_id}")
+                waiting.append(repos)
+                continue
             auditor = auditor or build_model_client(
                 settings.home, log=log
             )
@@ -4322,9 +4516,20 @@ def process_releases(
                 release["status"] = "ready"
                 save_release(layout, release)
             else:
-                if release.pop("controller_retry", False):
-                    actions.append(f"controller:{release_id}")
-                    waiting.append(repos)
+                if release.get("controller_retry"):
+                    outcome = _hand_audit_failure_to_controller(
+                        settings,
+                        ledger,
+                        project,
+                        layout,
+                        release,
+                        items,
+                        client,
+                        log,
+                    )
+                    actions.append(f"{outcome}:{release_id}")
+                    if outcome == "controller":
+                        waiting.append(repos)
                     continue
                 if str(release.get("status")) == "blocked":
                     actions.append(f"blocked:{release_id}")
