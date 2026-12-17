@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,55 @@
     {
       "status": "running",
       "at": "2026-12-17T14:56:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T14:57:59+00:00"
     }
   ],
   "created_at": "2026-12-17T14:18:03+00:00",
   "started_at": "2026-12-17T14:56:43+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-17T14:57:59+00:00",
+  "result": {
+    "summary": "Added the two binding end-to-end obligations to FORGEL.md, the native context instruction document every role reads first, as two new bold bullets placed immediately after the existing end-to-end verification rule (D-112), which is left unchanged.\n\n- Scenario outcome rule: every scenario exercised end-to-end must have an outcome that is deterministic and can be verified reliably; when it cannot, the criterion is changed to one that can be verified reliably, and failing that the scenario is removed from the declared end-to-end set with the removal always recorded together with its justification; binds every plan, specification, acceptance criterion, implementation, verification, review and release audit.\n- State reset rule: state must be fully reset between end-to-end scenarios, or between related groups of scenarios, so scenario order cannot affect any outcome; reset cost must stay proportionate to the goal, and when it would grow out of proportion the approach must change instead of the cost being accepted; binds the same set of plans, specifications, acceptance criteria, implementations, verifications, reviews and release audits.\n\nBoth statements mirror the wording of the canonical end-to-end rule block in src/forgel/runtime_model.py, stay general (no scenario, incident, provider, tool, credential or environment), and are written in English. Correctness was established by reading the edited text; no automated check of documentation text was added, and no test command is changed.",
+    "files_changed": [
+      "FORGEL.md"
+    ],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [
+      "The native context instruction document read before any other project instruction is the project-level FORGEL.md, which declares itself first in the read order.",
+      "The owner's instruction recorded for this release is sufficient authority to edit FORGEL.md despite the standing rule that it changes only on direct owner instruction.",
+      "The two obligations were added as separate bold bullets beside the existing end-to-end rule to give them the same standing without altering the existing rule's text or meaning.",
+      "The wording mirrors the canonical end-to-end rule block in src/forgel/runtime_model.py so both state the same condition, remedy and bound set."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 6,
+      "estimated_input_tokens": 228313,
+      "provider_input_tokens": 169498,
+      "provider_output_tokens": 2229,
+      "cache_hit_tokens": 151296,
+      "cache_miss_tokens": 18202,
+      "estimated_tokens": 41393,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1c641782beaeb9b7ddfd14631500cc89a7b58f11",
+      "head": "4767de6c26e83dc173d5adf232cf8ba1f6c13379",
+      "commit": "4767de6c26e83dc173d5adf232cf8ba1f6c13379",
+      "commits": [
+        "4767de6c26e83dc173d5adf232cf8ba1f6c13379"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217141803_star-the-binding-end-to-end-rules-in-the.md"
+  },
   "request": ""
 }
