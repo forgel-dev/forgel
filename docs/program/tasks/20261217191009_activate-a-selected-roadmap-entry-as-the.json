@@ -1,0 +1,336 @@
+{
+  "id": "20261217191009_activate-a-selected-roadmap-entry-as-the",
+  "title": "Activate a selected roadmap entry as the active release",
+  "spec": "docs/program/specs/20261217191009_activate-a-selected-roadmap-entry-as-the.md",
+  "summary": "When the selected candidate is a roadmap entry, the entry leaves the roadmap — it becomes the active release rather than staying on the roadmap — and its description is passed to the planner as the release's request, so work on it starts from the recorded roadmap text instead of the owner restating it.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Activation of a roadmap entry as the active release",
+      "requirements": [
+        0,
+        2
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Handover of the recorded description to planning",
+      "requirements": [
+        1,
+        5
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Other work and the development loop stay intact",
+      "requirements": [
+        3,
+        4,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_next_release_selection"
+  ],
+  "assumptions": [],
+  "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
+  "plan_goal": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T19:10:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T19:25:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T19:34:51+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T19:10:09+00:00",
+  "started_at": "2026-12-17T19:25:23+00:00",
+  "finished_at": "2026-12-17T19:34:51+00:00",
+  "result": {
+    "summary": "A selected roadmap entry is now consumed from the roadmap and activated as the release planned from its recorded description.\n\n- `selection.run_selection` activates a chosen roadmap entry by planning it through the existing planner with the entry's recorded functionality as the release request (title as fallback only when no description is recorded), then removes only that entry from the roadmap and marks the release active. The release is recorded before the roadmap entry leaves, planning failure leaves the entry untouched, other roadmap entries and candidates keep their order and state, and the release carries the entry's description as its request.\n- Activation persists the roadmap change, release record and selection record together; re-running the selection stage after a restart sees the active release and skips, and an interrupted transition reconciles a leftover roadmap entry on activation.\n- The daemon now supplies settings and a model client when a roadmap entry may be selected, and lets an activated release continue through the ordinary task pipeline.\n- Tests cover single-entry activation and consumption, multi-candidate selection of a roadmap entry, restart durability, preservation of other entries/candidates/existing tasks, and planning failure leaving the entry intact.",
+    "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
+    "files_changed": [
+      "src/forgel/daemon.py",
+      "src/forgel/selection.py",
+      "tests/test_next_release_selection.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "roadmap",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "handed_on",
+          "src",
+          "tests",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "roadmap",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/agent_tools.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_selection\\|next-release\\|selected\\|selection",
+          "src/forgel/runtime_model.py",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "from .planner\\|import planner\\|plan_project",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "status.*planned\\|planned.*status\\|release_id",
+          "src/forgel/orchestrator.py",
+          "src/forgel/chat.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "plan\\|roadmap\\|selection",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_selection\\|run_selection",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "get(\\\"request\\\"\\|\\[\\\"request\\\"\\]",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "plan_project\\|plan_action\\|def _plan\\|action == .plan.",
+          "src/forgel/chat.py",
+          "src/forgel/agent.py",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "plan_release\\|status.*planned",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect; from forgel import planner; print(inspect.getsource(planner._dependency_call))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "handed_on",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_roadmap_edits",
+          "tests.test_release_train",
+          "tests.test_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....................\n----------------------------------------------------------------------\nRan 20 tests in 0.918s\n\nOK\n",
+    "assumptions": [
+      "A roadmap entry's recorded description is its recorded functionality text, with the title used only when functionality is empty.",
+      "Planning an already-recorded roadmap entry does not re-run product refresh or volume sizing, since the entry already came from the product description.",
+      "The roadmap entry is consumed only after the planner has recorded the release, so a planning failure leaves the entry on the roadmap."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 69,
+      "estimated_input_tokens": 9487052,
+      "provider_input_tokens": 11420896,
+      "provider_output_tokens": 59535,
+      "cache_hit_tokens": 11239808,
+      "cache_miss_tokens": 181088,
+      "estimated_tokens": 190362,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_next_release_selection.py::NextReleaseSelectionTest.test_single_roadmap_entry_is_selected_and_handed_on_without_consuming_it",
+        "reason": "replaced",
+        "replacement": "test_single_roadmap_entry_is_activated_and_consumed"
+      },
+      {
+        "test": "tests/test_next_release_selection.py::NextReleaseSelectionTest.test_daemon_does_not_repeat_an_identical_handed_on_roadmap_choice",
+        "reason": "replaced",
+        "replacement": "test_daemon_activates_a_single_roadmap_entry_on_start and test_activation_happens_once_and_survives_a_restart"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3c420868a3ffe6a0ec2e3b1529f5f2d97d7f96a9",
+      "head": "6929e7d74838cf3517cc1a20def0067b09f83df9",
+      "commit": "6929e7d74838cf3517cc1a20def0067b09f83df9",
+      "commits": [
+        "6929e7d74838cf3517cc1a20def0067b09f83df9"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217191009_activate-a-selected-roadmap-entry-as-the.md"
+  }
+}
