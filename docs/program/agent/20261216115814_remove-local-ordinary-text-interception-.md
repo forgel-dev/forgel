@@ -1,10 +1,10 @@
 # Agent Run: Remove local ordinary-text interception in Forgel Code
 
 - Task: `20261216115814_remove-local-ordinary-text-interception-`
-- Status: `failed`
+- Status: `done`
 - Repository: `code`
-- Steps: 81
-- Finished: 2026-12-16T13:58:13+00:00
+- Steps: 134
+- Finished: 2026-12-17T05:35:01+00:00
 
 ## Requirements
 
@@ -20,22 +20,24 @@
 
 ## Assumptions
 
-- none
+- The client remains a thin UI: slash operations are forwarded unchanged, and the project modes and tests that set a project programmatically stay as they were.
+- Documentation updates are limited to statements of user-visible behaviour affected by the removal of local text interception; historical changelog entries are left intact.
 
 ## Test Removals
 
-- none
+- tests/test_sensitive_actions.py: replaced -> tests/test_interactive.py::SensitiveTest and tests/test_localization.py::SensitiveDetectionTest assert those phrasings now reach the engine as model requests
+- Local-action and sensitive-refusal cases in tests/test_interactive.py and tests/test_localization.py: replaced -> OrdinaryTextTest and ResolveTest free-text cases in tests/test_interactive.py and SensitiveDetectionTest in tests/test_localization.py
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 80
-- Estimated input tokens (all calls): 12711748
-- Provider input/output tokens: 11902003 / 74567
-- Provider cache hit/miss tokens: 11736320 / 165683
-- Estimated prompt at the end: 263106 tokens
+- Model calls: 134
+- Estimated input tokens (all calls): 18028313
+- Provider input/output tokens: 16541008 / 104726
+- Provider cache hit/miss tokens: 16274688 / 266320
+- Estimated prompt at the end: 155456 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261216115814_remove-local-ordinary-text-interception-.md`)
@@ -207,12 +209,14 @@ The owner types as before. A sentence that happens to mention a task identifier,
 
 ## Summary
 
-model call failed: model request failed after 6 attempts: <urlopen error [Errno 8] nodename nor servname provided, or not known>
+Removed all local ordinary-text parsing and interception from the Forgel Code client and aligned its checks and documentation. Owner input now follows exactly three paths: a slash operation forwarded to the engine, a session-ending word that ends the session, and every other message sent to the engine as a model request exactly as typed. The interactive client no longer recognises task actions, task identifiers, goals, project switches, sensitive explicit actions or clarifications locally, and free text that mentions a task or reads like an action reaches the engine unaltered. Removed the now-dead local action helpers, plan display, refusal vocabulary, unrelated message wording and unused localization constants; kept the session-ending words, slash suggestions, Enter-to-send, project modes, question surface, live progress, rendering and all other client behaviour unchanged. Updated the README input and project documentation and added a CHANGELOG entry. Verified with the affected client test modules (241 tests passed).
 
 ## Files Changed
 
 This task's own work only; work another task recorded is not part of it.
 
+- `CHANGELOG.md`
+- `README.md`
 - `forgel_code/interactive.py`
 - `tests/test_idle_session.py`
 - `tests/test_interactive.py`
@@ -230,191 +234,121 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_conversation", "tests.test_enter_send", "tests.test_harness_isolation", "tests.test_paste"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_localization", "tests.test_slash", "tests.test_project", "tests.test_idle_session", "tests.test_actions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "tests.test_enter_send", "tests.test_conversation", "tests.test_harness_isolation"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_localization", "tests.test_slash", "tests.test_project", "tests.test_idle_session", "tests.test_actions", "tests.test_enter_send", "tests.test_conversation", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_localization", "tests.test_interactive"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_localization", "tests.test_project", "tests.test_idle_session", "tests.test_release_audit_session"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+.............................................................................................................................................................
+----------------------------------------------------------------------
+Ran 157 tests in 223.237s
+
+OK
+
 ```
 
 ## Actions
 
-- search_files: names a task|no action|without an action|action", |task identifier @ forgel_code — Locate the local ordinary-text interception branch in the client.
-- list_files — See the client module list.
-- search_files: def .*(intent|plan_input|interpret|classify|handle_input|submit|send_message)|clarify_action|clarify_several|kind.*action|session-ending|ending word|EXIT_WORDS|QUIT_WORDS @ forgel_code/interactive.py — Find the input interpretation functions and session-ending words.
-- read_file: forgel_code/interactive.py — Read the local intercept message helpers.
-- read_file: forgel_code/interactive.py — Read the local intent classification functions.
-- search_files: resolve\(|CLEAR_PHRASES|SWITCH_PREFIXES|PLAN_EXACT|PLAN_PREFIXES|^ACTIONS|REMARK_LEADERS|REMARK_CONNECTORS|LEAVE_WORDS|"say"|_task_id|_remarks|_strip_leaders|_switch_key|_is_identifier @ forgel_code/interactive.py — Find all uses of resolve and the text parsing constants.
-- read_file: forgel_code/interactive.py — Read the submit and work handling of intents.
-- read_file: forgel_code/interactive.py — Read the intent work dispatch.
-- search_files: accept\(|composer|slash|command\(|def dispatch|def forward_command|def perform|def switch_project|def clear_project|def ask_plan|def composed @ forgel_code/interactive.py — Trace how submitted text reaches accept and slash commands.
-- read_file: forgel_code/interactive.py — Read submit/slash keyboard handling.
-- read_file: forgel_code/interactive.py — Read action/project/plan handlers.
-- search_files: resolve|clarify_|kind.*switch|kind.*plan|kind.*action|kind.*clear|kind.*say|kind.*command @ tests — Find tests covering the local resolution behaviour.
-- search_files: SLASH|slash\. @ forgel_code/interactive.py — Find how typed slash messages are parsed and forwarded.
-- read_file: tests/test_interactive.py — Read the existing resolve tests.
-- read_file: forgel_code/slash.py — Read slash module to see the slash handling contract.
-- search_files: "/|SLASH|slash|typed\(|forward_command|command.*name @ tests/test_slash.py — Understand expected typed slash path.
-- read_file: forgel_code/commands.py — Read commands module for forwarding.
-- read_file: tests/test_slash.py — Read slash session tests to understand typed slash forwarding.
-- search_files: clarify_|CLEAR_PHRASES|SWITCH_PREFIXES|PLAN_PREFIXES|PLAN_EXACT|\bACTIONS\b|REMARK_|_task_id|_remarks|_strip_leaders|_switch_key|_is_identifier|ID_STOPWORDS|ID_ALPHABET|ID_SEPARATORS|ID_SEPARATORS|switch_project|clear_project|ask_plan|\bperform\(|forward_command @ . — Find all references to local parsing symbols across the repository.
-- search_files: interactive\.resolve|"kind": "(switch|clear|plan|action)"|kind.*==.*"(switch|clear|plan|action)"|resolve\( @ tests — Find tests that depend on local intent kinds.
-- search_files: CLEAR_PHRASES|SWITCH_PREFIXES|PLAN_PREFIXES|PLAN_EXACT|REMARK_CONNECTORS|REMARK_LEADERS|ID_STOPWORDS|ID_ALPHABET|ID_SEPARATORS|_switch_key|_strip_leaders|_remarks|_task_id|_is_identifier|clarify_several|clarify_action|clarify_task|clarify_remarks|clarify_project|sensitive @ forgel_code/interactive.py — Find definitions and uses of the text parsing helpers and constants.
-- search_files: CLEAR_PHRASES|SWITCH_PREFIXES|PLAN_PREFIXES|PLAN_EXACT|REMARK_|ID_STOPWORDS|ID_ALPHABET|ID_SEPARATORS|_switch_key|_strip_leaders|_remarks|_task_id|_is_identifier|clarify_|switch_project|clear_project|ask_plan|\bperform\b|kind.*switch|kind.*clear|kind.*plan|kind.*action @ tests — Find test references to the removed parsing helpers and behaviours.
-- search_files: switch_project|clear_project|ask_plan|\bperform\b|forward_command|"action"|"switch"|"clear"|"plan" @ forgel_code — Find client code using intent kinds and action methods.
-- search_files: CLEAR_PHRASES|SWITCH_PREFIXES|PLAN_PREFIXES|PLAN_EXACT|REMARK_|ID_STOPWORDS|ID_ALPHABET|ID_SEPARATORS @ forgel_code/interactive.py — Locate constant definitions and uses.
-- search_files: _switch_key|_strip_leaders|_remarks|_task_id|_is_identifier @ tests — Find tests using parsing helpers.
-- search_files: switch_project|clear_project|ask_plan|perform\(|forward_command @ tests — Find tests using the client action methods.
-- search_files: clarify_|"clarify" @ tests — Find tests expecting clarification responses.
-- search_files: switch to|use no project|accept t-|rework t-|retry t-|pause|resume|plan |спланируй|составь план|для задачи|принять|переключ @ tests — Find tests exercising ordinary text actions and project switch.
-- search_files: task_calls|task_calls\( @ tests — Trace tests that assert engine task action calls.
-- read_file: forgel_code/interactive.py — Read constants and parsing tables to determine what belongs to local ordinary-text handling.
-- search_files: CREATE_STEMS|CREATE_FORMS|SET_STEMS|SET_FORMS|CHANGE_STEMS|CHANGE_FORMS|PROJECT_NOUNS|CREDENTIAL_NOUNS|CONFIG_NOUNS|CREATE_VERB_FORMS|CREATE_VERB_STEMS|CHANGE_VERB_FORMS|CHANGE_VERB_STEMS|KEY_NOUNS|KEY_NOUN_STEMS|CONFIGURATION_NOUNS|CONFIGURATION_NOUN_STEMS|SCAFFOLD_NOUNS|SCAFFOLD_NOUN_STEMS|DIGITS @ forgel_code/interactive.py — Identify the sensitive-request detection tables that are part of text parsing.
-- search_files: sensitive|CREATE_STEMS|CREATE_VERB|CHANGE_VERB|SCAFFOLD_NOUN|SECRET_WORDS|secret_request|sensitive_request @ forgel_code/interactive.py — Find the sensitive text detection function and its call sites.
-- search_files: _sensitive|sensitive @ forgel_code/interactive.py — Find sensitive function references.
-- read_file: forgel_code/interactive.py — Read the sensitive request detection section.
-- search_files: SENSITIVE|Mentions|sensitive_words|_mentions|secret_label|SECRET_STEMS|SECRET_WORDS @ forgel_code/interactive.py — Find all code tied to sensitive text detection.
-- search_files: _normalise\(|def _normalise|def _plain @ forgel_code/interactive.py — Check shared normalisation helpers used by redaction and parsing.
-- bash: grep -rn "CREATE_STEMS\|CREATE_VERB_FORMS\|SCAFFOLD_NOUNS\|FRENCH_WORDS\|SPANISH_WORDS\|EXPLICIT_COMMAND" forgel_code tests | head -50 — Check whether dead sensitive-detection tables are referenced anywhere.
-- bash: grep -n "def resolve\|resolve(" tests/*.py — List all test uses of interactive.resolve.
-- bash: grep -rn "clarify\|more than one action\|names a task\|no action\|names no task\|carries no remarks" tests/*.py — Find tests asserting local clarification branches.
-- search_files: CREATE_STEMS|CREATE_VERB_FORMS|SCAFFOLD_NOUNS|EXPLICIT_COMMAND @ . — Check references to sensitive-detection tables.
-- search_files: interactive\.resolve @ tests — List all test uses of resolve.
-- search_files: more than one action|names a task|names no task|carries no remarks|no action @ tests — Find tests asserting clarification messages.
-- search_files: "sensitive"|clarify_several|clarify_task|clarify_action|clarify_remarks|clarify_project @ tests — Find tests referencing clarification or sensitive message keys.
-- search_files: sensitive|EXPLICIT_COMMAND|FRENCH_WORDS|SPANISH_WORDS @ forgel_code — Check usage of sensitive detection constants in client code.
-- search_files: sensitive|adopt the repository|set the secret|change the configuration|create a project @ tests — Find tests around sensitive phrases and language detection.
-- read_file: tests/test_localization.py — Read localization tests around sensitive phrases and language words.
-- read_file: tests/test_localization.py — Read localization resolve test.
-- read_file: tests/test_interactive.py — Read the interactive test harness and action-related tests.
-- read_file: tests/test_localization.py — Read language tests to see if sensitive-added words are relied upon.
-- search_files: show_plan|ask_plan|clear_project|perform\(|resolve_active_project|save_project|origin = @ forgel_code — Find client methods tied to intent kinds.
-- search_files: show_plan|ask_plan|clear_project|perform\(|session\.work|work\(\{ @ tests — Find tests directly exercising plan/clear/action methods or work intents.
-- search_files: interactive\.MESSAGES|MESSAGES\[|clarify_several|sensitive @ tests — Find tests referencing message keys.
-- read_file: tests/test_project.py — Read project tests relying on switch/action text.
-- search_files: "switch|"accept |"rework |"retry |"plan |"pause"|"resume"|"clear the|"use no|"no project"|"without a project" @ tests — Find tests passing ordinary text that used local actions.
-- search_files: clear_project|clear project|clear-project|without a project|no project|switch_project|save_project @ forgel_code — Check client CLI/session support for project clearing and switching.
-- read_file: forgel_code/cli.py — Read CLI surface for project operations.
-- read_file: forgel_code/session.py — Read session store clear/switch semantics.
-- read_file: tests/test_project.py — Read tests for clearing project and further switch behaviour.
-- search_files: def use|"use"|--use|use\b @ docs/engine-contract.md — Check the engine contract for the use operation and project clearing.
-- read_file: tests/test_work_as_it_moves.py — See how a test uses switch_project directly.
-- read_file: tests/test_work_section.py — See how a test uses switch_project directly.
-- read_file: docs/engine-contract.md — Read engine use and session contract details.
-- read_file: tests/test_interactive.py — Read end of interactive tests.
-- read_file: tests/test_project.py — Read PlaceCase session harness.
-- read_file: tests/test_interactive.py — Check ThinClient source checks and imports tests.
-- read_file: tests/test_localization.py — Read localization stub engine to understand session behavior.
-- read_file: tests/test_localization.py — Read remaining localization tests.
-- search_files: "plan:"|plan_title|show_plan|plan_item @ tests — Check tests around plan display.
-- search_files: MESSAGES\[|_message\("plan"|_message\("clarify|plan_entries|def plan_entries @ forgel_code/interactive.py — Check plan message/rendering references in interactive.py.
-- search_files: \bDIGITS\b|ID_SEPARATORS|ID_ALPHABET @ forgel_code/interactive.py — Confirm identifier helpers are only used by the local parser.
-- search_files: \bACTIONS\b|SWITCH_PREFIXES|CLEAR_PHRASES|PLAN_PREFIXES|PLAN_EXACT|REMARK_|ID_STOPWORDS @ forgel_code — Confirm parser tables have no other users.
-- edit_file: forgel_code/interactive.py — Remove identifier character tables used only by local ordinary-text parsing.
-- edit_file: forgel_code/interactive.py — Remove local action-word matching table.
-- edit_file: forgel_code/interactive.py — Remove local project-switch, clear, plan and task-action text tables.
-- edit_file: forgel_code/interactive.py — Reduce resolve to the session-ending word and the model request paths only.
-- search_files: "clarify_|"sensitive"|"left" @ forgel_code/interactive.py — Locate the removed clarification message entries.
-- read_file: forgel_code/interactive.py — Read clarify message block for removal.
-- edit_file: forgel_code/interactive.py — Remove clarification messages that only served the removed local interpreter.
-- edit_file: forgel_code/interactive.py — Remove the local clarification reply branch from input acceptance.
-- edit_file: forgel_code/interactive.py — Remove the local action, project-switch, clear and plan dispatch branches.
-- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_project', 'tests.test_localization', 'tests.test_slash'] — See which existing client tests asserted the removed local handling.
-- read_file: tests/test_actions.py — Check whether action tests rely on ordinary text or direct methods.
-- search_files: type_line\(|type\(|run_session\(\[|handle\(|submit\(|accept\( @ tests — Survey how tests feed input to sessions.
-- search_files: "use [^"]*\\n"|"resume\\n"|"pause\\n"|"accept |"rework |"retry |"plan |"switch |"switch the project|"clear the project|"clear project @ tests — Find remaining tests that feed ordinary action-like text.
-- search_files: type_line\(|\.type\("use|\.type\("resume|\.type\("pause @ tests/test_idle_session.py — Read idle session tests using action-like text.
-- search_files: type_line\("resume"\)|type_line\("pause"\)|type_line\("use @ tests/test_release_audit_session.py — Read release audit session tests using resume text.
-- read_file: tests/test_release_audit_session.py — Read release audit session resume/project tests.
-- search_files: def type_line|class .*Session|def open\( @ tests/test_release_audit_session.py — Read the test harness for typing lines in a real terminal session.
-- read_file: tests/test_idle_session.py — Read idle session tests with use/resume input.
-- read_file: tests/test_release_audit_session.py — Read TerminalSession typing and interaction details.
-- search_files: command == "use"|"use" @ tests/delivery_engine.py — Check how the delivery engine handles the use command.
-- search_files: type_line\("use|type_line\("resume|type_line\("pause|type_line\("accept|type_line\("rework|type_line\("retry|type_line\("plan|type_line\("switch|type_line\("clear @ tests/test_release_audit_session.py — Find all action-like typed lines in release audit session tests.
-- read_file: tests/delivery_engine.py — Read delivery engine use and resume handling.
-- read_file: tests/test_release_audit_session.py — Read the other selected-project release audit test.
-- search_files: your own selection @ tests — Find tests asserting the owner-selected project origin.
-- search_files: test_*selected_project|selected through|selects the project|type_line\("use @ tests/test_release_audit_session.py — Find release audit tests tied to interactive project switch.
-- search_files: DELIVERY_FOLDER_PROJECT|terminal_env|def start_session|def fresh\( @ tests/test_release_audit_session.py — See how tests configure folder project and session environment.
-- read_file: tests/test_release_audit_session.py — Read module docstring and setup for release audit session tests.
-- read_file: tests/test_idle_session.py — Read idle session test harness to see how session is built and input fed.
-- read_file: tests/test_idle_session.py — Read idle session stub engine and state.
-- search_files: is_tty|class .*Terminal|def read\(|Key\("newline"|decode_line|splitlines @ forgel_code — Understand non-tty line decoding and key dispatch for slash input tests.
-- read_file: forgel_code/terminal.py — Read terminal input handling.
-- read_file: forgel_code/interactive.py — Read session init and project resolution to see how switch_project interacts with run start.
-- search_files: def __init__|def resolve_active_project|def project_line|self.project =|self.origin = @ forgel_code/interactive.py — Inspect project state fields and origin handling.
-- search_files: InteractiveSession\(|session\.|\.handle\( @ tests/test_project.py — See how project tests create and access sessions.
-- search_files: InteractiveSession\( @ tests/test_interactive.py — See how interactive tests access sessions directly.
-- search_files: def refresh|def read_state|def sync_work|def call\(|def engine_read @ forgel_code/interactive.py — See session methods that read state after a project switch.
-- read_file: forgel_code/interactive.py — Read refresh and state read helpers for test setup.
-- read_file: forgel_code/interactive.py — Read sync_work and call helpers.
-- read_file: forgel_code/interactive.py — Read InteractiveSession constructor fields.
-- read_file: forgel_code/interactive.py — Read remaining session constructor fields including engine readiness.
-- search_files: \["task", "accept"|\["task", "reject"|\["task", "retry"|\["plan", "--goal"|\["use", |\["pause", "--json"\]|\["resume", "--json"\] @ tests — Find all tests expecting former local action commands in the engine argv.
-- search_files: switch the project|switch to |clear the project|clear project|plan ship|accept t-|rework t-|retry t-|"use acme|"resume\\n|"pause\\n @ tests — Find all test inputs that relied on local ordinary-text actions.
-- edit_file: tests/test_interactive.py — Align the former local plan test with the model-request path.
-- edit_file: tests/test_interactive.py — Rewrite action and project-switch tests for the new input paths.
-- edit_file: tests/test_interactive.py — Use the logged text argument directly in the rewritten test.
-- edit_file: tests/test_interactive.py — Drive the failure-framing tests through the slash operation path.
-- edit_file: tests/test_interactive.py — Rewrite the clarification tests to assert forwarding instead of local replies.
-- edit_file: tests/test_interactive.py — Rewrite resolve tests to assert only session-ending words and free text.
-- edit_file: tests/test_interactive.py — Keep the sensitive-phrase test aligned with unaltered model forwarding.
-- edit_file: tests/test_localization.py — Keep the localization sensitive-request check aligned with unaltered forwarding.
-- read_file: tests/test_project.py — Check test_project imports.
-- read_file: tests/test_project.py — Read PlaceCase run_session helper for adding direct session helper.
-- edit_file: tests/test_project.py — Add a direct session helper for tests that drive the remaining project operations.
-- edit_file: tests/test_project.py — Exercise pause and resume through the slash operation path.
-- edit_file: tests/test_project.py — Drive project-switch behaviour through the remaining switch operation instead of ordinary text.
-- search_files: def show_daemon_messages|def state_snapshot|def remember_daemon_messages|messages @ forgel_code/interactive.py — Understand how daemon messages are read and shown for direct-session tests.
-- read_file: forgel_code/interactive.py — Read state_snapshot and message filtering logic.
-- read_file: forgel_code/interactive.py — Read state_snapshot details.
-- read_file: tests/test_project.py — Read project stub engine behaviour for messages and state.
-- edit_file: tests/test_project.py — Drive project clearing and selection tests through the remaining session operations.
-- edit_file: tests/test_project.py — Keep message-mode clearing coverage through direct session operations.
-- edit_file: tests/test_project.py — Keep the no-project message attribution coverage through direct clearing.
-- edit_file: tests/test_idle_session.py — Use the remaining project operation and slash resume in the leaving test.
-- edit_file: tests/test_idle_session.py — Use the slash resume operation in the refused-command leaving test.
-- read_file: tests/test_release_audit_session.py — Read the message-mode section of the whole-session proof.
-- read_file: tests/test_release_audit_session.py — Read the end of the whole-session proof.
-- read_file: tests/test_release_audit_session.py — Read InstalledCase terminal_environment and start_session.
-- read_file: tests/delivery_engine.py — Read delivery engine say behavior and logs.
-- search_files: def say|command == "say"|DELIVERY_SAY_LOG|Understood @ tests/delivery_engine.py — Locate the say handler in the delivery engine stub.
-- search_files: def starts\(|say_log|def flat\( @ tests/test_release_audit_session.py — See how the proof reads logged say requests.
-- read_file: tests/test_release_audit_session.py — Read live-progress test fully to adapt its session setup.
-- read_file: tests/test_release_audit_session.py — Read helper methods starts/records for whole-session assertions.
-- edit_file: tests/test_release_audit_session.py — Update the session proof description to the remaining project-selection path.
-- edit_file: tests/test_release_audit_session.py — Keep the project-mode description accurate under the new input rules.
-- edit_file: tests/test_release_audit_session.py — Use the folder project and explicit slash resume in the session proof.
-- edit_file: tests/test_release_audit_session.py — Use the folder project and slash resume for the refused-resume proof.
-- edit_file: tests/test_release_audit_session.py — Use the folder project and slash resume for the leaving proof.
-- edit_file: tests/test_release_audit_session.py — Use the slash resume operation in the no-project session.
-- edit_file: tests/test_release_audit_session.py — Start the live-progress session in its project without local ordinary-text switching.
-- edit_file: tests/test_release_audit_session.py — Verify on the real terminal that project-like ordinary text is a model request.
-- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_localization', 'tests.test_slash'] — Verify rewritten client tests and unchanged slash behaviour.
-- run: ['python3', '-m', 'unittest', 'tests.test_project'] — Verify project-mode tests after adapting them to the remaining project operations.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Verify idle and leaving session tests with slash resume and direct project selection.
-- search_files: ^class |def test_a_session_in_a_selected_project|def test_the_running_work|def test_the_project_modes @ tests/test_release_audit_session.py — Find class names to run the changed long-session tests individually.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Verify the adapted real-terminal resume proof.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Verify the adapted live-progress real-terminal proof.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Verify the adapted project-mode real-terminal proof.
-- search_files: submit\("[^"]*(accept|rework|retry|pause|resume|plan|switch|clear|use ) @ tests — Check remaining direct submissions for action-like text expectations.
-- search_files: type_line\("(accept|rework|retry|pause|resume|plan|switch|clear|use )|\.type\("(accept|rework|retry|pause|resume|plan|switch|clear|use ) @ tests — Check remaining typed action-like inputs in tests.
-- search_files: run_session\(\[[^\]]*(accept|rework|retry|pause|resume|plan|switch|clear|use ) @ tests — Check remaining run_session calls with action-like text.
-- search_files: clarify_several|clarify_task|clarify_action|clarify_remarks|clarify_project|SWITCH_PREFIXES|CLEAR_PHRASES|PLAN_PREFIXES|PLAN_EXACT|REMARK_CONNECTORS|REMARK_LEADERS|ID_STOPWORDS|ID_ALPHABET|ID_SEPARATORS|_task_id|_remarks|_switch_key|_strip_leaders @ . — Confirm no references to removed interpreter symbols remain.
-- search_files: kind.*(switch|clear|plan|action|clarify)|"(switch|clear|plan|action|clarify)" @ forgel_code — Check client for remaining local intent kinds.
-- read_file: forgel_code/interactive.py — Review final resolve implementation and surrounding helpers.
-- search_files: def resolve\(|def accept\(|kind == "|def _work|def show_plan|def ask_plan|def clear_project|def perform @ forgel_code/interactive.py — Review remaining intent handling in the client.
-- search_files: more than one action|names a task|no action|names no task|carries no remarks|clarify_|\["task", "accept"|\["plan", "--goal" @ tests — Confirm no check still asserts the removed local handling.
-- search_files: switch the project|clear the project|plan ship|accept t-|rework t-|retry t-|"use acme"|"resume"|"pause" @ tests — Review remaining ordinary-text action mentions in tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_enter_send', 'tests.test_harness_isolation', 'tests.test_paste'] — Check adjacent interactive-session tests that could depend on input paths.
-- search_files: plan_entries|PLAN_KEYS|"plan"|plan_item|show_plan|ask_plan|perform\(|clear_project @ forgel_code/interactive.py — Assess whether plan rendering and action helpers are still referenced.
-- search_files: plan_entries|PLAN_KEYS|show_plan|ask_plan|perform\(|clear_project @ tests — Check test references to those helpers before deciding on removal.
-- read_file: forgel_code/interactive.py — Review final resolve implementation.
-- read_file: forgel_code/interactive.py — Review accept input path logic after removing clarify branch.
-- read_file: forgel_code/interactive.py — Review work dispatch after removing local action branches.
-- search_files: names a task|no action|clarify|switch to|switch the project|clear the project|plan ship|accept t-|rework t-|retry t-|ordinary text|free text|typing a sentence|action from a sentence|vary sentence @ . — Check client documentation for statements about the removed local text handling.
-- search_files: sentence|phrase|action|switch|clear|plan @ README.md — Review README client behaviour statements for local text handling.
-- search_files: sentence|phrase|ordinary|clarify|switch|use  @ docs/engine-contract.md — Review client/engine contract documentation for local text handling.
-- read_file: README.md — Read README section describing session input handling.
-- read_file: README.md — Read README project-mode section mentioning switch and clear.
-- read_file: CHANGELOG.md — Read CHANGELOG top to see unreleased section format.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check the full client test suite state after previous work
+- search_files: def resolve|def accept|switch_project|clear_project|ask_plan|perform\(|clarify|EXIT_WORDS|LEAVE_WORDS|EXIT|QUIT @ forgel_code/interactive.py — Inspect remaining input-handling branches in the interactive client
+- run: ['python3', '-m', 'unittest', 'tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay'] — Check whether the live activity failure is flaky or caused by the change
+- search_files: self\.accept\(|self\.switch_project\(|self\.clear_project\(|self\.ask_plan\(|self\.perform\(|\.perform\(|resolve\( @ forgel_code — Find callers of remaining text-handling helpers in the client
+- read_file: forgel_code/interactive.py — Read current resolve and leave word handling
+- read_file: forgel_code/interactive.py — Read accept and command forwarding code
+- search_files: kind|switch_project|clear_project|ask_plan|perform\(|show_plan @ forgel_code/interactive.py — Find queued intent handling branches that may be dead interception code
+- read_file: forgel_code/interactive.py — Read remaining old action helpers near ask_plan and perform
+- read_file: forgel_code/interactive.py — Read queued intent dispatch in worker loop
+- search_files: ask_plan|switch_project|clear_project|\.perform\(|show_plan|forward_command @ tests — Check whether any tests still call old client helper methods
+- search_files: ask_plan|\.perform\(|show_plan|plan_entries|PLAN_KEYS @ . — Find references to plan-related helpers possibly left dead
+- search_files: def _message|MESSAGES =|\"clarify|"sensitive"|_normalise|redact\( @ forgel_code/interactive.py — Check localization message tables for removed branches
+- read_file: forgel_code/interactive.py — Inspect remaining message keys for removed local branches
+- search_files: def test_|sensitive|clarify|MESSAGES|plan|action @ tests/test_localization.py — Check localization test coverage after edits
+- search_files: "sensitive"|"plan_item"|"plan"\s*[,)]|_message\("plan"|_message\("sensitive"|\("plan" @ . — Check whether obsolete message keys are still referenced
+- read_file: tests/test_localization.py — Review localization test content after prior edits
+- read_file: tests/test_localization.py — Read remaining localization tests to ensure they align with new behaviour
+- search_files: _fold|plan_entries\( @ . — Check whether helpers are still used after removing interception
+- read_file: forgel_code/interactive.py — Read show_plan method to decide removal
+- read_file: forgel_code/interactive.py — Inspect _fold and leaf word constants
+- read_file: forgel_code/interactive.py — Inspect _normalise and language helpers
+- read_file: forgel_code/interactive.py — Inspect use of PLAN_KEYS in redaction
+- search_files: REFUSED|EXPLICIT_REDIRECT|BOUNDARY_STATEMENT|FRENCH_AUDITED|SPANISH_AUDITED|FRENCH_SENSITIVE|SPANISH_SENSITIVE|ORDINARY @ tests/test_localization.py — Check unused constants left in localization tests
+- run: grep -n "^def \|^[A-Z][A-Z_]* = " forgel_code/interactive.py | sed -n '1,220p' — List top-level definitions in interactive.py to spot dead parser code
+- search_files: LEAVE_WORDS|_word_end|_is_identifier|ID_|ACTIONS|REMARK|PLAN_|SWITCH|CLEAR|sensitive|clarify @ forgel_code/interactive.py — Check remaining parser constants and helpers
+- search_files: ^(def |[A-Z][A-Z_]+ = ) @ forgel_code/interactive.py — List module-level definitions to spot leftover parser code
+- read_file: forgel_code/interactive.py — Inspect leftover sensitive-action vocabulary constants
+- search_files: \b(CREATE_STEMS|CREATE_FORMS|SET_STEMS|SET_FORMS|CHANGE_STEMS|CHANGE_FORMS|PROJECT_NOUNS|CREDENTIAL_NOUNS|CONFIG_NOUNS|CREATE_VERB_FORMS|CREATE_VERB_STEMS|CHANGE_VERB_FORMS|CHANGE_VERB_STEMS|KEY_NOUNS|KEY_NOUN_STEMS|CONFIGURATION_NOUNS|CONFIGURATION_NOUN_STEMS|SCAFFOLD_NOUNS|SCAFFOLD_NOUN_STEMS)\b @ . — Verify the old interception vocabulary is unused
+- search_files: EXPLICIT_COMMAND|_word_end|_plain\(|_fold\(|"plan_item"|"sensitive" @ forgel_code — Check remaining references to dead constants and helpers
+- search_files: CREATE_STEMS|CREATE_VERB|CHANGE_VERB|SCAFFOLD_NOUN|PROJECT_NOUNS|CREDENTIAL_NOUNS|CONFIG_NOUNS|KEY_NOUN|CONFIGURATION_NOUN|CHANGE_STEMS|SET_STEMS|CREATE_FORMS|SET_FORMS|CHANGE_FORMS @ forgel_code — Check whether old interception vocabulary is referenced in client code
+- search_files: CREATE_STEMS|CREATE_VERB|CHANGE_VERB|SCAFFOLD_NOUN|PROJECT_NOUNS|CREDENTIAL_NOUNS|CONFIG_NOUNS|KEY_NOUN|CONFIGURATION_NOUN|CHANGE_STEMS|SET_STEMS|CREATE_FORMS|SET_FORMS|CHANGE_FORMS @ tests — Check whether tests reference the old interception vocabulary
+- read_file: forgel_code/interactive.py — Read dead interception vocabulary block to remove it exactly
+- edit_file: forgel_code/interactive.py — Remove the unused vocabulary that belonged to removed local interception
+- search_files: _field\(|plan_entries|PLAN_KEYS @ forgel_code — Check helper usage before removing dead plan display method
+- read_file: forgel_code/interactive.py — Locate shifted EXPLICIT_COMMAND and message block positions
+- edit_file: forgel_code/interactive.py — Remove the stale refusal wording from the language-signal comment
+- edit_file: forgel_code/interactive.py — Remove the unused command constant left by the removed refusal branch
+- search_files: "plan"|"plan_item"|"sensitive"|"left"|"failure" @ forgel_code/interactive.py — Locate obsolete message entries after line shift
+- read_file: forgel_code/interactive.py — Read plan_entries helper for removal
+- read_file: forgel_code/interactive.py — Read show_plan method for removal
+- read_file: forgel_code/interactive.py — Read ask_plan and switch_project boundaries
+- read_file: forgel_code/interactive.py — Read perform method boundaries
+- search_files: save_project|SELECTION|origin =|def command\(|def call\(|name == "use" @ forgel_code/interactive.py — Check how the session sets its project after removing the prose switch branch
+- search_files: switch_project|clear_project @ forgel_code — Check remaining product callers of project helpers
+- read_file: tests/test_project.py — Review updated project tests for project selection behaviour
+- search_files: def test_the_owner_can_set_a_project|/use|slash\.SLASH \+ "use"|"use" @ tests/test_slash.py — Check slash use test expectations
+- read_file: forgel_code/commands.py — Check how slash operations are built and forwarded
+- read_file: tests/test_slash.py — Review slash tests for operation forwarding and use
+- edit_file: forgel_code/interactive.py — Remove the dead local plan display helper
+- edit_file: forgel_code/interactive.py — Remove the dead local plan action helper
+- edit_file: forgel_code/interactive.py — Remove the dead local task-action helper
+- edit_file: forgel_code/interactive.py — Remove the plan-listing helper that only served the removed local action
+- read_file: forgel_code/interactive.py — Read obsolete message entries before removing them
+- edit_file: forgel_code/interactive.py — Remove wording that described the removed local refusal and plan output
+- search_files: identif|_task_id|switch|rework|pause|resume|clarif|intent|ordinary @ forgel_code/interactive.py — Verify no local text-interpretation branches remain
+- search_files: names a task|no action|without an action|clarify_|more than one action|names no task|carries no remarks|"sensitive"|plan_item @ tests — Check no tests still assert removed local handling
+- search_files: show_plan|plan_entries|ask_plan|\.perform\(|EXPLICIT_COMMAND|CREATE_STEMS|SCAFFOLD_NOUNS|sensitive @ . — Verify removed symbols have no remaining references
+- list_files — Check current test files after prior edits
+- read_file: tests/test_interactive.py — Review updated interactive tests for free text forwarding
+- search_files: создай проект|adopt the repository|create a project|change the settings|set the api key|RefusedWithoutRequest @ tests — Check for any remaining tests of the removed sensitive-action refusal
+- read_file: tests/test_interactive.py — Review remaining resolve tests and coverage
+- read_file: tests/test_interactive.py — Review test harness and assertions before running
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_localization', 'tests.test_slash', 'tests.test_project', 'tests.test_idle_session', 'tests.test_actions'] — Verify the client behaviour after removing dead interception code
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_enter_send', 'tests.test_conversation', 'tests.test_harness_isolation'] — Verify remaining modified tests and input path checks
+- search_files: "accept t-|"rework t-|"retry t-|"switch to|"clear the project|"switch the project|"plan ship|"plan "[^"]*"\),|"pause"\),|"resume"\), @ tests — Look for remaining tests that submit former client actions as free text
+- search_files: accept\.\(|\.accept\(|resolve\(|kind.*say|kind.*leave|handle\( @ tests — Verify test coverage of resolve and input paths
+- search_files: sentence|ordinary text|accept t-|rework|retry t-|switch to|plan ship|pause|resume|free text|names a task|no action @ README.md — Check documentation for stale descriptions of removed local text handling
+- search_files: sentence|ordinary|switch|clear|plan |accept|rework|retry|pause|resume|free text|say @ docs/engine-contract.md — Check client docs for stale local action descriptions
+- read_file: tests/test_project.py — Confirm project tests assert forwarding of action-like text as model request
+- read_file: README.md — Read README input-handling documentation to align with new behaviour
+- read_file: README.md — Read README client project documentation for stale action descriptions
+- read_file: CHANGELOG.md — Read changelog head to add the change record
+- search_files: switch_project|clear_project|/use|slash.*use|"use" @ tests/test_slash.py — Check how slash use is expected to behave
+- search_files: /use|switch to|clear the project|use acme @ README.md — Find all README mentions of project switching in session
+- read_file: tests/test_project.py — See which project switch tests were updated and how
+- search_files: slash\.|SLASH|sync_suggestions|def submit|starts.*slash|command_name|suggest\. @ forgel_code/interactive.py — See how a typed slash message is routed to the engine operation
+- read_file: forgel_code/slash.py — Read slash operation contract
+- search_files: hand|typed|/status|/plan|/use|forwarded @ tests/test_slash.py — Check tests for hand-typed slash commands
+- read_file: tests/test_slash.py — Read remaining slash acceptance and hand typing tests
+- read_file: forgel_code/interactive.py — Read enter handling and accept routing to verify slash path
+- read_file: README.md — Read project modes documentation to update project switching accurately
+- read_file: CHANGELOG.md — Read Unreleased sections to add the change entry
+- read_file: README.md — Check README intro wording on session input
+- edit_file: README.md — Update README input-handling documentation to the three input paths
+- edit_file: README.md — Align README project documentation with the removal of local text actions
+- edit_file: README.md — Clarify the free-text path in the README overview
+- edit_file: README.md — State plainly that the owner's wording reaches the engine unaltered (FR-7)
+- search_files: clarification|sentence never|switch to|clear the project|names no action|accept <task>|rework <task>|plan <goal>|refus @ README.md — Confirm no stale documentation of removed local text handling remains
+- search_files: switch_project|clear_project|"use"|selected through|owner's own selection @ docs — Check docs for stale project-switch descriptions
+- edit_file: CHANGELOG.md — Record the client input-handling change in the changelog
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_localization', 'tests.test_slash', 'tests.test_project', 'tests.test_idle_session', 'tests.test_actions', 'tests.test_enter_send', 'tests.test_conversation', 'tests.test_release_audit_session'] — Verify all affected client checks after the final cleanup and docs update
+- read_file: tests/test_localization.py — Clean up unused constants left from the removed refusal tests
+- edit_file: tests/test_localization.py — Remove unused constants that described the removed refusal behaviour
+- run: ['python3', '-m', 'unittest', 'tests.test_localization', 'tests.test_interactive'] — Verify the localization tests after removing unused constants
+- read_file: docs/engine-contract.md — Check contract introduction for stale input-handling claims
+- search_files: clarif|intercept|parse|local|withhold|names a task|no action|ordinary @ docs/engine-contract.md — Search contract for language about local text interception
+- search_files: plan_entries|show_plan|ask_plan|\.perform\(|EXPLICIT_COMMAND|CREATE_STEMS|SCAFFOLD_NOUN|sensitive|clarify_|SWITCH_PREFIXES|CLEAR_PHRASES|PLAN_PREFIXES|REMARK_ @ forgel_code — Final check that removed interception symbols are absent from product code

@@ -38,7 +38,16 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_interactive",
+    "tests.test_localization",
+    "tests.test_project",
+    "tests.test_idle_session",
+    "tests.test_release_audit_session"
+  ],
   "assumptions": [],
   "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
   "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
@@ -55,8 +64,15 @@
     }
   ],
   "language": "en",
-  "carry_over": {},
-  "status": "failed",
+  "carry_over": {
+    "files": [
+      "tests/test_release_audit_session.py"
+    ],
+    "from_tasks": [
+      "20261216115814_restart-a-running-daemon-after-the-combi"
+    ]
+  },
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -69,14 +85,28 @@
     {
       "status": "failed",
       "at": "2026-12-16T13:58:13+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-16T21:05:48+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-16T21:05:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T05:35:01+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
-  "started_at": "2026-12-16T12:24:39+00:00",
-  "finished_at": "2026-12-16T13:58:13+00:00",
+  "started_at": "2026-12-16T21:05:51+00:00",
+  "finished_at": "2026-12-17T05:35:01+00:00",
   "result": {
-    "summary": "model call failed: model request failed after 6 attempts: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+    "summary": "Removed all local ordinary-text parsing and interception from the Forgel Code client and aligned its checks and documentation. Owner input now follows exactly three paths: a slash operation forwarded to the engine, a session-ending word that ends the session, and every other message sent to the engine as a model request exactly as typed. The interactive client no longer recognises task actions, task identifiers, goals, project switches, sensitive explicit actions or clarifications locally, and free text that mentions a task or reads like an action reaches the engine unaltered. Removed the now-dead local action helpers, plan display, refusal vocabulary, unrelated message wording and unused localization constants; kept the session-ending words, slash suggestions, Enter-to-send, project modes, question surface, live progress, rendering and all other client behaviour unchanged. Updated the README input and project documentation and added a CHANGELOG entry. Verified with the affected client test modules (241 tests passed).",
     "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
       "forgel_code/interactive.py",
       "tests/test_idle_session.py",
       "tests/test_interactive.py",
@@ -164,37 +194,144 @@
           "tests.test_paste"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_slash",
+          "tests.test_project",
+          "tests.test_idle_session",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_enter_send",
+          "tests.test_conversation",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_slash",
+          "tests.test_project",
+          "tests.test_idle_session",
+          "tests.test_actions",
+          "tests.test_enter_send",
+          "tests.test_conversation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_project",
+          "tests.test_idle_session",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": ".............................................................................................................................................................\n----------------------------------------------------------------------\nRan 157 tests in 223.237s\n\nOK\n",
+    "assumptions": [
+      "The client remains a thin UI: slash operations are forwarded unchanged, and the project modes and tests that set a project programmatically stay as they were.",
+      "Documentation updates are limited to statements of user-visible behaviour affected by the removal of local text interception; historical changelog entries are left intact."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 80,
-      "estimated_input_tokens": 12711748,
-      "provider_input_tokens": 11902003,
-      "provider_output_tokens": 74567,
-      "cache_hit_tokens": 11736320,
-      "cache_miss_tokens": 165683,
-      "estimated_tokens": 263106,
+      "model_calls": 134,
+      "estimated_input_tokens": 18028313,
+      "provider_input_tokens": 16541008,
+      "provider_output_tokens": 104726,
+      "cache_hit_tokens": 16274688,
+      "cache_miss_tokens": 266320,
+      "estimated_tokens": 155456,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_sensitive_actions.py",
+        "reason": "replaced",
+        "replacement": "tests/test_interactive.py::SensitiveTest and tests/test_localization.py::SensitiveDetectionTest assert those phrasings now reach the engine as model requests"
+      },
+      {
+        "test": "Local-action and sensitive-refusal cases in tests/test_interactive.py and tests/test_localization.py",
+        "reason": "replaced",
+        "replacement": "OrdinaryTextTest and ResolveTest free-text cases in tests/test_interactive.py and SensitiveDetectionTest in tests/test_localization.py"
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "720fd89e9d20934791a29416a95786418489ed1a",
-      "head": "720fd89e9d20934791a29416a95786418489ed1a",
-      "commit": "",
-      "commits": []
+      "base": "132bc417a458d282fd75cffbd7d959752aad2583",
+      "head": "ba64198c0d26b9ba953da03bd9c28a7f90cc896a",
+      "commit": "ba64198c0d26b9ba953da03bd9c28a7f90cc896a",
+      "commits": [
+        "ba64198c0d26b9ba953da03bd9c28a7f90cc896a"
+      ]
     },
-    "failure": {
+    "report": "docs/program/agent/20261216115814_remove-local-ordinary-text-interception-.md",
+    "last_failure": {
       "kind": "infrastructure",
       "message": "model call failed: model request failed after 6 attempts: <urlopen error [Errno 8] nodename nor servname provided, or not known>"
     },
-    "report": "docs/program/agent/20261216115814_remove-local-ordinary-text-interception-.md"
+    "resume_stage": "developer",
+    "attempts": 0,
+    "manual_retries": 6,
+    "failure": {}
   }
 }
