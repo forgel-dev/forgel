@@ -65,7 +65,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -77,6 +77,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-17T19:44:59+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-17T19:44:59+00:00"
     }
   ],
@@ -197,6 +201,131 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261217191009_compute-the-planned-version-when-active-.md"
+    "report": "docs/program/agent/20261217191009_compute-the-planned-version-when-active-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261217191009_compute-the-planned-version-when-active-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_release_version_timing",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_release_version_timing",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change fixes a release's version at the moment active work on it begins, deriving it from the latest version actually published in each repository at that moment and ignoring any version recorded during planning. Planning no longer freezes a version, activation (next-release selection start and resume of a release that had no fixed version yet) computes it once, and every later consumer (pre-release alpha assignment, version context, finalize, release rendering) reads the fixed value. The new test module covers the fresh-plan case, the case where a newer version was published between planning and start, the planned-but-never-started release, version stability under a later published tag across the whole release lifecycle, pause/resume, and the no-model/no-owner-step requirement; the change stays inside release-lifecycle modules and introduces no attempt cap or documentation-reading check.",
+      "requirements": [
+        {
+          "requirement": "FR-1: version determined from the actual latest version at the moment active work on the release begins",
+          "verdict": "pass",
+          "note": "fix_release_versions recomputes each repository's version from the repository's current latest published version at activation; test_active_work_begins_with_the_version_from_the_latest_available shows 1.2.3 -> 1.3.0 at activation."
+        },
+        {
+          "requirement": "FR-2: a planning-time value is never authoritative once active work begins",
+          "verdict": "pass",
+          "note": "Activation overwrites both planned_version and version with the freshly derived value, ignoring any stored planning value; plan_release no longer freezes a version at planning time."
+        },
+        {
+          "requirement": "FR-3: a newer published version between planning and start is reflected",
+          "verdict": "pass",
+          "note": "test_a_newer_published_version_replaces_the_planning_value: stale 1.3.0 in the record, tag 1.5.0 published, release starts at 1.6.0 with base 1.5.0."
+        },
+        {
+          "requirement": "FR-4: no owner action and no extra planning/approval step",
+          "verdict": "pass",
+          "note": "The determination runs inside activation with no model call; the test drives activation with a model client that raises on any request."
+        },
+        {
+          "requirement": "FR-5: one fixed version reported and recorded for the remainder of the release",
+          "verdict": "pass",
+          "note": "version is written at activation and is the value preferred by prerelease assignment/version_context and preserved through finalize; the lifecycle test shows a later published tag does not change it and the final tag is v1.3.0."
+        },
+        {
+          "requirement": "FR-6: pause and resume do not recompute the fixed version",
+          "verdict": "pass",
+          "note": "resume_release only recomputes when no repository version is fixed, so a paused release that already fixed its version keeps it."
+        },
+        {
+          "requirement": "FR-7: a release that never begins active work publishes/records no version",
+          "verdict": "pass",
+          "note": "version stays empty until activation and no tag is created; the planned-release test confirms no released/final presentation of a planning-time value."
+        },
+        {
+          "requirement": "FR-8: change confined to the part of the product owning release-lifecycle behaviour",
+          "verdict": "pass",
+          "note": "Only release_train, the release versioning/prerelease module and the release activation path in selection are touched, plus the new test module."
+        },
+        {
+          "requirement": "FR-9: no hard limit, retry counter or attempt cap interrupting the loop",
+          "verdict": "pass",
+          "note": "The diff adds no counter, cap or early stop; activation simply computes the version and continues."
+        },
+        {
+          "requirement": "FR-10: existing decisions and release rules remain in force",
+          "verdict": "pass",
+          "note": "Version format, immutability of published tags, audit-before-finalize alpha replacement and runtime-owned assignment are untouched."
+        },
+        {
+          "requirement": "FR-11: the current release's existing tasks remain present and unchanged",
+          "verdict": "pass",
+          "note": "No task records or other tasks' work are modified by this change."
+        },
+        {
+          "requirement": "AC-1 to AC-4: start-of-active-work outcomes and no extra step",
+          "verdict": "pass",
+          "note": "Covered by the fresh-plan, newer-published-version, planning-record-overwritten and no-model assertions in tests/test_release_version_timing.py."
+        },
+        {
+          "requirement": "AC-5 and AC-6: fixed version stable for the rest of the release, including pause and resume",
+          "verdict": "pass",
+          "note": "Lifecycle test publishes a later tag mid-release and checks the record, the prompt context, the final record and the pushed final tag all stay 1.3.0; resume path is guarded against recomputation."
+        },
+        {
+          "requirement": "AC-7: a release that never starts shows no published version",
+          "verdict": "pass",
+          "note": "Asserted for version, tag and release rendering on a planned, never-activated release."
+        },
+        {
+          "requirement": "AC-8 (review-only): no attempt cap, existing tasks intact, scope limited to release lifecycle",
+          "verdict": "pass",
+          "note": "Confirmed by reading the attributed diff: only release-lifecycle modules and one new unit test module; no cap, no documentation-reading test, no other tasks touched."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261217191009_compute-the-planned-version-when-active-.review.md"
+    },
+    "prerelease": {
+      "version": "0.10.0-alpha.3",
+      "tag": "v0.10.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.10.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
