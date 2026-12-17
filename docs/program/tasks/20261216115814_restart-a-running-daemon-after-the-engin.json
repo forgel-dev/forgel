@@ -90,13 +90,25 @@
     {
       "status": "done",
       "at": "2026-12-16T20:48:05+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-17T14:18:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T14:18:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T14:28:03+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
-  "started_at": "2026-12-16T20:31:17+00:00",
-  "finished_at": "2026-12-16T20:48:05+00:00",
+  "started_at": "2026-12-17T14:18:05+00:00",
+  "finished_at": "2026-12-17T14:28:03+00:00",
   "result": {
-    "summary": "The engine installer now restarts a running daemon on the newly installed version as part of installation.\n\n- install.sh discovers a live daemon in the engine home (`FORGEL_HOME` or `~/.forgel`), asks it to stop, starts a new daemon through the installed `forgel` command, and verifies that the live daemon process is serving the newly published launcher path before reporting success. It reports the restart on stderr while keeping stdout as the single version line, leaves installations with no daemon untouched, and fails clearly naming the daemon when it does not stop. On restart failure it rolls back the new installation and restores the previous daemon/launcher.\n- src/forgel/daemon.py handles SIGTERM by stopping the loop and releasing the single-daemon lock, so a replaced daemon yields promptly and no stale owner remains.\n- docs/install.md documents the behavior: restart on install, same-version reinstall, no-daemon install, state continuation, and failure reporting.\n- tests/test_install.py covers upgrade restart, same-version reinstall, no-daemon install, non-yielding daemon failure, single-daemon enforcement, and durable state preservation.\n- tests/test_daemon_lock.py covers SIGTERM stopping the daemon and releasing the lock.",
+    "summary": "Reworked the installer's daemon replacement to verify daemon identity before signalling, addressing the reviewer feedback.\n\n- install.sh's embedded helper now identifies the lock holder as a Forgel daemon of this installation and engine home before any signal: its command line must name an installed engine launcher under the install root, the `daemon` step, and (when given) the same engine home. A lock whose pid is not that daemon is treated as stale and is never signalled, so `daemon-check` reports no running daemon and `daemon-stop` leaves the process alone.\n- The same identity check guards the mismatch path in `daemon-restart`: the replacement pid is signalled on a mismatch only when it is a Forgel daemon published by this installation on this host; otherwise it is left untouched and the installation fails naming the daemon it could not replace.\n- The helper's daemon steps now receive the install root alongside the engine home.\n- tests/test_install.py: the non-yielding daemon test now drives a real installed daemon patched to ignore SIGTERM (a genuine daemon process of the engine home); added tests proving a lock naming an unrelated process is not signalled and the installation proceeds without a restart, and that a replacement lock naming an unrelated process is not signalled and the installation fails cleanly. Removed the now-unused fake-daemon helper.\n- All tests in tests.test_install and tests.test_daemon_lock pass (37 tests).",
     "files_changed": [
       "docs/install.md",
       "install.sh",
@@ -273,40 +285,130 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_a_lock_whose_pid_is_not_the_daemon_is_not_signalled",
+          "tests.test_install.InstallerTest.test_a_replacement_that_is_not_the_daemon_is_not_signalled",
+          "tests.test_install.InstallerTest.test_a_daemon_that_does_not_stop_fails_the_installation",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_a_replacement_that_is_not_the_daemon_is_not_signalled",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_upgrade_restarts_a_running_daemon_on_the_new_version",
+          "tests.test_install.InstallerTest.test_reinstalling_the_same_version_restarts_the_single_daemon",
+          "tests.test_install.InstallerTest.test_restart_keeps_recorded_state_and_durable_work",
+          "tests.test_install.InstallerTest.test_install_with_no_daemon_running_starts_none",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lock",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...................................\n----------------------------------------------------------------------\nRan 35 tests in 171.064s\n\nOK\n",
+    "test_output": ".....................................\n----------------------------------------------------------------------\nRan 37 tests in 174.831s\n\nOK\n",
     "assumptions": [
-      "A running daemon is discovered in the invoking user's engine home: FORGEL_HOME when set, otherwise ~/.forgel.",
-      "The installer starts the replacement through the existing installed 'forgel daemon --ensure' path, keeping the published command surface and output contract unchanged.",
-      "A daemon that does not stop within a bounded grace period is treated as not yielding, and installation fails naming its pid instead of force-killing it."
+      "A process counts as the Forgel daemon of an engine home when its command line names an engine launcher published under the installation root's versions directory, names the daemon step, and names no different explicit engine home."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 45,
-      "estimated_input_tokens": 4433186,
-      "provider_input_tokens": 4566381,
-      "provider_output_tokens": 51188,
-      "cache_hit_tokens": 4481664,
-      "cache_miss_tokens": 84717,
-      "estimated_tokens": 127185,
+      "model_calls": 69,
+      "estimated_input_tokens": 6873898,
+      "provider_input_tokens": 6980131,
+      "provider_output_tokens": 82305,
+      "cache_hit_tokens": 6821888,
+      "cache_miss_tokens": 158243,
+      "estimated_tokens": 112573,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "410ecd15e94ae2019cc49a650e6b6d643d79849b",
-      "head": "57e7ec22cf10bc59a8411ecb36f05c78d4af619b",
-      "commit": "57e7ec22cf10bc59a8411ecb36f05c78d4af619b",
+      "base": "7d92345f51d9183b2fdda9c59faaa4953ced8b26",
+      "head": "a331efb1a8e01512a04193156214e09dd63705fb",
+      "commit": "a331efb1a8e01512a04193156214e09dd63705fb",
       "commits": [
-        "57e7ec22cf10bc59a8411ecb36f05c78d4af619b"
+        "57e7ec22cf10bc59a8411ecb36f05c78d4af619b",
+        "a331efb1a8e01512a04193156214e09dd63705fb"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261216115814_restart-a-running-daemon-after-the-engin.md",
     "qa": {
       "status": "pass",
@@ -416,6 +518,13 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "Before sending any signal to the pid recorded in the daemon lock, confirm the process is the Forgel daemon of this engine home (its command line names the installed engine launcher); a lock whose pid is not that daemon must not be signalled and must be treated as stale.",
+      "Keep the same identity check on the replacement pid before the installer stops it on a mismatch."
+    ],
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   }
 }
