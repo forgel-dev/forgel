@@ -1,0 +1,133 @@
+{
+  "id": "20261217191009_verify-selection-roadmap-activation-and-",
+  "title": "Verify selection, roadmap activation and version timing in declared real-run end-to-end scenarios",
+  "spec": "docs/program/specs/20261217191009_verify-selection-roadmap-activation-and-.md",
+  "summary": "The declared end-to-end set gains deterministic scenarios, with full state reset between them, that run the real engine executable and show: nothing selected when there are no candidates, automatic selection with a single candidate, selection among several candidates and among a release plus a roadmap entry, a roadmap entry leaving the roadmap and reaching the planner as the active release, and the planned version being taken from the actual latest version at the start of active work. Each scenario is reliably verifiable and any removal is recorded with its justification.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Selection when there is nothing to do or only one candidate",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Selection among several candidates by the owner's criteria",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Roadmap entry becoming the active release and reaching the planner",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Version taken from the actual latest version at the start of active work",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Deterministic and repeatable scenario outcomes",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "Full state reset at proportionate cost",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Recorded removal of a scenario that cannot be verified reliably",
+      "requirements": [
+        10
+      ],
+      "acceptance": [
+        10
+      ]
+    },
+    {
+      "title": "Real product exercised with real inputs and no stand-in evidence",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        11
+      ]
+    },
+    {
+      "title": "Declared verification set extended and previous coverage retained",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
+  "plan_goal": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+  "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T19:10:09+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T19:10:09+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
+    "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?"
+  }
+}
