@@ -25,6 +25,7 @@ from . import (
     escalation_routing,
     model_adapters,
     project_resolution,
+    selection as release_selection,
     specs,
     tasks,
 )
@@ -1539,6 +1540,34 @@ def _project_client(
     return client
 
 
+def _select_next_release(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> dict[str, Any]:
+    """Run the next-release selection stage when no release is active."""
+
+    try:
+        if release_selection.active_release(layout) is not None:
+            return {"status": "skipped", "chosen": None, "changed": False}
+        offered = release_selection.candidates(layout)
+        if len(offered) > 1:
+            client = _project_client(settings, layout, client, log)
+        return release_selection.run_selection(
+            layout,
+            client=client,
+            log=log,
+            ledger=ledger,
+            project=project,
+        )
+    except Exception as exc:  # noqa: BLE001 - keep the daemon up
+        log(f"[selection] {project['id']}: failed: {exc}")
+        return {"status": "error", "chosen": None, "changed": False}
+
+
 def _take_up_message(
     settings: Settings,
     ledger: Ledger,
@@ -1721,6 +1750,28 @@ def run_once(
             for action in release_actions
         ):
             processed.append(project_id)
+        chosen_next = _select_next_release(
+            settings, ledger, project, layout, client, log
+        )
+        if chosen_next.get("changed"):
+            processed.append(project_id)
+        if (
+            chosen_next.get("status") == "selected"
+            and (chosen_next.get("chosen") or {}).get("kind")
+            == "roadmap_entry"
+        ):
+            # A chosen roadmap entry is handed on as the next piece of work;
+            # consuming it belongs to the following step, so no unrelated
+            # work starts here.
+            continue
+        if chosen_next.get("status") in {
+            "rejected",
+            "unavailable",
+            "error",
+        }:
+            # Candidates exist and none was chosen; starting pending work
+            # would substitute an arbitrary choice for the selection.
+            continue
         task = eligible_pending_task(layout)
         if task is None and tasks.waiting_pending(layout):
             continue

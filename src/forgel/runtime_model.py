@@ -77,6 +77,19 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
         "audit is not published.",
     ),
     (
+        "next-release selection",
+        "runtime and selection agent",
+        "runs when no release is active, on daemon start and after an active "
+        "release ends: inspect the pending planned releases and the roadmap "
+        "entries that have never been planned. Select nothing when there are "
+        "none; select the only candidate automatically; when several "
+        "candidates exist the model-backed selection agent chooses by "
+        "dependency-free first, direct continuation of the preceding work "
+        "second, importance of the affected functionality third, and "
+        "otherwise the existing queue order. The chosen candidate and the "
+        "criterion that decided it are recorded.",
+    ),
+    (
         "deploy",
         "human gate",
         "staging and production approvals, with the compliance "
@@ -221,6 +234,17 @@ ROLES: dict[str, tuple[str, ...]] = {
     "outcome explainer": (
         "You describe to the owner what happened and what comes next.",
         "You take no action and report no state the runtime did not record.",
+    ),
+    "selection agent": (
+        "You choose one of the offered candidates for the next release when "
+        "several candidates exist and no release is active, and state the "
+        "criterion that decided the choice: dependency-free first, direct "
+        "continuation of the preceding work second, importance of the "
+        "affected functionality third, and otherwise the existing queue "
+        "order.",
+        "You do not invent, add or alter a candidate; you name only one of "
+        "the offered candidates, and you do not edit code, plan a release, "
+        "create a task or perform another stage.",
     ),
 }
 
@@ -509,6 +533,17 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "runtime",
         "an edit made outside Forgel is detected",
         "sync",
+    ),
+    (
+        "runtime",
+        "no release is active and several candidates exist for the next "
+        "release",
+        "selection agent",
+    ),
+    (
+        "selection agent",
+        "an offered candidate is chosen, or no offered candidate was named",
+        "runtime",
     ),
     (
         "runtime",
