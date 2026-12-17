@@ -2461,6 +2461,39 @@ def audit_release(
                     )
                 )
                 continue
+            blocking_now = [
+                finding
+                for finding in parsed.get("findings") or []
+                if str(finding.get("severity") or "").lower()
+                in {"critical", "major"}
+            ]
+            problem = (
+                _audit_findings_problem(layout, release, blocking_now)
+                if parsed.get("verdict") != "pass" and blocking_now
+                else ""
+            )
+            if problem:
+                audit_action.finish(
+                    activity.STATE_COMPLETED,
+                    "verdict needs a finding correction",
+                )
+                previous_audit = audit_action.id
+                corrections += 1
+                log(
+                    f"[release] {release['id']}: the auditor findings "
+                    f"could not be routed: {problem}; asking the auditor "
+                    f"to correct them ({corrections})"
+                )
+                messages.append(ModelMessage("assistant", raw))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        _audit_routing_correction(
+                            layout, release, problem
+                        ),
+                    )
+                )
+                continue
             audit_action.finish(
                 activity.STATE_COMPLETED,
                 f"verdict {parsed.get('verdict') or 'unknown'}",
@@ -2670,6 +2703,132 @@ def _create_audit_task(
         f"{task['id']} for {repo_id}"
     )
     return str(task["id"])
+
+
+def _audit_findings_problem(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    findings: list[dict[str, Any]],
+) -> str:
+    """The first reason the audit findings cannot be routed as returned."""
+
+    known_repos = sorted(
+        {
+            str(entry.get("id"))
+            for entry in manifest_entries(layout)
+            if str(entry.get("id") or "").strip()
+        }
+    )
+    items = release_tasks(layout, str(release["id"]))
+    known_ids = {
+        str(task.get("id"))
+        for task in items
+        if str(task.get("status") or "") != "cancelled"
+    }
+    existing = {str(task.get("title") or "") for task in items}
+    for index, finding in enumerate(findings, 1):
+        where = f"finding {index}"
+        action = str(finding.get("action") or "").strip().lower()
+        issue = str(
+            finding.get("issue")
+            or finding.get("behavior")
+            or finding.get("evidence")
+            or ""
+        )
+        if action == "none":
+            return (
+                f"{where}: a blocking audit finding cannot choose no "
+                "action: " + issue
+            )
+        if action == "new_task":
+            decision = finding.get("task")
+            if not isinstance(decision, Mapping):
+                return (
+                    f"{where}: the audit chose new_task without a task "
+                    "decision"
+                )
+            title = str(decision.get("title") or "").strip()
+            request = str(decision.get("request") or "").strip()
+            acceptance = [
+                str(item).strip()
+                for item in (decision.get("acceptance") or [])
+                if str(item).strip()
+            ]
+            if not title or not request or not acceptance:
+                return (
+                    f"{where}: the audit task decision needs a title, "
+                    "a functional request and at least one acceptance "
+                    "criterion"
+                )
+            if title in existing:
+                return (
+                    f"{where}: the audit asked for a task that already "
+                    f"exists: {title}"
+                )
+            repo_id = str(
+                decision.get("repo_id") or finding.get("repo_id") or ""
+            ).strip()
+            if repo_id not in known_repos:
+                return (
+                    f"{where}: the audit task names an unknown "
+                    f"repository: {repo_id!r}; known repositories: "
+                    + (", ".join(known_repos) or "(none)")
+                )
+            existing.add(title)
+            continue
+        if action == "product":
+            continue
+        if action == "rework":
+            task_id = str(finding.get("task_id") or "").strip()
+            if task_id not in known_ids:
+                return (
+                    f"{where}: the audit chose rework for a task that "
+                    f"is not part of the release: {task_id!r}; release "
+                    "tasks: " + (", ".join(sorted(known_ids)) or "(none)")
+                )
+            continue
+        return (
+            f"{where}: an audit finding has no action decision: "
+            + issue
+        )
+    return ""
+
+
+def _audit_routing_correction(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    problem: str,
+) -> str:
+    """A targeted question that asks the auditor to fix its finding."""
+
+    known_repos = sorted(
+        {
+            str(entry.get("id"))
+            for entry in manifest_entries(layout)
+            if str(entry.get("id") or "").strip()
+        }
+    )
+    known_ids = sorted(
+        {
+            str(task.get("id"))
+            for task in release_tasks(layout, str(release["id"]))
+            if str(task.get("status") or "") != "cancelled"
+        }
+    )
+    return (
+        "That audit JSON could not be routed: " + problem + ".\n"
+        "Known repository ids: "
+        + (", ".join(known_repos) or "(none)")
+        + ".\n"
+        "Release task ids: "
+        + (", ".join(known_ids) or "(none)")
+        + ".\n"
+        "Return the corrected audit JSON now. Keep the verdict, summary, "
+        "other findings and coverage, and change only what is needed for "
+        "the reported finding (for example repo_id and task.repo_id must "
+        "be one of the known repository ids). For a blocking finding, "
+        "\"action\" must be new_task, rework or product."
+    )
 
 
 def _route_findings(

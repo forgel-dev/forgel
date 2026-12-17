@@ -1330,39 +1330,42 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("You are the release audit.", prompts)
         self.assertIn("Control handoffs:", prompts)
 
-    def test_an_unroutable_audit_finding_goes_to_the_controller(
+    def test_an_unroutable_audit_finding_is_sent_back_to_the_auditor(
         self,
     ) -> None:
         _release, _task = self._release()
+        finding = {
+            "kind": "requirement_gap",
+            "severity": "critical",
+            "repo_id": "forgel",
+            "issue": "A missing behaviour",
+            "behavior": "The behaviour is present.",
+            "action": "new_task",
+            "task": {
+                "title": "Add the missing behaviour",
+                "request": "The behaviour is present.",
+                "acceptance": ["The behaviour is present."],
+                "repo_id": "forgel",
+            },
+        }
         audit = json.dumps(
             {
                 "verdict": "fail",
                 "summary": "The change set has a finding.",
-                "findings": [
-                    {
-                        "kind": "requirement_gap",
-                        "severity": "critical",
-                        "repo_id": "forgel",
-                        "issue": "A missing behaviour",
-                        "behavior": "The behaviour is present.",
-                        "action": "new_task",
-                        "task": {
-                            "title": "Add the missing behaviour",
-                            "request": "The behaviour is present.",
-                            "acceptance": ["The behaviour is present."],
-                            "repo_id": "forgel",
-                        },
-                    }
-                ],
+                "findings": [finding],
             }
         )
-        decision = json.dumps(
+        fixed = dict(finding)
+        fixed["repo_id"] = "web"
+        fixed["task"] = dict(finding["task"], repo_id="web")
+        corrected = json.dumps(
             {
-                "operation": "block",
-                "reason": "The finding names an unknown repository",
+                "verdict": "fail",
+                "summary": "The change set has a finding.",
+                "findings": [fixed],
             }
         )
-        client = ScriptedModelClient([audit, decision])
+        client = ScriptedModelClient([audit, corrected])
 
         process_releases(
             self.settings,
@@ -1374,18 +1377,29 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         stored = list_releases(self.layout)[0]
-        self.assertEqual(stored["status"], "blocked")
-        self.assertIn("unknown repository", stored["detail"])
+        self.assertEqual(stored["status"], "running")
+        self.assertEqual(stored["audit"]["rounds"], 1)
         self.assertEqual(stored["audit"]["verdict"], "fail")
-        self.assertNotIn("controller_retry", stored)
-        # The audit ran once, then the controller decided; the auditor was
-        # not asked again.
+        self.assertEqual(
+            stored["audit"]["findings"][0]["task"]["repo_id"], "web"
+        )
+        created = [
+            task
+            for task in release_tasks(self.layout, str(stored["id"]))
+            if str(task.get("title") or "")
+            == "Add the missing behaviour"
+        ]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0]["status"], "pending")
         self.assertEqual(len(client.requests), 2)
-        controller_prompt = " ".join(
+        correction = " ".join(
             message.content for message in client.requests[1]
         )
-        self.assertIn("Stage: release_audit", controller_prompt)
-        self.assertIn("unknown repository", controller_prompt)
+        self.assertIn("You are the release audit.", correction)
+        self.assertIn("could not be routed", correction)
+        self.assertIn("unknown repository: 'forgel'", correction)
+        self.assertIn("Known repository ids: api, web", correction)
+        self.assertIn("task.repo_id", correction)
 
     def test_a_code_defect_returns_its_task_to_implementation(self) -> None:
         release, task = self._release()
