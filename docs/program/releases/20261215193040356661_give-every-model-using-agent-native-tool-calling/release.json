@@ -65,13 +65,6 @@
       "at": "2026-12-17T16:47:05+00:00"
     }
   ],
-  "error_retries": 1,
-  "last_error": {
-    "stage": "finalize",
-    "task": "20261215193637_move-the-chat-agent-onto-native-tool-cal",
-    "message": "finalize produced no new task state",
-    "retries": 1,
-    "at": "2026-12-17T16:47:05+00:00"
-  },
+  "error_retries": 0,
   "next_at": ""
 }

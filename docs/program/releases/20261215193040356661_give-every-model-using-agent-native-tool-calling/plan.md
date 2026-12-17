@@ -25,8 +25,9 @@ Give every model-using agent native tool calling by analogy with the coding agen
 ## Tasks
 
 - `20261215193637_add-a-shared-native-tool-calling-foundat` — Add a shared native tool-calling foundation for engine roles (main, done)
-- `20261215193637_move-the-chat-agent-onto-native-tool-cal` — Move the chat agent onto native tool calling (main, pending)
+- `20261215193637_move-the-chat-agent-onto-native-tool-cal` — Move the chat agent onto native tool calling (main, done)
 - `20261215193637_move-the-controlling-agent-onto-native-t` — Move the controlling agent onto native tool calling (main, done)
+- `20261217171237_stop-the-daemon-reliably-on-an-operator-` — Stop the daemon reliably on an operator interrupt regardless of inherited signal disposition (main, pending)
 
 ## Audit
 
