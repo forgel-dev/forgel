@@ -183,13 +183,12 @@ terminal**:
 env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 ```
 
-The run happens in an isolated environment of its own: a private home, two
-temporary projects with their git fixtures, a private X display (`Xvfb`), a real
-terminal emulator (`xterm`) on it, and a client installed from the `code`
-repository into a virtual environment of the run. The launched client reports
-its own version, and that identity is part of the reported evidence. It talks to
-the real engine of this repository; only the answers of the external model
-service come from outside the stack, through the engine's file bridge.
+The run happens in an isolated environment of its own, with its own fixtures and
+client state, a real display with a real terminal emulator on it, and a client
+installed from the `code` repository. The launched client reports its own
+version, and that identity is part of the reported evidence. It talks to the
+real engine of this repository; only the answers of the external model service
+come from outside the stack, through the engine's file bridge.
 
 Nothing on the terminal is simulated. Keystrokes, pointer drags and releases,
 wheel turns, window resizes and interrupts are delivered to the session as real
