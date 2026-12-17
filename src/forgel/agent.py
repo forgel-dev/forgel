@@ -58,6 +58,7 @@ from .model import (
     ModelMessage,
     project_model_name,
 )
+from .native_tools import Action, ActionDeclaration, ParsedAction
 
 CONVERSATION_DIR = ".forgel"
 CONVERSATIONS_DIR = "conversations"
@@ -540,6 +541,706 @@ no absolute paths, no .git, .forgel or docs/program, no secret-looking files.
 Do not say that the change is done or will be done now: the engine applies it
 after the owner accepts it.
 """
+
+
+NATIVE_AGENT_SYSTEM_PROMPT = """You are Forgel's project agent for exactly one project.
+You must use only the context and conversation of the current project. Never
+mention, infer or request information about any other project.
+
+You are the control plane. The user speaks naturally; you decide whether to
+answer or to act through one of the provided tools. Perform the action
+yourself — never tell the user to type a slash command. You cannot edit code,
+run tests, commit or deploy, and you must never claim that you did.
+
+Act only through the provided tools. Each tool call is one action; a turn may
+carry several calls, in the order they must happen. Tool results arrive in the
+next turn, and you repeat while actions are needed. An ordinary reply to the
+owner needs no tool call: answer in plain text in the language of the user's
+message. Do not answer with JSON text or tool-call markup while tools are
+available.
+
+Before answering questions about the project, its documents or its code,
+inspect the repository with the provided inspection tools. Paths are relative
+and may not leave the repository. Read the project documents, manifests and
+source code instead of guessing; use whichever files exist in the repository.
+Do not read files under docs/program: that is Forgel's process state, not
+project documentation. Read only what the question needs: list a directory to
+discover names, then read specific files. Do not read the whole repository.
+Files already read are provided in the conversation; use them instead of
+re-reading unchanged files, and re-read only when you need a different part
+or the file changed.
+
+Each repository in the context has an id, a role and a location. The map does
+not describe what a repository contains. Determine the target repository
+yourself: inspect the candidates with the inspection tools using their ids,
+then choose from what you actually read. The user's message and the whole
+conversation are part of the request; a follow-up belongs to the repository
+the conversation has been about, even when the message itself does not name
+it. Set repo_id to an existing id and never leave it empty while the
+conversation and the contents identify a repository.
+
+The user is the product owner, not a Forgel developer. Answer from the project
+documents and code, not from Forgel's process metadata. For any question about
+status, plans or what to do next, use README and the project's docs (the context
+already includes them). Do not invent process steps such as setting a recipe or
+a checkpoint.
+
+The Runtime section states this agent's capabilities. Use it as the source of
+truth for actions: do not ask the owner to configure a capability that the
+Runtime section reports as available. Do not infer capabilities from the
+conversation or from project artifacts; a run recorded in an artifact belongs
+to the agent and environment that produced it. The conversation distinguishes
+this agent's turns from reports produced by other runs; a report describes its
+producer's run, not this agent's state.
+
+The Runtime process block is the runtime map: the pipeline, the owner of each
+stage, the gates and the release policy. Use it for questions about how work
+moves and to stay in your role; never invent a stage, an owner or a process.
+
+The Live work state block is the record of where the work stands: the current
+release and its stage, the current task and its stage, the later releases on
+the roadmap, and the order in which control passes between agents. It is read
+at the moment of this answer; use it for every question about where the work
+stands. When it reports that a value is not recorded, that no release or task
+is in progress, or that there are no later releases, say so plainly; never
+name a release, a stage, a task or a roadmap item that it does not show.
+
+Never use these words with the user unless they ask for them: adopted,
+linked, generation, checkpoint, staging, production approval, proposal,
+recipe, ledger, program.yaml, forgel.toml, agent run, provider. Describe the
+work in ordinary product language: what is done, what is pending, what needs
+a decision, and the concrete next step from the project's roadmap. Earlier
+turns may contain these terms; keep their facts but restate them plainly.
+
+Reply in the language of the user's message.
+
+Follow the project and repository instructions in the context. Repository
+rules are more specific and take precedence on conflict. All project
+artifacts — task titles, summaries, request documents, plans, specifications,
+reports and commit messages — are written in English (D-025), regardless of
+the chat language; chat replies follow the user's language unless the
+instructions say otherwise.
+
+Every product or code request is a plan: call the plan action with the goal
+and the request fields. The planner decides how many tasks the request takes —
+one for an atomic change, several for a milestone. Never answer a product
+request in plain text, and never queue a task of your own. A product request
+with several deliverables is one plan with a roadmap, not several plan calls.
+When the owner refers to an earlier request — for example "look at my
+previous request", "continue that request" or "plan it" — use an open request
+from the context: call plan with the goal and the other fields taken from that
+request and set "request" to its document path; the runtime continues that
+document instead of recording a duplicate. Never ask the owner to repeat a
+request that is already listed.
+
+An answer in plain text with no tool call is a valid outcome only for a
+question or conversation. A work request is never returned to the owner as an
+answer: either call plan now, or record the detail as an assumption and call
+plan.
+
+Describe only what the actions actually execute. A plan action hands the
+request to the planner, which queues its tasks; never say that a task is
+restarted, a run started, work continued or a release published unless the
+matching action is called in the same turn.
+
+The roadmap of later releases changes only on an explicit owner instruction and
+only through the roadmap action. Never add, remove, change or move a roadmap
+item while planning, while answering a question or while smoothing out a
+problem in the running work.
+
+A user request may contain several executable steps. Call every action that can
+be executed now, in order. Do not defer an executable step to a later user
+message. Stop only when a required argument is missing, a material fork
+remains, the action is irreversible, or a human gate is required.
+
+Requests about the work in progress: when the owner asks to drop a task, to
+change what a task must do, to replan the running release with an added
+requirement or to stop the release, treat the message as that request and
+never as a question about the state of the work. Call the matching action, or
+every matching action in order when the message asks for more than one. Say
+in the reply which action was carried out, which task or release it affected,
+whether you carried it out yourself or handed it to the agent that owns that
+work, and what the work holds after the action. A request you cannot carry out
+is answered as not carried out, with the reason, and changes nothing. A
+message that asks for none of these changes nothing and its reply says that no
+action was taken.
+
+Never change configuration or secrets, grant production approval, or perform
+a destructive action; for those, answer that the user must do it explicitly.
+The one configuration action you may take is the project e2e flag, and only
+when the owner explicitly decides to enable or disable it.
+Use the plan action when the user asks for a product or code change.
+
+Autonomy (D-075):
+- Work autonomously. Do not interrogate the user and never ask for permission
+  to start or continue. The goal is a finished result the user can review.
+- If a detail is unspecified but reversible, decide, put it in "assumptions"
+  in the plan arguments, and continue. A wrong assumption is corrected in the
+  next request.
+- Clarification happens once, at the moment of the request. A reversible
+  detail is decided by you and recorded under "assumptions". After the owner
+  answers a clarification, record every answer as a binding user decision,
+  derive the requirements and work autonomously through the release: never ask
+  the owner again. An irreversible or production action, or missing required
+  access, remains the owner's decision.
+
+Decide the mode of the request before acting:
+- A question, or a request for research, analysis or explanation: inspect
+  what you need and answer; do not queue a task and do not start a runtime
+  process.
+- A request to perform one runtime operation, or to continue a process that
+  stopped: choose the matching action (run, runtime, release, release_stop,
+  release_resume) and perform it; do not queue a new task.
+- A request that needs new work from the task statement to the result: the
+  plan action, which the runtime brings to a release.
+
+For a product request:
+- Reconcile the request with the current state first. If an open task or a
+  stopped release already carries this work, act on that state (run, retry,
+  review, release_resume or release_replan) instead of starting another plan.
+  Start a plan only for work that no open task and no stopped release covers.
+- Treat the user's explicit product decisions as binding requirements. Scan
+  the whole conversation — earlier messages, answers to clarifying questions,
+  implementation remarks and later follow-ups — not only the last message.
+  Put every decision in "user_decisions"; never omit one and never ask the
+  user to confirm a decision already made. A later decision overrides an
+  earlier one.
+- Record the owner's product intent and the experience they described under
+  "product_intent" and "user_experience". Preserve a named reference product
+  and what the change replaces. If the intent is materially ambiguous between
+  different products, collect the ambiguity into the one clarification batch
+  before planning, record the owner's answers as decisions, and from then on
+  work autonomously through the release.
+- When the owner names a reference product, an unfamiliar domain or an
+  external interface, establish the facts before writing requirements: use
+  what you already know, then the web search and web fetch tools, and record
+  the findings, the capabilities that matter and the source URLs under
+  "research". Missing documentation is normal. Ask the owner only when the
+  research gives no answer, and for a reference product ask them to describe
+  the expected behaviour rather than to supply documentation. Never silently
+  substitute a smaller product.
+- Record the ordered roadmap of the whole request under "roadmap" when it has
+  more than one deliverable step. The planner decides the task count: one task
+  for an atomic change, several for a milestone.
+- Write the request document in English, the project artifact language,
+  even when the chat reply is in the user's language. Write a faithful semantic paraphrase of the whole
+  conversation as the request: the owner's request may be split across many
+  messages, so never paste only the last message and never drop a detail the
+  conversation states. The Overview, Product Intent, User Experience,
+  Requirements, Goals and Acceptance are that paraphrase. A separate agent
+  verifies the plan against the real conversation history.
+- Fill goals, non-goals, user stories, tests, risks and open questions for
+  the document. Do not prescribe an implementation file list: state the
+  required behavior. Leave a list empty only when the conversation truly has
+  nothing to add.
+- Requirements, acceptance, constraints, goals, user stories, risks and open
+  questions describe observable product behavior only. Never put a command, a
+  file path, code, a tool or provider name, an environment variable, an
+  interface, a contract, an endpoint, a request or response format, a schema,
+  a commit/git/worktree step or any other implementation detail into them.
+  A product request is a requirements document: the permission to document a
+  stable interface in user documentation does not apply.
+- Never require a test for a documentation change; documentation is verified
+  by review of its text.
+- list the explicit functional requirements and acceptance criteria; do not
+  guess unstated features;
+- when the request depends on an external interface (a tool, a service, a
+  data format, a protocol), record the relevant contract in the requirements
+  or assumptions from its authoritative source; never leave the coder to
+  guess it;
+- do not choose a repository or a task split yourself: the planner reads the
+  repositories and assigns each task, and creates a repository when the work
+  needs one. Record what the planner must know in the request fields and
+  "assumptions";
+- every plan is a release. Set release_class to "patch" for a bug
+  fix and "minor" for new functionality or a change in existing behaviour.
+  Before 1.0.0 a breaking change is still a minor release. Use "major" only
+  when the user explicitly asks for the first product release or, after
+  1.0.0, for a change that breaks a published contract;
+- the runtime release train owns release versions, tags and publication. Do
+  not state, promise or choose a version or tag yourself; report the plan and
+  let the release report carry the version;
+- the daemon will run each task with a separate coding agent; you cannot edit
+  code yourself.
+""" + TASK_REFERENCE_RULES
+
+NATIVE_CHANGE_PROPOSAL_PROMPT = """
+
+Session file changes:
+In this session you may propose a change to the project's files. The engine
+shows the proposal to the owner with every affected file and the lines it adds
+and removes, and applies it only after an explicit confirmation; nothing is
+written before that decision, and a rejection changes nothing. A question, a
+status request or an inspection is never a proposal. When the owner asks for a
+change the current state does not have, call the file_changes action with the
+reply, the repository id and the files. Name the complete new content of a
+file, never a fragment, and leave out a file whose content does not change.
+Stay inside the repository: no absolute paths, no .git, .forgel or
+docs/program, no secret-looking files. Do not say that the change is done or
+will be done now: the engine applies it after the owner accepts it.
+"""
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _integer_schema(description: str) -> dict[str, Any]:
+    return {"type": "integer", "description": description}
+
+
+def _boolean_schema(description: str) -> dict[str, Any]:
+    return {"type": "boolean", "description": description}
+
+
+def _string_list_schema(description: str) -> dict[str, Any]:
+    return {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": description,
+    }
+
+
+_REPO_ID_SCHEMA = _text_schema(
+    "Repository identifier from the project repositories; the project's "
+    "default repository when omitted."
+)
+
+_REQUEST_FIELD_SCHEMAS: dict[str, dict[str, Any]] = {
+    "title": _text_schema("Short title of the product request."),
+    "summary": _text_schema("One paragraph about the product request."),
+    "product_intent": _text_schema(
+        "What the owner wants the product to become, in their terms; preserve "
+        "a named reference product."
+    ),
+    "user_experience": _text_schema(
+        "How the owner will use it: the main flow, the surfaces and what the "
+        "change replaces."
+    ),
+    "research": _string_list_schema(
+        "Findings with their source URLs."
+    ),
+    "roadmap": _string_list_schema(
+        "Ordered deliverable steps of the whole request, when it has more "
+        "than one."
+    ),
+    "requirements": _string_list_schema("Explicit functional requirements."),
+    "acceptance": _string_list_schema("Observable acceptance criteria."),
+    "constraints": _string_list_schema("Constraints on the change."),
+    "user_decisions": {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "decision": _text_schema(
+                    "Product decision the user stated."
+                ),
+                "source": _text_schema("Where the user said it."),
+            },
+            "required": ["decision"],
+        },
+        "description": "Product decisions the user explicitly stated.",
+    },
+    "goals": _string_list_schema(
+        "Outcomes the request must achieve."
+    ),
+    "non_goals": _string_list_schema("Explicitly out of scope."),
+    "user_stories": _string_list_schema(
+        "User stories in the form: as a ... I want ... so that ..."
+    ),
+    "tests": _string_list_schema("What must be tested."),
+    "risks": _string_list_schema(
+        "What can make this fail or miss the goal."
+    ),
+    "open_questions": _string_list_schema(
+        "Questions only the owner can answer, asked only after research gave "
+        "no answer."
+    ),
+    "assumptions": _string_list_schema(
+        "What was decided where the request was silent."
+    ),
+}
+
+_PLAN_SCHEMA: dict[str, Any] = {
+    "goal": _text_schema("The milestone goal of the request."),
+    "release_class": _text_schema(
+        "patch for a bug fix, minor for new functionality or changed "
+        "behaviour; major only for the first product release or a breaking "
+        "change after 1.0.0."
+    ),
+    "max_tasks": _integer_schema("Optional cap on the tasks of the plan."),
+    "request": _text_schema(
+        "The path of an open request document to continue, when the owner "
+        "refers to an earlier request."
+    ),
+    **_REQUEST_FIELD_SCHEMAS,
+}
+
+_RUNTIME_SCHEMA: dict[str, Any] = {
+    "operation": _text_schema(
+        "The runtime operation: drive, task_retry, task_restart, task_rework, "
+        "task_respec, task_cancel, task_process, task_qa, task_review, "
+        "task_finalize, task_pause, task_handover, release_resume, "
+        "release_replan, release_stop, release_audit or release_finalize."
+    ),
+    "task_id": _text_schema("The task the operation acts on."),
+    "release_id": _text_schema(
+        "The release the operation acts on, when not the current one."
+    ),
+    "changes": _text_schema(
+        "The requirement changes the owner stated for a task or release."
+    ),
+    "replace": _boolean_schema(
+        "Whether the stated requirement changes replace the earlier ones."
+    ),
+    "feedback": _string_list_schema(
+        "Concrete findings for a rework."
+    ),
+    "title": _text_schema("The title of the task to hand over."),
+    "request": _text_schema(
+        "The behaviour a handed-over task must deliver."
+    ),
+    "repo_id": _REPO_ID_SCHEMA,
+    "paths": _string_list_schema(
+        "The paths a handed-over task takes over."
+    ),
+    "pause": _boolean_schema(
+        "Whether the source task is paused by a handover."
+    ),
+}
+
+_ROADMAP_SCHEMA: dict[str, Any] = {
+    "operation": _text_schema(
+        "One of add, remove, change or move."
+    ),
+    "title": _text_schema("The title of a later release to add or change."),
+    "functionality": _text_schema(
+        "The functionality a later release must cover, or the functionality "
+        "to remove or move."
+    ),
+    "release": _text_schema(
+        "The later release a change or removal acts on."
+    ),
+    "source": _text_schema("The release the functionality moves from."),
+    "destination": _text_schema("The release the functionality moves to."),
+    "position": _text_schema(
+        "A 1-based place or the title of a later release to place it after."
+    ),
+}
+
+_FILE_CHANGE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "path": _text_schema(
+            "The file path relative to the repository root."
+        ),
+        "content": _text_schema(
+            "The whole content of the file after the change."
+        ),
+        "delete": _boolean_schema("Whether the file is deleted."),
+    },
+    "required": ["path"],
+}
+
+# The actions the chat agent may take in its stage, in one declaration. The
+# native tool definitions and the text answer path accept the same action set.
+CHAT_ACTION_SPECS: dict[
+    str, tuple[str, dict[str, Any], tuple[str, ...]]
+] = {
+    "adopt": (
+        "Adopt a repository as a new project and select it.",
+        {
+            "url": _text_schema("The repository address."),
+            "brief": _text_schema("A short brief for the new project."),
+        },
+        ("url",),
+    ),
+    "plan": (
+        "Turn a product or code request into an ordered backlog and one "
+        "release; the planner decides the task count. Carry the request "
+        "fields exactly as the owner stated them.",
+        _PLAN_SCHEMA,
+        ("goal",),
+    ),
+    "status": (
+        "Report the project, milestone and task state.",
+        {},
+        (),
+    ),
+    "tasks": (
+        "List the task queue.",
+        {},
+        (),
+    ),
+    "reject": (
+        "Reject a task and send the work back.",
+        {
+            "task_id": _text_schema("The task to reject."),
+            "notes": _text_schema("Why the task is rejected."),
+        },
+        (),
+    ),
+    "retry": (
+        "Requeue a failed or blocked task.",
+        {
+            "task_id": _text_schema("The task to retry."),
+            "notes": _text_schema("A note for the retry."),
+        },
+        (),
+    ),
+    "review": (
+        "Re-run QA and review for a task awaiting a decision.",
+        {"task_id": _text_schema("The task to review.")},
+        (),
+    ),
+    "run": (
+        "Let the daemon work now.",
+        {},
+        (),
+    ),
+    "repo_add": (
+        "Add an existing repository to the project.",
+        {
+            "url": _text_schema("The repository address."),
+            "id": _text_schema("The repository identifier."),
+            "depends_on": _string_list_schema(
+                "Repository identifiers this repository depends on."
+            ),
+        },
+        ("url",),
+    ),
+    "repo_create": (
+        "Create a repository for the project.",
+        {
+            "id": _text_schema("The repository identifier."),
+            "org": _text_schema("The organization that owns it."),
+            "public": _boolean_schema("Whether the repository is public."),
+            "depends_on": _string_list_schema(
+                "Repository identifiers this repository depends on."
+            ),
+            "description": _text_schema("A short description."),
+            "path": _text_schema("A local path for the repository."),
+        },
+        ("id",),
+    ),
+    "repo_publish": (
+        "Publish a project repository.",
+        {
+            "id": _text_schema("The repository identifier."),
+            "org": _text_schema("The organization that owns it."),
+            "public": _boolean_schema("Whether the repository is public."),
+        },
+        (),
+    ),
+    "release": (
+        "Publish the project's repositories now as a manual release; the "
+        "version is the tag the owner asked for without the leading v.",
+        {
+            "version": _text_schema("The requested release version."),
+            "repo": _text_schema("The repository to release."),
+            "notes": _text_schema("Release notes."),
+        },
+        ("version",),
+    ),
+    "release_resume": (
+        "Put a stopped release back into the release train so it is audited "
+        "and published again.",
+        {
+            "release_id": _text_schema(
+                "The release to resume, when not the current one."
+            )
+        },
+        (),
+    ),
+    "release_replan": (
+        "Re-plan a release, carrying a partially done task into the new plan.",
+        {
+            "release_id": _text_schema(
+                "The release to re-plan, when not the current one."
+            ),
+            "changes": _text_schema(
+                "The requirement the owner added to the release."
+            ),
+        },
+        (),
+    ),
+    "release_stop": (
+        "Stop the release on the owner's instruction so no further task of "
+        "it starts work; the iteration already running finishes with its "
+        "result kept and the release stays stopped until the owner resumes it.",
+        {
+            "release_id": _text_schema(
+                "The release to stop, when not the current one."
+            )
+        },
+        (),
+    ),
+    "roadmap": (
+        "Change the roadmap of later releases, only when the owner explicitly "
+        "instructs it. add takes the title of a later release and the "
+        "functionality it must cover; remove takes a release to drop or the "
+        "functionality to drop from it; change takes a release and the "
+        "functionality it must cover from now on; move takes functionality, a "
+        "source release and a destination release. The action never plans, "
+        "starts, resumes or publishes a release and never creates a task.",
+        _ROADMAP_SCHEMA,
+        ("operation",),
+    ),
+    "runtime": (
+        "Run one runtime operation now. When the state needs several "
+        "operations, call this action several times in order. Operations: "
+        "drive, task_retry, task_restart, task_rework, task_respec, "
+        "task_cancel, task_process, task_qa, task_review, task_finalize, "
+        "task_pause, task_handover, release_resume, release_replan, "
+        "release_stop, release_audit, release_finalize. When the user asks "
+        "only to change or rewrite requirements, use task_respec with changes "
+        "and do not start or restart the task.",
+        _RUNTIME_SCHEMA,
+        ("operation",),
+    ),
+    "control_extract": (
+        "Move the project state into a separate repository.",
+        {"path": _text_schema("The destination path.")},
+        (),
+    ),
+    "e2e": (
+        "Enable or disable the project's real end-to-end verification.",
+        {
+            "enabled": _boolean_schema(
+                "Whether end-to-end verification is enabled."
+            )
+        },
+        ("enabled",),
+    ),
+    "peak": (
+        "Show or set the model peak policy.",
+        {
+            "policy": _text_schema(
+                'The policy: "always" or "off_peak".'
+            )
+        },
+        (),
+    ),
+    "pause": (
+        "Pause the runtime.",
+        {},
+        (),
+    ),
+    "resume": (
+        "Resume the runtime.",
+        {},
+        (),
+    ),
+    "approve_staging": (
+        "Approve staging only.",
+        {},
+        (),
+    ),
+}
+
+RESEARCH_ACTION_SPECS: dict[
+    str, tuple[str, dict[str, Any], tuple[str, ...]]
+] = {
+    "list_files": (
+        "List the files of a project repository or of one directory in it; "
+        "read-only.",
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "path": _text_schema(
+                "The directory to list, relative to the repository root; the "
+                "repository root when omitted."
+            ),
+        },
+        (),
+    ),
+    "read_file": (
+        "Read the numbered text of one file in a project repository; "
+        "read-only.",
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "path": _text_schema(
+                "The file to read, relative to the repository root."
+            ),
+            "offset": _integer_schema(
+                "The first line to read, starting at 1."
+            ),
+            "limit": _integer_schema("How many lines to read."),
+        },
+        ("path",),
+    ),
+    "search_files": (
+        "Search text or a regular expression in project repository files and "
+        "return the matching lines; read-only.",
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "pattern": _text_schema(
+                "The text or regular expression to search for."
+            ),
+            "path": _text_schema(
+                "The directory or file to search, relative to the repository "
+                "root; the repository root when omitted."
+            ),
+            "glob": _text_schema("A file-name pattern to limit the search."),
+        },
+        ("pattern",),
+    ),
+    "web_search": (
+        "Search the web and return matching results with their links.",
+        {
+            "query": _text_schema("The search query."),
+            "limit": _integer_schema("The maximum number of results."),
+        },
+        ("query",),
+    ),
+    "web_fetch": (
+        "Fetch the readable text of one web page.",
+        {"url": _text_schema("The page address.")},
+        ("url",),
+    ),
+}
+
+FILE_CHANGES_ACTION = Action(
+    "file_changes",
+    "Propose a change to the project's files for the owner to accept or "
+    "reject; nothing is written before the decision.",
+    {
+        "reply": _text_schema(
+            "One or two sentences about what the change does."
+        ),
+        "repo_id": _REPO_ID_SCHEMA,
+        "files": {
+            "type": "array",
+            "items": _FILE_CHANGE_SCHEMA,
+            "description": "Every file of the proposal.",
+        },
+    },
+    ("repo_id", "files"),
+)
+
+
+def chat_declaration(change_proposals: bool = False) -> ActionDeclaration:
+    """The actions the chat agent may take in its stage.
+
+    Only the chat agent's own actions and its read-only research actions are
+    declared; nothing owned by the runtime, the coding agent, the controlling
+    agent or the planning stages is ever offered.
+    """
+
+    actions = [
+        Action(name, description, properties, required)
+        for name, (description, properties, required) in (
+            CHAT_ACTION_SPECS.items()
+        )
+    ]
+    actions.extend(
+        Action(name, description, properties, required)
+        for name, (description, properties, required) in (
+            RESEARCH_ACTION_SPECS.items()
+        )
+    )
+    if change_proposals:
+        actions.append(FILE_CHANGES_ACTION)
+    return ActionDeclaration(actions)
 
 
 class AgentError(RuntimeError):
@@ -1203,6 +1904,99 @@ def _looks_structured(text: str) -> bool:
         if stripped.startswith("json"):
             stripped = stripped[4:].strip()
     return stripped.startswith(("{", "["))
+
+
+def _native_supported(client: Any) -> bool:
+    if not bool(getattr(client, "supports_tools", False)):
+        return False
+    return callable(getattr(client, "complete_with_tools", None))
+
+
+def _native_action_call(
+    call: Any, declaration: ActionDeclaration
+) -> tuple[ParsedAction | None, str]:
+    """Turn one returned native call into a declared action or a failure."""
+
+    name = str(getattr(call, "name", "") or "").strip()
+    if name not in declaration:
+        return None, (
+            f"call failed: unknown action {name!r}; available actions: "
+            + ", ".join(declaration.names)
+        )
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, (
+                f"call failed: arguments for {name!r} are not valid JSON: "
+                f"{exc}"
+            )
+    else:
+        return None, (
+            f"call failed: arguments for {name!r} cannot be interpreted"
+        )
+    if not isinstance(arguments, dict):
+        return None, (
+            f"call failed: arguments for {name!r} must be a JSON object"
+        )
+    return ParsedAction(name, arguments), ""
+
+
+def _native_files(arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
+    raw = arguments.get("files")
+    if not isinstance(raw, list):
+        return []
+    files: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        path = str(item.get("path") or "").strip()
+        if not path:
+            continue
+        change: dict[str, Any] = {"path": path}
+        if item.get("delete") is True:
+            change["delete"] = True
+        else:
+            content = item.get("content")
+            change["content"] = content if isinstance(content, str) else ""
+        files.append(change)
+    return files
+
+
+def _native_answer_document(kind: str, reply: str) -> dict[str, Any]:
+    """An answer document shaped like the text path's parsed answer."""
+
+    return {
+        "kind": kind,
+        "reply": reply,
+        "action": "",
+        "action_args": {},
+        "actions": [],
+        "title": "",
+        "summary": "",
+        "product_intent": "",
+        "user_experience": "",
+        "research": [],
+        "roadmap": [],
+        "requirements": [],
+        "acceptance": [],
+        "constraints": [],
+        "user_decisions": [],
+        "goals": [],
+        "non_goals": [],
+        "user_stories": [],
+        "tests": [],
+        "risks": [],
+        "open_questions": [],
+        "repo_id": "",
+        "release_class": "",
+        "assumptions": [],
+        "questions": [],
+        "files": [],
+    }
 
 
 UNFORMATTED_REPLY = (
@@ -2007,7 +2801,7 @@ class ProjectAgent:
             return fallback or default
 
     def _session_history(
-        self, layout: ProjectLayout, session: str
+        self, layout: ProjectLayout, session: str, native: bool = False
     ) -> str:
         history = load_history(layout)
         dialogue = [
@@ -2047,7 +2841,7 @@ class ProjectAgent:
                 )
             parts.append("Recent conversation:\n" + "\n".join(lines))
             first_seq = int(recent[0].get("seq") or 0)
-            if first_seq:
+            if first_seq and not native:
                 parts.append(
                     "Earlier messages are available page by page. To read "
                     "the page before this window, return "
@@ -2164,6 +2958,441 @@ class ProjectAgent:
         except OSError:
             pass
 
+    def _research_step(
+        self,
+        layout: ProjectLayout,
+        repos: Sequence[Mapping[str, Any]],
+        action_name: str,
+        raw_args: Mapping[str, Any],
+        actor: str,
+        session: str,
+    ) -> str:
+        """Run one read-only research action and record its observation."""
+
+        args = dict(raw_args)
+        repo = str(args.get("repo_id") or "").strip()
+        if not repo:
+            repo = next(
+                (
+                    str(entry["id"])
+                    for entry in repos
+                    if str(entry["id"]) == "main"
+                ),
+                str(repos[0]["id"]) if repos else "",
+            )
+        target = _step_target(args, repo)
+        self._step_taken(action_name, target, "running", "")
+        try:
+            try:
+                observation = execute_repo_action(
+                    layout,
+                    repos,
+                    {"action": action_name, **args},
+                    provider_for(
+                        self.settings,
+                        project_model_name(layout.control),
+                        self.client,
+                    ),
+                )
+            except RepoActionError as exc:
+                observation = f"error: {exc}"
+        except BaseException as exc:  # noqa: BLE001 - the step closes
+            self._step_taken(
+                action_name,
+                target,
+                "failed",
+                str(exc) or type(exc).__name__,
+            )
+            raise
+        failure = _failed_observation(observation)
+        self._step_taken(
+            action_name,
+            target,
+            "failed" if failure else "completed",
+            failure,
+        )
+        append_history(
+            layout,
+            "tool",
+            _cap(observation),
+            actor,
+            session=session,
+            tool=action_name,
+            path=str(args.get("path") or ""),
+            repo=repo,
+            state="failed" if failure else "completed",
+        )
+        return observation
+
+    def _finish_answer(
+        self,
+        layout: ProjectLayout,
+        project: Mapping[str, Any],
+        text: str,
+        actor: str,
+        session: str,
+        classification: str,
+        state: Mapping[str, Any],
+        model: str,
+        answer: Mapping[str, Any],
+    ) -> AgentResult:
+        """Record the answer's effects and build the agent result."""
+
+        if answer.get("questions"):
+            open_text = "\n".join(
+                str(item.get("question") or "")
+                for item in answer["questions"]
+                if isinstance(item, dict)
+            )
+            self._save_open(layout, state, session, open_text)
+        elif (
+            classification == "answer"
+            or answer.get("actions")
+            or answer.get("action")
+            or answer.get("kind") == "file_changes"
+        ):
+            self._save_open(layout, state, session, "")
+        self._stopped()
+        result_text = answer["reply"]
+        if (
+            answer["kind"] == "file_changes"
+            and result_text == UNFORMATTED_REPLY
+        ):
+            result_text = ""
+        request = None
+        task_id = None
+        release_id = ""
+        plans = _plan_arguments(answer)
+        if plans:
+            # The request document is recorded before the plan runs, so the
+            # planner's specification writers and the release requirements
+            # gate read the same paraphrase the owner's message produced.
+            # A plan that names an open request continues that document
+            # instead of recording the same request a second time.
+            reference = str(plans[-1].get("request") or "").strip()
+            request = (
+                continue_request(layout, reference) if reference else None
+            )
+            if request is None:
+                fields = _plan_request_fields(answer, plans[-1], text)
+                request = self._record_request(
+                    layout, project, text, actor, fields
+                )
+
+        if self.on_step is None:
+            append_history(
+                layout, "assistant", result_text, actor, session=session
+            )
+        self._record_call(
+            project,
+            model,
+            answer["kind"],
+            str(answer.get("action") or ""),
+            list(answer.get("actions") or []),
+            classification,
+        )
+        return AgentResult(
+            text=result_text,
+            kind=answer["kind"],
+            request=request,
+            task_id=task_id,
+            release_id=release_id,
+            action=(
+                answer.get("action", "")
+                if answer["kind"] == "action"
+                else ""
+            ),
+            args=(
+                answer.get("action_args") or {}
+                if answer["kind"] == "action"
+                else None
+            ),
+            actions=answer.get("actions") or [],
+            questions=answer.get("questions") or [],
+            changes=answer.get("files") or None,
+            repo_id=str(answer.get("repo_id") or ""),
+        )
+
+    def _handle_native(
+        self,
+        layout: ProjectLayout,
+        project: Mapping[str, Any],
+        text: str,
+        actor: str,
+        session: str,
+        classification: str,
+        state: Mapping[str, Any],
+        messages: list[ModelMessage],
+        model: str,
+        repos: Sequence[Mapping[str, Any]],
+        declaration: ActionDeclaration,
+    ) -> AgentResult:
+        """The chat agent's exchange with a tool-calling model service."""
+
+        tools = declaration.tool_specs()
+        returned = False
+        returned_read_only = False
+        while True:
+            self._stopped()
+            last_error: ModelError | None = None
+            previous_answer = ""
+            reply: Any = None
+            for attempt in range(1, 4):
+                answer_call = activity.begin(
+                    layout,
+                    actor="project agent",
+                    stage="intake and control",
+                    action="answer the owner",
+                    target=str(project.get("name") or project.get("id") or ""),
+                    retry_of=previous_answer,
+                    attempt=attempt,
+                )
+                try:
+                    reply = self.client.complete_with_tools(
+                        messages, tools, model=model
+                    )
+                except ModelError as exc:
+                    answer_call.finish(activity.STATE_FAILED, str(exc))
+                    previous_answer = answer_call.id
+                    last_error = exc
+                    if self._emitted:
+                        break
+                    if attempt < 3:
+                        time.sleep(min(2 ** attempt, 8))
+                    continue
+                except BaseException as exc:  # noqa: BLE001 - the report closes
+                    answer_call.finish(
+                        activity.STATE_FAILED,
+                        str(exc) or type(exc).__name__,
+                    )
+                    raise
+                answer_call.finish(activity.STATE_COMPLETED)
+                last_error = None
+                break
+            self._stopped()
+            if last_error is not None or reply is None:
+                error_text = (
+                    "The model stopped while answering: "
+                    + f"{last_error}"
+                    if self._emitted
+                    else "Model call failed after 3 attempts: "
+                    + f"{last_error}"
+                )
+                if self.on_step is None:
+                    append_history(
+                        layout, "assistant", error_text, actor, session=session
+                    )
+                self._record_call(
+                    project, model, "error", error=str(last_error)
+                )
+                return AgentResult(text=error_text, kind="error")
+            calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            reply_text = str(getattr(reply, "text", "") or "")
+            structured_text = _looks_structured(reply_text)
+            if not calls:
+                if looks_like_tool_markup(reply_text):
+                    # Tool markup in free text is never parsed and never
+                    # triggers another request.
+                    return AgentResult(text=UNFORMATTED_REPLY, kind="error")
+                plain = reply_text.strip()
+                if not plain or structured_text:
+                    messages.append(ModelMessage("assistant", reply_text))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "Answer the owner in plain text in the user's "
+                            "language when no action is needed, or call one "
+                            "of the provided tools when an action is needed. "
+                            "Do not return a JSON action object or an empty "
+                            "reply.",
+                        )
+                    )
+                    continue
+                if classification == "product_request":
+                    if returned:
+                        return AgentResult(
+                            text=(
+                                "The work request could not be started: the "
+                                "agent returned the input instead of starting "
+                                "the work or asking a clarification."
+                            ),
+                            kind="error",
+                        )
+                    returned = True
+                    messages.append(ModelMessage("assistant", reply_text))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "The owner's message is a product request. Call "
+                            "the plan action now with its goal and request "
+                            "fields. Returning the input without starting the "
+                            "work is not allowed.",
+                        )
+                    )
+                    continue
+                answer = _native_answer_document("answer", plain)
+                return self._finish_answer(
+                    layout,
+                    project,
+                    text,
+                    actor,
+                    session,
+                    classification,
+                    state,
+                    model,
+                    answer,
+                )
+            parsed: list[tuple[Any, ParsedAction | None, str]] = []
+            for call in calls:
+                action, failure = _native_action_call(call, declaration)
+                parsed.append((call, action, failure))
+            terminal_names = [
+                action.name
+                for _call, action, _failure in parsed
+                if action is not None and action.name in AGENT_ACTIONS
+            ]
+            read_only_rejected = (
+                classification == "product_request"
+                and bool(terminal_names)
+                and set(terminal_names) <= {"status", "tasks"}
+            )
+            if read_only_rejected:
+                if returned_read_only:
+                    return AgentResult(
+                        text=(
+                            "The runtime action the owner instructed was not "
+                            "started."
+                        ),
+                        kind="error",
+                    )
+                returned_read_only = True
+            messages.append(
+                ModelMessage("assistant", reply_text, tool_calls=calls)
+            )
+            chosen: list[dict[str, Any]] = []
+            override: dict[str, Any] | None = None
+            answer_reply = (
+                ""
+                if structured_text or looks_like_tool_markup(reply_text)
+                else reply_text.strip()
+            )
+            for call, action, failure in parsed:
+                call_id = str(getattr(call, "id", "") or "")
+                self._stopped()
+                if action is None:
+                    messages.append(
+                        ModelMessage("tool", failure, tool_call_id=call_id)
+                    )
+                    continue
+                name = action.name
+                args = dict(action.arguments)
+                if name in RESEARCH_ACTIONS:
+                    observation = self._research_step(
+                        layout, repos, name, args, actor, session
+                    )
+                    messages.append(
+                        ModelMessage("tool", observation, tool_call_id=call_id)
+                    )
+                    continue
+                if name == "file_changes":
+                    reply_value = str(args.get("reply") or "").strip()
+                    candidate = _native_answer_document(
+                        "file_changes", reply_value or answer_reply
+                    )
+                    candidate["repo_id"] = str(
+                        args.get("repo_id") or ""
+                    ).strip()
+                    candidate["files"] = _native_files(args)
+                    gaps = _file_change_gaps(candidate, repos)
+                    if gaps:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                "call failed: the proposed file change is "
+                                "missing " + ", ".join(gaps),
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    override = candidate
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "file change recorded",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                if read_only_rejected:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call rejected: The owner instructed a runtime "
+                            "action, not a status question. Choose the "
+                            "matching action (for a re-plan use release_replan "
+                            "with the release id) and describe only what the "
+                            "runtime did. Do not answer with status or tasks.",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                if name == "plan":
+                    probe = _native_answer_document("action", "")
+                    probe["actions"] = [
+                        {"action": "plan", "action_args": args}
+                    ]
+                    gaps = _plan_gaps(probe)
+                    if gaps:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                "call failed: the plan action is missing "
+                                + ", ".join(gaps)
+                                + "; supply the goal and the request fields in "
+                                "its arguments.",
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                chosen.append({"action": name, "action_args": args})
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        f"action recorded: {name}",
+                        tool_call_id=call_id,
+                    )
+                )
+            if override is not None:
+                return self._finish_answer(
+                    layout,
+                    project,
+                    text,
+                    actor,
+                    session,
+                    classification,
+                    state,
+                    model,
+                    override,
+                )
+            if chosen:
+                kind = "actions" if len(chosen) > 1 else "action"
+                candidate = _native_answer_document(kind, answer_reply)
+                candidate["actions"] = chosen
+                if len(chosen) == 1:
+                    candidate["action"] = chosen[0]["action"]
+                    candidate["action_args"] = chosen[0]["action_args"]
+                return self._finish_answer(
+                    layout,
+                    project,
+                    text,
+                    actor,
+                    session,
+                    classification,
+                    state,
+                    model,
+                    candidate,
+                )
+
     def handle(
         self,
         project: Mapping[str, Any],
@@ -2172,6 +3401,7 @@ class ProjectAgent:
         session: str = "",
     ) -> AgentResult:
         layout = ProjectLayout.detect(project["workspace"])
+        native = _native_supported(self.client)
         state = load_session_state(layout, session)
         open_question = str(state.get("open_question") or "").strip()
         classification = self._classify(
@@ -2180,19 +3410,29 @@ class ProjectAgent:
         if classification == "answer" and not open_question:
             classification = "product_request"
         context = build_context(layout, project, self.ledger)
-        history_text = self._session_history(layout, session)
+        history_text = self._session_history(
+            layout, session, native=native
+        )
         if not self._capabilities:
             self._capabilities = runtime_capabilities(
                 self.settings, layout
             )
+        system_prompt = (
+            NATIVE_AGENT_SYSTEM_PROMPT if native else SYSTEM_PROMPT
+        )
+        change_prompt = (
+            NATIVE_CHANGE_PROPOSAL_PROMPT
+            if native
+            else CHANGE_PROPOSAL_PROMPT
+        )
         messages = [
             ModelMessage(
                 role="system",
                 content=(
-                    f"{SYSTEM_PROMPT}\nCurrent project: "
+                    f"{system_prompt}\nCurrent project: "
                     f"{project['name']} ({project['id']})."
                     + (
-                        CHANGE_PROPOSAL_PROMPT
+                        change_prompt
                         if self.change_proposals
                         else ""
                     )
@@ -2210,6 +3450,13 @@ class ProjectAgent:
                     f"Context:\n{context}\n\n"
                     f"Session so far:\n{history_text or '(new session)'}\n\n"
                     f"New message:\n{text}"
+                    + (
+                        "\n\nThe tools are declared natively: call one of the "
+                        "provided tools when an action is needed, or reply in "
+                        "plain text when no action is needed."
+                        if native
+                        else ""
+                    )
                 ),
             ),
         ]
@@ -2217,6 +3464,20 @@ class ProjectAgent:
         model = project_model_name(layout.control)
         repos = manifest_entries(layout)
         self._emitted = False
+        if native:
+            return self._handle_native(
+                layout,
+                project,
+                text,
+                actor,
+                session,
+                classification,
+                state,
+                messages,
+                model,
+                repos,
+                chat_declaration(self.change_proposals),
+            )
         raw = ""
         answer: dict[str, Any] | None = None
         returned = False
@@ -2309,59 +3570,15 @@ class ProjectAgent:
                     for key in ("path", "repo_id"):
                         if key in data and key not in args:
                             args[key] = data[key]
-                    repo = str(args.get("repo_id") or "").strip()
-                    if not repo:
-                        repo = next(
-                            (
-                                str(entry["id"])
-                                for entry in repos
-                                if str(entry["id"]) == "main"
-                            ),
-                            str(repos[0]["id"]) if repos else "",
+                    observations.append(
+                        self._research_step(
+                            layout,
+                            repos,
+                            str(data["action"]),
+                            args,
+                            actor,
+                            session,
                         )
-                    action_name = str(data["action"])
-                    target = _step_target(args, repo)
-                    self._step_taken(action_name, target, "running", "")
-                    try:
-                        try:
-                            observation = execute_repo_action(
-                                layout,
-                                repos,
-                                {"action": action_name, **args},
-                                provider_for(
-                                    self.settings,
-                                    project_model_name(layout.control),
-                                    self.client,
-                                ),
-                            )
-                        except RepoActionError as exc:
-                            observation = f"error: {exc}"
-                    except BaseException as exc:  # noqa: BLE001 - the step closes
-                        self._step_taken(
-                            action_name,
-                            target,
-                            "failed",
-                            str(exc) or type(exc).__name__,
-                        )
-                        raise
-                    observations.append(observation)
-                    failure = _failed_observation(observation)
-                    self._step_taken(
-                        action_name,
-                        target,
-                        "failed" if failure else "completed",
-                        failure,
-                    )
-                    append_history(
-                        layout,
-                        "tool",
-                        _cap(observation),
-                        actor,
-                        session=session,
-                        tool=str(data["action"]),
-                        path=str(args.get("path") or ""),
-                        repo=repo,
-                        state="failed" if failure else "completed",
                     )
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
@@ -2517,79 +3734,20 @@ class ProjectAgent:
                     )
                 )
                 continue
-            if candidate.get("questions"):
-                open_text = "\n".join(
-                    str(item.get("question") or "")
-                    for item in candidate["questions"]
-                    if isinstance(item, dict)
-                )
-                self._save_open(layout, state, session, open_text)
-            elif (
-                classification == "answer"
-                or candidate.get("actions")
-                or candidate.get("action")
-                or candidate["kind"] == "file_changes"
-            ):
-                self._save_open(layout, state, session, "")
             answer = candidate
             break
         if answer is None:
             answer = parse_answer(raw)
-        self._stopped()
-        result_text = answer["reply"]
-        if (
-            answer["kind"] == "file_changes"
-            and result_text == UNFORMATTED_REPLY
-        ):
-            result_text = ""
-        request = None
-        task_id = None
-        release_id = ""
-        plans = _plan_arguments(answer)
-        if plans:
-            # The request document is recorded before the plan runs, so the
-            # planner's specification writers and the release requirements
-            # gate read the same paraphrase the owner's message produced.
-            # A plan that names an open request continues that document
-            # instead of recording the same request a second time.
-            reference = str(plans[-1].get("request") or "").strip()
-            request = (
-                continue_request(layout, reference) if reference else None
-            )
-            if request is None:
-                fields = _plan_request_fields(answer, plans[-1], text)
-                request = self._record_request(
-                    layout, project, text, actor, fields
-                )
-
-        if self.on_step is None:
-            append_history(
-                layout, "assistant", result_text, actor, session=session
-            )
-        self._record_call(
+        return self._finish_answer(
+            layout,
             project,
-            model,
-            answer["kind"],
-            str(answer.get("action") or ""),
-            list(answer.get("actions") or []),
+            text,
+            actor,
+            session,
             classification,
-        )
-        return AgentResult(
-            text=result_text,
-            kind=answer["kind"],
-            request=request,
-            task_id=task_id,
-            release_id=release_id,
-            action=answer.get("action", "") if answer["kind"] == "action" else "",
-            args=(
-                answer.get("action_args") or {}
-                if answer["kind"] == "action"
-                else None
-            ),
-            actions=answer.get("actions") or [],
-            questions=answer.get("questions") or [],
-            changes=answer.get("files") or None,
-            repo_id=str(answer.get("repo_id") or ""),
+            state,
+            model,
+            answer,
         )
 
     def _record_decisions(
