@@ -86,7 +86,19 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_gate",
+    "tests.test_client_terminal_verify",
+    "tests.test_client_terminal_behaviours",
+    "tests.test_client_terminal_decisions",
+    "tests.test_client_terminal_identity",
+    "tests.test_client_terminal_project_modes",
+    "tests.test_client_terminal_resume",
+    "tests.test_client_terminal_work_state"
+  ],
   "assumptions": [],
   "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
   "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
@@ -146,15 +158,925 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-16T11:58:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T05:42:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T12:44:35+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-17T05:42:22+00:00",
+  "finished_at": "2026-12-17T12:44:35+00:00",
+  "result": {
+    "summary": "Implemented the release's real-terminal client gate on the deterministic declared scenario set with isolated, order-independent state.\n\nChanges:\n- Added per-scenario isolation to `tests/e2e/run_client_terminal_e2e.py`: the prepared fixture projects and client state are snapshotted and restored before every scenario, the work client home is cleared, the ledger session and bridge state are reset, and each scenario opens its own real terminal session. The runner keeps the requested order, rejects unknown scenarios, fails a scenario that raises or judges nothing, and reports the run against a stated 1800 s budget and a 25% reset-cost share.\n- Added the release input-path scenarios: `enter_send` (single Enter sends, clears the input and shows the reply), `empty_task_list` (empty `/tasks` result states nothing to show, keeps focus, typed text appears and first Enter sends), `free_text` (task identifier and action-like free text reach the engine unaltered with no local task-without-action refusal and no converted operation), and `session_exit` (a phrase containing the exit word reaches the engine; the exit word ends the session locally without a model request or engine message call).\n- Extended `task_list` so once the list closes the input regains focus and the next Enter sends; extended `ordinary_input` with an empty input sending nothing; made `continuing`, `hand_typed`, `command` and `project_command` standalone and aligned with the client's slash-command input and the removed local ordinary-text parsing. Added an engine invocation log in the gate's engine wrapper for the local session-exit proof.\n- Added the new scenarios to `environment.yaml` and updated `tests/e2e/README.md` and the driver documentation.\n- Added `tests/test_client_terminal_gate.py` covering declaration/execution consistency, ordered selection and unknown-scenario failure, fixture snapshot/restore, the empty-task-list fixture, free-text refusal detection, empty task-list reading, bridge reset, and missing-capability failures (Xvfb/xterm, X11 libraries).\n\nVerification:\n- Ran the full declared real-terminal client gate: all 46 scenarios passed in 720.1 s of the 1800 s budget; state reset took 9.00 s (limit 180.04 s).\n- Ran a reordered subset of the updated and new scenarios on the real terminal: green.\n- Ran the new and existing terminal-gate unit modules: 124 tests passed (17 new in `tests.test_client_terminal_gate`).",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261216115814_verify-the-release-s-client-behaviour-in.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_client_terminal_behaviours.py",
+          "tests/test_client_terminal_decisions.py",
+          "tests/test_client_terminal_identity.py",
+          "tests/test_client_terminal_project_modes.py",
+          "tests/test_client_terminal_resume.py",
+          "tests/test_client_terminal_verify.py",
+          "tests/test_client_terminal_work_state.py",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.environ.get('FORGEL_REPO_CODE',''))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=enter_send,empty_task_list,free_text,session_exit",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=empty_task_list,free_text,session_exit,enter_send,task_list,ordinary_input,continuing,typing,answer,work_state,other_project",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=typing,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=continuing,typing,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=answer,ordinary_input",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=answer,ordinary_input",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=answer,ordinary_input",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=answer,ordinary_input",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "slash\\|/use\\|suggestion\\|forgel-code",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "suggestion\\|slash",
+          "docs",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=hand_typed",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*remainder[^\\\"]*",
+          "docs/program/tasks/20261210103630_offer-slash-command-suggestions-in-the-c.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*hand[- ]typed[^\\\"]*",
+          "docs/program/tasks/20261210103630_offer-slash-command-suggestions-in-the-c.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*ResolveTest[^\\\"]*",
+          "docs/program/tasks/20261216115814_remove-local-ordinary-text-interception-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*slash route[^\\\"]*",
+          "docs/program/tasks/20261216115814_remove-local-ordinary-text-interception-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DEBUG\\|debug stop\\|def project_command",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "HAND_COMMAND\\|SLASH_COMMAND",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=hand_typed",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=hand_typed",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=hand_typed",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon is running again\\|Daemon resumed\\|chat_resume\\|cli_resumed",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Daemon resumed\\|daemon is running again",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel-code",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*session.json[^\\\"]*",
+          "docs/program/tasks/20261210103630_apply-exactly-two-project-modes-in-the-c.json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*active project[^\\\"]*",
+          "docs/program/tasks/20261210103630_apply-exactly-two-project-modes-in-the-c.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*command[^\\\"]*project[^\\\"]*",
+          "docs/program/tasks/20261210103630_apply-exactly-two-project-modes-in-the-c.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel-code",
+          "README.md",
+          "docs/install.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs",
+          "-name",
+          "*contract*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-code",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*switch[^\\\"]*",
+          "docs/program/tasks/20261216115814_remove-local-ordinary-text-interception-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "answer: \\|accepts",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session\\.json",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rhoE",
+          "FORGEL_CODE_[A-Z_]+",
+          "docs/program/tasks",
+          "docs",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "selected.*session\\|session\\.json\\|active project.*command",
+          "docs/program/tasks/20261210103630_apply-exactly-two-project-modes-in-the-c.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "\"files_changed\": \\[[^]]*",
+          "docs/program/tasks/20261216115814_remove-local-ordinary-text-interception-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "[^\\\"]*slash[^\\\"]*",
+          "docs/program/tasks/20261216115814_remove-local-ordinary-text-interception-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DEBUG",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=continuing,session_exit,hand_typed,project_command,task_list,ordinary_input,free_text,enter_send,empty_task_list",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\bCOMMAND\\b",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\bCOMMAND\\b",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DEBUG",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................................................\n----------------------------------------------------------------------\nRan 124 tests in 0.849s\n\nOK\n",
+    "assumptions": [
+      "Scenario isolation uses a cheap copy/restore of the prepared fixture projects and client home plus a bridge reset instead of rebuilding the installed client or terminal environment; costs are reported by the gate's reset check.",
+      "The session-exit word is tested with the existing English word 'exit'; idle client polling of engine state may still occur, but no model request and no engine message ('say') invocation is made after the word.",
+      "After the release's removal of local ordinary-text parsing, the installed client resolves its active project from the startup folder; the project-by-command scenario therefore proves the client's own 'use' command moves the engine session and that the session opened on that project shows only it, filters another project's work and attributes sent messages to it.",
+      "A hand-typed slash command is entered with '/resume', its suggestion list dismissed, and the engine chat answer ('The daemon is running again.') or the CLI answer ('Daemon resumed') is accepted as proof that the hand-typed command ran.",
+      "The gate's stated duration budget is the 1800 s code constant and the reset share limit is 25%."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 189,
+      "estimated_input_tokens": 66238177,
+      "provider_input_tokens": 65300796,
+      "provider_output_tokens": 209242,
+      "cache_hit_tokens": 64791680,
+      "cache_miss_tokens": 509116,
+      "estimated_tokens": 674079,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "49f8c28c67110965fd9ce140fd91f3b5e7298f9f",
+      "head": "289be783c727fc92cb11ba6a5e24f30b54c88821",
+      "commit": "289be783c727fc92cb11ba6a5e24f30b54c88821",
+      "commits": [
+        "289be783c727fc92cb11ba6a5e24f30b54c88821"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261216115814_verify-the-release-s-client-behaviour-in.md"
+  }
 }
