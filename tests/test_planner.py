@@ -1214,6 +1214,54 @@ class PlannerTest(unittest.TestCase):
             "PAGE-TWO-MARKER", client.requests[1][-1].content
         )
 
+    def test_release_review_keeps_every_context_page_it_reads(
+        self,
+    ) -> None:
+        spec = _spec_for(PLAN["tasks"][0])
+        spec["problem"] = (
+            "PAGE-ONE-MARKER "
+            + "A" * 8_800
+            + " PAGE-TWO-MARKER "
+            + "B" * 8_800
+            + " PAGE-THREE-MARKER"
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "spec:0",
+                        "page": 2,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "spec:0",
+                        "page": 3,
+                    }
+                ),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+
+        review = specs.review_release(
+            self.layout,
+            "Bring the project to M1",
+            "Plan notes",
+            [spec],
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertTrue(review.sufficient)
+        after = "\n".join(
+            message.content for message in client.requests[2]
+        )
+        self.assertIn("PAGE-TWO-MARKER", after)
+        self.assertIn("PAGE-THREE-MARKER", after)
+        self.assertNotIn("previous context page was released", after)
+
     def test_planner_handles_a_batch_of_actions(self) -> None:
         batch = [
             {"action": "list_files", "path": "."},

@@ -324,6 +324,62 @@ class ControllerTest(unittest.TestCase):
             "BOOM-MARKER", client.requests[1][-1].content
         )
 
+    def test_the_controller_keeps_every_context_page_it_reads(
+        self,
+    ) -> None:
+        message = (
+            "PAGE-ONE-MARKER "
+            + "A" * 8_800
+            + " PAGE-TWO-MARKER "
+            + "B" * 8_800
+            + " PAGE-THREE-MARKER"
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "failure",
+                        "page": 2,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "failure",
+                        "page": 3,
+                    }
+                ),
+                json.dumps(
+                    {"operation": "stop", "reason": "seen all pages"}
+                ),
+            ]
+        )
+
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {
+                "failure": {
+                    "kind": "code",
+                    "message": message,
+                }
+            },
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(decision.operation, "stop")
+        after = "\n".join(
+            message.content for message in client.requests[2]
+        )
+        self.assertIn("PAGE-TWO-MARKER", after)
+        self.assertIn("PAGE-THREE-MARKER", after)
+        self.assertNotIn("previous context page was released", after)
+
     def test_a_stopped_release_carries_every_task_spec(self) -> None:
         from forgel.tasks import update_task
 

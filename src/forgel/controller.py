@@ -1773,7 +1773,6 @@ def decide(
     cache_miss = 0
     calls = 0
     data: Any = None
-    page_index: int | None = None
     transport_errors = 0
     previous_call = ""
     while True:
@@ -1880,21 +1879,12 @@ def decide(
             except (KeyError, ValueError) as exc:
                 text = f"cannot read that context: {exc}"
             messages.append(ModelMessage("assistant", raw))
-            if page_index is not None:
-                # Keep the working set to one page: the manifest lists every
-                # page, so a released page can be requested again.
-                messages[page_index] = ModelMessage(
-                    "user",
-                    "[the previous context page was released; request it "
-                    "again if you still need it]",
-                )
             messages.append(
                 ModelMessage(
                     "user",
                     text + "\n\nReturn the next-step JSON now.",
                 )
             )
-            page_index = len(messages) - 1
             log(
                 f"[controller] {stage}: context {key} page {page}"
             )

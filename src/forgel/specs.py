@@ -1314,7 +1314,6 @@ def review_release(
         ),
     ]
     data: Any = None
-    page_index: int | None = None
     while True:
         try:
             with activity.action(
@@ -1357,19 +1356,12 @@ def review_release(
             except (KeyError, ValueError) as exc:
                 text = f"cannot read that context: {exc}"
             messages.append(ModelMessage("assistant", raw))
-            if page_index is not None:
-                messages[page_index] = ModelMessage(
-                    "user",
-                    "[the previous context page was released; request it "
-                    "again if you still need it]",
-                )
             messages.append(
                 ModelMessage(
                     "user",
                     text + "\n\nReturn the release review JSON now.",
                 )
             )
-            page_index = len(messages) - 1
             log(f"[review] context {key} page {page}")
             continue
         data = parsed
