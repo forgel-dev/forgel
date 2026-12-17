@@ -68,7 +68,8 @@
     "python3",
     "-m",
     "unittest",
-    "tests.test_agent_native"
+    "tests.test_agent_native",
+    "tests.test_daemon_lock"
   ],
   "assumptions": [],
   "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
@@ -102,7 +103,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -127,13 +128,21 @@
     {
       "status": "pending",
       "at": "2026-12-17T16:19:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T16:19:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T16:44:02+00:00"
     }
   ],
   "created_at": "2026-12-15T19:36:37+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-17T16:19:55+00:00",
+  "finished_at": "2026-12-17T16:44:02+00:00",
   "result": {
-    "summary": "Moved the chat agent (ProjectAgent) onto the shared native tool-calling foundation.\n\n- Added a single chat action declaration (`chat_declaration`) covering exactly the chat agent's existing actions (`AGENT_ACTIONS` and `RESEARCH_ACTIONS`), with native descriptions/schemas; the existing file-change proposal action is declared only when the session allows proposals.\n- Added a native system prompt and native request ending that declare the actions to a tool-capable model and ask it to act through tool calls, while preserving the chat agent's role boundary, context provenance, runtime process/live work state and product-request rules.\n- Added a native exchange loop that calls `complete_with_tools`, executes research calls in returned order and feeds their observations back as tool results, records terminal chat actions in order, rejects undeclared/malformed calls with failure results without ending the work, ignores free-text JSON/markup when native tools are available, and returns plain-text owner replies as ordinary answers.\n- Kept the existing text answer path unchanged for clients without tool support and reused one answer finalizer so native and text paths record requests, history and calls the same way.\n- Kept the coding agent unchanged and added no attempt/retry counter.\n- Added tests in `tests/test_agent_native.py` for the offered action set, native prompt, plain replies, structured plan requests with all fields, research call ordering and feedback, multiple actions in order, malformed/undeclared calls, plan validation, markup without re-asks, text fallback equivalence, repeated calls without a cap, and native change proposals.\n\nTests run: `python3 -m unittest tests.test_agent_native`, plus affected existing modules (`test_agent`, `test_controller_native`, `test_native_tools`, `test_roadmap_edits`, `test_proposed_changes`, `test_work_state`, `test_console`, `test_telegram`) and `python3 -m compileall -q -x templates src tests` — all passed.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness ... judging: the plan and the audit of the split release judge it by its own scope and the roadmap, not by the owner's whole request ... judging: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message ... judging: the first planned task completes through its own checks and its independent review ... judging: a status question is answered with the release, the task and the roadmap the engine held at that moment ... judging: a question about the order in which control passes between agents is answered from the project's process description ... judging: the second planned task completes through its own checks and its independent review ... judging: the release keeps running after the second planned task and takes up the third instead of ending with the second ... judging: the third planned task, the help screen showing what every command does, completes through its own checks and its independent review after the second ... judging: the owner's request to move an item to a later release is car",
+    "summary": "Completed the chat agent's move onto the shared native tool-calling foundation and fixed the remaining environment e2e failure.\n\n- Chat agent (existing work confirmed): declares its permitted actions natively, executes returned tool calls in order with results fed back, keeps plain-text owner replies, keeps the text answer path for clients without tool support, and adds no attempt counter or limit.\n- Remaining e2e failure fixed: the release-session e2e interrupts a runtime child with SIGINT, but a child Python process inherits an ignored SIGINT when its parent/runner ignores it (e.g. a background launch). The daemon then never stopped, kept its live daemon lock, so the chat session deferred the later status/control questions and the iteration could not close. `run_daemon` now installs its stop handler for SIGINT as well as SIGTERM (and restores both), so the daemon stops and releases its lock on an operator interrupt regardless of inherited disposition. The SIGTERM line used by the install test remains intact.\n- Added a unit test proving SIGINT stops the daemon and releases its lock even when SIGINT was ignored before startup.\n\nVerified: `tests.test_agent_native`, `tests.test_agent`, `tests.test_controller_native`, `tests.test_native_tools`, `tests.test_daemon_lock`, `tests.test_chat_runtime`, `tests.test_proposed_changes`, `tests.test_roadmap_edits`, `tests.test_install`, compileall lint, and all six environment e2e commands from `environment.yaml` including `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py`. I also ran the release-session e2e under an inherited ignored SIGINT (the QA failure condition) and it passed in 28s.; escalated unrelated changes for the planner: src/forgel/daemon.py, tests/test_daemon_lock.py",
     "plan_note": "the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}",
     "files_changed": [
       "src/forgel/agent.py",
@@ -273,34 +282,228 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_sigint_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lock",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_e2e_sigign",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native",
+          "tests.test_agent",
+          "tests.test_controller_native",
+          "tests.test_native_tools",
+          "tests.test_daemon_lock",
+          "tests.test_chat_runtime",
+          "tests.test_proposed_changes",
+          "tests.test_roadmap_edits"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent_native",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...............\n----------------------------------------------------------------------\nRan 15 tests in 0.724s\n\nOK\n",
+    "test_output": ".........................\n----------------------------------------------------------------------\nRan 25 tests in 1.659s\n\nOK\n",
     "assumptions": [
-      "The chat agent's default announced action set is exactly its existing `AGENT_ACTIONS` and `RESEARCH_ACTIONS`; the existing file-change proposal capability is announced only when the session allows proposals.",
-      "Structured clarification batches remain on the text answer path; the native prompt instructs the model to record reversible ambiguity as plan assumptions rather than introducing an unnamed action."
+      "The QA environment launches the e2e with SIGINT inherited as ignored, which made the e2e's SIGINT-based runtime stop ineffective; the daemon now treats SIGINT as an explicit stop signal like SIGTERM."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 90,
-      "estimated_input_tokens": 13032345,
-      "provider_input_tokens": 16675905,
-      "provider_output_tokens": 106758,
-      "cache_hit_tokens": 16491264,
-      "cache_miss_tokens": 184641,
-      "estimated_tokens": 209799,
+      "model_calls": 149,
+      "estimated_input_tokens": 18598851,
+      "provider_input_tokens": 23807604,
+      "provider_output_tokens": 158046,
+      "cache_hit_tokens": 23492992,
+      "cache_miss_tokens": 314612,
+      "estimated_tokens": 141553,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": "src/forgel/daemon.py",
+        "reason": "Unrelated daemon SIGINT handling change; not part of the chat agent native tool-calling task."
+      },
+      {
+        "path": "tests/test_daemon_lock.py",
+        "reason": "Test for the unrelated daemon SIGINT change; must be decided by the planner with that work."
+      }
+    ],
     "git": {
-      "base": "39d84c181a9e6937487d970e776bedc6a26f98b0",
-      "head": "34db1dac7a0e68f40f073a91f1f0ad5ce875b520",
-      "commit": "34db1dac7a0e68f40f073a91f1f0ad5ce875b520",
+      "base": "8770f809fde2582b63c81cde3cabb7b08ea554b9",
+      "head": "8770f809fde2582b63c81cde3cabb7b08ea554b9",
+      "commit": "",
       "commits": [
         "34db1dac7a0e68f40f073a91f1f0ad5ce875b520"
       ]
@@ -400,6 +603,7 @@
       "kind": "check",
       "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness ... judging: the plan and the audit of the split release judge it by its own scope and the roadmap, not by the owner's whole request ... judging: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message ... judging: the first planned task completes through its own checks and its independent review ... judging: a status question is answered with the release, the task and the roadmap the engine held at that moment ... judging: a question about the order in which control passes between agents is answered from the project's process description ... judging: the second planned task completes through its own checks and its independent review ... judging: the release keeps running after the second planned task and takes up the third instead of ending with the second ... judging: the third planned task, the help screen showing what every command does, completes through its own checks and its independent review after the second ... judging: the owner's request to move an item to a later release is car",
       "retryable": null
-    }
+    },
+    "failure": {}
   }
 }

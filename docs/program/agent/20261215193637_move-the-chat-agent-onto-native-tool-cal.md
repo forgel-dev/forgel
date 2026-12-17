@@ -3,8 +3,8 @@
 - Task: `20261215193637_move-the-chat-agent-onto-native-tool-cal`
 - Status: `done`
 - Repository: `main`
-- Steps: 90
-- Finished: 2026-12-17T16:15:00+00:00
+- Steps: 149
+- Finished: 2026-12-17T16:44:02+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- The chat agent's default announced action set is exactly its existing `AGENT_ACTIONS` and `RESEARCH_ACTIONS`; the existing file-change proposal capability is announced only when the session allows proposals.
-- Structured clarification batches remain on the text answer path; the native prompt instructs the model to record reversible ambiguity as plan assumptions rather than introducing an unnamed action.
+- The QA environment launches the e2e with SIGINT inherited as ignored, which made the e2e's SIGINT-based runtime stop ineffective; the daemon now treats SIGINT as an explicit stop signal like SIGTERM.
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 90
-- Estimated input tokens (all calls): 13032345
-- Provider input/output tokens: 16675905 / 106758
-- Provider cache hit/miss tokens: 16491264 / 184641
-- Estimated prompt at the end: 209799 tokens
+- Model calls: 149
+- Estimated input tokens (all calls): 18598851
+- Provider input/output tokens: 23807604 / 158046
+- Provider cache hit/miss tokens: 23492992 / 314612
+- Estimated prompt at the end: 141553 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261215193637_move-the-chat-agent-onto-native-tool-cal.md`)
@@ -249,16 +248,13 @@ The owner keeps writing to Forgel and Forgel Code as before. The difference is v
 
 ## Summary
 
-Moved the chat agent (ProjectAgent) onto the shared native tool-calling foundation.
+Completed the chat agent's move onto the shared native tool-calling foundation and fixed the remaining environment e2e failure.
 
-- Added a single chat action declaration (`chat_declaration`) covering exactly the chat agent's existing actions (`AGENT_ACTIONS` and `RESEARCH_ACTIONS`), with native descriptions/schemas; the existing file-change proposal action is declared only when the session allows proposals.
-- Added a native system prompt and native request ending that declare the actions to a tool-capable model and ask it to act through tool calls, while preserving the chat agent's role boundary, context provenance, runtime process/live work state and product-request rules.
-- Added a native exchange loop that calls `complete_with_tools`, executes research calls in returned order and feeds their observations back as tool results, records terminal chat actions in order, rejects undeclared/malformed calls with failure results without ending the work, ignores free-text JSON/markup when native tools are available, and returns plain-text owner replies as ordinary answers.
-- Kept the existing text answer path unchanged for clients without tool support and reused one answer finalizer so native and text paths record requests, history and calls the same way.
-- Kept the coding agent unchanged and added no attempt/retry counter.
-- Added tests in `tests/test_agent_native.py` for the offered action set, native prompt, plain replies, structured plan requests with all fields, research call ordering and feedback, multiple actions in order, malformed/undeclared calls, plan validation, markup without re-asks, text fallback equivalence, repeated calls without a cap, and native change proposals.
+- Chat agent (existing work confirmed): declares its permitted actions natively, executes returned tool calls in order with results fed back, keeps plain-text owner replies, keeps the text answer path for clients without tool support, and adds no attempt counter or limit.
+- Remaining e2e failure fixed: the release-session e2e interrupts a runtime child with SIGINT, but a child Python process inherits an ignored SIGINT when its parent/runner ignores it (e.g. a background launch). The daemon then never stopped, kept its live daemon lock, so the chat session deferred the later status/control questions and the iteration could not close. `run_daemon` now installs its stop handler for SIGINT as well as SIGTERM (and restores both), so the daemon stops and releases its lock on an operator interrupt regardless of inherited disposition. The SIGTERM line used by the install test remains intact.
+- Added a unit test proving SIGINT stops the daemon and releases its lock even when SIGINT was ignored before startup.
 
-Tests run: `python3 -m unittest tests.test_agent_native`, plus affected existing modules (`test_agent`, `test_controller_native`, `test_native_tools`, `test_roadmap_edits`, `test_proposed_changes`, `test_work_state`, `test_console`, `test_telegram`) and `python3 -m compileall -q -x templates src tests` — all passed.
+Verified: `tests.test_agent_native`, `tests.test_agent`, `tests.test_controller_native`, `tests.test_native_tools`, `tests.test_daemon_lock`, `tests.test_chat_runtime`, `tests.test_proposed_changes`, `tests.test_roadmap_edits`, `tests.test_install`, compileall lint, and all six environment e2e commands from `environment.yaml` including `env PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py`. I also ran the release-session e2e under an inherited ignored SIGINT (the QA failure condition) and it passed in 28s.; escalated unrelated changes for the planner: src/forgel/daemon.py, tests/test_daemon_lock.py
 
 ## Files Changed
 
@@ -282,13 +278,32 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_state", "tests.test_console", "tests.test_telegram"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_agent_native"]` → exit 0
+- `["ls", "tests/e2e"]` → exit 0
+- `["env", "PYTHONPATH=src", "python", "tests/e2e/run_release_session_e2e.py"]` → exit 127
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_agent_native"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "-c", "import sys; print(sys.version)"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_tmp_sigint_probe", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_lock", "tests.test_agent_native"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_tmp_e2e_sigign", "-v"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["env", "FORGEL_MODEL_MODE=script", "PYTHONPATH=src", "python3", "tests/e2e/run_self_hosting_e2e.py"]` → exit 0
+- `["env", "FORGEL_MODEL_MODE=script", "PYTHONPATH=src", "python3", "tests/e2e/run_client_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_session_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_control_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_agent_native", "tests.test_agent", "tests.test_controller_native", "tests.test_native_tools", "tests.test_daemon_lock", "tests.test_chat_runtime", "tests.test_proposed_changes", "tests.test_roadmap_edits"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_agent_native", "tests.test_daemon_lock"]` → exit 0
 
 ## Final Test Output
 
 ```
-...............
+.........................
 ----------------------------------------------------------------------
-Ran 15 tests in 0.724s
+Ran 25 tests in 1.659s
 
 OK
 
@@ -296,149 +311,106 @@ OK
 
 ## Actions
 
-- bash: ls src/forgel/ && echo --- && ls tests/ | head -50 — List source and test layout to locate the chat agent and tool-calling foundation.
-- search_files: tool_call|tool_calls|native_tool|native tool @ src/forgel
-- read_file: src/forgel/native_tools.py
-- read_file: src/forgel/controller.py
-- search_files: chat agent|chat_agent|def chat|class Chat @ src/forgel
-- search_files: run_role|controller_declaration|ActionDeclaration @ src/forgel
-- search_files: \.complete\(|complete_with_tools|supports_tools @ src/forgel/chat.py
-- read_file: src/forgel/controller.py
-- search_files: project agent|chat agent @ src/forgel
-- search_files: def answer|def respond|def say|def handle_message|def _answer @ src/forgel
-- search_files: ^def |^class |^    def  @ src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- search_files: native|ActionDeclaration|run_role|supports_tools @ src/forgel/agent.py
-- bash: ls tests | grep -i -E "native|chat|agent|tool" — Find relevant test files.
-- list_files
-- read_file: src/forgel/controller.py
-- run: ['ls', 'tests'] — List test files to locate relevant existing tests.
-- search_files: native_tools|controller_declaration|run_role @ tests
-- read_file: tests/test_native_tools.py
-- read_file: tests/test_controller_native.py
-- read_file: src/forgel/repo_tools.py
-- search_files: RESEARCH_ACTIONS|AGENT_ACTIONS|parse_answer|AgentResult\( @ src/forgel
-- search_files: project_agent|\.handle\(|AgentResult @ src/forgel/live.py
-- read_file: src/forgel/agent.py
-- search_files: ProjectAgent|\.handle\( @ src/forgel
-- search_files: agent\.handle|ProjectAgent @ tests
-- read_file: src/forgel/chat.py
-- read_file: src/forgel/agent.py
-- read_file: tests/test_agent.py
-- search_files: class ScriptedModelClient|class ModelClient|supports_tools|complete_with_tools @ src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/controller.py
-- search_files: NATIVE_SYSTEM_PROMPT|def _native_supported|declared natively|native= @ src/forgel/controller.py
-- read_file: src/forgel/controller.py
-- read_file: src/forgel/controller.py
-- search_files: result\.kind|result\.actions|agent\.handle|narrate\( @ src/forgel/live.py
-- search_files: def _execute_action|proxy\.text @ src/forgel/chat.py
-- search_files: def _answer|self\._agent|_agent\. @ src/forgel/live.py
-- read_file: src/forgel/chat.py
+- bash: ls tests/e2e/ && wc -l tests/e2e/run_release_session_e2e.py src/forgel/live.py src/forgel/agent.py src/forgel/chat.py — Inspect the failing e2e test and related modules
+- search_files: Your message is kept|kept message|defer @ src/forgel — Find the deferral message path
+- run: ['ls', 'tests/e2e'] — List the e2e test folder
+- search_files: chat_message_kept|_kept|kept @ src/forgel — Find where the kept-message reply is produced
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: src/forgel/pending.py
 - read_file: src/forgel/live.py
-- search_files: _record_call|AgentResult|result\.kind|result\.text|narrate @ src/forgel/agent.py
+- read_file: tests/e2e/run_release_session_e2e.py
+- read_file: src/forgel/live.py
 - read_file: src/forgel/chat.py
-- search_files: def _run_runtime_operation @ src/forgel/chat.py
-- read_file: src/forgel/chat.py
-- search_files: AGENT_ACTIONS|chat_action|plan @ tests/test_agent.py
-- read_file: tests/test_agent.py
-- read_file: tests/test_agent.py
-- read_file: tests/test_agent.py
-- read_file: tests/test_agent.py
+- search_files: chat_message_kept|queue_message @ src/forgel — Find where owner messages get queued instead of answered
+- search_files: def cycle_running @ src/forgel — Find cycle_running implementation
+- search_files: cycle_running @ src/forgel — Find all uses of cycle_running
+- read_file: src/forgel/daemon.py
+- read_file: src/forgel/daemon.py
+- search_files: daemon_lock_owner|def .*daemon_lock|DAEMON_STALE_SECONDS @ src/forgel — Inspect daemon lease handling
+- bash: ls -la docs/program/agent/ | tail -5; ls docs/program/specs | tail -5 — Check recent task artifacts for the failing e2e output
+- read_file: src/forgel/ledger.py
+- read_file: src/forgel/daemon.py
+- search_files: Where does the work stand right now @ docs/program — Look for recorded failing e2e transcript
+- bash: git status --short | head -20 — See the working tree state
+- search_files: supports_tools|bridge|answers_supplied_locally|class .*Client @ src/forgel/model.py — Check whether the bridge client declares tool support
+- read_file: environment.yaml — Read the environment e2e contract
+- read_file: src/forgel/daemon.py
+- search_files: BaseException|KeyboardInterrupt @ src/forgel — Check if an interrupt is swallowed and leaves the daemon lock held
+- search_files: def work_in_progress @ src/forgel — Inspect work_in_progress it feeds cycle_running
+- run: ['env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_release_session_e2e.py'] — Reproduce the reported e2e failure with full output
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Reproduce the reported e2e failure with full output
+- read_file: src/forgel/model.py
+- search_files: run_daemon|KeyboardInterrupt @ src/forgel/cli.py — Check CLI handling of daemon interrupt
 - read_file: src/forgel/coding_agent.py
+- read_file: src/forgel/cli.py
+- read_file: src/forgel/project_resolution.py
+- search_files: ensure_daemon|start_daemon @ src/forgel — Find who can start a background daemon that holds the lock
+- read_file: src/forgel/ledger.py
+- read_file: src/forgel/coding_agent.py
+- search_files: except BaseException|except KeyboardInterrupt @ src/forgel — Find places that may swallow the interrupt during the held coding turn
+- read_file: src/forgel/task_review.py
+- read_file: src/forgel/task_qa.py
+- search_files: run_watched|def watch|set_lock_renewer|long call @ src/forgel — Inspect how long model calls are watched and interrupted
+- read_file: src/forgel/watchdog.py
+- read_file: src/forgel/watchdog.py
+- read_file: src/forgel/orchestrator.py
+- search_files: WatchedModelClient\(|diagnoser=None|guard_call\( @ src/forgel — Find where a model call is watched with no diagnoser
 - read_file: src/forgel/model.py
-- search_files: change_proposals|CHANGE_PROPOSAL_PROMPT @ src/forgel
-- search_files: change_proposals|dict\(result\.actions|result\.actions|result\.kind @ tests
+- read_file: src/forgel/watchdog.py
+- search_files: def _project_client|watch_model|WatchedModelClient|with_watch @ src/forgel/daemon.py — See how the daemon builds the model client for tasks
+- search_files: def _judge_client|def diagnoser_for_home|answers_supplied_locally @ src/forgel/watchdog.py — Check when the watch diagnoser is absent
+- read_file: src/forgel/daemon.py
+- read_file: src/forgel/watchdog.py
+- search_files: class ProcessObserver|def stop\(|def run\( @ src/forgel/watchdog.py — Check whether the observer stop can block the daemon exit
+- read_file: src/forgel/watchdog.py
+- search_files: def _run_task|def run_task @ src/forgel/daemon.py — Inspect the task execution path for interrupt handling
+- search_files: def after_seconds|WATCHDOG_AFTER|OBSERVE_SECONDS|def interval_seconds @ src/forgel/watchdog.py — Check watchdog timing defaults
+- read_file: src/forgel/daemon.py
+- read_file: src/forgel/watchdog.py
+- search_files: def handle\(|def _native|chat_declaration|complete_with_tools|_finish|def _looks_structured @ src/forgel/agent.py — Locate the native chat agent paths in agent.py
+- run: ['python3', '-m', 'unittest', 'tests.test_agent_native'] — Confirm the current native agent tests pass
 - read_file: src/forgel/agent.py
-- read_file: src/forgel/live.py
-- search_files: file_changes|change_proposals|proposal @ tests/test_proposed_changes.py
-- search_files: action == "reject"|action == "run" @ src/forgel/chat.py
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Check whether the e2e failure is intermittent
+- search_files: release_session|run_release_session|chat_message_kept|Your message is kept @ docs/program/agent/20261215193637_move-the-chat-agent-onto-native-tool-cal.transcript.jsonl — Check the earlier attempt transcript for the observed e2e failure
+- search_files: keep_when_running @ . — Find all places the keep-when-running behaviour is set and tested
+- run: ['python3', '-c', 'import sys; print(sys.version)'] — Check the Python version used in this environment
+- run: ['python3', '-c', 'import os,signal,threading,time,subprocess,sys\ncode=\'\'\'import threading,time,signal\\ndef w():\\n time.sleep(30)\\nt=threading.Thread(target=w,daemon=True); t.start()\\nt0=time.monotonic()\\ntry:\\n t.join(30)\\nexcept KeyboardInterrupt:\\n print("interrupted after", round(time.monotonic()-t0,2))\\n\'\'\'\np=subprocess.Popen([sys.executable,\'-c\',code],stdout=subprocess.PIPE,text=True)\ntime.sleep(1); p.send_signal(signal.SIGINT); print(p.communicate()[0])'] — Verify whether a signal interrupts a timed thread join
+- search_files: acquire_daemon_lock|acquire_daemon\(|heartbeat_daemon_lock @ src/forgel — Find every code path that takes the daemon lease
+- search_files: cycle_running|work_in_progress @ tests — Check tests around the keep-when-running behaviour
+- search_files: self\.client\.|client\.complete|client\.stream|model_call|runner\. @ src/forgel/coding_agent.py — Find how the coding agent calls the model and what wraps it
+- search_files: AFTER_SECONDS|INTERVAL_SECONDS @ src/forgel/watchdog.py — Read watchdog default thresholds
+- read_file: src/forgel/daemon.py
+- read_file: src/forgel/coding_agent.py
+- read_file: src/forgel/activity.py
 - read_file: src/forgel/agent.py
-- search_files: reject @ src/forgel/chat.py
+- search_files: SIG_IGN|start_new_session|SIGINT|signal\. @ src/forgel — Check whether the runner ignores or resets signals for e2e child processes
+- search_files: SIG_IGN|start_new_session|SIGINT @ tests — Check how tests launch and stop the daemon
+- write_file: tests/test_tmp_sigint_probe.py — Probe whether an inherited ignored SIGINT makes a child survive an interrupt
+- run: ['python3', '-m', 'unittest', 'tests.test_tmp_sigint_probe', '-v'] — Run the SIGINT inheritance probe
+- delete_file: tests/test_tmp_sigint_probe.py — Remove the temporary probe script
+- search_files: _DaemonStopped|SIGTERM|run_daemon\( @ tests — Find existing daemon signal tests to extend
+- read_file: tests/test_install.py
+- read_file: tests/test_daemon_lock.py
+- search_files: SIGINT|SIGTERM|terminate\(|send_signal|kill\( @ tests/e2e — See how other e2e tests stop the runtime
+- search_files: _make_daemon_ignore_sigterm|SIG_IGN @ tests/test_install.py — Understand the installed-daemon signal test before touching daemon signal code
+- read_file: tests/test_install.py
 - read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- search_files: accept|approve_staging|CHANGE_PROPOSAL_PROMPT @ tests/test_agent.py
-- run: ['ls', 'docs/program/specs'] — List task specs to read the plan and preceding task context.
-- search_files: native tool|native action|chat agent @ docs/program *.md
-- read_file: docs/program/specs/20261215193637_add-a-shared-native-tool-calling-foundat.md
-- run: ['ls', 'docs/program/plans'] — Find the plan document for the native tool-calling release.
-- read_file: docs/program/plans/20261215193224_native-tool-calling-for-the-controlling-.md
-- search_files: args\.get\(|arguments\.get\(|action_args @ src/forgel/runtime_ops.py
-- search_files: def run_operation|operation ==|OPERATIONS @ src/forgel/runtime_ops.py
-- search_files: RUNTIME_OPERATIONS @ src/forgel/control_flow.py
-- read_file: src/forgel/runtime_ops.py
-- read_file: src/forgel/control_flow.py
-- read_file: src/forgel/product.py
-- search_files: TASK_REFERENCE_RULES @ src/forgel/prompts.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/prompts.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/conversation.py
-- search_files: conversation_page|_session_history @ tests
-- read_file: src/forgel/runtime_ops.py
-- read_file: src/forgel/runtime_ops.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/outcome.py
-- read_file: tests/test_conversation.py
-- edit_file: src/forgel/agent.py — Import the shared native tool-calling declaration types.
-- edit_file: src/forgel/agent.py — Define the chat agent's native system prompt and its single action declaration.
-- search_files: def _looks_structured|def _research|def _finish @ src/forgel/agent.py
-- edit_file: src/forgel/agent.py — Add helpers to detect tool support and parse a returned native call.
-- edit_file: src/forgel/agent.py — Allow the session history prompt to name the native paging action.
-- edit_file: src/forgel/agent.py — Keep the native paging instruction aligned with declared tools.
-- search_files: def handle\(|def _save_open|def _classify @ src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py — Normalize native question and file-change arguments into the shared answer shape.
-- edit_file: src/forgel/agent.py — Add the native exchange loop, research step and shared answer finalizer to the chat agent.
-- edit_file: src/forgel/agent.py — Wire the chat agent to the native path when the model service supports tools.
-- edit_file: src/forgel/agent.py — Share the research execution helper between the text and native paths.
-- search_files: if candidate.get\("questions"\):|if answer is None: @ src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py — Use the shared answer finalizer for the text path as well.
-- run: ['python3', '-m', 'py_compile', 'src/forgel/agent.py'] — Check the edited module compiles.
-- run: ['python3', '-m', 'unittest', 'tests.test_agent', 'tests.test_native_tools', 'tests.test_controller_native'] — Run existing agent and native tool tests to verify no regressions.
-- read_file: tests/test_chat_runtime.py
-- read_file: tests/test_roadmap_edits.py
-- write_file: tests/test_agent_native.py — Add unit tests for the chat agent's native tool calling behaviour and fallback.
-- run: ['python3', '-m', 'unittest', 'tests.test_agent_native'] — Run the new native chat agent tests.
-- search_files: open_question @ src/forgel
-- search_files: open_question @ tests
-- edit_file: tests/test_agent_native.py — Align the request-field assertion with the request document renderer.
-- edit_file: tests/test_agent_native.py — Remove a meaningless ledger assertion from the research test.
-- edit_file: tests/test_agent_native.py — Keep the questions test focused on the structured batch returned.
-- edit_file: tests/test_agent_native.py — Remove a redundant assignment in the chat action test.
-- run: ['python3', '-m', 'unittest', 'tests.test_agent_native'] — Re-run the native chat agent tests after fixes.
-- edit_file: tests/test_agent_native.py — Remove an unused import from the new tests.
-- search_files: ^lint:|flake8|ruff|pyflakes|mypy @ Makefile
+- edit_file: src/forgel/daemon.py — Make the daemon handle SIGINT as a stop signal like SIGTERM
+- edit_file: src/forgel/daemon.py — Restore both signal handlers when the daemon finishes
+- read_file: tests/test_daemon_lock.py
+- edit_file: tests/test_daemon_lock.py — Import signal for the SIGINT daemon test
+- edit_file: tests/test_daemon_lock.py — Test that SIGINT stops the daemon and releases its lock even when inherited ignored
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lock', 'tests.test_agent_native'] — Verify the daemon signal fix and the chat agent tests
+- run: ['python3', '-m', 'unittest', 'tests.test_install'] — Verify the installed-daemon signal test still holds with the change
+- write_file: tests/test_tmp_e2e_sigign.py — Temporarily verify the environment e2e under an inherited ignored SIGINT
+- run: ['python3', '-m', 'unittest', 'tests.test_tmp_e2e_sigign', '-v'] — Run the environment e2e with SIGINT inherited ignored
+- delete_file: tests/test_tmp_e2e_sigign.py — Remove the temporary e2e wrapper
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Run the release session e2e after the change
+- run: ['env', 'FORGEL_MODEL_MODE=script', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_self_hosting_e2e.py'] — Run the self-hosting environment e2e
+- run: ['env', 'FORGEL_MODEL_MODE=script', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_e2e.py'] — Run the client environment e2e
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_session_e2e.py'] — Run the session environment e2e
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Run the control environment e2e
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the client terminal environment e2e
+- run: ['python3', '-m', 'unittest', 'tests.test_agent_native', 'tests.test_agent', 'tests.test_controller_native', 'tests.test_native_tools', 'tests.test_daemon_lock', 'tests.test_chat_runtime', 'tests.test_proposed_changes', 'tests.test_roadmap_edits'] — Verify chat agent, tool-calling and daemon tests pass together
 - read_file: Makefile
-- run: ['python3', '-m', 'unittest', 'tests.test_agent', 'tests.test_agent_native', 'tests.test_controller_native', 'tests.test_native_tools', 'tests.test_roadmap_edits', 'tests.test_proposed_changes', 'tests.test_conversation'] — Run the chat-related test modules after the native path change.
-- search_files: TOOL_NAMES @ src/forgel/coding_tools.py
-- read_file: src/forgel/coding_tools.py
-- edit_file: src/forgel/agent.py — Keep the native prompt aligned with the declared action set.
-- edit_file: src/forgel/agent.py — Remove the reference to an undeclared questions action.
-- edit_file: src/forgel/agent.py — Remove the schema of an action the requirements do not name.
-- edit_file: src/forgel/agent.py — Keep only the chat agent's existing action set in the default declaration.
-- edit_file: src/forgel/agent.py — Remove normalization for an action that is no longer declared.
-- edit_file: src/forgel/agent.py — Do not mention an undeclared action in the native session prompt.
-- search_files: if name == "conversation_page":|if name == "questions": @ src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py — Drop native handlers for actions that are not part of the chat action set.
-- edit_file: tests/test_agent_native.py — Assert the offered set equals the chat agent's existing action set.
-- edit_file: tests/test_agent_native.py — Remove tests for actions that are not part of the chat action set.
-- run: ['python3', '-m', 'unittest', 'tests.test_agent_native', 'tests.test_agent', 'tests.test_controller_native', 'tests.test_native_tools'] — Re-run native and existing agent tests after narrowing the declaration.
-- edit_file: src/forgel/agent.py — Make the native prompt consistent with the action set and the product-request guard.
-- search_files: questions action|conversation_page|file_changes @ src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py — Remove the last reference to an undeclared action from the native exchange.
-- run: ['python3', '-m', 'unittest', 'tests.test_agent_native', 'tests.test_agent', 'tests.test_controller_native', 'tests.test_native_tools', 'tests.test_roadmap_edits', 'tests.test_proposed_changes'] — Re-run the affected tests after finalizing the declaration and prompt.
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the repository lint compilation check.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_state', 'tests.test_console', 'tests.test_telegram'] — Verify chat consumers still pass after the refactor.
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the repository lint check
