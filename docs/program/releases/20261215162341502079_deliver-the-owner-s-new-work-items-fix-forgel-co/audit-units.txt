@@ -1,50 +1,37 @@
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 ...................................................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpz0rw8hdp/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpz0rw8hdp/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpti10mmdf/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpti10mmdf/model-script.json does not exist
 .........[spec] task 1/1: writing
-[plan] client-499ddf3b: 1 task(s) recorded and queued
+[plan] client-8e3abc81: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261217131348_broken-change is not complete (failed); its state is unchanged
-.error: task 20261217131348_add-a-health-endpoint needs --notes with the reason it is sent back
-.............................................................................................................................................................................................................................................................................................[agent] 20261217131425_inspect-and-finish: context handoff to session 2 (~18655/3072 tokens)
-[agent] 20261217131437_record-the-handoff: context handoff to session 2 (~8658/3072 tokens)
-[agent] 20261217131437_record-the-handoff: context handoff to session 3 (~19244/3072 tokens)
-..........................................................................................................................................................................................................................................................................................................................................................................................................F............../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
+.................error: task 20261217145915_broken-change is not complete (failed); its state is unchanged
+.error: task 20261217145915_add-a-health-endpoint needs --notes with the reason it is sent back
+.............................................................................................................................................................................................................................................................................................[agent] 20261217145943_inspect-and-finish: context handoff to session 2 (~18655/3072 tokens)
+[agent] 20261217145954_record-the-handoff: context handoff to session 2 (~8658/3072 tokens)
+[agent] 20261217145954_record-the-handoff: context handoff to session 3 (~19244/3072 tokens)
+................................................................................................................................................................................................................................................................................................................................................................................................................................/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
   _warnings.warn(self.warn_message, ResourceWarning)
 .../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
   _warnings.warn(self.warn_message, ResourceWarning)
-...................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9txl43xy/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9txl43xy/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbsgo5nzf/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbsgo5nzf/private'
+........................................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Pull Request is not mergeable'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'bad secret-token value'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+.........................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgisedmy0/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgisedmy0/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn3doykb_/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn3doykb_/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-b0018bae: 1 task(s) recorded and queued
+[plan] proposals-03fc7108: 1 task(s) recorded and queued
 ......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-FAIL: test_an_empty_streamed_answer_is_asked_again (test_model.AnnouncedModelBehaviourTest.test_an_empty_streamed_answer_is_asked_again)
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_model.py", line 704, in test_an_empty_streamed_answer_is_asked_again
-    self.assertEqual(
-    ~~~~~~~~~~~~~~~~^
-        len(sorted(directory.glob("*.request.json"))),
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        2,
-        ^^
-        "an empty streamed answer was asked again",
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-AssertionError: 3 != 2 : an empty streamed answer was asked again
+Ran 1691 tests in 617.736s
 
-----------------------------------------------------------------------
-Ran 1684 tests in 714.397s
-
-FAILED (failures=1)
+OK
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -472,7 +459,7 @@ FAILED (failures=1)
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-175be822: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-1c138a16: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -651,6 +638,6 @@ $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
 ...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1131 tests in 1244.985s
+Ran 1131 tests in 1130.127s
 
 OK

@@ -63,7 +63,7 @@
     "tests.test_e2e_policy"
   ],
   "assumptions": [],
-  "plan_id": "20261215162516_fix-immediate-forgel-code-and-release-au",
+  "plan_id": "20261216102138_fix-immediate-forgel-code-and-release-au",
   "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
   "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
   "release_class": "minor",

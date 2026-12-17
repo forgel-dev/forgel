@@ -1,0 +1,81 @@
+{
+  "id": "20261215165428_remove-the-old-interactive-forgel-client",
+  "title": "Remove the old interactive Forgel client started with no arguments",
+  "spec": "docs/program/specs/20261215165428_remove-the-old-interactive-forgel-client.md",
+  "summary": "Launching the engine with no command must no longer open the legacy interactive console chat session; the parameterized engine commands the client drives stay exactly as they are, and every documented command keeps working. Needed because the separate interactive client replaced that mode and one product story must remain.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A bare engine launch no longer opens an interactive session",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The parameterized command surface the client drives is unchanged",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "One interactive story in the engine's checks and user documentation",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261215162516_fix-immediate-forgel-code-and-release-au",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-15T16:54:28+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-16T11:58:15+00:00"
+    }
+  ],
+  "created_at": "2026-12-15T16:54:28+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "plan_note": "the release review correction returned no respec changes",
+    "superseded_by": "release_replan"
+  }
+}

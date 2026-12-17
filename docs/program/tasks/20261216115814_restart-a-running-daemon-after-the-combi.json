@@ -249,32 +249,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "forgel_code/interactive.py",
-        "reason": "Unrelated interactive-client changes outside the combined-installation worker restart task; belong to another change set."
-      },
-      {
-        "path": "tests/test_idle_session.py",
-        "reason": "Unrelated client-session test changes outside the combined-installation worker restart task."
-      },
-      {
-        "path": "tests/test_interactive.py",
-        "reason": "Unrelated interactive-client test changes outside the combined-installation worker restart task."
-      },
-      {
-        "path": "tests/test_localization.py",
-        "reason": "Unrelated localization test changes outside the combined-installation worker restart task."
-      },
-      {
-        "path": "tests/test_project.py",
-        "reason": "Unrelated project-selection test changes outside the combined-installation worker restart task."
-      },
-      {
-        "path": "tests/test_release_audit_session.py",
-        "reason": "Unrelated release-audit session test changes outside the combined-installation worker restart task."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "720fd89e9d20934791a29416a95786418489ed1a",
       "head": "7e4bfaff9b013d8183ea1782619153b63ccee659",
@@ -407,6 +382,38 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "forgel_code/interactive.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      },
+      {
+        "path": "tests/test_idle_session.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      },
+      {
+        "path": "tests/test_interactive.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      },
+      {
+        "path": "tests/test_localization.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      },
+      {
+        "path": "tests/test_project.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      },
+      {
+        "path": "tests/test_release_audit_session.py",
+        "to": "20261216115814_remove-local-ordinary-text-interception-",
+        "at": "2026-12-16T21:05:49+00:00"
+      }
+    ]
   }
 }

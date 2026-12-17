@@ -24,7 +24,7 @@
     ]
   },
   "created_at": "2026-12-16T11:58:14+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261217141803_make-the-empty-streamed-answer-re-ask-de",
     "20261217141803_star-the-binding-end-to-end-rules-in-the",
@@ -69,9 +69,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
-    "summary": "Audited release 1 of 3 (\"Fix immediate Forgel Code and release-audit defects and remove the legacy client\") against the owner's full instruction set, including the replan that added the two binding end-to-end rules, the removal of local ordinary-text interception in Forgel Code, the removal of the unstable no-project scenarios, and the daemon restart on install/update. The delivered change set matches the owner's requests almost everywhere: Enter-to-send including the empty /tasks follow-up, the auditor reinvocation on a contradicted PASS (deliberately without a limit, as the recorded decisions and docs state), the removal of the local text parsing, the legacy client removal, the two e2e rules in the code-owned rules block reaching every role, the removal of the two unstable scenarios with a recorded justification, and the daemon restart on engine and combined installs are all delivered, reviewed and proven by the real-terminal gate (46 scenarios, all green, state reset 10.44s of a 715.9s run against an 1800s budget). Three blocking findings remain: the two binding rules were not reflected in FORGEL.md although the owner named it, the engine repository's unit suite exited non-zero in the audit run (one failure in the empty-streamed-answer re-ask case), and the engine installer signals the daemon-lock pid without verifying that the process is the Forgel daemon. The real-terminal e2e set is green and the vendor-reported scenario-removal concern does not hold: no_inheritance is still declared and passing; only the two unstable no-project scenarios were dropped, as the owner instructed.",
+    "rounds": 2,
+    "verdict": "pass",
+    "summary": "Release 1 of 3 (bounded scope: Enter-to-send in Forgel Code, auditor re-invocation on failing recorded checks, the no-project terminal scenarios, removal of the legacy interactive engine client, plus the owner's replan of this release) is delivered and verified. Every in-scope item has a delivering task with acceptance and evidence: Enter-to-send (task 3, gate scenarios enter_send/empty_task_list PASS on the real terminal), auditor re-invocation (tasks 0 and 6, unit tests and docs/engine-behaviour.md), the no-project scenarios replaced per the owner's replan by their recorded removal from the declared set with justification while the no-project unit tests remain (task 9), removal of the bare `forgel` interactive client (task 8, pseudo-terminal test plus self-hosting e2e), the two binding end-to-end rules in the canonical rule block with delivery to every named role and reflection in AGENTS.md, docs/prompts.md and — via task 14 — FORGEL.md, the removal of local ordinary-text interception in Forgel Code (task 7, gate free_text/session_exit PASS), and daemon replacement on engine and combined client install/update (tasks 10 and 11). The release-level unit suites (main 1691 OK, code 1131 OK) and every program e2e command (self-hosting, client, session, control, release-session, real-terminal client gate with 46 scenarios in 703.5s of the 1800s budget and reset 8.61s of the 175.88s limit) exited 0. The earlier coverage claim that FORGEL.md was missing is stale and is corrected below. Remaining observations are non-blocking and rooted in the owner's recorded decisions (D-085 forbids retry counters), so no work is routed. Functionality of the later releases (audit diff splitting, ambiguity question-and-answer checks, untruncated failure contexts, e2e launch contract in the acceptance repository, native tool calling) is explicitly out of scope for this release and is not reported as missing.",
     "report": "docs/program/releases/20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co/audit.md",
     "task_ids": [
       "20261215165428_re-invoke-the-auditor-when-a-test-exited",
@@ -86,7 +86,9 @@
       "20261216115814_remove-the-unstable-no-project-scenarios",
       "20261216115814_restart-a-running-daemon-after-the-combi",
       "20261216115814_restart-a-running-daemon-after-the-engin",
-      "20261216115814_verify-the-release-s-client-behaviour-in"
+      "20261216115814_verify-the-release-s-client-behaviour-in",
+      "20261217141803_make-the-empty-streamed-answer-re-ask-de",
+      "20261217141803_star-the-binding-end-to-end-rules-in-the"
     ],
     "revisions": {
       "20261215165428_re-invoke-the-auditor-when-a-test-exited": "done|188915d52703d12610a2ce1527f642b2b30bf015|0",
@@ -100,10 +102,12 @@
       "20261216115814_remove-the-old-interactive-forgel-client": "done|7da6c5dba87a1e07da1cb656e0d81d096ff4e5be|0",
       "20261216115814_remove-the-unstable-no-project-scenarios": "done|6443bf6455cc2daca1236d4b75911347d2b9ad7a|0",
       "20261216115814_restart-a-running-daemon-after-the-combi": "done|7e4bfaff9b013d8183ea1782619153b63ccee659|0",
-      "20261216115814_restart-a-running-daemon-after-the-engin": "done|57e7ec22cf10bc59a8411ecb36f05c78d4af619b|0",
-      "20261216115814_verify-the-release-s-client-behaviour-in": "done|d3e6c4d749379bafc46a7eadc0c45a1172bf256b|0"
+      "20261216115814_restart-a-running-daemon-after-the-engin": "done|a331efb1a8e01512a04193156214e09dd63705fb|0",
+      "20261216115814_verify-the-release-s-client-behaviour-in": "done|d3e6c4d749379bafc46a7eadc0c45a1172bf256b|0",
+      "20261217141803_make-the-empty-streamed-answer-re-ask-de": "done|df8d4ce904256b479621ad804a4a0aab2488a2c7|0",
+      "20261217141803_star-the-binding-end-to-end-rules-in-the": "done|4767de6c26e83dc173d5adf232cf8ba1f6c13379|0"
     },
-    "at": "2026-12-17T14:18:03+00:00",
+    "at": "2026-12-17T15:46:10+00:00",
     "phase": "done",
     "scope": {
       "release": {
@@ -126,74 +130,21 @@
     "errors": 0,
     "findings": [
       {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The two binding end-to-end rules the owner required were not reflected in FORGEL.md; only AGENTS.md and docs/prompts.md carry them.",
-        "behavior": "An agent reading the project's native context file first does not see the deterministic-outcome and state-reset obligations among its binding rules, although the owner named that document alongside the other two.",
-        "evidence": "The owner's replan message asks that the rules be reflected in FORGEL.md, AGENTS.md (Tests) and docs/prompts.md; the release diff of main and the task 20261216115814_declare-deterministic-outcome-and-state- change set (AGENTS.md, docs/prompts.md, src/forgel/runtime_model.py, tests/test_runtime_model.py) contain no FORGEL.md; the release coverage matrix nevertheless claims FORGEL.md is covered.",
-        "suggestion": "Bring the binding end-to-end instruction documents in line so every one of them states both obligations.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Star the binding end-to-end rules in the native context instructions",
-          "request": "The project's native context instructions that every role reads first must state the two binding end-to-end obligations — every end-to-end scenario needs a deterministic, reliably verifiable outcome, with the criterion changed or the scenario removed with a recorded justification, and state is fully reset between scenarios or related groups at a proportionate cost — together with the remedies and the roles they bind, in the same terms as the other end-to-end rules.",
-          "acceptance": [
-            "The project's native context instruction document read before any other states both obligations in binding terms and says which roles, stages and gates they bind."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
         "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine repository's unit suite exited non-zero in the audit run: the empty-streamed-answer re-ask case recorded three model requests where two are expected.",
-        "behavior": "An empty streamed answer from the model service is asked again more than once, so an extra model request is recorded and the engine repository's unit suite is red.",
-        "evidence": "units page 1: `python3 -m unittest discover -s tests` exit 1 — FAIL test_model.AnnouncedModelBehaviourTest.test_an_empty_streamed_answer_is_asked_again at tests/test_model.py:704, AssertionError: 3 != 2 : an empty streamed answer was asked again; Ran 1684 tests, FAILED (failures=1). Neither the test nor the model request path is changed by this release, so no release task owns the failure.",
-        "suggestion": "Make the empty streamed answer be asked again exactly once so the suite is green on a clean run.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Make the empty-streamed-answer re-ask deterministic and the unit suite green",
-          "request": "When the model service streams an empty answer, the engine asks the model again exactly once and records no further request for that answer; the engine repository's unit suite passes.",
-          "acceptance": [
-            "The engine repository's unit suite passes with no failing case",
-            "An empty streamed answer from the model service is asked again exactly once and no additional request is recorded"
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine installer sends SIGTERM (and a forced kill) to the pid found in the daemon lock without verifying that the process is the Forgel daemon.",
-        "behavior": "If a daemon exited and its process identifier was reused while the lock heartbeat is still fresh, running the installer can end an unrelated process of the same user and report that the Forgel daemon was restarted.",
-        "evidence": "main:install.sh helper: daemon_owner accepts the lock row on heartbeat age and process_alive only; daemon_stop/stop_daemon_pid then call os.kill(pid, SIGTERM) up to a bound, while daemon_restart does check that the newly started pid's command line names the installed launcher. Introduced by task 20261216115814_restart-a-running-daemon-after-the-engin (install.sh, src/forgel/daemon.py).",
-        "suggestion": "Identify the target process as this engine home's daemon before signalling it, and treat a lock whose pid is not that daemon as stale.",
-        "action": "rework",
-        "task_id": "20261216115814_restart-a-running-daemon-after-the-engin",
-        "feedback": [
-          "Before sending any signal to the pid recorded in the daemon lock, confirm the process is the Forgel daemon of this engine home (its command line names the installed engine launcher); a lock whose pid is not that daemon must not be signalled and must be treated as stale.",
-          "Keep the same identity check on the replacement pid before the installer stops it on a mismatch."
-        ]
-      },
-      {
-        "kind": "process_defect",
         "severity": "minor",
-        "repo_id": "code",
-        "issue": "The record still shows the task the owner asked to cancel (\"Restore the no-project real-terminal scenarios in the client\") as done, and its client change and its recorded temporary probe files remain attributed to it.",
-        "behavior": "The owner asked that the no-project scenarios be removed from the declared end-to-end set instead of repaired further; the delivered client change that made them pass (the unfiltered project listing drawn in the work area instead of a fixed screen region) is kept in the release, its scenarios are gone from the declared set, and the task record lists temporary probe files that are not in the released tree.",
-        "evidence": "observation task index 2 (20261215165428_restore-the-no-project-real-terminal-sce) status done with files_changed including .tmp_probe/dbg.py, dbg2.py, dbg3.py, probe3.py, repro.py, repro2.py, none of which appear in diff:code; forgel_code/interactive.py and screen.py in the release diff still carry the work-area listing change and its renamed unit tests; the owner's replan message states the task must be cancelled.",
-        "suggestion": "Record the cancelled task as cancelled and attribute the surviving client behaviour to the reviewed task that owns it (the review and the real-terminal gate currently exercise it).",
+        "repo_id": "main",
+        "issue": "The reconciliation branch that re-asks the auditor while recorded checks failed has no bound, so a model that keeps answering PASS on the same failing evidence would re-ask indefinitely.",
+        "behavior": "If the auditor persists in answering PASS while a recorded unit or end-to-end check exited non-zero, the audit repeats without an outcome of its own instead of concluding.",
+        "task_id": "20261216115814_re-invoke-the-auditor-when-a-test-failed",
+        "evidence": "src/forgel/release_train.py audit loop (branch `if parsed.get(\"verdict\") == \"pass\" and recorded_failures: reinvocations += 1 ... continue`) has no cap; tests/test_release_train.py terminates only because the scripted client stops supplying answers. This is deliberate under the owner's recorded decision D-085 (no retry counter or hard limit interrupting the work) and is stated as such in docs/engine-behaviour.md and in the task's review, so a bounded loop would contradict a binding decision; the prior bounded variant was removed by task 6 for that reason.",
+        "suggestion": "Advisory only: the risk is inherent in the owner's no-counter decision, so no bound is requested while D-085 stands. If the owner later changes that decision, the reconciliation path is the place to revisit it.",
         "action": "none",
         "feedback": []
       }
     ],
     "coverage": [
       {
-        "requirement": "Fix Enter-to-send in Forgel Code, including typing after an empty task-list result",
+        "requirement": "Pressing Enter in Forgel Code sends the typed message (including after an empty task-list result)",
         "tasks": [
           3,
           12
@@ -201,7 +152,7 @@
         "acceptance": [
           "A typed message is sent by one Enter and the engine's reply appears; after an empty task list the input keeps focus and the first Enter sends the message"
         ],
-        "evidence": "Real-terminal gate run (tests/e2e/run_client_terminal_e2e.py, exit 0): scenarios enter_send and empty_task_list PASS with screen evidence; task 3 unit tests (tests/test_enter_send.py, 6 tests OK) and review pass"
+        "evidence": "Real-terminal gate tests/e2e/run_client_terminal_e2e.py exit 0: scenarios enter_send (3 checks) and empty_task_list (3 checks) PASS with screen evidence; task 3 unit tests tests/test_enter_send.py 6 tests OK; review pass"
       },
       {
         "requirement": "Re-invoke the release auditor when any unit or end-to-end check exited non-zero despite a PASS verdict",
@@ -212,17 +163,27 @@
         "acceptance": [
           "A PASS recorded against a failing check does not conclude the audit; the auditor is asked again with the failing evidence and the report shows the failing checks, the repeats and the repeated outcome"
         ],
-        "evidence": "tests/test_release_train.py (8 tests OK) and tests/test_e2e_policy.py; review of task 6; docs/engine-behaviour.md 'A verdict is reconciled with the recorded checks' (no limit or counter, per the recorded decision)"
+        "evidence": "tests/test_release_train.py (8 tests OK in task 6, 108 tests OK with task 0) and tests/test_e2e_policy.py; src/forgel/release_train.py audit loop and _render_audit reconciliation section; docs/engine-behaviour.md 'A verdict is reconciled with the recorded checks' (no limit or counter, per D-085); review of tasks 0 and 6"
       },
       {
-        "requirement": "Remove the unstable no-project scenarios from the declared end-to-end set with a recorded justification, keeping the no-project unit tests",
+        "requirement": "Repair the three failing no-project terminal scenarios — superseded by the owner's replan: remove the unstable no-project scenarios from the declared end-to-end set with a recorded justification, keeping the no-project unit tests",
         "tasks": [
           9
         ],
         "acceptance": [
           "The declared end-to-end set no longer declares the unstable no-project scenarios, the removal is recorded with its justification, and the no-project unit tests remain and pass"
         ],
-        "evidence": "environment.yaml drops no_project and project_unfiltered (no_inheritance still declared and PASS); justification in tests/e2e/README.md and the gate source; task test run 115 tests OK; tests/test_client_terminal_verify.py keeps declaration/implementation consistency"
+        "evidence": "environment.yaml drops no_project and project_unfiltered while no_inheritance stays declared and PASS; removal justification recorded in tests/e2e/README.md and in the gate source comment; task test run 115 tests OK; tests/test_client_terminal_verify.py keeps declaration/implementation consistency; owner's replan message (request recorded in the release record) is the authority for the replacement"
+      },
+      {
+        "requirement": "Remove the old interactive Forgel client started by invoking the engine without a command",
+        "tasks": [
+          8
+        ],
+        "acceptance": [
+          "A launch of the engine with no operation lists the available operations and ends unsuccessfully without opening an interactive session; parameterized operations are unchanged"
+        ],
+        "evidence": "tests/test_cli_entry.py including a real pseudo-terminal launch (no prompt, nonzero exit, operation list), 6 tests OK; review of task 8; self-hosting e2e exit 0; README/PLAN/docs updated to present the parameterized surface as the engine entry point"
       },
       {
         "requirement": "Binding rule: every end-to-end scenario has a deterministic, reliably verifiable outcome (change the criterion, or remove the scenario with a recorded justification)",
@@ -232,7 +193,7 @@
         "acceptance": [
           "The code-owned end-to-end rules state the determinism obligation and its ordered remedies and bind plan, specification, acceptance criterion, implementation, verification, review and release audit"
         ],
-        "evidence": "src/forgel/runtime_model.py E2E_RULES; tests/test_runtime_model.py asserts the obligation and fails if it is dropped (25 tests OK); AGENTS.md updated"
+        "evidence": "src/forgel/runtime_model.py E2E_RULES new entry; tests/test_runtime_model.py asserts the obligation and fails if it is dropped (25 tests OK); AGENTS.md and docs/prompts.md updated; review of task 5"
       },
       {
         "requirement": "Binding rule: state is fully reset between scenarios or related groups so order cannot affect the outcome, at a proportionate cost",
@@ -243,7 +204,7 @@
         "acceptance": [
           "The rules state the bounded full-reset obligation; the gate resets state per scenario and its reset stays proportionate to the run"
         ],
-        "evidence": "E2E_RULES in runtime_model.py and its tests; real-terminal gate check 'state reset: the run stays within its duration budget and the reset between scenarios is not its dominant cost' PASS (46 scenarios in 715.9s of the 1800s budget; reset 10.44s, limit 178.97s)"
+        "evidence": "E2E_RULES in src/forgel/runtime_model.py and its tests; real-terminal gate check 'state reset: the run stays within its duration budget and the reset between scenarios is not its dominant cost' PASS (46 scenarios in 703.5s of the 1800s budget; reset 8.61s, limit 175.88s)"
       },
       {
         "requirement": "Both rules reach the prompts of the planner, requirements writer, coder, QA, reviewer, release audit and controlling agent",
@@ -253,25 +214,27 @@
         "acceptance": [
           "Each named role's delivered instructions carry both obligations"
         ],
-        "evidence": "tests/test_runtime_model.py delivery assertions covering the named roles including the quality check and the controlling agent; process_model renders E2E_RULES under the wider binding header; review of task 5"
+        "evidence": "tests/test_runtime_model.py delivery assertions covering the named roles including the quality check and the controlling agent; process_model header aligned with the wider binding reach; review of task 5"
       },
       {
-        "requirement": "Both rules are reflected in the project instruction documents AGENTS.md (Tests) and docs/prompts.md",
+        "requirement": "Both rules are reflected in the project instruction documents AGENTS.md and docs/prompts.md",
         "tasks": [
           5
         ],
         "acceptance": [
           "AGENTS.md and docs/prompts.md state the two obligations in binding terms, judged by review (documentation is never tested)"
         ],
-        "evidence": "diff:main AGENTS.md adds both obligations and extends the 'enforced by' role list; docs/prompts.md summarises them; reviewed as documentation text"
+        "evidence": "diff:main AGENTS.md adds both obligations and extends the 'enforced by' role list; docs/prompts.md summarises them in binding terms; judged by reading the text"
       },
       {
         "requirement": "Both rules are reflected in FORGEL.md",
-        "tasks": [],
-        "acceptance": [
-          "The project's native context file read first by every agent states the two obligations"
+        "tasks": [
+          14
         ],
-        "evidence": "not delivered: FORGEL.md is absent from the release diff of main; the release coverage matrix's claim that FORGEL.md is covered is stale"
+        "acceptance": [
+          "The native context instruction document every role reads states both obligations as binding rules of the same standing as the existing end-to-end rules, with the same remedies, bound set and proportionate-cost clause, and with no contradiction of the canonical rule block"
+        ],
+        "evidence": "diff:main FORGEL.md adds two binding bullets mirroring E2E_RULES in condition, remedy and bound set; task 14 review pass by reading the text; documentation-only, QA skipped as review-only (D-106); this row corrects the stale claim that FORGEL.md was absent"
       },
       {
         "requirement": "The two rules bind the remaining tasks of the release, including the final end-to-end verification",
@@ -282,27 +245,17 @@
         "acceptance": [
           "Later tasks declare the rules binding; the real-terminal gate runs the deterministic declared set with isolated state"
         ],
-        "evidence": "tests/test_client_terminal_gate.py (declaration/implementation consistency, strict ordered selection, snapshot/restore reset, budget and reset-share checks); gate run exit 0 in declared order"
+        "evidence": "tests/test_client_terminal_gate.py (declaration/implementation consistency, strict ordered selection, snapshot/restore reset, budget and reset-share checks, 124 tests OK); gate run exit 0 in declared order"
       },
       {
-        "requirement": "Remove the old interactive Forgel client started by invoking the engine without a command",
-        "tasks": [
-          8
-        ],
-        "acceptance": [
-          "A launch of the engine with no operation lists the available operations and ends unsuccessfully without opening an interactive session; parameterized operations are unchanged"
-        ],
-        "evidence": "tests/test_cli_entry.py incl. a real pseudo-terminal launch (no prompt, nonzero exit, operation list); review of task 8; self-hosting e2e exit 0"
-      },
-      {
-        "requirement": "Remove every local ordinary-text branch in Forgel Code: input is a / command, a session-exit word, or a model request to the engine",
+        "requirement": "Remove every local ordinary-text branch in Forgel Code: owner input is a / command, a session-exit word, or a model request sent to the engine",
         "tasks": [
           7
         ],
         "acceptance": [
           "Free text naming a task identifier or reading like a former client action reaches the engine as a model request unaltered; the session-exit word list is unchanged"
         ],
-        "evidence": "real-terminal gate scenarios free_text (three checks PASS) and session_exit (two checks PASS); tests/test_interactive.py, test_localization.py, test_project.py, test_idle_session.py realigned with named replacements (157 tests OK); review pass"
+        "evidence": "real-terminal gate scenarios free_text (3 checks PASS) and session_exit PASS; tests/test_interactive.py, test_localization.py, test_project.py, test_idle_session.py realigned with named replacements (157 tests OK); task 7 review pass"
       },
       {
         "requirement": "Installing or updating the engine restarts a running daemon on the newly installed version",
@@ -312,7 +265,7 @@
         "acceptance": [
           "After installing or updating the engine while a daemon runs, the running process is replaced by the newly installed copy without manual action; no daemon running starts none; failure names the cause"
         ],
-        "evidence": "tests/test_install.py and tests/test_daemon_lock.py (35 tests OK) against the real installer and a real daemon subprocess; src/forgel/daemon.py SIGTERM stop; docs/install.md; review pass"
+        "evidence": "tests/test_install.py and tests/test_daemon_lock.py (35 tests OK; later 37 tests OK in task 11's run) against the real installer and real daemon subprocesses; src/forgel/daemon.py releases its lock on termination; docs/install.md; review pass"
       },
       {
         "requirement": "The combined client installer restarts a running daemon on the newly installed engine pair",
@@ -332,7 +285,7 @@
         "acceptance": [
           "The release's declared client scenarios run in a real interactive terminal session over the real stack and a regression or a missing capability fails the gate"
         ],
-        "evidence": "tests/e2e run_client_terminal_e2e.py exit 0: 46 declared scenarios on a real Xvfb/xterm session driving the installed client against the real engine; one red check or one unknown/unevaluated scenario fails the run"
+        "evidence": "tests/e2e run_client_terminal_e2e.py exit 0: 46 declared scenarios on a real Xvfb/xterm session driving the installed client against the real engine; one red check or one unknown/unevaluated scenario fails the run; scenario selection is strict and order-preserving"
       }
     ]
   },
@@ -347,6 +300,14 @@
     {
       "status": "running",
       "at": "2026-12-17T14:18:03+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-17T15:46:10+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-17T15:46:12+00:00"
     }
   ],
   "superseded_tasks": [
@@ -359,5 +320,6 @@
     "20261215165428_restore-the-no-project-real-terminal-sce"
   ],
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "versions_finalized": true
 }

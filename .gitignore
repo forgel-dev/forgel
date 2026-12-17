@@ -43,3 +43,10 @@ coverage/
 htmlcov/
 /tmp/
 /logs/
+/docs/program/plans/20261215193224_native-tool-calling-for-the-controlling-.md
+/docs/program/requests/20261215193040339731_support-native-tool-calling-for-every-model-using-agent.md
+/docs/program/requests/20261216101752095894_native-tool-calling-for-every-model-using-agent.md
+/docs/program/specs/20261215193637_add-a-shared-native-tool-calling-foundat.md
+/docs/program/specs/20261215193637_move-the-controlling-agent-onto-native-t.md
+/docs/program/tasks/20261215193637_add-a-shared-native-tool-calling-foundat.json
+/docs/program/tasks/20261215193637_move-the-controlling-agent-onto-native-t.json

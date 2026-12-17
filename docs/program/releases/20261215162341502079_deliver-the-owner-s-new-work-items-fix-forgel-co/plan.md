@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Fix immediate Forgel Code and release-audit defects and remove the legacy client
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-16T11:58:14+00:00
 - Plan: `20261216102138_fix-immediate-forgel-code-and-release-au`
 
@@ -38,11 +38,11 @@ Deliver the owner's new work items: fix Forgel Code so pressing Enter sends the 
 - `20261216115814_restart-a-running-daemon-after-the-combi` — Restart a running daemon after the combined client install or update (code, done)
 - `20261216115814_restart-a-running-daemon-after-the-engin` — Restart a running daemon after the engine is installed or updated (main, done)
 - `20261216115814_verify-the-release-s-client-behaviour-in` — Verify the release's client behaviour in the real-terminal gate (main, done)
-- `20261217141803_make-the-empty-streamed-answer-re-ask-de` — Make the empty-streamed-answer re-ask deterministic and the unit suite green (main, pending)
-- `20261217141803_star-the-binding-end-to-end-rules-in-the` — Star the binding end-to-end rules in the native context instructions (main, pending)
+- `20261217141803_make-the-empty-streamed-answer-re-ask-de` — Make the empty-streamed-answer re-ask deterministic and the unit suite green (main, done)
+- `20261217141803_star-the-binding-end-to-end-rules-in-the` — Star the binding end-to-end rules in the native context instructions (main, done)
 
 ## Audit
 
-- Rounds: 1
-- Verdict: fail
+- Rounds: 2
+- Verdict: pass
 - Report: `docs/program/releases/20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co/audit.md`
