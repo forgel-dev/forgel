@@ -65,7 +65,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_model",
+    "tests.test_live"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
@@ -85,7 +91,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -94,11 +100,251 @@
     {
       "status": "running",
       "at": "2026-12-17T14:36:29+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T14:55:33+00:00"
     }
   ],
   "created_at": "2026-12-17T14:18:03+00:00",
   "started_at": "2026-12-17T14:36:29+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-17T14:55:33+00:00",
+  "result": {
+    "summary": "Made the empty-streamed-answer re-ask deterministic and restored a green engine unit suite.\n\nThe release audit recorded `test_an_empty_streamed_answer_is_asked_again` failing with 3 bridge requests where 2 are expected. The cause was a race in `BridgeModelClient`: the engine read a bridge `.response.json` while the driver was still writing it, mistook the partial content for an invalid answer, and asked again — producing a second extra request. `_complete_once` had the same race.\n\nChanges:\n- `src/forgel/model.py`: added `BridgeModelClient._response_json`, used by both `_stream_once` and `_complete_once`. A response file that parses is used immediately; one that does not parse yet is re-read until its text settles (a short quiet window) before it is treated as an unusable answer. A genuinely invalid or empty answer is still asked again exactly once per answer, with no attempt limit, retry counter or repeated-action counter introduced.\n- `tests/test_model.py`: added deterministic regression tests for a partly written streamed response and a partly written completed response, each asserting exactly one further request and the accepted answer, plus the existing empty-streamed-answer test unchanged.\n- `tests/test_live.py`: added the task's in-process `StubModelService` and tests through the live session seam: an empty streamed answer is asked again exactly once (2 recorded requests), the work reaches its next step with the accepted answer recorded once in history, and streamed answers with content (plain answer and structured action) are not asked again (1 request each). No existing test was removed, skipped or weakened.\n\nVerified by running the focused test modules (75 tests: `tests.test_model` and `tests.test_live`), 84 related agent/watchdog tests, repeated runs of the previously failing test (40 runs, 0 failures) and the new partial-write tests (20 runs, 0 failures), plus compileall on the changed files.",
+    "files_changed": [
+      "src/forgel/model.py",
+      "tests/test_live.py",
+      "tests/test_model.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-name",
+          "*20261217141803*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261217141803_make-the-empty-streamed-answer-re-ask-de.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-t",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f",
+          "-newer",
+          "docs/program/agent/20261215165428_restore-the-no-project-real-terminal-sce.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "-E",
+          "fail|stream|empty answer",
+          "docs/program/agent/20261216115814_verify-the-release-s-client-behaviour-in.qa.md",
+          "docs/program/agent/20261216115814_verify-the-release-s-client-behaviour-in.review.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import json; from tests.test_live import _Base, _StreamingClient; t=_Base(); t.setUp();\ntry:\n    client=_StreamingClient([[], [json.dumps({'kind':'answer','reply':'Recovered.'})]])\n    events=t._run(client, 'do the work')\n    print('OUTCOME', t._outcomes(events)[-1].get('outcome'))\n    print('REQUESTS', len(client.requests))\n    print('ROUNDS_LEFT', len(client.rounds))\n    print('TEXT', t._texts(events))\nfinally:\n    t.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import json; from tests.test_live import _Base, _StreamingClient; t=_Base(); t.setUp();\ntry:\n    for label, rounds in [('plain', [[], ['Recovered.']]), ('json', [[], [json.dumps({'kind':'answer','reply':'Recovered.'})]]), ('whitespace', [['   '], ['Recovered.']])]:\n        client=_StreamingClient([list(r) for r in rounds])\n        events=t._run(client, 'do the work')\n        print(label, 'OUTCOME', t._outcomes(events)[-1].get('outcome'), 'REQUESTS', len(client.requests), 'TEXT', repr(t._texts(events)))\nfinally:\n    t.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import unittest, io\nfrom tests.test_live import LiveSessionTest as L\nfails=0\nfor i in range(10):\n    suite=unittest.TestSuite([L('test_an_unreadable_answer_is_asked_again'), L('test_dsml_markup_is_asked_again')])\n    res=unittest.TextTestRunner(stream=io.StringIO()).run(suite)\n    if not res.wasSuccessful():\n        fails+=1\n        print('FAIL', i, res.failures or res.errors)\nprint('fails', fails)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "1",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import json\nfrom tests.test_live import _Base\nfrom forgel.model import ModelMessage\nclass StubModelService:\n    def __init__(self, replies):\n        self._replies=[list(r) for r in replies]\n        self.requests=[]\n    def __call__(self, *args, **kwargs):\n        self.requests.append((args, kwargs))\n        if not self._replies:\n            raise AssertionError('unexpected extra model-service request')\n        yield from self._replies.pop(0)\nclass ServiceClient:\n    supports_stream=True\n    last_stream_whole=False\n    def __init__(self, service): self._service=service\n    def complete(self, messages, model=None):\n        return json.dumps({'kind':'question'})\n    def stream(self, messages, model=None):\n        return self._service(messages, model=model)\nt=_Base(); t.setUp()\ntry:\n    svc=StubModelService([[], [json.dumps({'kind':'answer','reply':'Recovered.'})]])\n    client=ServiceClient(svc)\n    events=t._run(client, 'do the work')\n    print('OUTCOME', t._outcomes(events)[-1].get('outcome'))\n    print('REQUESTS', len(svc.requests))\n    print('TEXT', repr(t._texts(events)))\nexcept Exception as exc:\n    import traceback; traceback.print_exc()\nfinally:\n    t.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs",
+          "-newer",
+          "docs/program/plans/20261216102138_fix-immediate-forgel-code-and-release-au.md",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import unittest, io\nfrom tests.test_model import AnnouncedModelBehaviourTest as A\nbad=0\nfor i in range(40):\n    r=unittest.TextTestRunner(stream=io.StringIO()).run(unittest.TestSuite([A('test_an_empty_streamed_answer_is_asked_again')]))\n    if not r.wasSuccessful():\n        bad+=1\nprint('bad', bad)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import unittest, io\nfrom tests.test_model import AnnouncedModelBehaviourTest as A\nbad=0\nfor i in range(20):\n    r=unittest.TextTestRunner(stream=io.StringIO()).run(unittest.TestSuite([A('test_a_partly_written_streamed_answer_is_not_asked_again'), A('test_a_partly_written_answer_is_not_asked_again')]))\n    if not r.wasSuccessful():\n        bad+=1\nprint('bad', bad)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src/forgel/model.py",
+          "tests/test_model.py",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_live"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n.../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n.....................................................\n----------------------------------------------------------------------\nRan 75 tests in 5.848s\n\nOK\n",
+    "assumptions": [
+      "Bridge drivers may create a response file before finishing its content, so the bridge client waits for an unparseable response file's text to settle before treating it as an unusable answer; a settled invalid or empty answer keeps its existing re-ask behaviour.",
+      "The empty-answer re-ask remains per answer (the existing unreadable-answer path and the bridge retry); no global attempt or retry counter was added."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 73,
+      "estimated_input_tokens": 13313048,
+      "provider_input_tokens": 11949681,
+      "provider_output_tokens": 49076,
+      "cache_hit_tokens": 11730688,
+      "cache_miss_tokens": 218993,
+      "estimated_tokens": 286009,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8bc0df602be01f1a58ee198a63ad32e24e510870",
+      "head": "df8d4ce904256b479621ad804a4a0aab2488a2c7",
+      "commit": "df8d4ce904256b479621ad804a4a0aab2488a2c7",
+      "commits": [
+        "df8d4ce904256b479621ad804a4a0aab2488a2c7"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217141803_make-the-empty-streamed-answer-re-ask-de.md"
+  },
   "request": ""
 }
