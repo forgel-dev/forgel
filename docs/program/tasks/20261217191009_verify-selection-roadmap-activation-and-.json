@@ -121,7 +121,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -138,11 +138,15 @@
     {
       "status": "running",
       "at": "2026-12-17T20:02:07+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T20:03:46+00:00"
     }
   ],
   "created_at": "2026-12-17T19:10:09+00:00",
   "started_at": "2026-12-17T19:46:33+00:00",
-  "finished_at": "2026-12-17T20:02:07+00:00",
+  "finished_at": "2026-12-17T20:03:46+00:00",
   "result": {
     "summary": "Added declared, deterministic, state-isolated real-run e2e scenarios for next-release selection, roadmap entry activation and version timing in the release session gate, and restored the lifecycle session's selection-agent answer so its previously declared checks keep passing.\n\nWhat changed:\n- `tests/e2e/run_release_session_e2e.py` now selects scenarios from `FORGEL_E2E_SCENARIOS` (empty means the whole declared set) and declares named scenarios: `release_lifecycle`, `selection_none`, `selection_single_planned`, `selection_single_roadmap`, `selection_multi_releases`, `selection_multi_roadmap`, `selection_release_and_roadmap`, `selection_criterion_dependency`, `selection_criterion_continuation`, `selection_criterion_importance`, `roadmap_activation`, `version_timing_at_start`.\n- Each new scenario prepares its own fresh temporary project, runs the real engine daemon once, and checks the recorded selection, release, roadmap, planning and version outcomes. Multi-candidate scenarios supply the selection agent through the external-file bridge with a deterministic criteria-ordered chooser and verify the agent was consulted and the chosen candidate alone became active. Roadmap scenarios verify the entry leaves the roadmap, is carried exactly once as the active release, and its description reaches the planner and shapes the plan. Version timing verifies the planned version comes from the latest actual tag after planning changed it, not from the planning-time record.\n- The gate replays every new scenario in reverse order and requires identical outcome signatures, and reports that the fresh-state reset stays a small share of scenario runtime. No previously declared scenario was removed or weakened.\n- The existing release lifecycle bridge now answers the selection agent so the lifecycle session continues to pass with the newly introduced selection stage.\n- `environment.yaml` declares the named release-session scenarios; `tests/e2e/README.md` documents them, the reset/isolation contract and that no scenario was removed.\n- Added `tests/test_release_selection_gate.py` covering scenario declaration order, ordered/strict scenario selection, the evaluation of the criteria in priority order, prompt parsing, and deterministic selection/planner responses.\n\nVerification:\n- Unit tests: `python3 -m unittest tests.test_release_selection_gate` (15 tests, pass) and the related existing `tests.test_e2e` contract tests pass.\n- Real run: all new scenarios pass individually and in both orders, and the full declared `run_release_session_e2e.py` gate passes with the lifecycle checks and all new scenarios together.",
     "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
@@ -500,6 +504,15 @@
         "tag": "v0.10.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
