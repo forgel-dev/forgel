@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -102,6 +102,10 @@
     {
       "status": "done",
       "at": "2026-12-17T14:28:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T14:28:04+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
@@ -441,72 +445,112 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change makes the one-command installer detect a live daemon of the invoking user's engine home, stop it, start the daemon from the freshly installed tree, verify that the new process actually serves the newly installed engine path, and report the restart; it fails with a message naming the daemon when it cannot be replaced, leaves a reverted installation with the previous daemon restarted, and does nothing when no daemon is running. The engine gains a SIGTERM handler so the daemon stops cleanly and releases its lock, so the replacement is ordered (old process dead, lock free, single new daemon) rather than a hard kill. Documentation is textual and describes behavior only, and the new unit tests exercise real installer runs and a real daemon subprocess, with no test removed or weakened.",
+      "summary": "The change makes the single engine installer replace a running daemon as part of the install: it discovers the live daemon that holds the engine home's lock, verifies it really is an installed engine daemon before signalling it, stops it, starts a new daemon on the freshly published version, and confirms the new process is serving the newly installed launcher, reporting the restart and failing loudly with the daemon's identity when replacement cannot be completed. A rollback path restores the previous entry point and restarts the daemon there when the replacement fails. The daemon now handles the termination request so it releases its lock instead of leaving a stale lock that would block the new daemon. The behaviour is documented and covered by real subprocess-level tests of install.sh plus a daemon test. Non-goals are respected (no client changes, no command-surface or output-contract changes, no supervisor or service integration, no scheduling or stage changes). No test was removed or weakened.",
       "requirements": [
         {
-          "requirement": "FR-1/AC-1/AC-2: installing or updating while a daemon runs restarts it on the newly installed version before reporting success, and the installation says so",
+          "requirement": "FR-1: Installing or updating the engine while a daemon runs restarts that daemon on the newly installed version before reporting success.",
           "verdict": "pass",
-          "note": "install.sh runs a daemon step after the reachability check and before removing the backup: daemon-check, daemon-stop, daemon-restart, then an info line naming the old and new pid and the installed version. daemon-restart starts the daemon through the newly placed entry point and verifies the new owner's process arguments carry the newly published launcher path."
+          "note": "install.sh runs a daemon step before cleanup and the final version report: it stops the running daemon and starts one via the installed command, and only then reports success."
         },
         {
-          "requirement": "FR-2: after completion the daemon serves the newly installed version and no process keeps serving an older copy",
+          "requirement": "FR-2: After the install, the running daemon serves the newly installed version and no process keeps serving an older copy.",
           "verdict": "pass",
-          "note": "The old process is waited for until it is gone before the new one is started; a new owner whose command line does not carry the newly installed launcher (or that is not alive) is stopped and reported as a failure."
+          "note": "The old daemon is stopped and its exit is waited for; the new daemon's command line is checked to reference the newly published launcher, and a mismatch fails the install instead of reporting success."
         },
         {
-          "requirement": "FR-3: replacement is part of the installation; no manual stop/start/reconfigure",
+          "requirement": "FR-3: Replacement happens as part of the installation; the owner performs no manual daemon action.",
           "verdict": "pass",
-          "note": "The whole sequence lives inside the installer's install path; the documented owner workflow (`sh install.sh`) is unchanged."
+          "note": "The steps are embedded in the installer; no new command or manual step is introduced."
         },
         {
-          "requirement": "FR-4/AC-3: repeating an installation at the same version succeeds and leaves one working daemon",
+          "requirement": "FR-4: Repeating the same version while a daemon runs succeeds and leaves one working daemon, without extra daemon processes.",
           "verdict": "pass",
-          "note": "The daemon step runs unconditionally in the install path, so a repeat install stops the live daemon and starts exactly one from the re-published tree; ensure (which honors the lock) cannot start a second one."
+          "note": "The same path runs for an equal-version install: the existing daemon is stopped and a single new one is ensured; the lock protection prevents a second daemon."
         },
         {
-          "requirement": "FR-5/AC-4: with no daemon running the installation starts none and completes normally",
+          "requirement": "FR-5: With no daemon running, the installation starts none and completes normally.",
           "verdict": "pass",
-          "note": "daemon-check prints `none` when the ledger or lock row is absent, stale, or points at a dead local pid; the shell then skips the stop/restart branch entirely."
+          "note": "The daemon step prints none when no live daemon holds the lock and the install proceeds without starting anything."
         },
         {
-          "requirement": "FR-6/AC-5: a daemon that does not yield ends the installation in failure naming that daemon",
+          "requirement": "FR-6: A daemon that does not yield makes the installation fail with a clear outcome naming the daemon.",
           "verdict": "pass",
-          "note": "The stop step waits a bounded time and, on failure, reports pid, host and process arguments with a next action; the install then rolls back and exits non-zero. A daemon on another host is likewise reported with its pid and host rather than silently succeeded."
+          "note": "A daemon that survives the stop request ends the install unsuccessfully with a message naming its pid, host and command line, and the installation rolls back."
         },
         {
-          "requirement": "FR-7/AC-6: in-progress work continues and durable state is neither lost nor duplicated",
+          "requirement": "FR-7: The restarted daemon continues the work in progress and durable state is neither lost nor duplicated.",
           "verdict": "pass",
-          "note": "The daemon now handles SIGTERM by unwinding the current iteration and running its finally block (lock release, signal restoration), leaving the ledger and task records as they were; no durable state is written or reset by the installer, and the restarted daemon continues from the recorded state. Tests cover the lock release on SIGTERM and the state preservation across the replacement."
+          "note": "The daemon's lock is released inside the existing finally block on the termination path, so the replacement leaves the same durable ledger state as a daemon crash, which the engine already recovers from; no new state mutation or duplication is introduced. Residual risk noted: an iteration interrupted mid-flight is aborted as it would be on any abrupt daemon exit."
         },
         {
-          "requirement": "FR-8/AC-7: exactly one daemon serves the project after replacement",
+          "requirement": "FR-8: After the replacement exactly one daemon serves the project and duplicate protection stays in force.",
           "verdict": "pass",
-          "note": "Stop waits for the old pid to disappear and the existing daemon lock (acquire/release, heartbeat) is untouched, so ensure starts at most one successor."
+          "note": "The old process is stopped before the new one is ensured, the lock is released on stop, and the existing lease protection is unchanged."
         },
         {
-          "requirement": "Documentation states behavior only and matches the implementation",
+          "requirement": "AC-1: Upgrading with a running daemon results in the daemon running the new version and the old one no longer serving.",
           "verdict": "pass",
-          "note": "docs/install.md gains a behavior-level section on restarting a running daemon, repeat installs, no-daemon installs, state preservation and the failure outcome, with no implementation or timing detail."
+          "note": "Covered by the installer logic and by subprocess-driven installer tests exercising the real install.sh and a real daemon; QA passed the declared checks."
         },
         {
-          "requirement": "No unrelated change, no new interface beyond the requirement, no weakened or deleted tests",
+          "requirement": "AC-2: The installation states that the running daemon was restarted on the newly installed version.",
           "verdict": "pass",
-          "note": "The diff touches only the installer, the daemon's signal handling, docs and the two related test modules; no test was removed or relaxed and new tests exercise real installer runs and a real daemon subprocess. The `FORGEL_DAEMON_STALE` helper hook only mirrors the existing timing-override pattern used for daemon tests."
+          "note": "An explicit progress message naming the old and new daemon pids and the installed version is emitted on standard error, preserving the single-line standard output contract."
+        },
+        {
+          "requirement": "AC-3: Reinstalling the same version while the daemon runs leaves exactly one daemon on that version.",
+          "verdict": "pass",
+          "note": "Same path as an upgrade; one process is stopped and one is started."
+        },
+        {
+          "requirement": "AC-4: An installation with no daemon running leaves no daemon running.",
+          "verdict": "pass",
+          "note": "No daemon branch starts nothing."
+        },
+        {
+          "requirement": "AC-5: A non-yielding daemon makes the installation fail with an outcome identifying it.",
+          "verdict": "pass",
+          "note": "Failure message carries pid, host and command line; a test makes the installed daemon ignore the request and asserts the failure."
+        },
+        {
+          "requirement": "AC-6: Work in progress continues and recorded state is intact after the replacement.",
+          "verdict": "pass",
+          "note": "The terminated daemon leaves the ledger untouched and releases only its lock; the restarted daemon resumes from the recorded state."
+        },
+        {
+          "requirement": "AC-7: After the replacement only one daemon serves and no second daemon process exists.",
+          "verdict": "pass",
+          "note": "Stop-then-start sequence plus the existing single-daemon lease."
+        },
+        {
+          "requirement": "Non-goals: no client change, no new supervisor or service integration, no change to when or how the daemon starts in normal operation, no change to scheduling, liveness or stage order, no change to the published command surface or output contract.",
+          "verdict": "pass",
+          "note": "Attributed files are install.sh, src/forgel/daemon.py, docs/install.md and two test files; the daemon change only adds termination handling and lock release; no client or command-surface changes."
+        },
+        {
+          "requirement": "Documentation states behaviour and stable interfaces, without volatile implementation detail, and is accurate.",
+          "verdict": "pass",
+          "note": "The new docs/install.md section describes the restart outcome, the no-daemon and repeat cases, and the failure message in behavioural terms only; no timings, internal structure or test details."
+        },
+        {
+          "requirement": "Tests are real, no test was removed or weakened, and no test reads documentation.",
+          "verdict": "pass",
+          "note": "No removals reported; new tests drive the real install.sh and a real daemon process with real signals and lock inspection; nothing asserts on documentation text."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261216115814_restart-a-running-daemon-after-the-engin.review.md"
     },
     "prerelease": {
-      "version": "0.9.0-alpha.6",
-      "tag": "v0.9.0-alpha.6",
+      "version": "0.9.0-alpha.8",
+      "tag": "v0.9.0-alpha.8",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.9.0-alpha.6"
+        "tag": "v0.9.0-alpha.8"
       },
       "status": "pushed"
     },
