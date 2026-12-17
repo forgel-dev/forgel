@@ -72,7 +72,7 @@
       "20261216115814_restart-a-running-daemon-after-the-combi"
     ]
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -96,6 +96,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-17T05:35:01+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-17T05:35:01+00:00"
     }
   ],
@@ -332,6 +336,114 @@
     "resume_stage": "developer",
     "attempts": 0,
     "manual_retries": 6,
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261216115814_remove-local-ordinary-text-interception-.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=ordinary_input env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_interactive tests.test_localization tests.test_project tests.test_idle_session tests.test_release_audit_session",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=ordinary_input env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_interactive tests.test_localization tests.test_project tests.test_idle_session tests.test_release_audit_session",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed commit removes the client-side ordinary-text interpreter from forgel_code/interactive.py (task-action dictionaries, task-identifier parsing, French/Spanish/English/Russian sensitive-action vocabularies, goal/plan and project-switch parsing) so that owner input now has exactly three paths: a message opening with a slash is forwarded as the engine's own command, a session-ending word ends the session, and every other message is sent to the engine as a model request with the owner's words unaltered. README.md and CHANGELOG.md were updated to describe the new three-path behaviour and no longer advertise the removed plan/accept/rework/retry/pause/resume/switch sentences; the client checks in tests/test_interactive.py, tests/test_localization.py, tests/test_project.py, tests/test_idle_session.py and the real-terminal delivery proof in tests/test_release_audit_session.py were realigned to the new behaviour rather than dropped without a replacement, and the removed local-action cases have named replacements (OrdinaryTextTest, ResolveTest free-text cases, SensitiveDetectionTest). QA and the declared e2e and test commands pass. No file outside the task's scope is carried by the commit and no documentation-reading test was added.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: Free text that names a task identifier without naming an action reaches the engine as a model request; the local 'names a task without an action' reply is gone.",
+          "verdict": "pass",
+          "note": "The clarifying-reply branch and the identifier/action vocabularies were deleted from interactive.py, its clarifying tests were removed with the replacement coverage in the rewritten interactive/localization tests, and the session now sends the text through the engine's free-text operation."
+        },
+        {
+          "requirement": "FR-2/FR-3/AC-2: Text resembling a former client action (accept, rework, retry, pause, resume, plan a goal, status, switch project) is no longer converted into an engine operation and travels as a model request.",
+          "verdict": "pass",
+          "note": "ACTIONS, the plan/goal and project-switch parsing, and the sensitive-action vocabularies are removed; commands.build/forward are now only reached for slash operations and explicit one-shot CLI use. The corresponding local-action tests were replaced by free-text assertions."
+        },
+        {
+          "requirement": "FR-4/AC-4: Exactly three input paths; review finds no remaining client branch that parses, rewords or intercepts ordinary text.",
+          "verdict": "pass",
+          "note": "The remaining input dispatch surfaces in the diff are the slash route and the unchanged LEAVE_WORDS set; the task-identifier alphabet, action tables and localized verb/noun vocabularies are gone. No residual interception branch is visible in the revised code and tests."
+        },
+        {
+          "requirement": "FR-5/AC-5: The session-ending words are unchanged and still end the session.",
+          "verdict": "pass",
+          "note": "LEAVE_WORDS is untouched in the diff and README lists the same twelve words plus the end of input."
+        },
+        {
+          "requirement": "FR-6/AC-5: A slash message is still forwarded as the engine's own operation with the suggestion list and hand typing unchanged.",
+          "verdict": "pass",
+          "note": "slash.py and commands.FORWARDED are unchanged by this commit; only the ordinary-text handling was removed."
+        },
+        {
+          "requirement": "FR-7/AC-6: All other client behaviour is unchanged (engine receives the text unaltered, answers, questions, task/release state, live progress, both project modes, Markdown/diff rendering, Enter-to-send); the client still never calls a model, reads a project or runs a check.",
+          "verdict": "pass",
+          "note": "The change is confined to the ordinary-text interpreter; no rendering, question, progress, project-mode or Enter handling code was touched, the session still reaches the engine only as a separate process, and the real-terminal delivery proof was re-run green."
+        },
+        {
+          "requirement": "FR-8/AC-7: The client's checks pass and cover the new behaviour; no check asserts the removed local handling and no other check is deleted, skipped or weakened.",
+          "verdict": "pass",
+          "note": "The removed cases are the local-text-translation tests, each with a recorded replacement (OrdinaryTextTest and ResolveTest free-text cases in tests/test_interactive.py, SensitiveDetectionTest in tests/test_localization.py); the project, idle-session and release-audit-session tests were realigned to the new behaviour instead of being dropped, and the declared test command and environment e2e pass."
+        },
+        {
+          "requirement": "Documentation (README.md, CHANGELOG.md) states the new behaviour accurately and stays free of volatile implementation detail.",
+          "verdict": "pass",
+          "note": "README now documents the three paths, the exact session-ending words and the fact that ordinary text is never parsed or withheld, and drops the removed sentence table and the switch/clear-project paragraph; CHANGELOG describes the behaviour change in user terms without internal detail."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261216115814_remove-local-ordinary-text-interception-.review.md"
+    },
+    "prerelease": {
+      "version": "0.11.0-alpha.4",
+      "tag": "v0.11.0-alpha.4",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.11.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
