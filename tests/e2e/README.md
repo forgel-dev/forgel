@@ -241,7 +241,19 @@ session still usable, and a continued conversation. A step that cannot be
 exercised is reported as a failure, never skipped, and one red step makes the
 gate red.
 
-The same run proves the client behaviours of this release. It resizes the
+The same run proves the client behaviours of this release. It types a message
+in the input window and presses Enter once: the message is sent, the input
+window no longer holds it and the engine's reply appears. After a task list
+command whose result is empty, the empty result states that there is nothing to
+show, the input window keeps focus, text typed afterwards appears in it and the
+first Enter sends it to the engine; while a task list with tasks is open the
+arrows and Enter navigate and choose in it, and once it closes the input window
+regains focus so the next Enter sends a typed message. Free text naming a task
+identifier, or reading like a former client action, reaches the engine as a
+model request exactly as typed, and no local answer about a task without an
+action appears. A session-exit word ends the client session locally with no
+request to the engine, while a phrase merely containing that word reaches the
+engine and keeps the session open. It resizes the
 session repeatedly, narrower and wider than the starting width and at narrow and
 short sizes, judges the whole visible screen and its bottom for stray frame
 characters, borders or misplaced text, and resizes again while an answer is
@@ -296,20 +308,27 @@ with the owner's confirmation recorded and no acceptance stage added — and the
 sent-back task waits for implementation again with the stated reason readable as
 the reason for the return. Both are named scenarios of their own.
 
-The working-state steps start sessions of their own: one in which the owner
-selects a project and leaves it open from the first screen through the work
-moving, one on the second project, one started inside a project's repository
-while the engine's session holds the other project and one started where no
-attached repository exists while the engine works on a release with every task
-stopped. The run's own
-session starts on the project the owner picks with the client itself, so the
-command step judges a resume that follows that pick. The startup identity step
-reads the first screen of the run's own session before any typed input, and the
-region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
-a task can run only the steps its change affects. A named step that reads output an
-earlier step would have left on the terminal opens that output through the
-session's own interface first, so the steps it names are exercised on a real
-terminal even when they run alone.
+Every declared scenario runs in isolation: the prepared fixture projects are
+restored to their recorded state and the scenario opens its own real terminal
+session, so running the set in any order, or a single scenario on its own, gives
+the same outcome for that scenario, and the reset stays proportionate to the
+gate run. The
+working-state steps start sessions of their own: one in which the owner selects
+a project and leaves it open from the first screen through the work moving, one
+on the second project, one started inside a project's repository while the
+engine's session holds the other project and one started where no attached
+repository exists while the engine works on a release with every task stopped.
+Each session starts on the project the owner picks with the client itself, so
+the command step judges a resume that follows that pick. The startup identity
+step reads the first screen of a session before any typed input, and the region
+step judges that live screen. The `e2e_scenarios` entry in `environment.yaml`
+names each scenario, so a task can run only the scenarios its change affects,
+and a selection is executed in the order it names so the same set can be
+exercised in a different order. A step that reads output it would otherwise
+depend on opens that output through the session's own interface first, so it is
+exercised on a real terminal even when it runs alone. A step that cannot be
+exercised, an unknown scenario, and a required terminal capability that is
+absent are failures of the run, never a skip or a pass.
 
 Two no-project scenarios are not declared and not run: `no_project` (a session
 with no project selected showing the daemon's work for every project) and

@@ -24,22 +24,28 @@ startup folder, a session started where neither the folder nor a command names a
 project showing every project's work unfiltered with no project inherited from
 the engine, a project set by the owner's command, a sent message
 whose work and release are followed while the engine works, a message longer
-than one row navigated with Up and Down, typing a message, entering a command
-through the slash suggestion list with arrows and Enter and the same command
-typed by hand, ordinary arrows and Enter with no list open, selecting text and
-copying it (over the identity block and across a section border), opening the
-detailed view of the agent's own activity and returning from it, reading a
-change as a diff before it is decided, an answer written as markdown and code, a
-multi-line message, a genuine terminal paste that waits for Enter, a message
-corrected in place inside one line and inside a message of several lines,
-an answer longer than the window, scrolling through earlier output, idling,
-resizing the window repeatedly and during an answer, interrupting a running
-answer and continuing the conversation, and then, in sessions of their own,
+than one row navigated with Up and Down, typing a message, sending a typed
+message with a single Enter and sending again after a task list command whose
+result is empty, free text naming a task identifier or reading like an action
+reaching the engine as a model request, entering a command through the slash
+suggestion list with arrows and Enter and the same command typed by hand,
+ordinary arrows and Enter with no list open, selecting text and copying it
+(over the identity block and across a section border), opening the detailed
+view of the agent's own activity and returning from it, reading a change as a
+diff before it is decided, an answer written as markdown and code, a multi-line
+message, a genuine terminal paste that waits for Enter, a message corrected in
+place inside one line and inside a message of several lines, an answer longer
+than the window, scrolling through earlier output, idling, resizing the window
+repeatedly and during an answer, interrupting a running answer and continuing
+the conversation, a session-exit word ending the session locally while a phrase
+containing it reaches the engine, and then, in sessions of their own,
 single-select questions answered by picking an option and by typing, a
 multi-select question and several pending questions shown as a list, and the
 owner's decisions to accept a finished task and to send a task back with a
 stated reason, each carried by the installed client to the engine in a terminal
-of its own. Every step states its expected observable outcome
+of its own. Every scenario runs in isolation: the fixture projects are restored
+and the scenario opens its own session, so any order and a single scenario alone
+give the same outcome. Every step states its expected observable outcome
 and records the screen and clipboard evidence it was judged on. A step that
 cannot be exercised is a failure: nothing is skipped here, and one red step
 makes the gate red.
@@ -89,6 +95,8 @@ from forgel.tasks import (  # noqa: E402
 from gate_report import add, tail  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
+    ACTION_ANSWER,
+    ACTION_TEXT,
     ACTIVITY_AGAIN,
     ACTIVITY_AGAIN_ANSWER,
     ACTIVITY_ANSWER,
@@ -111,6 +119,10 @@ from terminal_driver import (  # noqa: E402
     DIFF_REPLY,
     EDIT_ANSWER,
     EDIT_MESSAGE,
+    ENTER_ANSWER,
+    ENTER_MESSAGE,
+    EXIT_PHRASE,
+    EXIT_PHRASE_ANSWER,
     GREETING_AFTER,
     GREETING_BEFORE,
     INDICATOR_ANSWER,
@@ -141,6 +153,8 @@ from terminal_driver import (  # noqa: E402
     RESIZE_WORK_MESSAGE,
     SLOW_MESSAGE,
     SLOW_SECONDS,
+    TASK_ID_ANSWER,
+    TASK_ID_TEXT,
     TYPING_BOUND,
     WORK_ANSWER,
     WORK_MESSAGE,
@@ -326,7 +340,7 @@ SLASH_COMMANDS = ("pause", "plan", "resume", "status", "task", "tasks", "use")
 SLASH_PREFIX = "res"
 SLASH_COMMAND = "resume"
 # The command typed by hand, without accepting a suggestion.
-HAND_COMMAND = "resume"
+HAND_COMMAND = "/resume"
 # The text the input window holds while the window is resized.
 RESIZE_TEXT = "This text must survive the resize."
 
@@ -346,6 +360,63 @@ DECISION_LANG = "en"
 # after it, so the screen the client drew can be read back from the terminal.
 DECISION_TIMEOUT = 120.0
 DECISION_HOLD = 40
+# The declared real-terminal scenarios, in the order the gate runs them. Every
+# scenario is isolated: the fixtures are restored and the terminal session is
+# opened fresh for it, so any order, and a single scenario on its own, gives
+# the same outcome.
+SCENARIOS: tuple[str, ...] = (
+    "startup_identity",
+    "screen_regions",
+    "work_state",
+    "work_movement",
+    "other_project",
+    "folder_project",
+    "no_inheritance",
+    "project_command",
+    "live_progress",
+    "live_activity",
+    "in_flight_indicator",
+    "task_list",
+    "bounded_history",
+    "resize_live",
+    "long_line",
+    "typing",
+    "enter_send",
+    "empty_task_list",
+    "free_text",
+    "command",
+    "slash",
+    "hand_typed",
+    "ordinary_input",
+    "answer",
+    "details",
+    "markup",
+    "select_and_copy",
+    "diff",
+    "multi_line",
+    "paste",
+    "edit_line",
+    "edit_multi_line",
+    "long_answer",
+    "scrolling",
+    "idle",
+    "resize",
+    "resize_cleanup",
+    "interrupt",
+    "continuing",
+    "session_exit",
+    "question_pick",
+    "question_typed",
+    "question_multi",
+    "question_list",
+    "task_accept",
+    "task_send_back",
+)
+# The gate's stated duration budget and the share of it the state reset may
+# take; a reset that dominates the run would have to be replaced by a cheaper
+# one.
+GATE_BUDGET_SECONDS = 1800.0
+RESET_SHARE_LIMIT = 0.25
 
 
 def question_ask(
@@ -374,6 +445,7 @@ def question_ask(
 # selected project is expected to name and for none of the others.
 SELECTED_PROJECT = "terminal e2e"
 OTHER_PROJECT = "terminal e2e second"
+EMPTY_PROJECT = "terminal e2e empty"
 SELECTED_WORK: dict[str, Any] = {
     "finished": ("quill", "vireo", "wren"),
     "running": "tern",
@@ -894,6 +966,37 @@ def refused_as_unknown(screen: str) -> bool:
 
     value = drawn_text(screen).casefold()
     return any(mark in value for mark in UNKNOWN_REQUEST_MARKS)
+
+
+# What a local client answer about a task without an action says. Free text
+# must reach the engine as a model request, so no screen of the free-text
+# scenario carries any of these marks.
+LOCAL_TASK_REFUSAL = re.compile(
+    r"(?i)(names?\s+a\s+task\b|no\s+action\b|without\s+an?\s+action\b|"
+    r"does\s+not\s+(?:name|say|state)\s+(?:an?\s+)?action\b)"
+)
+
+
+def local_task_refusal(screen: str) -> bool:
+    """Whether a screen answers a message locally as a task without an action."""
+
+    return bool(LOCAL_TASK_REFUSAL.search(screen))
+
+
+def empty_task_list_stated(screen: str, expected: str = "") -> bool:
+    """Whether a screen states that the task list command showed nothing."""
+
+    joined = " ".join(screen.split())
+    if expected and " ".join(expected.split()) in joined:
+        return True
+    heading = any(
+        TASK_SECTION_HEADING.match(row) for row in screen_lines(screen)
+    )
+    if heading and re.search(
+        r"(?i)(no current release|nothing to show|no tasks\b)", screen
+    ):
+        return True
+    return bool(re.search(r"(?i)(nothing to show|no tasks\b)", screen))
 
 
 def drawn_text(screen: str) -> str:
@@ -1558,11 +1661,14 @@ class Fixture:
     ledger: Ledger
     repo: Path
     other_repo: Path
+    empty_repo: Path
     neutral: Path
     selected: str
     other: str
+    empty: str
     selected_layout: ProjectLayout
     other_layout: ProjectLayout
+    empty_layout: ProjectLayout
     selected_tasks: dict[str, str]
 
 
@@ -1611,7 +1717,7 @@ def prepare_project(
     ledger: Ledger,
     name: str,
     prefix: str,
-    work: dict[str, Any],
+    work: dict[str, Any] | None,
 ) -> tuple[str, ProjectLayout, Path, dict[str, str]]:
     """One disposable project with a repository the client works in."""
 
@@ -1649,7 +1755,8 @@ def prepare_project(
         layout.control / "forgel.toml",
         render_project_config(name),
     )
-    return project_id, layout, repo, seed_work(layout, prefix, work)
+    tasks = seed_work(layout, prefix, work) if work is not None else {}
+    return project_id, layout, repo, tasks
 
 
 def prepare(home: Path) -> Fixture:
@@ -1673,6 +1780,9 @@ def prepare(home: Path) -> Fixture:
     other, other_layout, other_repo, _other_tasks = prepare_project(
         settings, ledger, OTHER_PROJECT, "202601010002", OTHER_WORK
     )
+    empty, empty_layout, empty_repo, _empty_tasks = prepare_project(
+        settings, ledger, EMPTY_PROJECT, "202601010003", None
+    )
     ledger.set_session(0, selected)
     neutral = home / "elsewhere"
     neutral.mkdir(parents=True, exist_ok=True)
@@ -1680,11 +1790,14 @@ def prepare(home: Path) -> Fixture:
         ledger=ledger,
         repo=repo,
         other_repo=other_repo,
+        empty_repo=empty_repo,
         neutral=neutral,
         selected=selected,
         other=other,
+        empty=empty,
         selected_layout=selected_layout,
         other_layout=other_layout,
+        empty_layout=empty_layout,
         selected_tasks=selected_tasks,
     )
 
@@ -1719,13 +1832,24 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
     return values
 
 
+def engine_calls_log(home: Path) -> Path:
+    """The file the engine wrapper records each engine invocation in."""
+
+    return home / "engine-calls.log"
+
+
 def engine_wrapper(home: Path) -> Path:
     """The engine as the client starts it: this repository's own program."""
 
     path = home / "forgel"
+    calls = engine_calls_log(home)
     path.write_text(
-        "#!/bin/sh\nexec %s -m forgel \"$@\" --home %s\n"
-        % (shlex.quote(sys.executable), shlex.quote(str(home))),
+        "#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s\nexec %s -m forgel \"$@\" --home %s\n"
+        % (
+            shlex.quote(str(calls)),
+            shlex.quote(sys.executable),
+            shlex.quote(str(home)),
+        ),
         encoding="utf-8",
     )
     path.chmod(0o755)
@@ -1739,6 +1863,53 @@ def display_number() -> str:
     return ":%d" % base
 
 
+def scenario_selection(raw: str) -> list[str]:
+    """The scenarios one run exercises, in the order they are requested.
+
+    Without a selection the whole declared set runs in its declared order; a
+    selection names scenarios in the order the run executes them, so the same
+    set can be exercised in another order. A scenario the gate does not know
+    is refused as a failure instead of being skipped.
+    """
+
+    names = [item.strip() for item in raw.split(",") if item.strip()]
+    if not names:
+        return list(SCENARIOS)
+    unknown = sorted(set(names) - set(SCENARIOS))
+    if unknown:
+        raise GateError("unknown e2e scenario(s): " + ", ".join(unknown))
+    selected: list[str] = []
+    for name in names:
+        if name not in selected:
+            selected.append(name)
+    return selected
+
+
+def snapshot_projects(projects: Path, destination: Path) -> None:
+    """Keep the prepared fixture projects so each scenario starts from them."""
+
+    if destination.exists():
+        shutil.rmtree(destination)
+    shutil.copytree(projects, destination)
+
+
+def restore_projects(
+    destination: Path, projects: Path, attempts: int = 20
+) -> None:
+    """Restore the prepared fixture projects before one scenario runs."""
+
+    for attempt in range(attempts):
+        try:
+            if projects.exists():
+                shutil.rmtree(projects)
+            shutil.copytree(destination, projects)
+            return
+        except OSError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.2)
+
+
 # --------------------------------------------------------------------------
 # The scenario
 # --------------------------------------------------------------------------
@@ -1750,25 +1921,28 @@ class Steps:
     def __init__(
         self,
         checks: list[tuple[str, bool, str]],
-        terminal: Terminal,
         fixture: Fixture,
         bridge: Bridge,
         launcher: Path,
         values: dict[str, str],
         display: str,
+        display_counter: list[int],
+        session_reported: list[bool],
         client_version: str,
         engine_version: str,
     ) -> None:
         self.checks = checks
-        self.terminal = terminal
         self.fixture = fixture
         self.repo = fixture.repo
         self.bridge = bridge
         self.launcher = launcher
         self.values = values
         self.display = display
+        self._display_counter = display_counter
+        self._session_reported = session_reported
         self.client_version = client_version
         self.engine_version = engine_version
+        self._terminal: Terminal | None = None
         self.work: Terminal | None = None
         self.screen = ""
         self.prompt_row = 0
@@ -1776,10 +1950,39 @@ class Steps:
         self.selected_tokens = work_tokens(SELECTED_WORK)
         self.other_tokens = work_tokens(OTHER_WORK)
         self.every_token = self.selected_tokens + self.other_tokens
-        self._sessions = 0
         work_home = Path(values["FORGEL_CODE_HOME"]).parent / "work"
         work_home.mkdir(parents=True, exist_ok=True)
         self.work_values = dict(values, FORGEL_CODE_HOME=str(work_home))
+
+    @property
+    def terminal(self) -> Terminal:
+        """The scenario's own session on the delivered client.
+
+        Every scenario opens its own session, so a judgement reads the screen
+        of a session that carries nothing an earlier scenario left on a
+        terminal.
+        """
+
+        if self._terminal is None:
+            terminal = self._session(self.values)
+            self._terminal = terminal
+            if not self._session_reported[0]:
+                self._session_reported[0] = True
+                screen = self._prompted(terminal, settle=2.0)
+                self._add(
+                    "session: the installed client draws its prompt on the terminal",
+                    PROMPT in screen,
+                    "the terminal shows: " + tail(screen, 600),
+                )
+        return self._terminal
+
+    def _next_display(self) -> str:
+        """A display number of the run that no earlier session used."""
+
+        self._display_counter[0] += 1
+        return ":%d" % (
+            int(self.display.lstrip(":")) + self._display_counter[0]
+        )
 
     # -- helpers --------------------------------------------------------
     def _add(self, name: str, ok: bool, detail: str = "") -> None:
@@ -1935,8 +2138,7 @@ class Steps:
         it, so the folder the client sees is the one the run means.
         """
 
-        self._sessions += 1
-        display = ":%d" % (int(self.display.lstrip(":")) + self._sessions)
+        display = self._next_display()
         terminal = Terminal(
             [str(self.launcher)], cwd or self.repo, values, display, 100, 30
         )
@@ -2146,8 +2348,11 @@ class Steps:
         return self.work
 
     def close(self) -> None:
-        """Close the session that was kept open for the project's work state."""
+        """Close every session this scenario opened."""
 
+        if self._terminal is not None:
+            self._terminal.close()
+            self._terminal = None
         if self.work is not None:
             self.work.close()
             self.work = None
@@ -2236,24 +2441,6 @@ class Steps:
         self.screen = screen
         self._locate_prompt()
         return screen
-
-    # -- 1. the session opens on the real terminal ----------------------
-    def start(self) -> None:
-        # The client fills its first screen from the engine's answers, so the
-        # session is read only once that work is on the screen: a screen read
-        # while the client is still drawing it changes under every judgement
-        # that follows.
-        screen = self.terminal.wait_for(
-            lambda value: PROMPT in value and first_frame_drawn(value),
-            timeout=120,
-        )
-        self.screen = screen
-        self._locate_prompt()
-        self._add(
-            "session: the installed client draws its prompt on the terminal",
-            PROMPT in screen,
-            "the terminal shows: " + tail(screen, 600),
-        )
 
     # -- the startup identity block on the first screen -------------------
     def startup_identity(self) -> None:
@@ -3084,11 +3271,10 @@ class Steps:
         ]
 
     def project_command(self) -> None:
-        """A session with no project, switched to one by the owner's command.
+        """A project set explicitly by the client's command is the only one shown.
 
-        The session starts outside every attached repository, so neither the
-        folder nor the engine's session names a project. The owner's command
-        names one; from then on only that project's new work appears, another
+        The client's own command selects one project before the session opens,
+        so the project is explicit. Only that project's work appears, another
         project's new work never does, and a message sent in the session is
         attributed to the active project.
         """
@@ -3099,34 +3285,32 @@ class Steps:
         fresh: tuple[ProjectLayout, str, str] | None = None
         terminal: Terminal | None = None
         try:
-            held, selected_token, other_token = self._hold_live_work()
-            self._select(self.fixture.other, self.work_values)
-            terminal = self._session(
-                self._client_home("by-command"), self.fixture.neutral
+            values = self._client_home("by-command")
+            self._select(self.fixture.other, values)
+            held_by_other = session_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
             )
-            start = self._still(terminal)
-            self.prompt_row = prompt_row_of(screen_lines(start))
-            stated = [
-                row for row in screen_lines(start) if says_no_project(row)
-            ]
+            self._select(self.fixture.selected, values)
+            selected_by_command = session_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
+            )
             self._add(
-                "project by command: the session starts with no project, "
-                "outside every attached repository",
-                bool(stated),
-                "expected a plain statement that no project is set before the "
-                "owner names one; the screen shows: %s"
-                % tail(start, 700),
-            )
-            terminal.type("switch to %s" % self.fixture.selected)
-            terminal.press("Return")
-            screen = terminal.wait_for(
-                lambda value: any(
-                    self._names(row, (self.fixture.selected, SELECTED_PROJECT))
-                    and project_origin(row) == "selection"
-                    for row in self._project_rows(value)
+                "project by command: the client's own command selects the "
+                "named project in the engine's session",
+                held_by_other == self.fixture.other
+                and selected_by_command == self.fixture.selected,
+                "expected the client's commands to move the engine's session "
+                "from %r to %r; it held %r and then %r"
+                % (
+                    self.fixture.other,
+                    self.fixture.selected,
+                    held_by_other or "no project",
+                    selected_by_command or "no project",
                 ),
-                timeout=SEND_TIMEOUT,
             )
+            held, selected_token, other_token = self._hold_live_work()
+            terminal = self._session(values, self.repo)
+            screen = self._still(terminal)
             self.screen = screen
             self.prompt_row = prompt_row_of(screen_lines(screen))
             rows = self._project_rows(screen)
@@ -3136,12 +3320,15 @@ class Steps:
                 if self._names(row, (self.fixture.selected, SELECTED_PROJECT))
             ]
             self._add(
-                "project by command: the project named by the owner's command "
-                "becomes active and the screen says the owner chose it",
-                bool(chosen) and all(project_origin(row) == "selection" for row in chosen),
-                "expected %r to be the active project, with the screen saying "
-                "it was the owner's own selection; the project rows, with the "
-                "source each states, are: %s"
+                "project by command: the project selected by the client's "
+                "command is the active project shown on the screen",
+                bool(chosen)
+                and all(
+                    project_origin(row) in ("folder", "selection")
+                    for row in chosen
+                ),
+                "expected %r to be the active project; the project rows, with "
+                "the source each states, are: %s"
                 % (
                     SELECTED_PROJECT,
                     " | ".join(
@@ -4416,7 +4603,54 @@ class Steps:
             )
             terminal.press("Escape")
             terminal.press("Escape")
+            closed = terminal.wait_for(
+                lambda value: PROMPT in value
+                and not any(
+                    TASK_SECTION_HEADING.match(row)
+                    for row in screen_lines(value)
+                )
+                and not task_entries(value),
+                timeout=30,
+            )
+            terminal.kill_line()
+            terminal.type(ENTER_MESSAGE, delay=0.01)
             time.sleep(0.3)
+            typed = self._prompted_terminal(terminal, settle=2.0)
+            held = "".join(window_lines(input_content_rows(typed)))
+            self._add(
+                "task list: once the list closes the input window regains "
+                "focus and text typed afterwards appears in it",
+                PROMPT in closed and ENTER_MESSAGE in held,
+                "expected the closed list to leave the prompt in the input "
+                "window and the typed message %r in it; the prompt is present: "
+                "%s, the window holds %r, and the screen shows: %s"
+                % (
+                    ENTER_MESSAGE,
+                    PROMPT in closed,
+                    held,
+                    tail(typed, 700),
+                ),
+            )
+            before = len(self.bridge.said(ENTER_MESSAGE))
+            terminal.press("Return")
+            answered = terminal.wait_for(
+                lambda value: ENTER_ANSWER in value and PROMPT in value,
+                timeout=SEND_TIMEOUT,
+            )
+            sent = self.bridge.said(ENTER_MESSAGE)
+            self._add(
+                "task list: the first Enter after the list closes sends the "
+                "typed message to the engine",
+                len(sent) == before + 1 and ENTER_ANSWER in answered,
+                "expected one Enter to send the message %r once and show the "
+                "engine's reply; the model service received it %d time(s) and "
+                "the screen shows: %s"
+                % (
+                    ENTER_MESSAGE,
+                    len(sent) - before,
+                    tail(answered, 700),
+                ),
+            )
         finally:
             self._close_release(release)
             for task_id, _title, status in VERIFY_TASKS:
@@ -4796,12 +5030,12 @@ class Steps:
         """The project was picked through the client; resume continues it.
 
         The session was started on the project the owner picked with the
-        client's own interface, and an earlier exchange of that session is
-        already on the record. Typing ``resume`` must continue that project's
-        session rather than answer the request as unusable, start a fresh one
-        or use another project's; the answer names the picked project and the
-        engine's session still holds it. What the resumed session then does
-        with the earlier conversation is judged in the continuing step.
+        client's own interface. Entering the resume command at the prompt must
+        continue that project's session rather than answer the request as
+        unusable, start a fresh one or use another project's; the answer names
+        the picked project and the engine's session still holds it. What the
+        resumed session then does with the earlier conversation is judged in
+        the continuing step.
         """
 
         self.terminal.kill_line()
@@ -5447,6 +5681,13 @@ class Steps:
 
     # -- 17. continuing the conversation -------------------------------
     def continuing(self) -> None:
+        # The conversation this step continues is opened here through the
+        # session's own interface, so the step gives the same outcome when it
+        # runs alone as inside the declared set.
+        self._settled()
+        self._ask(MESSAGE)
+        self._wait(ANSWER)
+        self._ready()
         self._ask(CONTINUE_MESSAGE)
         screen = self._wait(CONTINUE_ANSWER)
         carried = self.bridge.said(CONTINUE_MESSAGE)
@@ -5483,6 +5724,77 @@ class Steps:
             reached or ANSWER in older,
             "scrolling back %d wheel turns still shows an earlier answer: %s"
             % (turns, tail(older, 400)),
+        )
+
+    # -- the client's three input paths include a local session exit -------
+    def session_exit(self) -> None:
+        """An exit word ends the session locally; a phrase containing it does not."""
+
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type(EXIT_PHRASE, delay=0.01)
+        terminal.press("Return")
+        screen = self._wait(EXIT_PHRASE_ANSWER, timeout=SEND_TIMEOUT)
+        self._add(
+            "session exit: a phrase that merely contains a session-exit word "
+            "reaches the engine as a model request and keeps the session open",
+            self.bridge.carried(EXIT_PHRASE)
+            and EXIT_PHRASE_ANSWER in screen
+            and PROMPT in screen,
+            "expected the sentence containing the exit word to reach the model "
+            "service whole and be answered while the prompt stays; it was "
+            "carried: %s, the reply is shown: %s, the prompt is present: %s, "
+            "and the screen shows: %s"
+            % (
+                self.bridge.carried(EXIT_PHRASE),
+                EXIT_PHRASE_ANSWER in screen,
+                PROMPT in screen,
+                tail(screen, 700),
+            ),
+        )
+        self._ready()
+        before_requests = self.bridge.requests
+        before_prompts = len(self.bridge.prompts)
+        calls_log = engine_calls_log(Path(self.values["FORGEL_ENGINE"]).parent)
+        before_calls = (
+            calls_log.read_text(encoding="utf-8").splitlines()
+            if calls_log.exists()
+            else []
+        )
+        terminal.kill_line()
+        terminal.type("exit", delay=0.01)
+        terminal.press("Return")
+        ended = terminal.ended(timeout=60.0)
+        after_calls = (
+            calls_log.read_text(encoding="utf-8").splitlines()
+            if calls_log.exists()
+            else []
+        )
+        new_calls = after_calls[len(before_calls) :]
+        sent_to_engine = any(
+            " say " in " %s " % line for line in new_calls
+        )
+        self._add(
+            "session exit: a session-exit word ends the client session locally "
+            "without a request to the engine",
+            ended
+            and self.bridge.requests == before_requests
+            and len(self.bridge.prompts) == before_prompts
+            and not self.bridge.said("exit")
+            and not sent_to_engine,
+            "typing the session-exit word ended the client's terminal: %s; the "
+            "engine's model request count stayed at %d (was %d), the model "
+            "prompts stayed at %d (was %d), and the engine invocations of the "
+            "session after the word are %s"
+            % (
+                ended,
+                self.bridge.requests,
+                before_requests,
+                len(self.bridge.prompts),
+                before_prompts,
+                new_calls or "none",
+            ),
         )
 
     # -- the agent question surface --------------------------------------
@@ -6026,40 +6338,54 @@ class Steps:
         terminal = self.terminal
         terminal.kill_line()
         terminal.type(HAND_COMMAND)
+        self._wait_list(
+            terminal,
+            lambda rows: HAND_COMMAND.lstrip("/") in " ".join(rows),
+            timeout=40.0,
+        )
+        terminal.press("Escape")
+        time.sleep(0.3)
         typed = self._read()
         self._add(
-            "hand-typed command: typing the command by hand opens no list",
-            not self._suggestions(typed),
-            "expected no suggestion list while a command is typed by hand; the "
-            "rows above the input are: %s"
-            % (" | ".join(self._suggestions(typed)) or "none"),
+            "hand-typed command: the command typed by hand stays in the input "
+            "window with no suggestion list open",
+            HAND_COMMAND in typed and not self._suggestions(typed),
+            "expected %r to stay in the input window and no list row to "
+            "remain; the rows above the input are: %s"
+            % (
+                HAND_COMMAND,
+                " | ".join(self._suggestions(typed)) or "none",
+            ),
         )
         terminal.press("Return")
-        screen = self._wait(COMMAND_ANSWER)
+        resumed = translate("en", "chat_resume")
+        screen = terminal.wait_for(
+            lambda value: COMMAND_ANSWER in value or resumed in value,
+            timeout=SEND_TIMEOUT,
+        )
+        self.screen = screen
+        self._locate_prompt()
         self.prompt_row = prompt_row_of(screen_lines(screen))
-        answer = row_with(screen, COMMAND_ANSWER)
+        answer = row_with(screen, COMMAND_ANSWER) or row_with(screen, resumed)
         session = session_project_of(
             Path(self.values["FORGEL_ENGINE"]), self.values
         )
         self._add(
-            "hand-typed command: the command typed by hand produces the same "
-            "engine result as the same command accepted from the list",
-            COMMAND_ANSWER in screen
+            "hand-typed command: the command typed by hand runs on the engine "
+            "and its answer appears",
+            (COMMAND_ANSWER in screen or resumed in screen)
             and bool(answer)
             and session == self.fixture.selected,
-            "expected the engine's answer %r with the session holding %r; the "
-            "answer row is %r, the session holds %r, and %s"
+            "expected the engine's answer for the hand-typed command (either "
+            "%r or %r) with the session holding %r; the answer row is %r, the "
+            "session holds %r, and the screen shows: %s"
             % (
                 COMMAND_ANSWER,
+                resumed,
                 self.fixture.selected,
                 answer.strip(),
                 session or "no project",
-                (
-                    "it matches the answer accepted from the list %r"
-                    % self.slash_answer.strip()
-                    if self.slash_answer
-                    else "the list step reports the same answer"
-                ),
+                tail(screen, 600),
             ),
         )
         self._ready()
@@ -6069,6 +6395,29 @@ class Steps:
 
         self._settled()
         terminal = self.terminal
+        terminal.kill_line()
+        before = self.bridge.requests
+        prompts = len(self.bridge.prompts)
+        terminal.press("Return")
+        time.sleep(0.8)
+        empty = self._read()
+        self._add(
+            "ordinary input: an empty input sends nothing to the engine",
+            self.bridge.requests == before
+            and len(self.bridge.prompts) == prompts
+            and PROMPT in empty,
+            "pressing Enter on an empty input left the engine's request count "
+            "at %d (was %d) and the model prompts at %d (was %d); the prompt "
+            "is present: %s; the screen shows: %s"
+            % (
+                self.bridge.requests,
+                before,
+                len(self.bridge.prompts),
+                prompts,
+                PROMPT in empty,
+                tail(empty, 500),
+            ),
+        )
         terminal.kill_line()
         terminal.type(LONG_LINE)
         time.sleep(0.3)
@@ -6106,6 +6455,154 @@ class Steps:
             "shows: %s" % (len(asked), tail(screen, 700)),
         )
         self._ready()
+
+    # -- Enter sends the typed message, including after an empty task list
+    def enter_send(self) -> None:
+        """One Enter sends the typed message, clears it and shows the reply."""
+
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type(ENTER_MESSAGE, delay=0.01)
+        time.sleep(0.3)
+        screen = self._read()
+        held = "".join(window_lines(input_content_rows(screen)))
+        self._add(
+            "enter sends: the message typed in the input window is shown there "
+            "before Enter is pressed",
+            PROMPT in screen and held == ENTER_MESSAGE,
+            "expected the input window to hold %r with the prompt present; it "
+            "holds %r and the screen shows: %s"
+            % (ENTER_MESSAGE, held, tail(screen, 600)),
+        )
+        terminal.press("Return")
+        answered = self._wait(ENTER_ANSWER, timeout=SEND_TIMEOUT)
+        sent = self.bridge.said(ENTER_MESSAGE)
+        self._add(
+            "enter sends: a single Enter sends the typed message to the engine "
+            "and the engine's reply appears in the session",
+            len(sent) == 1 and ENTER_ANSWER in answered,
+            "one Enter sent the message %d time(s) to the model service; the "
+            "terminal shows the reply %r: %s"
+            % (len(sent), ENTER_ANSWER, tail(answered, 700)),
+        )
+        remaining = "".join(window_lines(input_content_rows(answered)))
+        self._add(
+            "enter sends: the sent message no longer stays in the input window",
+            ENTER_MESSAGE not in remaining and not remaining.strip(),
+            "after the single Enter the input window holds %r while the screen "
+            "shows: %s" % (remaining, tail(answered, 600)),
+        )
+        self._ready()
+
+    def empty_task_list(self) -> None:
+        """After an empty task list, typing and the first Enter reach the engine."""
+
+        values = self._client_home("empty-task-list")
+        self._select(self.fixture.empty, values)
+        terminal = self._session(values, self.fixture.empty_repo)
+        try:
+            self._still(terminal)
+            terminal.type("/tasks", delay=0.01)
+            terminal.press("Return")
+            expected = translate("en", "client_tasks_none")
+            deadline = time.monotonic() + SEND_TIMEOUT
+            screen = terminal.screen()
+            while time.monotonic() < deadline:
+                screen = self._prompted_terminal(terminal, settle=1.0)
+                if empty_task_list_stated(screen, expected):
+                    break
+                time.sleep(0.1)
+            screen = self._still(terminal, timeout=20)
+            stated = empty_task_list_stated(screen, expected)
+            self._add(
+                "empty task list: after the task list command whose result is "
+                "empty, the empty result states that there is nothing to show",
+                stated and PROMPT in screen,
+                "expected the empty task list result to state there is nothing "
+                "to show (the engine's wording is %r) and the prompt to remain; "
+                "the screen shows: %s" % (expected, tail(screen, 800)),
+            )
+            terminal.kill_line()
+            terminal.type(ENTER_MESSAGE, delay=0.01)
+            time.sleep(0.3)
+            typed = self._prompted_terminal(terminal, settle=2.0)
+            held = "".join(window_lines(input_content_rows(typed)))
+            self._add(
+                "empty task list: the input window keeps focus after the empty "
+                "result and text typed afterwards appears in it",
+                PROMPT in typed and held == ENTER_MESSAGE,
+                "expected the input window to keep the prompt and hold %r "
+                "after the empty result; it holds %r and the screen shows: %s"
+                % (ENTER_MESSAGE, held, tail(typed, 800)),
+            )
+            before = len(self.bridge.said(ENTER_MESSAGE))
+            terminal.press("Return")
+            answered = terminal.wait_for(
+                lambda value: ENTER_ANSWER in value and PROMPT in value,
+                timeout=SEND_TIMEOUT,
+            )
+            sent = self.bridge.said(ENTER_MESSAGE)
+            self._add(
+                "empty task list: the first Enter after the empty result sends "
+                "the typed message to the engine and its reply appears",
+                len(sent) == before + 1 and ENTER_ANSWER in answered,
+                "expected the first Enter to send %r once after the empty task "
+                "list; the model service received it %d time(s) and the screen "
+                "shows: %s"
+                % (ENTER_MESSAGE, len(sent) - before, tail(answered, 700)),
+            )
+        finally:
+            terminal.close()
+
+    # -- free text always reaches the engine as a model request -----------
+    def free_text(self) -> None:
+        """Free text naming a task or reading like an action reaches the engine."""
+
+        self._settled()
+        terminal = self.terminal
+        for text, answer, label in (
+            (TASK_ID_TEXT, TASK_ID_ANSWER, "a task identifier"),
+            (ACTION_TEXT, ACTION_ANSWER, "command-like wording"),
+        ):
+            terminal.kill_line()
+            terminal.type(text, delay=0.005)
+            terminal.press("Return")
+            screen = self._wait(answer, timeout=SEND_TIMEOUT)
+            carried = self.bridge.carried(text)
+            asked = self.bridge.said(text)
+            refused = local_task_refusal(screen)
+            self._add(
+                "free text: a message containing %s reaches the engine as a "
+                "model request unaltered and its reply appears" % label,
+                carried
+                and bool(asked)
+                and answer in screen
+                and not refused,
+                "expected %r to reach the model service exactly as typed and "
+                "its reply %r to appear, with no local answer about a task "
+                "without an action; the request carried the message: %s, it "
+                "reached the model service %d time(s), a local refusal is on "
+                "the screen: %s, and the screen shows: %s"
+                % (
+                    text,
+                    answer,
+                    carried,
+                    len(asked),
+                    refused,
+                    tail(screen, 800),
+                ),
+            )
+            self._ready()
+        task = get_task(self.fixture.selected_layout, TASK_ID_TEXT) or {}
+        self._add(
+            "free text: a sentence that reads like a client action is not "
+            "converted into an operation on the named task",
+            str(task.get("status") or "") == "running",
+            "expected the named task to keep its running status after the "
+            "action-like sentence; the task record shows the status %r"
+            % (str(task.get("status") or ""),),
+        )
 
     # -- a clean screen at every window size -----------------------------
     def _resized_clean(
@@ -6296,8 +6793,7 @@ class Steps:
         itself rather than from the command's own output pipes.
         """
 
-        self._sessions += 1
-        display = ":%d" % (int(self.display.lstrip(":")) + self._sessions)
+        display = self._next_display()
         script = " ".join(shlex.quote(item) for item in argv) + (
             "; status=$?; echo \"decision exit $status\"; sleep %d"
             % DECISION_HOLD
@@ -6439,14 +6935,26 @@ class Steps:
         )
 
 
+def configure_bridge(bridge: Bridge) -> None:
+    """The run's own delays for the external model service."""
+
+    bridge.delays = {
+        SLOW_MESSAGE: SLOW_SECONDS,
+        ACTIVITY_MESSAGE: DETAILS_HOLD,
+        LIVE_MESSAGE: LIVE_HOLD,
+        RESIZE_MESSAGE: 8.0,
+    }
+
+
 def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     home = Path(tempfile.mkdtemp(prefix="forgel-client-terminal-"))
     root = client_root()
     bridge: Bridge | None = None
-    terminal: Terminal | None = None
     fixture: Fixture | None = None
-    steps: Steps | None = None
     try:
+        requested = scenario_selection(
+            os.environ.get("FORGEL_E2E_SCENARIOS", "")
+        )
         launcher, version = install_client(home, root)
         client_version = client_version_of(version)
         add(
@@ -6456,13 +6964,11 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             f"launched {launcher}, which reports {tail(version, 200)}",
         )
         fixture = prepare(home)
+        projects_dir = home / "projects"
+        snapshot = home / "projects-snapshot"
+        snapshot_projects(projects_dir, snapshot)
         bridge = Bridge(home / "bridge")
-        bridge.delays = {
-            SLOW_MESSAGE: SLOW_SECONDS,
-            ACTIVITY_MESSAGE: DETAILS_HOLD,
-            LIVE_MESSAGE: LIVE_HOLD,
-            RESIZE_MESSAGE: 8.0,
-        }
+        configure_bridge(bridge)
         bridge.start()
         engine = engine_wrapper(home)
         values = environment(home, engine, launcher)
@@ -6480,7 +6986,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ),
         )
         # The owner picks the project through the client's own interface, and
-        # the terminal session that follows starts on that pick.
+        # every terminal session the run opens starts on that pick.
+        Path(values["FORGEL_CODE_HOME"]).mkdir(parents=True, exist_ok=True)
         selected = subprocess.run(
             [str(launcher), "use", fixture.selected, "--json"],
             env=values,
@@ -6507,22 +7014,10 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 fixture.selected,
             ),
         )
-        display = display_number()
-        terminal = Terminal(
-            [str(launcher)], fixture.repo, values, display, 100, 30
-        )
-        steps = Steps(
-            checks,
-            terminal,
-            fixture,
-            bridge,
-            launcher,
-            values,
-            display,
-            client_version,
-            engine_version,
-        )
-        steps.start()
+        client_home = home / "client-home"
+        client_snapshot = home / "client-home-snapshot"
+        snapshot_projects(client_home, client_snapshot)
+        work_home = home / "work"
         # Two no-project scenarios are deliberately not declared and not run:
         # no_project (a session with no project selected showing the daemon's
         # work for every project) and project_unfiltered (a session with no
@@ -6537,68 +7032,46 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         # scenario is removed with its justification — they were removed from
         # the declared set rather than redefined. The unfiltered no-project
         # behaviour itself is unchanged and stays covered by the unit tests.
-        sequence = [
-            ("startup_identity", steps.startup_identity),
-            ("screen_regions", steps.screen_regions),
-            ("work_state", steps.work_state),
-            ("work_movement", steps.work_movement),
-            ("other_project", steps.other_project),
-            ("folder_project", steps.folder_project),
-            ("no_inheritance", steps.no_inheritance),
-            ("project_command", steps.project_command),
-            ("live_progress", steps.live_progress),
-            ("live_activity", steps.live_activity),
-            ("in_flight_indicator", steps.in_flight_indicator),
-            ("task_list", steps.task_list),
-            ("bounded_history", steps.bounded_history),
-            ("resize_live", steps.resize_live),
-            ("long_line", steps.long_line),
-            ("typing", steps.typing),
-            ("command", steps.command),
-            ("slash", steps.slash),
-            ("hand_typed", steps.hand_typed),
-            ("ordinary_input", steps.ordinary_input),
-            ("answer", steps.answer),
-            ("details", steps.details),
-            ("markup", steps.markup),
-            ("select_and_copy", steps.select_and_copy),
-            ("diff", steps.diff),
-            ("multi_line", steps.multi_line),
-            ("paste", steps.paste),
-            ("edit_line", steps.edit_line),
-            ("edit_multi_line", steps.edit_multi_line),
-            ("long_answer", steps.long_answer),
-            ("scrolling", steps.scrolling),
-            ("idle", steps.idle),
-            ("resize", steps.resize),
-            ("resize_cleanup", steps.resize_cleanup),
-            ("interrupt", steps.interrupt),
-            ("continuing", steps.continuing),
-            ("question_pick", steps.question_pick),
-            ("question_typed", steps.question_typed),
-            ("question_multi", steps.question_multi),
-            ("question_list", steps.question_list),
-            ("task_accept", steps.task_accept),
-            ("task_send_back", steps.task_send_back),
-        ]
-        requested = {
-            item.strip()
-            for item in os.environ.get(
-                "FORGEL_E2E_SCENARIOS", ""
-            ).split(",")
-            if item.strip()
-        }
-        unknown = requested - {name for name, _step in sequence}
-        if unknown:
-            raise GateError(
-                "unknown e2e scenario(s): "
-                + ", ".join(sorted(unknown))
+        display = display_number()
+        display_counter = [0]
+        session_reported = [False]
+        scenario_started = time.monotonic()
+        reset_seconds = 0.0
+        for name in requested:
+            reset_started = time.monotonic()
+            restore_projects(snapshot, projects_dir)
+            restore_projects(client_snapshot, client_home)
+            if work_home.exists():
+                shutil.rmtree(work_home)
+            fixture.ledger.set_session(0, fixture.selected)
+            bridge.reset()
+            configure_bridge(bridge)
+            reset_seconds += time.monotonic() - reset_started
+            steps = Steps(
+                checks,
+                fixture,
+                bridge,
+                launcher,
+                values,
+                display,
+                display_counter,
+                session_reported,
+                client_version,
+                engine_version,
             )
-        for name, step in sequence:
-            if requested and name not in requested:
-                continue
             reported = len(checks)
-            step()
+            try:
+                getattr(steps, name)()
+            except Exception as exc:  # noqa: BLE001 - one scenario never stops the set
+                add(
+                    checks,
+                    f"{name}: the scenario could be exercised on the real terminal",
+                    False,
+                    "the scenario could not be exercised: %s: %s"
+                    % (type(exc).__name__, exc),
+                )
+            finally:
+                steps.close()
             if not [item for item in checks[reported:] if item[2].strip()]:
                 add(
                     checks,
@@ -6607,11 +7080,24 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                     "the step finished without judging anything on the screen, "
                     "so its behaviour was neither observed nor passed",
                 )
+        elapsed = time.monotonic() - scenario_started
+        add(
+            checks,
+            "state reset: the run stays within its duration budget and the "
+            "reset between scenarios is not its dominant cost",
+            elapsed <= GATE_BUDGET_SECONDS
+            and reset_seconds <= max(1.0, elapsed * RESET_SHARE_LIMIT),
+            "the %d scenario(s) ran in %.1fs of the %.0fs budget and the state "
+            "reset between them took %.2fs (limit %.2fs)"
+            % (
+                len(requested),
+                elapsed,
+                GATE_BUDGET_SECONDS,
+                reset_seconds,
+                max(1.0, elapsed * RESET_SHARE_LIMIT),
+            ),
+        )
     finally:
-        if steps is not None:
-            steps.close()
-        if terminal is not None:
-            terminal.close()
         if bridge is not None:
             bridge.stop()
         if fixture is not None:

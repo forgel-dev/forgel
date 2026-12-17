@@ -39,7 +39,7 @@ MARKED_MESSAGE = "Show the fixture as a Markdown summary."
 CODE_MESSAGE = "Show the greeting module as code."
 DIFF_MESSAGE = "Change the greeting into a friendly one."
 MULTI_LINE = "Summarize the fixture\nin two lines\nfor the owner."
-COMMAND = "resume"
+COMMAND = "/resume"
 SLOW_MESSAGE = "Write the long report again."
 LONG_MESSAGE = "Write the long report."
 AFTER_INTERRUPT = "Answer again after the interruption."
@@ -160,6 +160,17 @@ LIVE_ANSWER = "The fixture kept moving while this answer was written."
 RESIZE_ANSWER = "The fixture is still one repository after the resize."
 PASTED_ANSWER = "The pasted block arrived whole."
 ORDINARY_MESSAGE = "Keep this ordinary message out of the command list."
+# The release's input-path scenarios: one Enter sends the typed message, free
+# text reaches the engine as a model request, and a session-exit word ends the
+# client session locally while a phrase merely containing it does not.
+ENTER_MESSAGE = "Describe the fixture after one Enter."
+ENTER_ANSWER = "The fixture was described after one Enter."
+TASK_ID_TEXT = "20260101000104_tern-task"
+TASK_ID_ANSWER = "The task identifier reached the model."
+ACTION_TEXT = "Accept task 20260101000104_tern-task and resume the work."
+ACTION_ANSWER = "The action-like sentence reached the model."
+EXIT_PHRASE = "Please exit the task discussion and describe the fixture."
+EXIT_PHRASE_ANSWER = "The sentence with the exit word reached the model."
 
 GREETING_BEFORE = "def greet() -> str:\n    return 'hello'\n"
 GREETING_AFTER = "def greet() -> str:\n    return 'hello there'\n"
@@ -192,6 +203,10 @@ REPLIES: dict[str, dict[str, Any]] = {
     RESIZE_MESSAGE: {"kind": "answer", "reply": RESIZE_ANSWER},
     PASTED_TEXT: {"kind": "answer", "reply": PASTED_ANSWER},
     ORDINARY_MESSAGE: {"kind": "answer", "reply": ANSWER},
+    ENTER_MESSAGE: {"kind": "answer", "reply": ENTER_ANSWER},
+    TASK_ID_TEXT: {"kind": "answer", "reply": TASK_ID_ANSWER},
+    ACTION_TEXT: {"kind": "answer", "reply": ACTION_ANSWER},
+    EXIT_PHRASE: {"kind": "answer", "reply": EXIT_PHRASE_ANSWER},
     WORK_MESSAGE: {"kind": "answer", "reply": WORK_ANSWER},
     INDICATOR_MESSAGE: {"kind": "answer", "reply": INDICATOR_ANSWER},
     RESIZE_WORK_MESSAGE: {"kind": "answer", "reply": RESIZE_WORK_ANSWER},
@@ -340,6 +355,24 @@ class Bridge(threading.Thread):
 
     def stop(self) -> None:
         self._stop.set()
+
+    def reset(self) -> None:
+        """Forget the requests and answers of an earlier scenario.
+
+        Each scenario starts with the same external model service and no
+        recorded request of its own, so no reply sequence of an earlier
+        scenario can decide what a later one observes.
+        """
+
+        self.answers = dict(REPLIES)
+        self.sequences = {
+            text: list(replies) for text, replies in SEQUENCES.items()
+        }
+        self.contains = {}
+        self.delays = {}
+        self.prompts = []
+        self.requests = 0
+        self._taken = {}
 
     def matches(self, prompt: str) -> str:
         """The message this prompt carries, if it carries one of ours."""
@@ -520,6 +553,16 @@ class Terminal:
             "the terminal emulator did not open a window: "
             + self._errors(self.terminal)
         )
+
+    def ended(self, timeout: float = 30.0) -> bool:
+        """Whether the program the terminal ran has ended and it closed."""
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.terminal.poll() is not None:
+                return True
+            time.sleep(0.1)
+        return False
 
     def close(self) -> None:
         # The connection goes first: a client whose display is torn down
