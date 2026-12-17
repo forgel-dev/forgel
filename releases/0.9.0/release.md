@@ -6,7 +6,7 @@
 - Release train: `20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.9.0
 
 ## Tasks
 
