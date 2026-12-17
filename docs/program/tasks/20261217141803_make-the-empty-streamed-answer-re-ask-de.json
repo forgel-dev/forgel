@@ -1,0 +1,104 @@
+{
+  "id": "20261217141803_make-the-empty-streamed-answer-re-ask-de",
+  "title": "Make the empty-streamed-answer re-ask deterministic and the unit suite green",
+  "spec": "docs/program/specs/20261217141803_make-the-empty-streamed-answer-re-ask-de.md",
+  "summary": "When the model service streams an empty answer, the engine asks the model again exactly once and records no further request for that answer; the engine repository's unit suite passes.",
+  "requirements": [
+    "When the model service delivers an answer that carries no content, the engine asks the model service again exactly once for that answer and continues the work from the answer obtained by that further request.",
+    "The run's own record of requests and answers contains exactly one further request for an empty answer: no second additional request is recorded for that same answer, and the accepted answer is recorded once.",
+    "An answer that carries no content never ends the run and never leaves the work waiting for a request that is not made: once the single further request has been answered, the work reaches its next step.",
+    "An answer that does carry content — a plain reply or a structured action — is not asked again, and the work proceeds with it as it did before this change.",
+    "The engine's own test evidence completes with no failing case, and no existing check is removed, skipped, weakened or replaced by a weaker assertion to reach that state.",
+    "No attempt limit, retry counter or repeated-action counter is introduced that ends the work early; work continues until a result is reached or an already accepted stopping cause applies, and an answer is asked again per answer, not against a global count."
+  ],
+  "acceptance": [
+    "A model service that returns an answer with no content causes the engine to ask again exactly once, and no further request beyond that one is made for that answer.",
+    "After the single further request is answered, the work reaches its next step; the run is neither ended nor left waiting.",
+    "An answer carrying content is not asked again, and the work proceeds with it as before.",
+    "The run's own record shows one further request for an empty answer, neither duplicated nor missing.",
+    "The engine's own test evidence reports no failing case.",
+    "No attempt limit, retry counter or repeated-action counter that interrupts the development loop is present in the delivered behaviour.",
+    "No existing check of the affected behaviour is removed, skipped or weakened."
+  ],
+  "work_packages": [
+    {
+      "title": "Ask an empty answer again exactly once and keep working",
+      "requirements": [
+        0,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The run's record shows exactly one further request",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Test evidence is green and nothing is weakened",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        4,
+        6
+      ]
+    },
+    {
+      "title": "No interruption counters are introduced",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Model service replies that arrive in parts",
+      "interface": "Unit tests inject an in-process stub through the engine's existing model-service seam. Each invocation is one recorded request and returns an iterator of text parts; an empty parts list completes with no content, allowing the test to assert that an empty streamed answer is re-asked exactly once with no further request.",
+      "docs": "Engine-side contract for talking to model services; AGENTS.md Guardrails.",
+      "mode": "stub",
+      "evidence": "AGENTS.md, Guardrails: 'Do not start external services or cloud resources in tests.' and 'Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request.' FORGEL.md, D-113: 'a DSML, XML or tool-markup answer is asked again; a transport error is retried a few times and only then reported as model unavailability.' These establish that unit tests must use a deterministic in-process stand-in rather than a live model service, while the engine consumes replies as streamed parts.",
+      "stub": "from collections.abc import Iterable, Iterator\nfrom typing import Any\n\n\nclass StubModelService:\n    \"\"\"Deterministic model service for replies delivered in parts.\n\n    Each invocation consumes the next scripted reply and records the request.\n    A reply is an iterable of text parts; an empty reply completes with no\n    content. Tests can therefore assert the exact number of requests made\n    after an empty streamed answer.\n    \"\"\"\n\n    def __init__(self, replies: Iterable[Iterable[str]]) -> None:\n        self._replies = [list(reply) for reply in replies]\n        self.requests: list[tuple[tuple[Any, ...], dict[str, Any]]] = []\n\n    def __call__(self, *args: Any, **kwargs: Any) -> Iterator[str]:\n        self.requests.append((args, kwargs))\n        if not self._replies:\n            raise AssertionError(\"unexpected extra model-service request\")\n        yield from self._replies.pop(0)"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T14:18:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T14:36:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T14:18:03+00:00",
+  "started_at": "2026-12-17T14:36:29+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
