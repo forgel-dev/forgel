@@ -7,9 +7,10 @@
   "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
   "scope": {},
   "created_at": "2026-12-17T19:10:09+00:00",
-  "status": "planned",
+  "status": "finalizing",
   "tasks": [
     "20261217171237_stop-the-daemon-reliably-on-an-operator-",
+    "20261217215138_keep-live-work-activity-in-the-order-it-",
     "20261215193637_add-a-shared-native-tool-calling-foundat",
     "20261217191009_add-the-next-release-selection-stage-whe",
     "20261215193637_move-the-controlling-agent-onto-native-t",
@@ -34,24 +35,207 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
+    "rounds": 4,
+    "verdict": "pass",
+    "summary": "The audited change set delivers the release's bounded owner request: every model-using role (controlling agent, project chat agent, planner, requirements writer, release auditor, reviewer, quality check, completeness decision) now declares its actions through the provider's native tool-calling capability and executes structured tool calls in returned order, the coding agent's existing behaviour is unchanged, the text answer path remains for model services without tool support, no hard attempt limit or retry counter is introduced, a next-release selection stage (none / single candidate / multi-candidate by dependency, continuation, importance, queue order) is added, roadmap activation consumes the selected item and passes its description to the planner, and planned_version is computed at the start of active work from the latest real version. Unit suite (1781 tests, exit 0) and all program e2e suites (exit 0) are green, and the release-session e2e scenarios for selection and version timing are declared in environment.yaml. One process finding: the change set also carries an unrelated change in the forgel_code repository (live log ordering of pending entries) that belongs to no reviewed release task and is kept and attributed to a new task.",
+    "report": "docs/program/releases/20261215193040356661_give-every-model-using-agent-native-tool-calling/audit.md",
     "task_ids": [
-      "20261217191009_add-the-next-release-selection-stage-whe",
+      "20261215193637_add-a-shared-native-tool-calling-foundat",
+      "20261215193637_move-the-chat-agent-onto-native-tool-cal",
+      "20261215193637_move-the-controlling-agent-onto-native-t",
+      "20261217171237_stop-the-daemon-reliably-on-an-operator-",
       "20261217191009_activate-a-selected-roadmap-entry-as-the",
+      "20261217191009_add-the-next-release-selection-stage-whe",
       "20261217191009_compute-the-planned-version-when-active-",
-      "20261217191009_verify-selection-roadmap-activation-and-"
+      "20261217191009_verify-selection-roadmap-activation-and-",
+      "20261217215138_keep-live-work-activity-in-the-order-it-"
+    ],
+    "revisions": {
+      "20261215193637_add-a-shared-native-tool-calling-foundat": "done|2d45ca0e9944cfca27660a357687f2531dad9373|0",
+      "20261215193637_move-the-chat-agent-onto-native-tool-cal": "done|f3b43577411fc2e3091e599495f2a8b2facd1ac7|0",
+      "20261215193637_move-the-controlling-agent-onto-native-t": "done|2858e2629dab4beb99360d7d01b9c02befdc0dac|0",
+      "20261217171237_stop-the-daemon-reliably-on-an-operator-": "done|67b928a4e4a407e6f23a804cf6b899e01e9ae783|0",
+      "20261217191009_activate-a-selected-roadmap-entry-as-the": "done|6929e7d74838cf3517cc1a20def0067b09f83df9|0",
+      "20261217191009_add-the-next-release-selection-stage-whe": "done|96007a47b5c5996891b58cc57ecb5fe9785921b3|0",
+      "20261217191009_compute-the-planned-version-when-active-": "done|bf13aaa355fd69fab3872de91f8f37e970b7e5ce|0",
+      "20261217191009_verify-selection-roadmap-activation-and-": "done|91b5a01b319557e346342c359104cf7f47a5ec15|0",
+      "20261217215138_keep-live-work-activity-in-the-order-it-": "done|587c091d4cd43704f818e448794a995714e01d5a|0"
+    },
+    "at": "2026-12-17T23:05:37+00:00",
+    "phase": "done",
+    "calls": 54,
+    "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "forgel_code",
+        "issue": "The change set carries an unrelated change in the forgel_code repository (live log ordering of pending action/activity entries plus a new test module) that belongs to no reviewed task of this release.",
+        "behavior": "In the Forgel Code console the live work view keeps entries in the order they actually happened: a started action is written once its outcome is known and a later status entry waits behind it, instead of a later entry being written ahead of the action still being carried out.",
+        "evidence": "diff:code — forgel_code/screen.py (_settle_pending rewritten to break on an unsettled started action and to hold later ACTION/ACTIVITY entries, _block holding those entries in self.pending) and new tests/test_live_order.py (595 lines). The change is coherent and its tests are part of the green 1781-test unit run, but the release's owner request and roadmap cover native tool calling, next-release selection and version timing, not console log ordering.",
+        "suggestion": "Keep the change and record it under a reviewed task of its own so its behaviour is attributed and audited like any other delivered work.",
+        "action": "new_task",
+        "feedback": null,
+        "task": {
+          "title": "Keep live work entries in the order they happened in the console",
+          "request": "In the Forgel Code console, while a request runs, the live work view lists the entries that arrive during it in the order they actually happened. When an action is still being carried out at the moment a later status or activity entry arrives, that later entry is shown behind the action rather than ahead of it, and every entry already shown keeps its place as later entries arrive. When the work settles, the entries appear in that same order without a held entry being reordered ahead of the action it followed.",
+          "acceptance": [
+            "A status or activity entry that arrives while an action is still being carried out is shown after that action once the action's outcome is known.",
+            "Entries of a running request appear in the order they occurred, and an entry already shown does not change its place when later entries arrive.",
+            "All existing console behaviour and tests remain green."
+          ],
+          "repo_id": "forgel_code"
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "Every model-using role (controlling agent, chat agent, planner, requirements writer, release auditor, reviewer, quality check, completeness decision) declares its actions through the provider's native tool-calling capability",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-1: a structured tool call makes the role perform that action without interpreting a text answer as JSON"
+        ],
+        "evidence": "src/forgel/native_tools.py (Action, ActionDeclaration, ParsedAction); src/forgel/agent.py NATIVE_AGENT_SYSTEM_PROMPT and native agent path; src/forgel/controller.py native wiring; tests/test_agent_native.py, tests/test_controller_native.py, tests/test_native_tools.py; python3 -m unittest discover -s tests -> Ran 1781 tests OK (exit 0)"
+      },
+      {
+        "requirement": "Structured tool calls are executed in the order returned and each result is returned to the conversation",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-1",
+          "AC-8: structured tool-call handling produces outcomes equivalent to the corresponding JSON answers"
+        ],
+        "evidence": "tests/test_agent_native.py, tests/test_controller_native.py, tests/test_native_tools.py green in the 1781-test unit run"
+      },
+      {
+        "requirement": "The controlling agent no longer cycles on re-asks of tool-call markup",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-2: tool-call markup in free text no longer causes a re-ask loop; the action is executed from the structured call"
+        ],
+        "evidence": "src/forgel/controller.py native path; tests/test_controller_native.py; unit run exit 0"
+      },
+      {
+        "requirement": "A role's declared action set contains only actions that role may perform in its stage",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-4: the declared action set of a role contains only actions that role may perform, judged by review and by test"
+        ],
+        "evidence": "tests/test_native_tools.py and tests/test_controller_native.py (per-role action sets); green in unit run"
+      },
+      {
+        "requirement": "Roles keep working through the text answer path when the model service cannot call tools; coding agent tool behaviour unchanged",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-3: a model service without tool support still lets every affected role reach its result through the text answer path"
+        ],
+        "evidence": "src/forgel/agent.py retains the text JSON path; tests/test_agent_native.py; unit run exit 0; program e2e suites run in script mode and exit 0"
+      },
+      {
+        "requirement": "An ordinary reply to the owner still arrives as a plain message in the owner's language; a request is still recorded and a runtime operation is still carried out",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-6",
+          "AC-7"
+        ],
+        "evidence": "tests/e2e/run_session_e2e.py and tests/e2e/run_client_e2e.py PASS (exit 0); tests/e2e/run_self_hosting_e2e.py PASS (exit 0)"
+      },
+      {
+        "requirement": "No hard limit or counter of repeated attempts, actions or re-asks is introduced that interrupts the development loop",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "AC-5: no counter of repeated actions, attempts or re-asks ends the work early"
+        ],
+        "evidence": "src/forgel/controller.py and src/forgel/agent.py native paths introduce no attempt cap; unit run and e2e runs green"
+      },
+      {
+        "requirement": "Next-release selection stage runs only when no release is active: nothing for no candidates, automatic selection for a single candidate, selection agent for several",
+        "tasks": [
+          1
+        ],
+        "acceptance": [
+          "AC-9",
+          "AC-10",
+          "AC-11"
+        ],
+        "evidence": "src/forgel/selection.py; src/forgel/release_train.py; tests/test_next_release_selection.py and tests/test_release_selection_gate.py; e2e scenarios selection_none, selection_single_planned, selection_single_roadmap, selection_multi_releases, selection_multi_roadmap, selection_release_and_roadmap declared in environment.yaml; unit run exit 0"
+      },
+      {
+        "requirement": "The selection agent applies the owner's criteria in order: no dependencies, direct continuation, importance of affected functionality, otherwise existing queue order",
+        "tasks": [
+          1
+        ],
+        "acceptance": [
+          "AC-11"
+        ],
+        "evidence": "tests/test_next_release_selection.py; e2e scenarios selection_criterion_dependency, selection_criterion_continuation, selection_criterion_importance declared in environment.yaml; unit run exit 0"
+      },
+      {
+        "requirement": "A roadmap item that becomes the active release is removed from the roadmap and its description is passed to the planner",
+        "tasks": [
+          1
+        ],
+        "acceptance": [
+          "AC-12"
+        ],
+        "evidence": "src/forgel/selection.py roadmap activation path; e2e scenario roadmap_activation declared in environment.yaml; tests/test_next_release_selection.py; unit run exit 0"
+      },
+      {
+        "requirement": "planned_version is calculated when active work begins from the actual latest version, not at planning time",
+        "tasks": [
+          2
+        ],
+        "acceptance": [
+          "AC-13"
+        ],
+        "evidence": "src/forgel/release_train.py and src/forgel/prerelease.py version timing; tests/test_release_version_timing.py and tests/test_release_train.py; e2e scenario version_timing_at_start declared in environment.yaml; unit run exit 0"
+      },
+      {
+        "requirement": "The release keeps its existing tasks in place; the new selection, roadmap and version requirements are added alongside them",
+        "tasks": [
+          1,
+          2
+        ],
+        "acceptance": [
+          "AC-14"
+        ],
+        "evidence": "The change set adds new modules and tests beside the existing ones; the full unit suite (1781 tests) and all program e2e suites pass with no existing test removed"
+      }
     ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replanned",
+  "detail": "",
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-17T19:10:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T21:40:10+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-17T23:05:37+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-17T23:05:39+00:00"
     }
   ],
   "plan_notes": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
@@ -61,5 +245,8 @@
     "20261215193637_add-a-shared-native-tool-calling-foundat",
     "20261215193637_move-the-controlling-agent-onto-native-t",
     "20261215193637_move-the-chat-agent-onto-native-tool-cal"
-  ]
+  ],
+  "error_retries": 0,
+  "next_at": "",
+  "versions_finalized": true
 }

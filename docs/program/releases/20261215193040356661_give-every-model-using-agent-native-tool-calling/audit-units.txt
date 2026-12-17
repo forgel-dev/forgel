@@ -1,102 +1,635 @@
 $ python3 -m unittest discover -s tests
-exit 137
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-the watchdog stopped the command: The single remaining process is pinned at ~100% CPU (one thread burning pure user time while the main thread loops on os_stat/_io_open), its stack repeats identically across three samples over ~35s, no children or sockets exist, and output has stalled (2 bytes then 0 in the last ~55s), so the tree is spinning rather than waiting on anything that can complete on its own.
-
-Diagnostics:
-{
- "reason": "The single remaining process is pinned at ~100% CPU (one thread burning pure user time while the main thread loops on os_stat/_io_open), its stack repeats identically across three samples over ~35s, no children or sockets exist, and output has stalled (2 bytes then 0 in the last ~55s), so the tree is spinning rather than waiting on anything that can complete on its own.",
- "elapsed_seconds": 600.1,
- "pids": [
-  13824
- ],
- "busy_process": {
-  "pid": 13824,
-  "state": "Rs",
-  "cpu_delta": 28.8,
-  "stack": "Analysis of sampling Python (pid 13824) every 1 millisecond\nProcess:         Python [13824]\nPath:            /usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python\nLoad Address:    0x106163000\nIdentifier:      Python\nVersion:         ???\nCode Type:       X86-64\nPlatform:        macOS\nParent Process:  Python [59153]\nTarget Type:     live task\n\nDate/Time:       2026-12-17 20:25:17.399 +0300\nLaunch Time:     2026-12-17 20:15:16.958 +0300\nOS Version:      macOS 15.7.3 (24G419)\nReport Version:  7\nAnalysis Tool:   /usr/bin/sample\n\nPhysical footprint:         64.7M\nPhysical footprint (peak):  73.5M\nIdle exit:                  untracked\n----\n\nCall graph:\n    743 Thread_103955674   DispatchQueue_1: com.apple.main-thread  (serial)\n    + 743 start  (in dyld) + 3056  [0x7ff8122fe530]\n    +   743 Py_BytesMain  (in Python) + 42  [0x106901f3b]\n    +     743 pymain_main  (in Python) + 294  [0x106901e88]\n    +       743 Py_RunMain  (in Python) + 903  [0x106901925]\n    +         743 pymain_run_module  (in Python) + 188  [0x106902143]\n    +           743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +             743 _PyEval_EvalFrameDefault  (in Python) + 12756  [0x10685900c]\n    +               743 PyObject_Vectorcall  (in Python) + 74  [0x10671d0e1]\n    +                 743 builtin_exec  (in Python) + 397  [0x1068500d6]\n    +                   743 PyEval_EvalCode  (in Python) + 272  [0x1068559bc]\n    +                     743 _PyEval_EvalFrameDefault  (in Python) + 21703  [0x10685b2ff]\n    +                       743 _PyObject_MakeTpCall  (in Python) + 125  [0x10671c5db]\n    +                         743 type_call  (in Python) + 139  [0x1067b6a9a]\n    +                           743 slot_tp_init  (in Python) + 37  [0x1067c8769]\n    +                             743 call_method  (in Python) + 203  [0x1067c0c60]\n    +                               743 _PyObject_VectorcallDictTstate  (in Python) + 210  [0x10671c48a]\n    +                                 743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                   743 _PyEval_EvalFrameDefault  (in Python) + 12756  [0x10685900c]\n    +                                     743 _PyObject_MakeTpCall  (in Python) + 125  [0x10671c5db]\n    +                                       743 call_method  (in Python) + 203  [0x1067c0c60]\n    +                                         743 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x10671c40f]\n    +                                           743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                             743 _PyEval_EvalFrameDefault  (in Python) + 13855  [0x106859457]\n    +                                               743 _PyObject_VectorcallPrepend  (in Python) + 198  [0x10671e8d0]\n    +                                                 743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                   743 _PyEval_EvalFrameDefault  (in Python) + 27207  [0x10685c87f]\n    +                                                     743 _PyObject_MakeTpCall  (in Python) + 125  [0x10671c5db]\n    +                                                       743 call_method  (in Python) + 203  [0x1067c0c60]\n    +                                                         743 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x10671c40f]\n    +                                                           743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                             743 _PyEval_EvalFrameDefault  (in Python) + 13855  [0x106859457]\n    +                                                               743 _PyObject_VectorcallPrepend  (in Python) + 198  [0x10671e8d0]\n    +                                                                 743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                                   743 _PyEval_EvalFrameDefault  (in Python) + 27207  [0x10685c87f]\n    +                                                                     743 _PyObject_MakeTpCall  (in Python) + 125  [0x10671c5db]\n    +                                                                       743 call_method  (in Python) + 203  [0x1067c0c60]\n    +                                                                         743 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x10671c40f]\n    +                                                                           743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                                             743 _PyEval_EvalFrameDefault  (in Python) + 13855  [0x106859457]\n    +                                                                               743 _PyObject_VectorcallPrepend  (in Python) + 198  [0x10671e8d0]\n    +                                                                                 743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                                                   743 _PyEval_EvalFrameDefault  (in Python) + 27207  [0x10685c87f]\n    +                                                                                     743 _PyObject_MakeTpCall  (in Python) + 125  [0x10671c5db]\n    +                                                                                       743 call_method  (in Python) + 203  [0x1067c0c60]\n    +                                                                                         743 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x10671c40f]\n    +                                                                                           743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                                                             743 _PyEval_EvalFrameDefault  (in Python) + 13855  [0x106859457]\n    +                                                                                               743 _PyObject_VectorcallPrepend  (in Python) + 198  [0x10671e8d0]\n    +                                                                                                 743 _PyEval_Vector  (in Python) + 252  [0x106855b8a]\n    +                                                                                                   311 _PyEval_EvalFrameDefault  (in Python) + 19379  [0x10685a9eb]\n    +                                                                                                   ! 148 os_stat  (in Python) + 278  [0x1069068d7]\n    +                                                                                                   ! : 145 posix_do_stat  (in Python) + 167  [0x10690f35c]\n    +                                                                                                   ! : | 145 _PyThreadState_Attach  (in Python) + 55  [0x1068d1a69]\n    +                                                                                                   ! : |   145 take_gil  (in Python) + 403  [0x1068a4885]\n    +                                                                                                   ! : |     145 _pthread_cond_wait  (in libsystem_pthread.dylib) + 988  [0x7ff8126a42ae]\n    +                                                                                                   ! : |       145 __psynch_cvwait  (in libsystem_kernel.dylib) + 10  [0x7ff8126646f6]\n    +                                                                                                   ! : 1 posix_do_stat  (in Python) + 99  [0x10690f318]\n    +                                                                                                   ! : | 1 drop_gil  (in Python) + 101  [0x1068a4a78]\n    +                                                                                                   ! : |   1 pthread_mutex_unlock  (in libsystem_pthread.dylib) + 90  [0x7ff81269f62f]\n    +                      "
- },
- "process_tree": "{\"root\":13824,\"samples\":[{\"at\":303.2,\"output\":1773,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":52.89,\"elapsed\":\"05:04\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.72},\"26813\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.04,\"elapsed\":\"00:05\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.04},\"26889\":{\"ppid\":26813,\"state\":\"S\",\"cpu\":0.26,\"elapsed\":\"00:02\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -c \\\"\\\"\\\"The installer's parsing and probing, kept in one program.\\\\012\\\\012``insta\",\"new\":true,\"cpu_delta\":0.26},\"26895\":{\"ppid\":26889,\"state\":\"Ss\",\"cpu\":0.01,\"elapsed\":\"00:01\",\"command\":\"/bin/sh -i -l -c printf \\\"FORGEL-PATH=%s\\\\n\\\" \\\"$(command -v forgel 2>/dev/null)\\\"\\\\012printf \\\"FORGEL-STARTUP=%s\\\\n\\\" \\\"${forgel_installer_startup-}\\\"\\\\012forgel version --json 2>/dev/null || true\\\\012\",\"new\":true,\"cpu_delta\":0.01},\"26900\":{\"ppid\":26895,\"state\":\"S\",\"cpu\":0.01,\"elapsed\":\"00:01\",\"command\":\"sleep 600\",\"new\":true,\"cpu_delta\":0.01}},\"output_delta\":3,\"exited\":[25844,25909,25947,25962]},{\"at\":333.6,\"output\":1774,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":52.91,\"elapsed\":\"05:34\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.02},\"27632\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.03,\"elapsed\":\"00:01\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.03},\"27643\":{\"ppid\":27632,\"state\":\"R\",\"cpu\":0.18,\"elapsed\":\"00:01\",\"command\":\"(Python)\",\"new\":true,\"cpu_delta\":0.18}},\"output_delta\":1,\"exited\":[26813,26889,26895,26900]},{\"at\":363.8,\"output\":1779,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":53.37,\"elapsed\":\"06:04\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.46},\"28547\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.03,\"elapsed\":\"00:01\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.03},\"28583\":{\"ppid\":28547,\"state\":\"R\",\"cpu\":0.29,\"elapsed\":\"00:00\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -c \\\"\\\"\\\"The installer's parsing and probing, kept in one program.\\\\012\\\\012``insta\",\"new\":true,\"cpu_delta\":0.29}},\"output_delta\":5,\"exited\":[27632,27643]},{\"at\":394.1,\"output\":1784,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":54.04,\"elapsed\":\"06:35\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.67},\"29440\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.05,\"elapsed\":\"00:04\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.05},\"29529\":{\"ppid\":29440,\"state\":\"S\",\"cpu\":0.21,\"elapsed\":\"00:01\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -c \\\"\\\"\\\"The installer's parsing and probing, kept in one program.\\\\012\\\\012``insta\",\"new\":true,\"cpu_delta\":0.21},\"29532\":{\"ppid\":29529,\"state\":\"Ss\",\"cpu\":0.01,\"elapsed\":\"00:01\",\"command\":\"/bin/sh -i -l -c printf \\\"FORGEL-PATH=%s\\\\n\\\" \\\"$(command -v forgel 2>/dev/null)\\\"\\\\012printf \\\"FORGEL-STARTUP=%s\\\\n\\\" \\\"${forgel_installer_startup-}\\\"\\\\012forgel version --json 2>/dev/null || true\\\\012\",\"new\":true,\"cpu_delta\":0.01},\"29536\":{\"ppid\":29532,\"state\":\"S\",\"cpu\":0.0,\"elapsed\":\"00:01\",\"command\":\"/bin/sh /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-install-fkt141yk/home/.local/bin/forgel version --json\",\"new\":true,\"cpu_delta\":0.0}},\"output_delta\":5,\"exited\":[28547,28583]},{\"at\":424.4,\"output\":1789,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":54.43,\"elapsed\":\"07:05\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.39},\"30479\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.03,\"elapsed\":\"00:02\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.03},\"30529\":{\"ppid\":30479,\"state\":\"R\",\"cpu\":0.01,\"elapsed\":\"00:00\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -c \\\"\\\"\\\"The installer's parsing and probing, kept in one program.\\\\012\\\\012``insta\",\"new\":true,\"cpu_delta\":0.01}},\"output_delta\":5,\"exited\":[29440,29529,29532,29536]},{\"at\":454.8,\"output\":1793,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Ss\",\"cpu\":55.07,\"elapsed\":\"07:35\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":0.64},\"31460\":{\"ppid\":13824,\"state\":\"S\",\"cpu\":0.04,\"elapsed\":\"00:03\",\"command\":\"sh /Users/okalistratov/Documents/sites/metaharness/install.sh\",\"new\":true,\"cpu_delta\":0.04},\"31510\":{\"ppid\":31460,\"state\":\"S\",\"cpu\":0.26,\"elapsed\":\"00:01\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -c \\\"\\\"\\\"The installer's parsing and probing, kept in one program.\\\\012\\\\012``insta\",\"new\":true,\"cpu_delta\":0.26},\"31512\":{\"ppid\":31510,\"state\":\"R\",\"cpu\":0.5,\"elapsed\":\"00:01\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-install-i25_g7de/home/\",\"new\":true,\"cpu_delta\":0.5}},\"output_delta\":4,\"exited\":[30479,30529]},{\"at\":485.1,\"output\":2359,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Rs\",\"cpu\":75.18,\"elapsed\":\"08:06\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":20.11}},\"output_delta\":566,\"exited\":[31460,31510,31512]},{\"at\":515.4,\"output\":2873,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Rs\",\"cpu\":105.17,\"elapsed\":\"08:36\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":29.99}},\"output_delta\":514,\"exited\":[]},{\"at\":545.7,\"output\":2921,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Rs\",\"cpu\":134.66,\"elapsed\":\"09:06\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":29.49}},\"output_delta\":48,\"exited\":[]},{\"at\":576.0,\"output\":2923,\"processes\":{\"13824\":{\"ppid\":59153,\"state\":\"Rs\",\"cpu\":163.46,\"elapsed\":\"09:36\",\"command\":\"/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":28.8}},\"output_delta\":2,\"exited\":[]}]}"
-}
-
 ..................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7gcfflxb/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7gcfflxb/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_dutv7sn/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_dutv7sn/model-script.json does not exist
 .........[spec] task 1/1: writing
-[plan] client-a9f5f969: 1 task(s) recorded and queued
+[plan] client-78adb621: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261217171621_broken-change is not complete (failed); its state is unchanged
-.error: task 20261217171621_add-a-health-endpoint needs --notes with the reason it is sent back
-.............................................................................................................................................................................................................................................................................................[agent] 20261217171703_inspect-and-finish: context handoff to session 2 (~18655/3072 tokens)
-[agent] 20261217171719_record-the-handoff: context handoff to session 2 (~8658/3072 tokens)
-[agent] 20261217171719_record-the-handoff: context handoff to session 3 (~19244/3072 tokens)
-...................................................................................................................................................................................................................................................................................................................................................................................................................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Pull Request is not mergeable'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'bad secret-token value'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-EE............................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-.../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-...........................................................................
+.................error: task 20261217222158_broken-change is not complete (failed); its state is unchanged
+.error: task 20261217222158_add-a-health-endpoint needs --notes with the reason it is sent back
+.............................................................................................................................................................................................................................................................................................[agent] 20261217222228_inspect-and-finish: context handoff to session 2 (~9504/3072 tokens)
+[agent] 20261217222238_record-the-handoff: context handoff to session 2 (~5754/3072 tokens)
+[agent] 20261217222238_record-the-handoff: context handoff to session 3 (~10011/3072 tokens)
+...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1j78obzz/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1j78obzz/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpndpvx8q7/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpndpvx8q7/private'
+.....................................[spec] task 1/1: writing
+[plan] proposals-18328309: 1 task(s) recorded and queued
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1781 tests in 617.956s
+
+OK
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-48366c33: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] awaiting staging approval (pending)
 
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-............................................................................................................................................................................................................................................................................................................................................................................................................................................F..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-FAIL: test_status_stage_and_tool_activity_appear_in_order_and_stay (test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay)
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_live_activity.py", line 375, in test_status_stage_and_tool_activity_appear_in_order_and_stay
-    self.assertEqual(positions, sorted(positions), "\n".join(rows))
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: Lists differ: [16, 17, 20, 21, 19] != [16, 17, 19, 20, 21]
+Ran 1135 tests in 1096.296s
 
-First differing element 2:
-20
-19
-
-- [16, 17, 20, 21, 19]
-?                ----
-
-+ [16, 17, 19, 20, 21]
-?          ++++
- :       .
-     / \
-    / . \
-   / / \ \
-  /_/   \_\
-
-Forgel Code 0.11.0
-Engine version unavailable
-── state ───────────────────────────────────────────────────
-project: acme (from the startup folder)
-release: 0.10.0 running
-state: ready for the next message
-── dialog ──────────────────────────────────────────────────
-you move the work
-state: the agent is working, the answer arrives as it is written
-── answer ──────────────────────────────────────────────────
-▸ task t-1 open the entry point: running → done
-▸ task t-2 record the decision: ready → running
-• read_file src/app.py  done
-▸ release stage: finalize
-▸ task t-2 record the decision: running → done
-▸ task t-3 publish the release: ready → running
-The work moves on.
-state: ready for the next message
-in progress: t-3 publish the release · release stage: finalize
-completed 2, last: t-2 record the decision
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ forgel>                                                                                │
-└────────────────────────────────────────────────────────────────────────────────────────┘
-
-----------------------------------------------------------------------
-Ran 1131 tests in 1281.209s
-
-FAILED (failures=1)
+OK

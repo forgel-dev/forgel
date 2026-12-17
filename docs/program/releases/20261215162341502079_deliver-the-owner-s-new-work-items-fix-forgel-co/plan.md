@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Fix immediate Forgel Code and release-audit defects and remove the legacy client
 - Class: minor
-- Status: tagged
+- Status: released
 - Created: 2026-12-16T11:58:14+00:00
 - Plan: `20261216102138_fix-immediate-forgel-code-and-release-au`
 
@@ -20,8 +20,8 @@ Deliver the owner's new work items: fix Forgel Code so pressing Enter sends the 
 
 ## Repositories
 
-- `main` — tagged, preset python, base 0.8.0, releases 0.9.0
-- `code` — tagged, preset python, base 0.10.0, releases 0.11.0
+- `main` — released, preset python, base 0.8.0, releases 0.9.0
+- `code` — released, preset python, base 0.10.0, releases 0.11.0
 
 ## Tasks
 

@@ -72,7 +72,7 @@
     "tests.test_daemon_lock"
   ],
   "assumptions": [],
-  "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
+  "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
   "plan_goal": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
   "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
   "release_class": "minor",
@@ -687,16 +687,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "src/forgel/daemon.py",
-        "reason": "The daemon SIGINT/SIGTERM signal-handling change is unrelated to the chat agent's native tool-calling requirements (FR-1..FR-14); it addresses a pre-existing daemon lifecycle defect exposed by an environment e2e run. Per D-097/D-105/D-114 it must not be attributed to this task and belongs in escalation so the planner can schedule or route it as separate work."
-      },
-      {
-        "path": "tests/test_daemon_lock.py",
-        "reason": "The new test covers the unrelated daemon SIGINT behaviour and must travel with the daemon work in escalation, not enter this task's change set."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "5a0c833356b3464ec20c2aaa6873a55ea00adbf6",
       "head": "f3b43577411fc2e3091e599495f2a8b2facd1ac7",

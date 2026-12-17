@@ -24,7 +24,7 @@
     ]
   },
   "created_at": "2026-12-16T11:58:14+00:00",
-  "status": "tagged",
+  "status": "released",
   "tasks": [
     "20261217141803_make-the-empty-streamed-answer-re-ask-de",
     "20261217141803_star-the-binding-end-to-end-rules-in-the",
@@ -48,11 +48,11 @@
       "preset": "python",
       "planned_version": "0.9.0",
       "version": "0.9.0",
-      "status": "tagged",
+      "status": "released",
       "tag": "v0.9.0",
       "sha": "e5b93443a3e5067479b24258f0ad8591f71793f8",
-      "release": "",
-      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub App auth requires the 'github' extra: pip install 'forgel[github]'; no PAT; no GitHub CLI session",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.9.0",
+      "detail": "",
       "version_files": [],
       "release_refs": []
     },
@@ -63,11 +63,11 @@
       "preset": "python",
       "planned_version": "0.11.0",
       "version": "0.11.0",
-      "status": "tagged",
+      "status": "released",
       "tag": "v0.11.0",
       "sha": "3a2f618af6eb95bc03b85f8799a96a6418dee706",
-      "release": "",
-      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub App auth requires the 'github' extra: pip install 'forgel[github]'; no PAT; no GitHub CLI session",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.11.0",
+      "detail": "",
       "version_files": [],
       "release_refs": []
     }
@@ -293,7 +293,11 @@
       }
     ]
   },
-  "control_push": {},
+  "control_push": {
+    "status": "pushed",
+    "branch": "main",
+    "detail": ""
+  },
   "finalized_at": "2026-12-17T15:47:08+00:00",
   "detail": "",
   "state_history": [
@@ -316,6 +320,10 @@
     {
       "status": "tagged",
       "at": "2026-12-17T15:47:08+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-17T15:51:40+00:00"
     }
   ],
   "superseded_tasks": [
@@ -330,5 +338,5 @@
   "next_at": "",
   "error_retries": 0,
   "versions_finalized": true,
-  "provider_retry_at": "2026-12-17T15:50:51+00:00"
+  "provider_retry_at": ""
 }

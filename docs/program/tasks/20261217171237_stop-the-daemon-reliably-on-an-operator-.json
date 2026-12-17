@@ -82,7 +82,7 @@
     "The behaviour of the declared end-to-end surface is not touched by this change, so the repository's own checks suffice as proof.",
     "The change already prepared for the engine repository carries the intended behaviour; this specification states what that behaviour must deliver."
   ],
-  "plan_id": "20261215193224_native-tool-calling-for-the-controlling-",
+  "plan_id": "20261217190100_give-every-model-using-agent-native-tool",
   "plan_goal": "Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation",
   "release_id": "20261215193040356661_give-every-model-using-agent-native-tool-calling",
   "release_class": "minor",
