@@ -76,7 +76,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -93,11 +93,15 @@
     {
       "status": "running",
       "at": "2026-12-17T23:56:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T23:57:13+00:00"
     }
   ],
   "created_at": "2026-12-17T23:48:27+00:00",
   "started_at": "2026-12-17T23:52:27+00:00",
-  "finished_at": "2026-12-17T23:56:01+00:00",
+  "finished_at": "2026-12-17T23:57:13+00:00",
   "result": {
     "summary": "Added a confined replanning mode to the planner and routed release_replan through it. In confined mode plan_project skips product-description refresh, volume sizing, sizing/roadmap recording, and product-derived release-scope resolution; it preserves the existing release's scope, keeps its title, derives the plan from the release description plus the owner's added requirements, and carries the added requirements into the release request and preserved scope. release_replan now passes the combined release description and added requirements to the confined planner and, when planning fails, reports that no plan was produced while leaving the surrounding state unchanged. Normal planning of a new request keeps the existing refresh, sizing, split and roadmap behavior. Added unit tests covering confined replan isolation, unusable-replan failure handling, and unchanged normal planning.",
     "files_changed": [
@@ -301,6 +305,15 @@
         "tag": "v0.11.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
