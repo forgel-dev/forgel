@@ -26,6 +26,8 @@
   "created_at": "2026-12-16T11:58:14+00:00",
   "status": "running",
   "tasks": [
+    "20261217141803_make-the-empty-streamed-answer-re-ask-de",
+    "20261217141803_star-the-binding-end-to-end-rules-in-the",
     "20261215165428_send-the-typed-message-when-enter-is-pre",
     "20261216115814_declare-deterministic-outcome-and-state-",
     "20261215165428_re-invoke-the-auditor-when-a-test-exited",
@@ -36,9 +38,7 @@
     "20261216115814_remove-local-ordinary-text-interception-",
     "20261216115814_restart-a-running-daemon-after-the-engin",
     "20261216115814_restart-a-running-daemon-after-the-combi",
-    "20261216115814_verify-the-release-s-client-behaviour-in",
-    "20261217141803_star-the-binding-end-to-end-rules-in-the",
-    "20261217141803_make-the-empty-streamed-answer-re-ask-de"
+    "20261216115814_verify-the-release-s-client-behaviour-in"
   ],
   "repos": {
     "main": {

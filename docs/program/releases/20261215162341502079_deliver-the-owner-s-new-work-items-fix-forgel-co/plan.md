@@ -36,7 +36,7 @@ Deliver the owner's new work items: fix Forgel Code so pressing Enter sends the 
 - `20261216115814_remove-the-old-interactive-forgel-client` — Remove the old interactive Forgel client started without a command (main, done)
 - `20261216115814_remove-the-unstable-no-project-scenarios` — Remove the unstable no_project scenarios from the declared end-to-end set (main, done)
 - `20261216115814_restart-a-running-daemon-after-the-combi` — Restart a running daemon after the combined client install or update (code, done)
-- `20261216115814_restart-a-running-daemon-after-the-engin` — Restart a running daemon after the engine is installed or updated (main, pending)
+- `20261216115814_restart-a-running-daemon-after-the-engin` — Restart a running daemon after the engine is installed or updated (main, done)
 - `20261216115814_verify-the-release-s-client-behaviour-in` — Verify the release's client behaviour in the real-terminal gate (main, done)
 - `20261217141803_make-the-empty-streamed-answer-re-ask-de` — Make the empty-streamed-answer re-ask deterministic and the unit suite green (main, pending)
 - `20261217141803_star-the-binding-end-to-end-rules-in-the` — Star the binding end-to-end rules in the native context instructions (main, pending)
