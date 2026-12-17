@@ -1,0 +1,216 @@
+{
+  "id": "20261217235227063337_confine-release-replanning-to-the-replanned-rele",
+  "at": "2026-12-17T23:52:27+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "dependency-free",
+  "reason": "It is the only candidate already planned with concrete tasks, whereas the roadmap entries are recorded later releases that must wait for release planning.",
+  "chosen": {
+    "id": "release:20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+    "project": "forgel-1d2bf685",
+    "title": "Confine release replanning to the replanned release",
+    "request": "Confine release replanning to the replanned release alone, complete native tool calling for every remaining model-using role with a text fallback and a real-run regression check, and make engine and client installation self-contained in a dedicated dependency environment.",
+    "release_class": "minor",
+    "plan_id": "20261217233745_confine-release-replanning-to-the-replan",
+    "scope": {
+      "release": {
+        "title": "Confine release replanning to the replanned release",
+        "functionality": "Make `release_replan` local to one release only: no sizing run and no recalculation or change of the product description, the roadmap, other requests' sizing or any other release; requirements the owner adds during a replan belong to the replanned release and enter its new plan; roadmap entries and other sizings stay untouched, with tests proving the surrounding state is unchanged after a replan.",
+        "position": 1,
+        "count": 4
+      },
+      "later": [
+        {
+          "title": "Self-contained engine and client installers with a dedicated dependency environment",
+          "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy."
+        },
+        {
+          "title": "Native tool calling for the roles that turn an owner request into work",
+          "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop."
+        },
+        {
+          "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+          "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression."
+        }
+      ]
+    },
+    "created_at": "2026-12-17T23:48:28+00:00",
+    "status": "planned",
+    "tasks": [
+      "20261217234827_add-a-confined-replanning-mode-to-the-pl",
+      "20261217234827_keep-the-replanned-release-s-own-record-",
+      "20261217234827_confine-the-release-replan-operation-to-",
+      "20261217234827_verify-confined-replanning-in-a-declared"
+    ],
+    "repos": {
+      "main": {
+        "base_sha": "7b7690132d649c3aa97ac2e28f5800c7abc0d8f7",
+        "base_version": "0.10.0",
+        "base_source": "changelog 0.1.0",
+        "preset": "python",
+        "planned_version": "",
+        "version": "",
+        "status": "pending",
+        "tag": "",
+        "sha": "",
+        "release": "",
+        "detail": ""
+      }
+    },
+    "audit": {
+      "rounds": 0,
+      "verdict": "",
+      "summary": "",
+      "report": "",
+      "task_ids": []
+    },
+    "control_push": {},
+    "finalized_at": "",
+    "detail": "",
+    "state_history": [
+      {
+        "status": "planned",
+        "at": "2026-12-17T23:48:28+00:00"
+      }
+    ],
+    "kind": "planned_release",
+    "release_id": "20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "id": "release:20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+      "project": "forgel-1d2bf685",
+      "title": "Confine release replanning to the replanned release",
+      "request": "Confine release replanning to the replanned release alone, complete native tool calling for every remaining model-using role with a text fallback and a real-run regression check, and make engine and client installation self-contained in a dedicated dependency environment.",
+      "release_class": "minor",
+      "plan_id": "20261217233745_confine-release-replanning-to-the-replan",
+      "scope": {
+        "release": {
+          "title": "Confine release replanning to the replanned release",
+          "functionality": "Make `release_replan` local to one release only: no sizing run and no recalculation or change of the product description, the roadmap, other requests' sizing or any other release; requirements the owner adds during a replan belong to the replanned release and enter its new plan; roadmap entries and other sizings stay untouched, with tests proving the surrounding state is unchanged after a replan.",
+          "position": 1,
+          "count": 4
+        },
+        "later": [
+          {
+            "title": "Self-contained engine and client installers with a dedicated dependency environment",
+            "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy."
+          },
+          {
+            "title": "Native tool calling for the roles that turn an owner request into work",
+            "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop."
+          },
+          {
+            "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+            "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression."
+          }
+        ]
+      },
+      "created_at": "2026-12-17T23:48:28+00:00",
+      "status": "planned",
+      "tasks": [
+        "20261217234827_add-a-confined-replanning-mode-to-the-pl",
+        "20261217234827_keep-the-replanned-release-s-own-record-",
+        "20261217234827_confine-the-release-replan-operation-to-",
+        "20261217234827_verify-confined-replanning-in-a-declared"
+      ],
+      "repos": {
+        "main": {
+          "base_sha": "7b7690132d649c3aa97ac2e28f5800c7abc0d8f7",
+          "base_version": "0.10.0",
+          "base_source": "changelog 0.1.0",
+          "preset": "python",
+          "planned_version": "",
+          "version": "",
+          "status": "pending",
+          "tag": "",
+          "sha": "",
+          "release": "",
+          "detail": ""
+        }
+      },
+      "audit": {
+        "rounds": 0,
+        "verdict": "",
+        "summary": "",
+        "report": "",
+        "task_ids": []
+      },
+      "control_push": {},
+      "finalized_at": "",
+      "detail": "",
+      "state_history": [
+        {
+          "status": "planned",
+          "at": "2026-12-17T23:48:28+00:00"
+        }
+      ],
+      "kind": "planned_release",
+      "release_id": "20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+      "queue_position": 1
+    },
+    {
+      "title": "Harden audit and failure-context handling",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+      "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
+      "id": "roadmap:1:harden-audit-and-failure-context-handling",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 2
+    },
+    {
+      "title": "Move the end-to-end launch contract into the acceptance repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
+      "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
+      "id": "roadmap:2:move-the-end-to-end-launch-contract-into-the-acc",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 3
+    },
+    {
+      "title": "Self-contained engine and client installers with a dedicated dependency environment",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:3:self-contained-engine-and-client-installers-with",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 4
+    },
+    {
+      "title": "Native tool calling for the roles that turn an owner request into work",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:4:native-tool-calling-for-the-roles-that-turn-an-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 5
+    },
+    {
+      "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:5:native-tool-calling-for-the-remaining-model-usin",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 5,
+      "queue_position": 6
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261217233539315331_confine-release-replanning-to-the-replanned-rele"
+}
