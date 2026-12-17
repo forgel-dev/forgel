@@ -641,6 +641,18 @@
       "decision": "Every model-using agent gets native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
       "source": "Owner's latest message: «Give every model-using agent native tool calling by analogy with the coding agent ... no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.»",
       "supersedes": ""
+    },
+    {
+      "id": "D-101",
+      "decision": "Calculate planned_version when active work on the release begins, from the actual latest version at that moment, not at planning time.",
+      "source": "Owner message: «Считаем planned_version в момент НАЧАЛА РАБОТЫ НАД РЕЛИЗОМ а НЕ в момент планирования...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-102",
+      "decision": "Every model-using agent uses native tool calling by analogy with the coding agent: the coder already calls tools through the native tool-calling API (complete_with_tools / supports_tools), while the controller, chat agent, planner, auditor, reviewer, requirements writer and every other model-using role receive plain text answers and therefore emit DSML/XML markup instead of JSON, making the controller cycle on re-asks; all such roles must declare their tools through the provider's native tool-calling API and execute structured tool calls instead of text markup, and no hard limit or counter of repeated attempts that interrupts the development loop may be introduced.",
+      "source": "Owner's latest message: «Новая задача: поддержка native tools для всех агентов по аналогии с кодером ... Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -671,5 +683,5 @@
       }
     ]
   },
-  "request_digest": "65b55393b7cfe50f6ba4ab0c5d0beb78c8424d28c46b0471563de22a876d72df"
+  "request_digest": "0f00e5eac01c8960088ee00e73cf4f01aae1404727994eea146a74b27229a764"
 }
