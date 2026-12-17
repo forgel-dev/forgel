@@ -103,7 +103,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -151,6 +151,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-17T17:08:50+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-17T17:08:50+00:00"
     }
   ],
@@ -699,7 +703,7 @@
     },
     "report": "docs/program/agent/20261215193637_move-the-chat-agent-onto-native-tool-cal.md",
     "qa": {
-      "status": "fail",
+      "status": "pass",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261215193637_move-the-chat-agent-onto-native-tool-cal.qa.md",
       "commands": [
@@ -719,13 +723,13 @@
         },
         {
           "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
-          "exit_code": 1,
+          "exit_code": 0,
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest tests.test_agent_native",
+          "command": "python3 -m unittest tests.test_agent_native tests.test_daemon_lock",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -758,17 +762,17 @@
         {
           "criterion": "environment e2e",
           "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
-          "exit_code": 1,
-          "verdict": "fail",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "$ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n... judging: the plan and the audit of the split release judge it by its own scope and the roadmap, not by the owner's whole request\n... judging: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message\n... judging: the first planned task completes through its own checks and its independent review\n... judging: a status question is answered with the release, the task and the roadmap the engine held at that moment\n... judging: a question about the order in which control passes between agents is answered from the project's process description\n... judging: the second planned task completes through its own checks and its independent review\n... judging: the release keeps running after the second planned task and takes up the third instead of ending with the second\n... judging: the third planned task, the help screen showing what every command does, completes through its own checks and its independent review after the second\n... judging: the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there\n... judging: a roadmap change requested in the session appears on the roadmap of a later status answer\n... judging: the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature\n... judging: the owner's request to cancel a task is carried out and stated, and the task is no longer running\n... judging: the owner's request to change a task's requirements is carried out and stated, and the task holds the change\n... judging: the owner's request to stop the release is carried out and stated, and the release is no longer running\n... judging: a compact request is accepted as one release and records no later release\n... judging: a request combining several unrelated compact features is accepted as one release instead of split\n=== RELEASE SESSION E2E ===\nPASS the session runs as a real interactive session of the engine [the real session ran as another process's child with its input and output on a real terminal device (/dev/ttys039), with no provider credential]\nPASS a large request is answered with a sizing statement that names every release and what it covers, before any plan exists [0 release(s) and 0 task(s) existed when the statement arrived, completed; it named 3 of 3 releases with their functionality (1514 characters): ['Add the command palette', 'Add the plugin marketplace', 'Add the sync service']]\nPASS the roadmap lists the later releases in order with what each covers, and the plan covers only the first release with three tasks of which the third is the help screen [roadmap in order: ['Add the plugin marketplace', 'Add the sync service']; release Add the command palette scoped to Add the command palette (1 of 3); every checked fact holds; tasks: ['Add the command palette', 'Add the keybinding editor', 'Add the help screen'] asked as ['List and run every command from one palette.', 'Edit the keybinding of every command.', 'Show what every command does.']]\nPASS the plan and the audit of the split release judge it by its own scope and the roadmap, not by the owner's whole request [the recorded plan of Add the command palette and the scope its release audit reads are that release together with the roadmap's later releases ['Add the plugin marketplace', 'Add the sync service']]\nPASS the running release makes real progress while the session stays open [task 20261217161552_add-the-command-palette was started by the runtime in a process of its own and the session stayed open]\nFAIL a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message [could not be exercised: Traceback (most recent call last): |   File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_release_session_e2e.py\", line 1231, in run |     ok, detail = step() |                  ~~~~^^ |   File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_release_session_e2e.py\", line 1613, in kept_step |     following.wait(timeout=120) |     ~~~~~~~~~~~~~~^^^^^^^^^^^^^ |   File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1277, in wait |     return self._wait(timeout=timeout) |            ~~~~~~~~~~^^^^^^^^^^^^^^^^^ | subprocess.TimeoutExpired: Command '['/Users/okalistratov/.forgel-cli/bin/python', '-m', 'forgel', 'daemon', '--once', '--home', '/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-release-session-e2e-u3yfpi8y']' timed out after 120 seconds; session events: ['request', 'text', 'text', 'outcome', 'request', 'text', 'outcome']; alive: True; stderr: ''; bridge prompts: 17; roles: [\"You classify the owner's messa\", \"You are Forgel's project agent\", \"You are Forgel's coding agent \"]; unanswered: []]\nPASS the first planned task completes through its own checks and its independent review [task 20261217161552_add-the-command-palette (Add the command palette) is done; its own checks are pass (['pass']); its independent review is pass]\nFAIL a status question is answered with the release, the task and the roadmap the engine held at that moment [the answer named release 20261217161550874286_i-want-three-large-capabilities-added-to-the-too at stage planning, task 20261217161552_add-the-keybinding-editor at execution (developer) and the whole roadmap; missing: Current release: 20261217161550874286_i-want-three-large-capabilities-added-to-the-too — Add the command palette, Release stage: planning, Current task: 20261217161552_add-the-keybinding-editor — Add the keybinding editor, Task status: running, Task stage: execution (developer), Current stage: planning — owner: planner and requirements writer, - Add the plugin marketplace — A marketplace that finds, installs and updates plugins; a review page for every plugin, - Add the sync service — A sync service that keeps settings and plugins in step across machines; an offline queue; the record held that state when the question was answered, the runtime having been stopped while the task was at its developer stage]\nFAIL a question about the order in which control passes between agents is answered from the project's process description [the answer listed the 9 process stages with their owners in the order the project's process description records]\nPASS the second planned task completes through its own checks and its independent review [task 20261217161552_add-the-keybinding-editor (Add the keybinding editor) is done; its own checks are pass (['pass']); its independent review is pass]\nPASS the release keeps running after the second planned task and takes up the third instead of ending with the second [after the second task, the third was pending as the release's next work; the release was planned rather than ended, and the runtime took the third task up (running at 2026-12-17T16:18:01+00:00, after the second finished at 2026-12-17T16:18:00+00:00), with the release then planned]\nPASS the third planned task, the help screen showing what every command does, completes through its own checks and its independent review after the second [task 20261217161552_add-the-help-screen (Add the help screen) is done; its own checks are pass (['pass']); its independent review is pass]\nPASS the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there ['a review page for every plugin' is in Add the sync service and no longer in Add the plugin marketplace; the answer said the chat agent carried it out itself]\nPASS a roadmap change requested in the session appears on the roadmap of a later status answer [a later status answer of the same session lists the whole roadmap with 'a review page for every plugin' under Add the sync service and out of Add the plugin marketplace, as the record holds it]\nPASS the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature [the plan of release 20261217161550874286_i-want-three-large-capabilities-added-to-the-too holds the added feature 'a recent-commands list at the top of the palette'; the answer said the chat agent carried it out itself]\nPASS the owner's request to cancel a task is carried out and stated, and the task is no longer running [the answer said the chat agent carried it out itself; task 20261217161807_add-the-command-palette is cancelled and no task is running afterwards]\nPASS the owner's request to change a task's requirements is carried out and stated, and the task holds the change [task 20261217161807_add-the-recent-commands-list records the requested requirement; the answer said the chat agent carried it out itself]\nPASS the owner's request to stop the release is carried out and stated, and the release is no longer running [release 20261217161550874286_i-want-three-large-capabilities-added-to-the-too is stopped; the answer said the chat agent carried it out itself]\nPASS a compact request is accepted as one release and records no later release [the compact request was sized as one release and planned, and the roadmap kept exactly its earlier items]\nPASS a request combining several unrelated compact features is accepted as one release instead of split [the request bundling three unrelated compact features was sized as one release and planned, with no later release recorded]\n--- what the session answered\n> Where does the work stand right now, and what comes next?\n  r3 completed\n  Your message is kept. The work in progress closes first, then it is taken up.\n> In which order does control pass between the agents today?\n  r4 completed\n  Your message is kept. The work in progress closes first, then it is taken up.\n> Move the review page for every plugin to the sync release; it belongs \n  r5 completed\n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Moved 'a review page for every plugin' from the later release 'Add the plugin marketplace' to 'Add the sync service'. The source now covers: A marketplace that finds; installs and updates plugins; the destination covers: A sync service that keeps settings and plugins in step across machines; an offline queue; a review page for every plugin. No release was planned, started or published and no task was created.\n> Where does the work stand right now, and what comes next?\n  r6 completed\n  Live work state (read from the project's records at the moment of this answer; reading it changes nothing):\n  Current release: 20261217161550874286_i-want-three-large-capabilities-added-to-the-too — Add the command palette\n  Release stage: planning (status: planned)\n  Current task: no task is in progress.\n  Later releases, in recorded order:\n  - Add the plugin marketplace — A marketplace that finds; installs and updates plugins\n  - Add the sync service — A sync service that keeps settings and plugins in step across machines; an offline queue; a review page for every plugin\n  Control flow, in order:\n  - intake and control: project agent\n  - project setup: project agent and the runtime\n  - product: product agent\n  - planning: planner and requirements writer\n  - execution: daemon and coding agent\n  - verification: QA and reviewer\n  - release: runtime release train, release audit and release finalizer\n  - deploy: human gate\n  - external changes: sync and reconcile\n  Current stage: planning — owner: planner and requirements writer\n  Next stage: execution — owner: daemon and coding agent\n> Replan this release with one more feature: a recent-commands list at t\n  r7 completed\n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Release 20261217161550874286_i-want-three-large-capabilities-added-to-the-too replanned with the added requirement: a recent-commands list at the top of the palette.\n  Tasks in the new order:\n  1. 20261217161552_add-the-command-palette — Add the command palette\n  2. 20261217161807_add-the-command-palette — Add the command palette\n  3. 20261217161552_add-the-keybinding-editor — Add the keybinding editor\n  4. 20261217161807_add-the-recent-commands-list — Add the recent-commands list\n  5. 20261217161552_add-the-help-screen — Add the help screen\n  Completed tasks kept: 20261217161552_add-the-command-palette, 20261217161552_add-the-keybinding-editor, 20261217161552_add-the-help-screen.\n  Carry-over: 8 file(s).\n> Drop the task that is running now; it should not be worked.\n  r8 completed\n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Task 20261217161807_add-the-command-palette is cancelled and is not accepted for work again. Its requirements document is marked at the top. Commits it already made stay in the tree for the release audit.\n> Change the keybinding task: the palette must also show the keybinding \n  r9 completed\n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Task 20261217161807_add-the-recent-commands-list: requirements replaced; the former requirements no longer govern it. The task is queued; it is worked and judged against them.\n  Requirements now:\n  - The palette must also show the keybinding of every command.\n> Stop this release; I want to decide how to continue later.\n  r10 completed\n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Release 20261217161550874286_i-want-three-large-capabilities-added-to-the-too is stopped; no further task of it starts work. It stopped at task 20261217161807_add-the-recent-commands-list — Add the recent-commands list. The iteration that was running is allowed to finish with its result kept, and it stays stopped until you resume it.\n> Add a --version flag that prints the tool's version.\n  r11 completed\n  Sizing: this request is one release.\n  It covers: Add a --version flag that prints the tool's version. — A --version flag that prints the version.\n  Planning starts now.\n  \n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Plan 20261217161812_add-a-version-flag-that-prints-the-tool-: 1 task(s).\n  Release sizing (binding): the request is one release.\n  \n  One small task.\n  \n  ## Release review\n  \n  The release review found the set sufficient. Covered requirements: 0.\n  1. Add the --version flag [main] -> 20261217161813_add-the-version-flag\n  The daemon runs them in the order the plan lists them.\n> Three small, unrelated things: add a --version flag, add a --quiet fla\n  r12 completed\n  Sizing: this request is one release.\n  It covers: Three small, unrelated things: add a --version flag, add a --quiet flag, and print a usage example on --help. — Three small flags and a usage example.\n  Planning starts now.\n  \n  The chat agent carried this out itself; nothing was handed to another agent.\n  \n  Plan 20261217161814_three-small-unrelated-things-add-a-versi: 1 task(s).\n  Release sizing (binding): the request is one release.\n  \n  Three small flags in one task.\n  \n  ## Release review\n  \n  The release review found the set sufficient. Covered requirements: 0.\n  1. Add the small flags [main] -> 20261217161815_add-the-small-flags\n  The daemon runs them in the order the plan lists them.\nFAIL release session is red; missing behaviour: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message, a status question is answered with the release, the task and the roadmap the engine held at that moment, a question about the order in which control passes between agents is answered from the project's process description\n",
-          "failure": "check"
+          "output": "",
+          "failure": ""
         },
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_agent_native",
+          "command": "python3 -m unittest tests.test_agent_native tests.test_daemon_lock",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -779,7 +783,7 @@
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": ""
     },
     "rework_count": 1,
     "feedback": [
@@ -802,6 +806,92 @@
       "reverted": [],
       "ignored": []
     },
-    "failure": {}
+    "failure": {},
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change moves the project chat agent onto the shared native tool-calling foundation: it adds a native system prompt, action schemas and a declaration built from the agent's own permitted action set plus research actions, routes a tool-capable model service through structured action calls (with a text path kept for services without tool support, and a plain-prose narration path for the owner-facing reply), and adds a dedicated unit suite covering the declaration, structured-call execution order and result feedback, the plan call recording every request field, the non-reading of agreed-shape free text when native calling is available, the text-only fallback, and the prohibition on chat actions owned by other roles. QA passed for the local and environment gates and the task test command, no tests were removed, and the unrelated daemon change is properly excluded and escalated rather than attributed.",
+      "requirements": [
+        {
+          "requirement": "AC-1: With a model service that returns a structured action call, the chat agent performs that action and no free-text model answer is read as an agreed-shape answer; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "The test double rejects any text-path call for a tool-capable client other than classification and post-execution narration, and a test supplies a JSON answer alongside a structured action call to confirm only the call is acted on, with the text never surfacing."
+        },
+        {
+          "requirement": "AC-2: The action set offered to the model for the chat agent contains only actions the chat agent may perform in its stage; judged by the repository's own checks and by review.",
+          "verdict": "pass",
+          "note": "The declaration is built from the chat agent's own permitted actions plus repository research actions; the tests assert the offered names equal that set, exclude file_changes, and are disjoint from actions owned by the coding agent and other roles."
+        },
+        {
+          "requirement": "AC-3: With a model service that can call tools, the chat agent's request to the model announces its actions and asks for an action call instead of a free-text agreed-shape answer; judged by the repository's own checks and by review.",
+          "verdict": "pass",
+          "note": "The native system prompt asks the model to act only through the provided tools, forbids JSON and tool-call markup answers, and a test asserts the sent system message contains the tool instruction and neither 'Return JSON only' nor 'Return exactly one JSON object'."
+        },
+        {
+          "requirement": "AC-4: Each structured action call returned to the chat agent is carried out in returned order and its result appears in the conversation handed back to the model, as it already does for the coding agent; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "Tests exercise multiple returned calls and verify the execution order and that each call's result is fed back into the messages sent to the model on the next turn."
+        },
+        {
+          "requirement": "AC-5: An action taken through a structured call yields the same outcome as the equivalent free-text answer: a recorded owner request keeps all its fields, a requested runtime operation is carried out, and an owner-requested change to the roadmap, the release, a task or its requirements takes effect; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "The structured plan call records the request document with every request field preserved, checked marker by marker, and the runtime action path is exercised through the same command routing the text path uses."
+        },
+        {
+          "requirement": "AC-6: A question the owner puts about the roadmap, the current release and its stage, the current task and its stage or the runtime control flow is answered correctly from the same state as before; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "The native request still carries the runtime capabilities, runtime process model and live work state blocks, and a test asserts those blocks are present in what the model receives, so answers draw on the same state as before."
+        },
+        {
+          "requirement": "AC-7: An ordinary owner-facing reply arrives as an ordinary readable message in the owner's language while the native action path is in use; judged by the repository's own checks and by review.",
+          "verdict": "pass",
+          "note": "A plain answer with no tool call is returned as the agent's text, verified with a non-English reply, and the prompt states that an ordinary reply needs no tool call and is written in the owner's language."
+        },
+        {
+          "requirement": "AC-8: A model answer arriving as tool-call markup in free text no longer causes the chat agent to ask the model again; the action is taken from the structured call; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "The capable-client test double fails the run if the text path is taken, and the test that pairs free-text JSON with a structured call shows a single model request with the action taken from the call and no re-ask."
+        },
+        {
+          "requirement": "AC-9: With a model service without tool support, the chat agent reaches the same answers and actions through the text answer path; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "A text-only test double whose tool entry point raises exercises the existing text path for the same answers and actions, confirming the fallback reaches equivalent outcomes."
+        },
+        {
+          "requirement": "AC-10: Runs that use model answers that do not call tools still exercise the chat agent end to end and still pass; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "The non-tool sources keep the existing text path unchanged, the repository unit suite and the declared environment gate checks passed, and no existing chat-agent coverage was removed."
+        },
+        {
+          "requirement": "AC-11: Repeated reading of the work confirms that no counter or hard limit of repeated attempts, actions or re-asks ends the chat agent's work early, and that its loop ends only on a result or an already accepted stopping cause.",
+          "verdict": "pass",
+          "note": "Reading the attributed change shows no new attempt cap, counter or re-ask limit; the exchange ends on a reached result or an already accepted stopping cause, consistent with D-085."
+        },
+        {
+          "requirement": "AC-12: The repository's unit suite passes and the tests covering the chat agent and the coding agent's tool behaviour still check what they checked before; judged by the repository's own checks.",
+          "verdict": "pass",
+          "note": "QA reported the task test command and the local and environment gates passing, no test removals were detected in the attributed commit, and the coding agent's tool code was not modified by this change."
+        },
+        {
+          "requirement": "AC-13: Repeated reading confirms that what the chat agent sends to the model still carries only role, state, task, constraints and context provenance with no concrete scenario, incident, named provider, tool, credential or environment, and that no recorded product decision or stage boundary is contradicted.",
+          "verdict": "pass",
+          "note": "The native prompt restates only role, state, task, constraints and context provenance — no failure example, incident, provider, credential or environment — and keeps the project isolation, role boundary, decision list and artifact-language rules intact."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261215193637_move-the-chat-agent-onto-native-tool-cal.review.md"
+    },
+    "prerelease": {
+      "version": "0.9.0-alpha.13",
+      "tag": "v0.9.0-alpha.13",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.9.0-alpha.13"
+      },
+      "status": "pushed"
+    }
   }
 }

@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Native tool calling for the controlling agent and the chat agent on a shared tool-calling foundation
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-15T19:36:37+00:00
 - Plan: `20261215193224_native-tool-calling-for-the-controlling-`
 
@@ -24,9 +24,9 @@ Give every model-using agent native tool calling by analogy with the coding agen
 
 ## Tasks
 
-- `20261215193637_add-a-shared-native-tool-calling-foundat` — Add a shared native tool-calling foundation for engine roles (main, pending)
+- `20261215193637_add-a-shared-native-tool-calling-foundat` — Add a shared native tool-calling foundation for engine roles (main, done)
 - `20261215193637_move-the-chat-agent-onto-native-tool-cal` — Move the chat agent onto native tool calling (main, pending)
-- `20261215193637_move-the-controlling-agent-onto-native-t` — Move the controlling agent onto native tool calling (main, pending)
+- `20261215193637_move-the-controlling-agent-onto-native-t` — Move the controlling agent onto native tool calling (main, done)
 
 ## Audit
 

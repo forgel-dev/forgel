@@ -24,7 +24,7 @@
     ]
   },
   "created_at": "2026-12-15T19:36:37+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261215193637_add-a-shared-native-tool-calling-foundat",
     "20261215193637_move-the-controlling-agent-onto-native-t",
@@ -59,6 +59,19 @@
     {
       "status": "planned",
       "at": "2026-12-15T19:36:37+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T16:47:05+00:00"
     }
-  ]
+  ],
+  "error_retries": 1,
+  "last_error": {
+    "stage": "finalize",
+    "task": "20261215193637_move-the-chat-agent-onto-native-tool-cal",
+    "message": "finalize produced no new task state",
+    "retries": 1,
+    "at": "2026-12-17T16:47:05+00:00"
+  },
+  "next_at": ""
 }
