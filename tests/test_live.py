@@ -633,6 +633,9 @@ class LiveSessionTest(_Base):
             ),
             opener=opener,
         )
+        # Exercise the text streaming path: a tool-capable client takes the
+        # native tool-calling path, which delivers its answer as a whole.
+        client.supports_tools = False
         session = self._open(client=client)
         request = session.send("explain the change")
         self.assertEqual(self._next(session)["event"], "request")
