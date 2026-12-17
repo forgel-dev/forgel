@@ -703,6 +703,39 @@ class BridgeModelClient:
                 time.sleep(self.poll_interval)
         raise _UnusableAnswer(problem or "bridge response is empty")
 
+    def _response_json(self, path: Path) -> Any:
+        """The driver's response file, once its text has settled.
+
+        A driver may create the response file before it has written the
+        whole answer. While the text parses it is used at once; text that
+        does not parse yet is given the time an answer file takes to stop
+        changing, so a partly written answer is never read as an unusable
+        one and asked for again.
+        """
+
+        text = self._read_text(path) or ""
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as exc:
+            error = exc
+        quiet = max(0.2, self.poll_interval * 4)
+        previous = text
+        since = time.monotonic()
+        while True:
+            self._remaining()
+            if time.monotonic() - since >= quiet:
+                raise error
+            time.sleep(self.poll_interval)
+            current = self._read_text(path) or ""
+            if current == previous:
+                continue
+            previous = current
+            since = time.monotonic()
+            try:
+                return json.loads(current)
+            except json.JSONDecodeError as exc:
+                error = exc
+
     def _complete_once(
         self,
         messages: Sequence[ModelMessage],
@@ -734,9 +767,7 @@ class BridgeModelClient:
                     return content
             if response_path.exists():
                 try:
-                    data = json.loads(
-                        response_path.read_text(encoding="utf-8")
-                    )
+                    data = self._response_json(response_path)
                 except (OSError, json.JSONDecodeError) as exc:
                     raise _UnusableAnswer(
                         f"bridge response is invalid: {exc}"
@@ -847,9 +878,7 @@ class BridgeModelClient:
                     quiet_since = time.monotonic()
             if response_path.exists():
                 try:
-                    data = json.loads(
-                        response_path.read_text(encoding="utf-8")
-                    )
+                    data = self._response_json(response_path)
                 except (OSError, json.JSONDecodeError) as exc:
                     raise _UnusableAnswer(
                         f"bridge response is invalid: {exc}"

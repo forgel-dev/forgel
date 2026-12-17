@@ -153,6 +153,46 @@ class _StreamingClient:
             yield piece
 
 
+class StubModelService:
+    """Deterministic model service for replies delivered in parts.
+
+    Each invocation consumes the next scripted reply and records the request.
+    A reply is an iterable of text parts; an empty reply completes with no
+    content. Tests can therefore assert the exact number of requests made
+    after an empty streamed answer.
+    """
+
+    def __init__(self, replies: Sequence[Sequence[str]]) -> None:
+        self._replies = [list(reply) for reply in replies]
+        self.requests: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def __call__(self, *args: Any, **kwargs: Any):
+        self.requests.append((args, kwargs))
+        if not self._replies:
+            raise AssertionError("unexpected extra model-service request")
+        yield from self._replies.pop(0)
+
+
+class _ServiceClient:
+    """A streaming client whose answers come from a model service."""
+
+    supports_stream = True
+    last_stream_whole = False
+
+    def __init__(self, service: StubModelService) -> None:
+        self.service = service
+
+    def complete(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ) -> str:
+        if _classifying(messages):
+            return json.dumps({"kind": "question"})
+        return ""
+
+    def stream(self, messages: Sequence[ModelMessage], model: str | None = None):
+        return self.service(messages, model=model)
+
+
 class _JSONResponse:
     def __init__(self, body: dict[str, Any]) -> None:
         self._data = json.dumps(body).encode("utf-8")
@@ -802,6 +842,57 @@ class LiveSessionTest(_Base):
         events = self._run_until_outcome(session, request)
         self.assertEqual(events[-1]["outcome"], "completed")
         self.assertEqual(self._texts(events), "Recovered.")
+        session.close()
+        self._drain(session)
+
+    def test_an_empty_streamed_answer_is_asked_again_exactly_once(self) -> None:
+        service = StubModelService(
+            [[], [_answer("Recovered after the empty answer.")]]
+        )
+        session = self._open(client=_ServiceClient(service))
+        request = session.send("do the work")
+        events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(
+            self._texts(events), "Recovered after the empty answer."
+        )
+        self.assertEqual(
+            len(service.requests),
+            2,
+            "the empty streamed answer was asked again exactly once",
+        )
+        recorded = [
+            turn["text"]
+            for turn in load_history(
+                self._layout(self.project_id), session="0"
+            )
+            if turn["role"] == "assistant"
+        ]
+        self.assertEqual(recorded, ["Recovered after the empty answer."])
+        session.close()
+        self._drain(session)
+
+    def test_a_streamed_answer_with_content_is_not_asked_again(self) -> None:
+        service = StubModelService(
+            [[_answer("Answered in one request.")]]
+        )
+        session = self._open(client=_ServiceClient(service))
+        request = session.send("answer the question")
+        events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "Answered in one request.")
+        self.assertEqual(len(service.requests), 1)
+        session.close()
+        self._drain(session)
+
+    def test_a_streamed_structured_action_is_not_asked_again(self) -> None:
+        service = StubModelService([[_action("status")]])
+        session = self._open(client=_ServiceClient(service))
+        request = session.send("show the status")
+        events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(events[-1]["kind"], "action")
+        self.assertEqual(len(service.requests), 1)
         session.close()
         self._drain(session)
 

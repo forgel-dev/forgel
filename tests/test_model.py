@@ -707,6 +707,110 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
                 "an empty streamed answer was asked again",
             )
 
+    def test_a_partly_written_streamed_answer_is_not_asked_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            stop = threading.Event()
+
+            def driver() -> None:
+                answered: set[str] = set()
+                while not stop.is_set():
+                    for path in sorted(directory.glob("*.request.json")):
+                        request_id = path.name[: -len(".request.json")]
+                        if request_id in answered:
+                            continue
+                        answered.add(request_id)
+                        payload = json.dumps(
+                            {
+                                "content": (
+                                    "an answer"
+                                    if len(answered) > 1
+                                    else ""
+                                )
+                            }
+                        )
+                        half = len(payload) // 2
+                        response = (
+                            directory / f"{request_id}.response.json"
+                        )
+                        response.write_text(payload[:half], encoding="utf-8")
+                        time.sleep(0.05)
+                        with response.open("a", encoding="utf-8") as handle:
+                            handle.write(payload[half:])
+                    time.sleep(0.01)
+
+            worker = threading.Thread(target=driver, daemon=True)
+            worker.start()
+            try:
+                pieces = list(
+                    client.stream([ModelMessage("user", "hello")])
+                )
+            finally:
+                stop.set()
+                worker.join(2)
+
+            self.assertEqual("".join(pieces), "an answer")
+            self.assertEqual(
+                len(sorted(directory.glob("*.request.json"))),
+                2,
+                "a partly written answer was not asked for again",
+            )
+
+    def test_a_partly_written_answer_is_not_asked_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            stop = threading.Event()
+
+            def driver() -> None:
+                answered: set[str] = set()
+                while not stop.is_set():
+                    for path in sorted(directory.glob("*.request.json")):
+                        request_id = path.name[: -len(".request.json")]
+                        if request_id in answered:
+                            continue
+                        answered.add(request_id)
+                        payload = json.dumps(
+                            {
+                                "content": (
+                                    "served outside"
+                                    if len(answered) > 1
+                                    else ""
+                                )
+                            }
+                        )
+                        half = len(payload) // 2
+                        response = (
+                            directory / f"{request_id}.response.json"
+                        )
+                        response.write_text(payload[:half], encoding="utf-8")
+                        time.sleep(0.05)
+                        with response.open("a", encoding="utf-8") as handle:
+                            handle.write(payload[half:])
+                    time.sleep(0.01)
+
+            worker = threading.Thread(target=driver, daemon=True)
+            worker.start()
+            try:
+                answer = client.complete([ModelMessage("user", "hello")])
+            finally:
+                stop.set()
+                worker.join(2)
+
+            self.assertEqual(answer, "served outside")
+            self.assertEqual(
+                len(sorted(directory.glob("*.request.json"))),
+                2,
+                "a partly written answer was not asked for again",
+            )
+
     def test_a_driver_that_never_answers_usably_gives_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "model-bridge"
