@@ -60,7 +60,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -77,11 +77,15 @@
     {
       "status": "running",
       "at": "2026-12-17T19:34:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T19:36:11+00:00"
     }
   ],
   "created_at": "2026-12-17T19:10:09+00:00",
   "started_at": "2026-12-17T19:25:23+00:00",
-  "finished_at": "2026-12-17T19:34:51+00:00",
+  "finished_at": "2026-12-17T19:36:11+00:00",
   "result": {
     "summary": "A selected roadmap entry is now consumed from the roadmap and activated as the release planned from its recorded description.\n\n- `selection.run_selection` activates a chosen roadmap entry by planning it through the existing planner with the entry's recorded functionality as the release request (title as fallback only when no description is recorded), then removes only that entry from the roadmap and marks the release active. The release is recorded before the roadmap entry leaves, planning failure leaves the entry untouched, other roadmap entries and candidates keep their order and state, and the release carries the entry's description as its request.\n- Activation persists the roadmap change, release record and selection record together; re-running the selection stage after a restart sees the active release and skips, and an interrupted transition reconciles a leftover roadmap entry on activation.\n- The daemon now supplies settings and a model client when a roadmap entry may be selected, and lets an activated release continue through the ordinary task pipeline.\n- Tests cover single-entry activation and consumption, multi-candidate selection of a roadmap entry, restart durability, preservation of other entries/candidates/existing tasks, and planning failure leaving the entry intact.",
     "plan_note": "the plan needs a product decision: By what signals should the selection agent judge the three ranking criteria — dependency, direct continuation of the previous work, and importance of the affected functionality — when several candidates exist?",
@@ -435,6 +439,15 @@
         "tag": "v0.10.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
