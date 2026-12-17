@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
 from . import product, tasks
 from .artifacts import read_json, write_json
+from .config import Settings
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, ModelError, ModelMessage
@@ -183,11 +185,15 @@ def candidates(layout: ProjectLayout) -> list[dict[str, Any]]:
 
     releases = list_releases(layout)
     known: set[str] = set()
+    known_requests: set[str] = set()
     for release in releases:
         for value in (release.get("id"), release.get("title")):
             key = _norm(value)
             if key:
                 known.add(key)
+        request = _norm(release.get("request"))
+        if request:
+            known_requests.add(request)
     offered: list[dict[str, Any]] = []
     for release in releases:
         status = str(release.get("status") or "")
@@ -206,6 +212,9 @@ def candidates(layout: ProjectLayout) -> list[dict[str, Any]]:
         if str(item.get("release") or "").strip():
             continue
         if _norm(title) in known:
+            continue
+        description = _norm(item.get("functionality"))
+        if description and description in known_requests:
             continue
         offered.append(_roadmap_candidate(item, index))
     for position, candidate in enumerate(offered, 1):
@@ -356,11 +365,158 @@ def _activate_release(layout: ProjectLayout, release_id: str) -> bool:
         return False
     if str(release.get("status") or "") == "running":
         return False
+    origin = release.get("roadmap_entry")
+    if isinstance(origin, Mapping) and str(origin.get("title") or "").strip():
+        # A release activated from a roadmap entry reconciles the roadmap if
+        # the transition was interrupted before the entry left it.
+        _remove_roadmap_entry(
+            layout,
+            str(origin.get("title") or ""),
+            str(origin.get("functionality") or ""),
+            int(origin.get("index") or 0),
+        )
     release["status"] = "running"
     release["detail"] = ""
     release["next_at"] = ""
     save_release(layout, release)
     return True
+
+
+def _find_roadmap_position(
+    milestones: Sequence[Mapping[str, Any]],
+    title: str,
+    functionality: str = "",
+    index: int = 0,
+) -> int:
+    """The position of one recorded roadmap entry, matched by identity."""
+
+    wanted = _norm(title)
+    if 1 <= index <= len(milestones):
+        item = milestones[index - 1]
+        if _norm(item.get("title")) == wanted and (
+            not functionality
+            or _norm(item.get("functionality")) == _norm(functionality)
+        ):
+            return index - 1
+    for position, item in enumerate(milestones):
+        if _norm(item.get("title")) == wanted:
+            return position
+    if functionality:
+        for position, item in enumerate(milestones):
+            if _norm(item.get("functionality")) == _norm(functionality):
+                return position
+    return -1
+
+
+def _remove_roadmap_entry(
+    layout: ProjectLayout,
+    title: str,
+    functionality: str = "",
+    index: int = 0,
+) -> bool:
+    """Take one consumed roadmap entry off the product roadmap, losslessly."""
+
+    data = product.load(layout)
+    milestones = [
+        dict(item)
+        for item in (data.get("roadmap") or {}).get("milestones") or []
+    ]
+    position = _find_roadmap_position(
+        milestones, title, functionality, index
+    )
+    if position < 0:
+        return False
+    milestones.pop(position)
+    data["roadmap"] = {"milestones": milestones}
+    product.save(layout, data)
+    return True
+
+
+def _activate_roadmap_entry(
+    layout: ProjectLayout,
+    chosen: Mapping[str, Any],
+    settings: Settings | None,
+    ledger: Ledger | None,
+    project: Mapping[str, Any] | None,
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> str:
+    """Plan a chosen roadmap entry as the active release and consume it.
+
+    The entry's recorded description is the request the planner receives, and
+    the release is recorded before the entry leaves the roadmap so a failure
+    never loses the work. Other roadmap entries keep their recorded order.
+    """
+
+    if settings is None:
+        log("[selection] no project settings are available to plan the entry")
+        return ""
+    data = product.load(layout)
+    milestones = [
+        dict(item)
+        for item in (data.get("roadmap") or {}).get("milestones") or []
+    ]
+    title = str(chosen.get("title") or "").strip()
+    functionality = str(chosen.get("functionality") or "").strip()
+    index = int(chosen.get("roadmap_index") or 0)
+    position = _find_roadmap_position(
+        milestones, title, functionality, index
+    )
+    if position < 0:
+        log(f"[selection] the roadmap entry '{title}' is no longer recorded")
+        return ""
+    entry = milestones[position]
+    title = str(entry.get("title") or "").strip()
+    functionality = str(entry.get("functionality") or "").strip()
+    description = functionality or title
+    if project is None:
+        metadata = layout.metadata()
+        project = {
+            "id": str(metadata.get("id") or layout.root.name),
+            "name": str(metadata.get("name") or layout.root.name),
+            "brief": str(metadata.get("brief") or ""),
+        }
+    own_ledger = None
+    if ledger is None:
+        own_ledger = Ledger(settings.db_path)
+        ledger = own_ledger
+    try:
+        from .planner import plan_project
+
+        # The roadmap entry is already recorded in the product description;
+        # planning it neither refreshes the product nor sizes it again.
+        planned = plan_project(
+            replace(settings, product_agent=False),
+            ledger,
+            dict(project),
+            description,
+            client=client,
+            log=log,
+        )
+    except Exception as exc:  # noqa: BLE001 - the entry stays on the roadmap
+        log(
+            f"[selection] the roadmap entry '{title}' could not be planned: "
+            f"{exc}"
+        )
+        return ""
+    finally:
+        if own_ledger is not None:
+            own_ledger.close()
+    release_id = str(planned.release_id or "")
+    release = load_release(layout, release_id)
+    if release is None:
+        return ""
+    release["title"] = title
+    release["request"] = description
+    release["roadmap_entry"] = {
+        "title": title,
+        "functionality": functionality,
+        "index": position + 1,
+    }
+    save_release(layout, release)
+    _remove_roadmap_entry(layout, title, functionality, position + 1)
+    _activate_release(layout, release_id)
+    return release_id
 
 
 def _record_selection(
@@ -397,6 +553,14 @@ def _record_selection(
                 f"docs/program/releases/{record['release_id']}"
             )
         )
+        if record["chosen"].get("kind") == "roadmap_entry":
+            commit_paths.extend(
+                [
+                    layout.artifact(product.PRODUCT_FILE),
+                    layout.artifact(product.PRODUCT_DOC),
+                    layout.artifact(product.DECISIONS_FILE),
+                ]
+            )
     tasks.commit_control(
         layout,
         f"Record next-release selection {record['id']}",
@@ -432,6 +596,7 @@ def run_selection(
     log: Callable[[str], None] = print,
     ledger: Ledger | None = None,
     project: Mapping[str, Any] | None = None,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
     """Run the next-release selection stage once.
 
@@ -439,7 +604,8 @@ def run_selection(
     there are no candidates, selects the only candidate automatically, and
     asks the selection agent when several candidates exist. A choice that is
     not one of the offered candidates is not applied and no candidate is
-    substituted for it.
+    substituted for it. A chosen roadmap entry is consumed from the roadmap
+    and becomes the active release planned from its recorded description.
     """
 
     active = active_release(layout)
@@ -508,8 +674,30 @@ def run_selection(
         if not criterion:
             criterion = "not stated"
         source = "model"
+    if chosen.get("kind") == "roadmap_entry":
+        release_id = _activate_roadmap_entry(
+            layout,
+            chosen,
+            settings,
+            ledger,
+            project,
+            client,
+            log,
+        )
+        if not release_id:
+            return {
+                "status": "error",
+                "chosen": None,
+                "offered": offered,
+                "changed": False,
+                "detail": "the roadmap entry could not be activated",
+            }
+        chosen = {**dict(chosen), "release_id": release_id}
     existing = latest_selection(layout)
-    if _same_choice(existing, offered, chosen):
+    if (
+        chosen.get("kind") != "roadmap_entry"
+        and _same_choice(existing, offered, chosen)
+    ):
         if (
             chosen.get("kind") == "planned_release"
             and _activate_release(
@@ -522,11 +710,7 @@ def run_selection(
         result = dict(existing or {})
         result["changed"] = False
         return result
-    applied = (
-        "active_release"
-        if chosen.get("kind") == "planned_release"
-        else "handed_on"
-    )
+    applied = "active_release"
     record = _record_selection(
         layout,
         offered,
@@ -541,11 +725,7 @@ def run_selection(
     log(
         f"[selection] {record['id']}: {chosen.get('kind')} "
         f"'{chosen.get('title')}' chosen ({criterion})"
-        + (
-            f": release {chosen.get('release_id')} is now active"
-            if applied == "active_release"
-            else ": handed on as the chosen next piece of work"
-        )
+        + f": release {chosen.get('release_id')} is now active"
     )
     result = dict(record)
     result["changed"] = True

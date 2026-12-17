@@ -1554,7 +1554,9 @@ def _select_next_release(
         if release_selection.active_release(layout) is not None:
             return {"status": "skipped", "chosen": None, "changed": False}
         offered = release_selection.candidates(layout)
-        if len(offered) > 1:
+        if len(offered) > 1 or any(
+            item.get("kind") == "roadmap_entry" for item in offered
+        ):
             client = _project_client(settings, layout, client, log)
         return release_selection.run_selection(
             layout,
@@ -1562,6 +1564,7 @@ def _select_next_release(
             log=log,
             ledger=ledger,
             project=project,
+            settings=settings,
         )
     except Exception as exc:  # noqa: BLE001 - keep the daemon up
         log(f"[selection] {project['id']}: failed: {exc}")
@@ -1755,15 +1758,6 @@ def run_once(
         )
         if chosen_next.get("changed"):
             processed.append(project_id)
-        if (
-            chosen_next.get("status") == "selected"
-            and (chosen_next.get("chosen") or {}).get("kind")
-            == "roadmap_entry"
-        ):
-            # A chosen roadmap entry is handed on as the next piece of work;
-            # consuming it belongs to the following step, so no unrelated
-            # work starts here.
-            continue
         if chosen_next.get("status") in {
             "rejected",
             "unavailable",
