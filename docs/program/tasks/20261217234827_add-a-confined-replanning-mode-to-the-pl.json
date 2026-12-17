@@ -1,0 +1,202 @@
+{
+  "id": "20261217234827_add-a-confined-replanning-mode-to-the-pl",
+  "title": "Add a confined replanning mode to the planner",
+  "spec": "docs/program/specs/20261217234827_add-a-confined-replanning-mode-to-the-pl.md",
+  "summary": "Planning a release that is being replanned must not start a volume sizing, must not run the product agent's description refresh, and must not recalculate or rewrite the roadmap, the product description or another request's sizing. The planner works only from the replanned release and the owner's added requirements, which become part of that release's scope. Needed because `plan_project` currently calls the product agent refresh, then sizing (which records sizing and the later releases on the roadmap) on every plan, so any replan mutated the roadmap and the product record. Delivered together with unit tests proving the product record, roadmap and sizing are unchanged by a replan plan.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A replan leaves sizing, the product description and the roadmap untouched",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "A replan touches no other release or sizing and yields exactly one plan",
+      "requirements": [
+        3,
+        6
+      ],
+      "acceptance": [
+        2,
+        4
+      ]
+    },
+    {
+      "title": "The owner's added requirements enter the new plan of the replanned release",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "An unusable replan changes nothing around it",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "A new request keeps its normal planning behaviour",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_confined_replan"
+  ],
+  "assumptions": [],
+  "plan_id": "20261217233745_confine-release-replanning-to-the-replan",
+  "plan_goal": "Confine release replanning to the replanned release",
+  "release_id": "20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T23:48:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T23:52:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T23:56:01+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T23:48:27+00:00",
+  "started_at": "2026-12-17T23:52:27+00:00",
+  "finished_at": "2026-12-17T23:56:01+00:00",
+  "result": {
+    "summary": "Added a confined replanning mode to the planner and routed release_replan through it. In confined mode plan_project skips product-description refresh, volume sizing, sizing/roadmap recording, and product-derived release-scope resolution; it preserves the existing release's scope, keeps its title, derives the plan from the release description plus the owner's added requirements, and carries the added requirements into the release request and preserved scope. release_replan now passes the combined release description and added requirements to the confined planner and, when planning fails, reports that no plan was produced while leaving the surrounding state unchanged. Normal planning of a new request keeps the existing refresh, sizing, split and roadmap behavior. Added unit tests covering confined replan isolation, unusable-replan failure handling, and unchanged normal planning.",
+    "files_changed": [
+      "src/forgel/planner.py",
+      "src/forgel/runtime_ops.py",
+      "tests/test_confined_replan.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_runtime_ops",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.344s\n\nOK\n",
+    "assumptions": [
+      "The confined mode is an internal planner option used by the release_replan operation; how owner messages reach the replan and its attachment remain unchanged for the companion task.",
+      "When the existing release has a bounded release scope, its scope is preserved and the added requirements are appended to its release functionality; otherwise the combined description is carried by the release request."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 38,
+      "estimated_input_tokens": 3563756,
+      "provider_input_tokens": 4205247,
+      "provider_output_tokens": 37930,
+      "cache_hit_tokens": 4084224,
+      "cache_miss_tokens": 121023,
+      "estimated_tokens": 133373,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9031be98d27151bf1c4730acdfd0588a68eca8f9",
+      "head": "a683946390e1a698f353a3328b9e6c2d275da085",
+      "commit": "a683946390e1a698f353a3328b9e6c2d275da085",
+      "commits": [
+        "a683946390e1a698f353a3328b9e6c2d275da085"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217234827_add-a-confined-replanning-mode-to-the-pl.md"
+  }
+}
