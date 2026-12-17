@@ -551,6 +551,48 @@
       "decision": "No hard limits or retry counters that interrupt the development loop may be introduced.",
       "source": "Owner's current message: «Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
       "supersedes": ""
+    },
+    {
+      "id": "D-086",
+      "decision": "D-084: Support native tools for all agents by analogy with the coder: declare tools to the model through the native tool-calling API and execute structured tool calls instead of text markup.",
+      "source": "Owner message: «Новая задача: поддержка native tools для всех агентов по аналогии с кодером»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-087",
+      "decision": "D-085: No hard limits or retry counters that interrupt the development loop may be introduced.",
+      "source": "Owner message: «Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-088",
+      "decision": "Keep all existing tasks of the current release unchanged and add the new next-release selection, roadmap-item activation, and version-timing requirements alongside them.",
+      "source": "Owner message beginning: «Перепланируй текущий релиз ... Оставь все задачи которые уже есть - с ними всё ок ... Добавить: ...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-089",
+      "decision": "Add a next-release selection stage: when no release is active, inspect pending planned releases and unplanned roadmap entries; do nothing if none; auto-select a single candidate; for multiple candidates use a new model/agent and choose by dependency-free first, direct continuation second, importance of affected functionality third, otherwise existing queue order.",
+      "source": "Owner message: «Новый этап работы над релизом - выбор следующего релиза...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-090",
+      "decision": "When a release is created from a roadmap item, remove that item from the roadmap and pass its description to the planner.",
+      "source": "Owner message: «Если релиз создаётся из пункта дорожной карты то а) убираем пункт из карты ... б) передаём описание пункта планировщику»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-091",
+      "decision": "Calculate the planned version when active work on the release begins, from the actual latest version at that moment, not at planning time.",
+      "source": "Owner message: «Считаем planned_version в момент НАЧАЛА РАБОТЫ НАД РЕЛИЗОМ а НЕ в момент планирования...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-092",
+      "decision": "Owner decisions D-120..D-127 in FORGEL.md are binding.",
+      "source": "Owner message: «The owner decisions D-120..D-127 in FORGEL.md are binding.»",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -603,5 +645,5 @@
       }
     ]
   },
-  "request_digest": "4173267ec342cf42488dd91d05b39a5eccbfce6951d548a4a31907f0f6fc6c16"
+  "request_digest": "1099a7ef908ef70c3bd8bebd8a32734a20e680e537fcde25d71cd1f3ad816f8b"
 }
