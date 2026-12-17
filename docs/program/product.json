@@ -653,6 +653,24 @@
       "decision": "Every model-using agent uses native tool calling by analogy with the coding agent: the coder already calls tools through the native tool-calling API (complete_with_tools / supports_tools), while the controller, chat agent, planner, auditor, reviewer, requirements writer and every other model-using role receive plain text answers and therefore emit DSML/XML markup instead of JSON, making the controller cycle on re-asks; all such roles must declare their tools through the provider's native tool-calling API and execute structured tool calls instead of text markup, and no hard limit or counter of repeated attempts that interrupts the development loop may be introduced.",
       "source": "Owner's latest message: «Новая задача: поддержка native tools для всех агентов по аналогии с кодером ... Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
       "supersedes": ""
+    },
+    {
+      "id": "D-103",
+      "decision": "Replanning an existing release is fully confined to that release: no sizing, no recalculation or change of the roadmap, the product description, other requests' sizing or any other release; the requirements added during the replan belong to the replanned release and must enter its new plan; roadmap entries and the sizing of other requests stay untouched.",
+      "source": "Owner's current message, requirement 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-104",
+      "decision": "Native tool calling must cover every remaining model-using role by analogy with the coding agent: product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, the question-and-answer handling they use, the release auditor, task reviewer, release train, prerelease, adoption, repository initialisation, dependency roles, watchdog judge, selection agent, quality check and completeness decision declare the actions allowed at their stage through the native tool API and execute structured calls, with JSON/text fallback kept; each role needs tests; a real run and an end-to-end check must prove no role falls back to tool markup or fixed JSON in text when native tools are available and fail on regression; no hard limit or retry counter that interrupts the development loop may be introduced; the existing native paths of the coding agent, controller and chat agent stay in force.",
+      "source": "Owner's current message, requirement 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-105",
+      "decision": "The engine and client installers must automatically install all dependencies into a separate isolated environment they create and switch every installed executable and launcher — engine, client and daemon — to it; nothing may rely on system Python or globally installed packages; installation and update are one self-contained action with no manual dependency or environment steps and must work right after install, including the dependencies the engine and client need such as the GitHub integration and token counting.",
+      "source": "Owner's current message, requirement 3",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -683,5 +701,5 @@
       }
     ]
   },
-  "request_digest": "0f00e5eac01c8960088ee00e73cf4f01aae1404727994eea146a74b27229a764"
+  "request_digest": "609d6ff75c89d10b64d25374051c6e6b1b12057e7f7d98fb42277e7894c4a017"
 }
