@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-17T19:10:09+00:00
 - Plan: `20261217190100_give-every-model-using-agent-native-tool`
 
@@ -17,8 +17,8 @@ Give every model-using agent native tool calling by analogy with the coding agen
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.9.0, planned 0.10.0
-- `code` — pending
+- `main` — released, preset python, base 0.9.0, releases 0.10.0
+- `code` — released, preset python, base 0.11.0, releases 0.12.0
 
 ## Tasks
 
