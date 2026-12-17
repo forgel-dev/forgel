@@ -72,7 +72,7 @@
       "20261216115814_restart-a-running-daemon-after-the-combi"
     ]
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -101,11 +101,15 @@
     {
       "status": "running",
       "at": "2026-12-17T05:35:01+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T05:42:10+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
   "started_at": "2026-12-16T21:05:51+00:00",
-  "finished_at": "2026-12-17T05:35:01+00:00",
+  "finished_at": "2026-12-17T05:42:10+00:00",
   "result": {
     "summary": "Removed all local ordinary-text parsing and interception from the Forgel Code client and aligned its checks and documentation. Owner input now follows exactly three paths: a slash operation forwarded to the engine, a session-ending word that ends the session, and every other message sent to the engine as a model request exactly as typed. The interactive client no longer recognises task actions, task identifiers, goals, project switches, sensitive explicit actions or clarifications locally, and free text that mentions a task or reads like an action reaches the engine unaltered. Removed the now-dead local action helpers, plan display, refusal vocabulary, unrelated message wording and unused localization constants; kept the session-ending words, slash suggestions, Enter-to-send, project modes, question surface, live progress, rendering and all other client behaviour unchanged. Updated the README input and project documentation and added a CHANGELOG entry. Verified with the affected client test modules (241 tests passed).",
     "files_changed": [
