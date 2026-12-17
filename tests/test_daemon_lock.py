@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -187,6 +188,121 @@ class DaemonLockTest(unittest.TestCase):
         self.assertEqual(owner["pid"], process.pid)
 
         process.terminate()
+
+        self.assertEqual(process.wait(timeout=15), 0)
+        self.assertIsNone(self.ledger.daemon_lock_owner())
+
+    def _start_daemon_process(
+        self, setup: str = "", verify: str = ""
+    ) -> subprocess.Popen:
+        script = (
+            "import signal\n"
+            "from pathlib import Path\n"
+            "from forgel.config import Settings\n"
+            "from forgel.ledger import Ledger\n"
+            "from forgel.daemon import run_daemon\n"
+            f"root = Path({str(REPO_ROOT)!r})\n"
+            f"home = Path({str(self.settings.home)!r})\n"
+            "settings = Settings(\n"
+            "    home=home,\n"
+            "    registry_path=root / 'registry' / 'recipes.json',\n"
+            "    templates_path=root / 'src' / 'forgel' / 'templates',\n"
+            "    jurisdiction_path=root / 'jurisdiction',\n"
+            ")\n"
+            f"{setup}"
+            "ledger = Ledger(settings.db_path)\n"
+            "run_daemon(settings, ledger, interval=5.0, log=lambda _m: None)\n"
+            f"{verify}"
+        )
+        environment = {
+            **os.environ,
+            "PYTHONPATH": str(REPO_ROOT / "src"),
+        }
+        process = subprocess.Popen(
+            [sys.executable, "-c", script],
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        def cleanup() -> None:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=10)
+
+        self.addCleanup(cleanup)
+        return process
+
+    def _wait_for_lock_owner(self, process: subprocess.Popen) -> None:
+        deadline = time.monotonic() + 15
+        owner = None
+        while time.monotonic() < deadline:
+            owner = self.ledger.daemon_lock_owner()
+            if owner is not None or process.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert owner is not None
+        self.assertEqual(owner["pid"], process.pid)
+
+    def _assert_a_later_run_takes_the_slot(self) -> None:
+        cycles = run_daemon(
+            self.settings, self.ledger, once=True, log=lambda _m: None
+        )
+        self.assertEqual(cycles, 1)
+
+    def test_sigint_stops_the_daemon_even_when_it_was_ignored(self) -> None:
+        process = self._start_daemon_process(
+            setup="signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+        )
+        self._wait_for_lock_owner(process)
+
+        process.send_signal(signal.SIGINT)
+
+        self.assertEqual(process.wait(timeout=15), 0)
+        self.assertIsNone(self.ledger.daemon_lock_owner())
+
+    def test_sigint_stops_the_daemon_and_releases_the_lock(self) -> None:
+        process = self._start_daemon_process()
+        self._wait_for_lock_owner(process)
+
+        process.send_signal(signal.SIGINT)
+
+        self.assertEqual(process.wait(timeout=15), 0)
+        self.assertIsNone(self.ledger.daemon_lock_owner())
+        self._assert_a_later_run_takes_the_slot()
+
+    def test_sigterm_stops_the_daemon_even_when_it_was_ignored(self) -> None:
+        process = self._start_daemon_process(
+            setup="signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+        )
+        self._wait_for_lock_owner(process)
+
+        process.terminate()
+
+        self.assertEqual(process.wait(timeout=15), 0)
+        self.assertIsNone(self.ledger.daemon_lock_owner())
+        self._assert_a_later_run_takes_the_slot()
+
+    def test_the_inherited_signal_behaviour_is_restored_after_the_stop(
+        self,
+    ) -> None:
+        setup = (
+            "def custom(_signum, _frame):\n"
+            "    pass\n"
+            "\n"
+            "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+            "signal.signal(signal.SIGTERM, custom)\n"
+        )
+        verify = (
+            "restored_int = signal.getsignal(signal.SIGINT) == signal.SIG_IGN\n"
+            "restored_term = signal.getsignal(signal.SIGTERM) is custom\n"
+            "raise SystemExit(0 if restored_int and restored_term else 1)\n"
+        )
+        process = self._start_daemon_process(setup=setup, verify=verify)
+        self._wait_for_lock_owner(process)
+
+        process.send_signal(signal.SIGINT)
 
         self.assertEqual(process.wait(timeout=15), 0)
         self.assertIsNone(self.ledger.daemon_lock_owner())

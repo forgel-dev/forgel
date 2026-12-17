@@ -1968,14 +1968,18 @@ def run_daemon(
         return 0
     pid, _host, _stop, lost, _thread = lease
     cycles = 0
-    previous = None
+    previous: dict[int, Any] = {}
     if threading.current_thread() is threading.main_thread():
-        previous = signal.getsignal(signal.SIGTERM)
 
         def stop_on_signal(_signum: int, _frame: Any) -> None:
             raise _DaemonStopped()
 
+        previous[signal.SIGTERM] = signal.getsignal(signal.SIGTERM)
         signal.signal(signal.SIGTERM, stop_on_signal)
+        # An inherited ignored disposition (a background launch or a
+        # supervisor) never stops the daemon on the operator's interrupt.
+        previous[signal.SIGINT] = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, stop_on_signal)
     try:
         while True:
             if lost.is_set():
@@ -2000,6 +2004,6 @@ def run_daemon(
         log("[daemon] stopped")
         return cycles
     finally:
-        if previous is not None:
-            signal.signal(signal.SIGTERM, previous)
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
         release_daemon(ledger, lease)
