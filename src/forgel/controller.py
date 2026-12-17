@@ -34,6 +34,7 @@ from .environment import load_environment, render_environment
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
+from .native_tools import Action, ActionDeclaration, ParsedAction
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RepoActionError, execute_repo_action
 from .runtime_model import process_model
@@ -171,6 +172,48 @@ you need is not shown.
 """
 
 
+NATIVE_SYSTEM_PROMPT = """You are Forgel's controlling agent. The runtime reached a
+point where it needs your decision: a stage failed, or a long-running attempt
+reached its progress checkpoint. You see the whole situation and the actions
+this stop offers as tools. Decide the next step that gets the work to its
+result; do not follow a fixed retry ladder.
+
+Act only through the provided tools. Each tool call is one action; call several
+in one turn when they do not depend on each other, and wait for their results
+when they do. When you are ready to decide, call exactly one decision action:
+the action you call is the next step the runtime carries out. Do not answer
+with JSON text or tool-call markup while tools are available. Use the read-only
+inspection tools and the declared context-page action before deciding when the
+context does not show the current code, the uncommitted change, the last
+failing command or the test output. A recent successful command does not prove
+the work is healthy.
+
+The inspection tools are read-only. You never edit, commit or run a write
+command yourself: a decision action chooses the next step and the runtime
+carries it out.
+
+A rework or reject finding is a product or test defect with evidence. Never
+ask the coding agent to commit, revert, ignore, stage, clean or keep
+repository files or artifacts: the runtime's completion step owns the commit
+set and the reviewer owns the review.
+
+Use only the facts in the context. Do not repeat what is already proven to
+work. Do not ask the owner to choose between internal process options.
+Every inactive task carries its full record and specification in the context.
+The "stopped" list names the tasks a release operation acts on; the other
+inactive tasks are context. Read the tasks before choosing. A last_error
+item reports a runtime step that failed before it changed the work; account
+for it when choosing the next step. Before repeating a step, decide whether
+it can produce a different result. If the same failure is unavoidable, stop
+and report the concrete reason and evidence instead of repeating it.
+
+The context is paged, not truncated. The manifest lists every item and its
+page count; the first pages that fit are shown. To read any page, call the
+declared context-page action with the item key and the page number. Use it
+before deciding when a fact you need is not shown.
+"""
+
+
 TASK_ACTIONS = {
     "retry",
     "task_retry",
@@ -261,6 +304,433 @@ Before retry or rework, compare the failure with the checks and the environment:
 When QA fails because the task repository still has uncommitted files, do not run QA again: use task_finalize first and let it decide commit, revert, ignore or escalate for every file, then continue the stage. If the finalizer escalates files that are useful but unrelated to this task, hand them over as a new task. If its decision was wrong — the files belong to this task or must be removed — return them to the finalizer with a concrete note.
 When a task is blocked by an unrelated defect in the product or in its tests, do not rework the task for that defect: pause the task, hand over a new task that fixes the unrelated defect, and retry the paused task after the new one lands. The failure record carries the command output that shows the defect; use it to decide.
 When the stop is a review rejection, the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. A rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
+
+
+_REASON_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": (
+        "One short sentence on why this action follows from the state."
+    ),
+}
+_SUMMARY_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": "The outcome in one paragraph.",
+}
+_FEEDBACK_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "items": {"type": "string"},
+    "description": "Concrete product or test findings for rework or reject.",
+}
+_ISSUE_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": "The specification defect for respec.",
+}
+_QUESTION_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": "The one question for the owner.",
+}
+_RELEASE_ID_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": (
+        "The release a release operation acts on, when not the current one."
+    ),
+}
+_ARGS_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "description": "Operation-specific arguments.",
+    "properties": {
+        "task_id": {
+            "type": "string",
+            "description": "The task the operation acts on.",
+        },
+        "note": {
+            "type": "string",
+            "description": "The controller's note to the finalizer.",
+        },
+        "title": {
+            "type": "string",
+            "description": "The title of the task to hand over.",
+        },
+        "request": {
+            "type": "string",
+            "description": "The behaviour the task to hand over must deliver.",
+        },
+        "repo_id": {
+            "type": "string",
+            "description": "The repository of the task to hand over.",
+        },
+        "paths": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The paths the task to hand over takes over.",
+        },
+        "pause": {
+            "type": "boolean",
+            "description": "Whether the source task is paused.",
+        },
+    },
+}
+_REPO_ID_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "description": (
+        "Repository identifier from the project repositories; the project's "
+        "default repository when omitted."
+    ),
+}
+
+INSPECTION_ACTIONS: tuple[Action, ...] = (
+    Action(
+        "list_files",
+        (
+            "List the files of a project repository or of one directory in "
+            "it; read-only."
+        ),
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "path": {
+                "type": "string",
+                "description": (
+                    "The directory to list, relative to the repository root; "
+                    "the repository root when omitted."
+                ),
+            },
+            "reason": _REASON_SCHEMA,
+        },
+    ),
+    Action(
+        "read_file",
+        (
+            "Read the numbered text of one file in a project repository; "
+            "read-only."
+        ),
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "path": {
+                "type": "string",
+                "description": (
+                    "The file to read, relative to the repository root."
+                ),
+            },
+            "offset": {
+                "type": "integer",
+                "description": "The first line to read, starting at 1.",
+            },
+            "limit": {
+                "type": "integer",
+                "description": "How many lines to read.",
+            },
+            "reason": _REASON_SCHEMA,
+        },
+        ["path"],
+    ),
+    Action(
+        "search_files",
+        (
+            "Search text or a regular expression in project repository files "
+            "and return the matching lines; read-only."
+        ),
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "pattern": {
+                "type": "string",
+                "description": "The text or regular expression to search for.",
+            },
+            "path": {
+                "type": "string",
+                "description": (
+                    "The directory or file to search, relative to the "
+                    "repository root; the repository root when omitted."
+                ),
+            },
+            "glob": {
+                "type": "string",
+                "description": "A file-name pattern to limit the search.",
+            },
+            "reason": _REASON_SCHEMA,
+        },
+        ["pattern"],
+    ),
+    Action(
+        "run",
+        (
+            "Run one read-only inspection command in a project repository "
+            "and return its exit code and output."
+        ),
+        {
+            "repo_id": _REPO_ID_SCHEMA,
+            "command": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The command and its arguments as a list.",
+            },
+            "reason": _REASON_SCHEMA,
+        },
+        ["command"],
+    ),
+)
+
+CONTEXT_PAGE_ACTION = Action(
+    "context_page",
+    "Read one further page of a named item of the paged context.",
+    {
+        "key": {
+            "type": "string",
+            "description": "The context item key from the context manifest.",
+        },
+        "page": {
+            "type": "integer",
+            "description": "The 1-based page number to read.",
+        },
+        "reason": _REASON_SCHEMA,
+    },
+    ["key", "page"],
+)
+
+_DECISION_FIELDS: dict[str, dict[str, Any]] = {
+    "reason": _REASON_SCHEMA,
+    "summary": _SUMMARY_SCHEMA,
+    "feedback": _FEEDBACK_SCHEMA,
+    "issue": _ISSUE_SCHEMA,
+    "question": _QUESTION_SCHEMA,
+    "release_id": _RELEASE_ID_SCHEMA,
+    "args": _ARGS_SCHEMA,
+}
+_DECISION_SPECS: dict[
+    str, tuple[str, tuple[str, ...], tuple[str, ...]]
+] = {
+    "continue": (
+        "The current attempt is healthy; let it go on from the same place "
+        "and check again at its next checkpoint.",
+        ("reason",),
+        (),
+    ),
+    "finish": (
+        "The work is complete; end the current attempt, run its final test "
+        "gate and hand the task to the quality check and review.",
+        ("reason", "summary"),
+        (),
+    ),
+    "retry": (
+        "Run the same work again unchanged.",
+        ("reason",),
+        (),
+    ),
+    "run_task": (
+        "Run the task again now; feedback carries a note for the new run.",
+        ("reason", "feedback"),
+        (),
+    ),
+    "task_retry": (
+        "Queue the task again unchanged.",
+        ("reason",),
+        (),
+    ),
+    "task_restart": (
+        "Rewrite the specification from the task request and run the task "
+        "again from the beginning.",
+        ("reason",),
+        (),
+    ),
+    "rework": (
+        "Send the work back with concrete product or test findings in "
+        "feedback.",
+        ("reason", "feedback"),
+        (),
+    ),
+    "reject": (
+        "Send work that does not meet the requirements back with concrete "
+        "product or test findings in feedback.",
+        ("reason", "feedback"),
+        (),
+    ),
+    "respec": (
+        "Rewrite the specification for the defect stated in issue and run "
+        "the task again.",
+        ("issue", "reason", "summary"),
+        ("issue",),
+    ),
+    "cancel": (
+        "End the work because it is no longer wanted.",
+        ("reason", "summary"),
+        (),
+    ),
+    "block": (
+        "Stop the work and keep the reason.",
+        ("reason", "summary"),
+        (),
+    ),
+    "stop": (
+        "Stop and report the current state.",
+        ("reason", "summary"),
+        (),
+    ),
+    "task_process": (
+        "Run the task processing operation now.",
+        ("reason",),
+        (),
+    ),
+    "task_qa": (
+        "Run the quality check for the task now.",
+        ("reason",),
+        (),
+    ),
+    "task_review": (
+        "Run the quality check and the independent review for the task now; "
+        "a concrete note in reason or feedback makes the reviewer re-examine "
+        "the change with that note.",
+        ("reason", "feedback"),
+        (),
+    ),
+    "task_finalize": (
+        "Run the completion finalizer on this task's uncommitted files; it "
+        "decides commit, revert, ignore or escalate for every path, and args "
+        "may carry a note for it.",
+        ("reason", "summary", "args"),
+        (),
+    ),
+    "task_pause": (
+        "Pause this task without cancelling it; a later retry resumes it.",
+        ("reason",),
+        (),
+    ),
+    "task_handover": (
+        "Write a requirements document and queue a new task for an unrelated "
+        "defect or for escalated files that are useful but unrelated; args "
+        "carries the title, request, repository and paths of the new task.",
+        ("reason", "summary", "args"),
+        (),
+    ),
+    "release_resume": (
+        "Resume the stopped release and continue its train.",
+        ("reason", "release_id"),
+        (),
+    ),
+    "release_replan": (
+        "Replan the stopped release.",
+        ("reason", "release_id"),
+        (),
+    ),
+    "release_audit": (
+        "Run the release audit for the stopped release.",
+        ("reason", "release_id"),
+        (),
+    ),
+    "release_finalize": (
+        "Run the release finalization for the stopped release.",
+        ("reason", "release_id"),
+        (),
+    ),
+    "release_fix": (
+        "Send the stopped release's change set back for a fix.",
+        ("reason", "feedback", "release_id"),
+        (),
+    ),
+    "ask_user": (
+        "Stop and ask the owner the one question in question; use it only "
+        "when required access is missing or the action is irreversible and "
+        "only the owner can make it.",
+        ("question", "reason", "summary"),
+        ("question",),
+    ),
+}
+DECISION_ACTIONS: dict[str, Action] = {
+    name: Action(
+        name,
+        description,
+        {field: _DECISION_FIELDS[field] for field in fields},
+        list(required),
+    )
+    for name, (description, fields, required) in _DECISION_SPECS.items()
+}
+
+_PROGRESS_OPERATIONS = (
+    "continue",
+    "finish",
+    "retry",
+    "task_retry",
+    "task_restart",
+    "rework",
+    "reject",
+    "respec",
+    "cancel",
+    "block",
+    "task_pause",
+    "task_handover",
+    "task_finalize",
+    "ask_user",
+    "stop",
+)
+_TASK_FAILURE_OPERATIONS = (
+    "retry",
+    "run_task",
+    "task_retry",
+    "task_restart",
+    "rework",
+    "reject",
+    "respec",
+    "cancel",
+    "block",
+    "task_process",
+    "task_qa",
+    "task_review",
+    "task_finalize",
+    "task_pause",
+    "task_handover",
+    "ask_user",
+    "stop",
+)
+_RELEASE_OPERATIONS = (
+    "release_resume",
+    "release_replan",
+    "release_audit",
+    "release_finalize",
+    "release_fix",
+    "task_retry",
+    "task_restart",
+    "task_review",
+    "rework",
+    "reject",
+    "respec",
+    "task_handover",
+    "task_finalize",
+    "cancel",
+    "block",
+    "ask_user",
+    "stop",
+)
+_DEPENDENCY_OPERATIONS = ("respec", "ask_user", "block", "stop")
+
+STAGE_DECISION_OPERATIONS: dict[str, tuple[str, ...]] = {
+    "task_progress": _PROGRESS_OPERATIONS,
+    "task_failure": _TASK_FAILURE_OPERATIONS,
+    "release_failed_task": _RELEASE_OPERATIONS,
+    "dependency_blocked": _DEPENDENCY_OPERATIONS,
+}
+ALL_DECISION_OPERATIONS: tuple[str, ...] = tuple(_DECISION_SPECS)
+
+
+def decision_operations(stage: str) -> tuple[str, ...]:
+    """The decision actions the controlling agent may take at one stop."""
+
+    return STAGE_DECISION_OPERATIONS.get(stage, ALL_DECISION_OPERATIONS)
+
+
+def controller_declaration(stage: str) -> ActionDeclaration:
+    """The actions the controlling agent may take at this stop.
+
+    Decision actions first, then the read-only inspection actions and the
+    request for a further page of the paged context. Nothing a role or stage
+    other than the controlling agent owns is ever declared, and every
+    inspection action only reads.
+    """
+
+    return ActionDeclaration(
+        [
+            *(DECISION_ACTIONS[name] for name in decision_operations(stage)),
+            *INSPECTION_ACTIONS,
+            CONTEXT_PAGE_ACTION,
+        ]
+    )
 
 
 def _read(path: Path) -> str:
@@ -944,16 +1414,317 @@ def _prompt(
     stage: str,
     window: ContextWindow,
     process: str = "",
+    native: bool = False,
 ) -> str:
     note = STAGE_NOTES.get(stage, "")
+    if native:
+        ending = (
+            "\n\nThe tools are declared natively: decide by calling one of "
+            "them, never by writing a JSON action as text. Call one decision "
+            "action now, or use an inspection action or the context_page "
+            "tool first. The context manifest describes context_page as an "
+            "action; request a page by calling the declared context_page "
+            "tool with the item key and the page number."
+        )
+    else:
+        ending = (
+            "\n\nReturn the next-step JSON now, or request a context page "
+            "with " + CONTEXT_ACTION + "."
+        )
     return (
         f"Project: {project.get('name')} ({project.get('id')})\n"
         f"Stage: {stage}\n\n"
         + (f"Stage note:\n{note}\n\n" if note else "")
         + f"Runtime process and role:\n{process or '- (not provided)'}\n\n"
         + window.render()
-        + "\n\nReturn the next-step JSON now, or request a context page "
-        "with " + CONTEXT_ACTION + "."
+        + ending
+    )
+
+
+def _native_supported(client: Any) -> bool:
+    if not bool(getattr(client, "supports_tools", False)):
+        return False
+    return callable(getattr(client, "complete_with_tools", None))
+
+
+def _native_action_call(
+    call: Any, declaration: ActionDeclaration
+) -> tuple[ParsedAction | None, str]:
+    """One returned native call as a declared action, or a failure result."""
+
+    name = str(getattr(call, "name", "") or "").strip()
+    if name not in declaration:
+        return None, (
+            f"call failed: unknown action {name!r}; available actions: "
+            + ", ".join(declaration.names)
+        )
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, (
+                f"call failed: arguments for {name!r} are not valid JSON: "
+                f"{exc}"
+            )
+    else:
+        return None, (
+            f"call failed: arguments for {name!r} cannot be interpreted"
+        )
+    if not isinstance(arguments, dict):
+        return None, (
+            f"call failed: arguments for {name!r} must be a JSON object"
+        )
+    return ParsedAction(name, arguments), ""
+
+
+def _native_observation(
+    layout: ProjectLayout,
+    window: ContextWindow,
+    action: ParsedAction,
+    repo_id: str,
+    runner: Any | None,
+    client: ModelClient,
+    stage: str,
+    log: Callable[[str], None],
+) -> str:
+    """The real project evidence or context page one read action returns."""
+
+    if action.name == "context_page":
+        key = str(action.arguments.get("key") or "").strip()
+        try:
+            page = int(action.arguments.get("page") or 1)
+        except (TypeError, ValueError):
+            page = 0
+        try:
+            text = window.read(key, page)
+        except (KeyError, ValueError) as exc:
+            text = f"cannot read that context: {exc}"
+        log(f"[controller] {stage}: context {key} page {page}")
+        return text
+    payload = dict(action.arguments)
+    payload["action"] = action.name
+    observation = _tool_observation(
+        layout,
+        payload,
+        repo_id,
+        runner,
+        watchdog.diagnoser_from(client),
+    )
+    log(f"[controller] {stage}: {action.name}")
+    return observation
+
+
+def _decision_from_operation(
+    operation: str, data: Mapping[str, Any]
+) -> Decision:
+    feedback = data.get("feedback")
+    if isinstance(feedback, str):
+        feedback = [feedback]
+    if not isinstance(feedback, list):
+        feedback = []
+    args = data.get("args") or data.get("action_args")
+    if isinstance(args, Mapping):
+        args = dict(args)
+    else:
+        args = {}
+    return Decision(
+        operation=operation,
+        reason=str(data.get("reason") or "").strip(),
+        summary=str(data.get("summary") or "").strip(),
+        feedback=[
+            str(item).strip() for item in feedback if str(item).strip()
+        ],
+        issue=str(data.get("issue") or "").strip(),
+        question=str(data.get("question") or "").strip(),
+        release_id=str(data.get("release_id") or "").strip(),
+        args=args,
+    )
+
+
+def _record_decision(
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    stage: str,
+    decision: Decision,
+    *,
+    calls: int,
+    input_tokens: int,
+    output_tokens: int,
+    cache_hit: int,
+    cache_miss: int,
+    log: Callable[[str], None],
+) -> Decision:
+    ledger.append_event(
+        str(project["id"]),
+        "controller",
+        status=decision.operation,
+        idempotency_key=(
+            f"{project['id']}:controller:{stage}:{uuid.uuid4().hex}"
+        ),
+        payload={
+            "stage": stage,
+            "operation": decision.operation,
+            "model_calls": calls,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "cache_hit_tokens": cache_hit,
+            "cache_miss_tokens": cache_miss,
+        },
+        generation=ledger.current_generation(str(project["id"])),
+    )
+    log(
+        f"[controller] {stage}: {decision.operation}"
+        + (f" — {decision.reason}" if decision.reason else "")
+    )
+    return decision
+
+
+def _decide_native(
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    layout: ProjectLayout,
+    stage: str,
+    context: Mapping[str, Any],
+    client: ModelClient,
+    log: Callable[[str], None],
+    runner: Any | None,
+    repo_id: str,
+) -> Decision:
+    """Ask the controlling agent for its next step through native actions."""
+
+    window = _window(layout, project, ledger, stage, context)
+    declaration = controller_declaration(stage)
+    decision_names = set(decision_operations(stage))
+    tools = declaration.tool_specs()
+    model = project_model_name(layout.control)
+    messages = [
+        ModelMessage("system", NATIVE_SYSTEM_PROMPT),
+        ModelMessage(
+            "user",
+            _prompt(
+                project,
+                stage,
+                window,
+                process_model(layout, project, role="controlling agent"),
+                native=True,
+            ),
+        ),
+    ]
+    input_tokens = 0
+    output_tokens = 0
+    cache_hit = 0
+    cache_miss = 0
+    calls = 0
+    transport_errors = 0
+    previous_call = ""
+    decision: Decision | None = None
+    while decision is None:
+        decision_call = activity.begin(
+            layout,
+            actor="controlling agent",
+            stage=str(stage or "control"),
+            action="decide the next step",
+            target=str(project.get("name") or project.get("id") or ""),
+            retry_of=previous_call,
+            attempt=transport_errors + 1,
+        )
+        try:
+            reply = client.complete_with_tools(
+                messages, tools, model=model
+            )
+        except ModelError as exc:
+            decision_call.finish(activity.STATE_FAILED, str(exc))
+            previous_call = decision_call.id
+            transport_errors += 1
+            log(
+                f"[controller] {stage}: transport error "
+                f"{transport_errors}/{MAX_CONTROLLER_TRANSPORT_ERRORS}: "
+                f"{exc}"
+            )
+            if transport_errors >= MAX_CONTROLLER_TRANSPORT_ERRORS:
+                raise ModelUnavailable(
+                    "the controlling model is unavailable after "
+                    f"{transport_errors} transport attempts: {exc}"
+                ) from exc
+            continue
+        decision_call.finish(activity.STATE_COMPLETED)
+        transport_errors = 0
+        previous_call = ""
+        calls += 1
+        usage = getattr(client, "last_usage", None)
+        if isinstance(usage, dict):
+            input_tokens += int(usage.get("prompt_tokens") or 0)
+            output_tokens += int(usage.get("completion_tokens") or 0)
+            hit, miss = cache_tokens(usage)
+            cache_hit += hit
+            cache_miss += miss
+        reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
+        reply_text = str(getattr(reply, "text", "") or "")
+        if not reply_calls:
+            preview = " ".join(reply_text.split())[:300]
+            log(
+                f"[controller] {stage}: no answer: the reply carried no "
+                "declared action call"
+                + (f": {preview}" if preview else "")
+            )
+            raise ControllerError(
+                "no answer could be obtained from the model service: the "
+                "reply carried no declared action call"
+                + (f": {preview}" if preview else "")
+            )
+        messages.append(
+            ModelMessage("assistant", reply_text, tool_calls=reply_calls)
+        )
+        chosen: tuple[str, dict[str, Any]] | None = None
+        for call in reply_calls:
+            call_id = str(getattr(call, "id", "") or "")
+            action, failure = _native_action_call(call, declaration)
+            if action is None:
+                messages.append(
+                    ModelMessage("tool", failure, tool_call_id=call_id)
+                )
+                continue
+            if action.name in decision_names:
+                chosen = (action.name, dict(action.arguments))
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        f"decision recorded: {action.name}",
+                        tool_call_id=call_id,
+                    )
+                )
+                continue
+            observation = _native_observation(
+                layout,
+                window,
+                action,
+                repo_id,
+                runner,
+                client,
+                stage,
+                log,
+            )
+            messages.append(
+                ModelMessage("tool", observation, tool_call_id=call_id)
+            )
+        if chosen is not None:
+            operation, arguments = chosen
+            decision = _decision_from_operation(operation, arguments)
+    assert decision is not None
+    return _record_decision(
+        ledger,
+        project,
+        stage,
+        decision,
+        calls=calls,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_hit=cache_hit,
+        cache_miss=cache_miss,
+        log=log,
     )
 
 
@@ -971,6 +1742,18 @@ def decide(
 ) -> Decision:
     """Ask the controlling agent for the next step."""
 
+    if _native_supported(client):
+        return _decide_native(
+            ledger,
+            project,
+            layout,
+            stage,
+            context,
+            client,
+            log,
+            runner,
+            repo_id,
+        )
     window = _window(layout, project, ledger, stage, context)
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
@@ -1167,46 +1950,16 @@ def decide(
                 + (f": {preview}" if preview else "")
             )
         break
-    feedback = data.get("feedback")
-    if isinstance(feedback, str):
-        feedback = [feedback]
-    if not isinstance(feedback, list):
-        feedback = []
-    args = data.get("args") or data.get("action_args")
-    if not isinstance(args, dict):
-        args = {}
-    decision = Decision(
-        operation=operation,
-        reason=str(data.get("reason") or "").strip(),
-        summary=str(data.get("summary") or "").strip(),
-        feedback=[
-            str(item).strip() for item in feedback if str(item).strip()
-        ],
-        issue=str(data.get("issue") or "").strip(),
-        question=str(data.get("question") or "").strip(),
-        release_id=str(data.get("release_id") or "").strip(),
-        args=args,
+    decision = _decision_from_operation(operation, data)
+    return _record_decision(
+        ledger,
+        project,
+        stage,
+        decision,
+        calls=calls,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_hit=cache_hit,
+        cache_miss=cache_miss,
+        log=log,
     )
-    ledger.append_event(
-        str(project["id"]),
-        "controller",
-        status=decision.operation,
-        idempotency_key=(
-            f"{project['id']}:controller:{stage}:{uuid.uuid4().hex}"
-        ),
-        payload={
-            "stage": stage,
-            "operation": decision.operation,
-            "model_calls": calls,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cache_hit_tokens": cache_hit,
-            "cache_miss_tokens": cache_miss,
-        },
-        generation=ledger.current_generation(str(project["id"])),
-    )
-    log(
-        f"[controller] {stage}: {decision.operation}"
-        + (f" — {decision.reason}" if decision.reason else "")
-    )
-    return decision
