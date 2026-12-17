@@ -593,6 +593,54 @@
       "decision": "Owner decisions D-120..D-127 in FORGEL.md are binding.",
       "source": "Owner message: «The owner decisions D-120..D-127 in FORGEL.md are binding.»",
       "supersedes": ""
+    },
+    {
+      "id": "D-093",
+      "decision": "D-086: Support native tools for all agents by analogy with the coder: declare tools to the model through the native tool-calling API and execute structured tool calls instead of text markup.",
+      "source": "Owner message: «Новая задача: поддержка native tools для всех агентов по аналогии с кодером»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-094",
+      "decision": "D-087: No hard limits or retry counters that interrupt the development loop may be introduced.",
+      "source": "Owner message: «Никаких жёстких лимитов и счётчиков повторов, прерывающих цикл разработки, не вводить.»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-095",
+      "decision": "D-088: Keep all existing tasks of the current release unchanged and add the new next-release selection, roadmap-item activation, and version-timing requirements alongside them.",
+      "source": "Owner message beginning: «Перепланируй текущий релиз ... Оставь все задачи которые уже есть - с ними всё ок ... Добавить: ...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-096",
+      "decision": "D-089: Add a next-release selection stage: when no release is active, inspect pending planned releases and unplanned roadmap entries; do nothing if none; auto-select a single candidate; for multiple candidates use a new model/agent and choose by dependency-free first, direct continuation second, importance of affected functionality third, otherwise existing queue order.",
+      "source": "Owner message: «Новый этап работы над релизом - выбор следующего релиза...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-097",
+      "decision": "D-090: When a release is created from a roadmap item, remove that item from the roadmap and pass its description to the planner.",
+      "source": "Owner message: «Если релиз создаётся из пункта дорожной карты то а) убираем пункт из карты ... б) передаём описание пункта планировщику»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-098",
+      "decision": "D-091: Calculate planned_version when active work on the release begins, from the actual latest version at that moment, not at planning time.",
+      "source": "Owner message: «Считаем planned_version в момент НАЧАЛА РАБОТЫ НАД РЕЛИЗОМ а НЕ в момент планирования...»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-099",
+      "decision": "D-092: Owner decisions D-120..D-127 in FORGEL.md are binding.",
+      "source": "Owner message: «The owner decisions D-120..D-127 in FORGEL.md are binding.»",
+      "supersedes": ""
+    },
+    {
+      "id": "D-100",
+      "decision": "Every model-using agent gets native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
+      "source": "Owner's latest message: «Give every model-using agent native tool calling by analogy with the coding agent ... no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.»",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -623,5 +671,5 @@
       }
     ]
   },
-  "request_digest": "1099a7ef908ef70c3bd8bebd8a32734a20e680e537fcde25d71cd1f3ad816f8b"
+  "request_digest": "65b55393b7cfe50f6ba4ab0c5d0beb78c8424d28c46b0471563de22a876d72df"
 }
