@@ -1,0 +1,98 @@
+{
+  "id": "20261217141803_star-the-binding-end-to-end-rules-in-the",
+  "title": "Star the binding end-to-end rules in the native context instructions",
+  "spec": "docs/program/specs/20261217141803_star-the-binding-end-to-end-rules-in-the.md",
+  "summary": "The project's native context instructions that every role reads first must state the two binding end-to-end obligations — every end-to-end scenario needs a deterministic, reliably verifiable outcome, with the criterion changed or the scenario removed with a recorded justification, and state is fully reset between scenarios or related groups at a proportionate cost — together with the remedies and the roles they bind, in the same terms as the other end-to-end rules.",
+  "requirements": [
+    "R1: The native context instruction document that every role reads before any other project instruction requires that every end-to-end scenario have an outcome that is deterministic and can be verified reliably.",
+    "R2: That document states both remedies for an outcome that cannot be verified reliably: the criterion is changed to one that can be verified reliably, and where that is not possible the scenario is removed from the declared end-to-end set, with the removal always recorded together with its justification so nothing is dropped silently.",
+    "R3: That document requires that state is fully reset between end-to-end scenarios, or between related groups of scenarios, so that the order in which scenarios run cannot affect any outcome.",
+    "R4: That document states that when the cost of a reset grows out of proportion to the goal it serves, the approach must change instead of the cost being accepted.",
+    "R5: The two obligations are presented there as binding rules, of the same terms and standing as the other end-to-end rules that document already carries, not as advice, recommendation or guidance.",
+    "R6: The document names the roles, stages and gates the obligations bind: every plan, specification, acceptance criterion, implementation, verification, review and release audit.",
+    "R7: The end-to-end rules already present in that document remain in force and unchanged in meaning — the real user experience on the full product stack; no stub, fake screen, recorded transcript, simulated input or bypass of the product's own interface as evidence; separate verification of each independent user surface with the configuration that applies to it; and a missing capability blocking the work rather than the check being skipped.",
+    "R8: The two obligations as stated in that document do not contradict the canonical end-to-end rule block every role receives, and state no differing condition, remedy or bound set.",
+    "R9: The statement stays general: it carries no concrete scenario, incident, failure example, named provider, tool, credential or environment.",
+    "R10: The added text is written in English, the artifact language of the project."
+  ],
+  "acceptance": [
+    "A1: Reading the document confirms that both obligations are present and stated as binding rules of the same standing as the end-to-end rules it already carries.",
+    "A2: Reading the text confirms that both remedies for an outcome that cannot be verified reliably are stated: the criterion is changed to a reliably verifiable one, and failing that the scenario is removed with a recorded justification.",
+    "A3: Reading the text confirms that the reset obligation covers scenarios and related groups of scenarios, makes scenario order unable to affect any outcome, and requires a change of approach when the reset cost becomes disproportionate.",
+    "A4: Reading the text confirms that the bound set is named: every plan, specification, acceptance criterion, implementation, verification, review and release audit.",
+    "A5: Reading the document confirms that the end-to-end rules present before the change are still in force, and that none was removed, softened or contradicted.",
+    "A6: Comparing the two obligations in the document with the canonical end-to-end rule block every role receives confirms agreement in condition, remedy and bound set, with no contradiction.",
+    "A7: Reading the added text confirms that it is in English and carries no concrete scenario, incident, failure example, named provider, tool, credential or environment.",
+    "A8: Reviewing the change confirms that correctness of the documentation was established by reading the text and that no automated check of documentation text was added."
+  ],
+  "work_packages": [
+    {
+      "title": "Both obligations and their remedies in the first-read instruction document",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Bound roles and agreement with the rules already in force",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Generality, language and review-only confirmation",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Fix immediate Forgel Code and release-audit defects and remove the legacy client",
+  "release_id": "20261215162341502079_deliver-the-owner-s-new-work-items-fix-forgel-co",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T14:18:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T14:56:43+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T14:18:03+00:00",
+  "started_at": "2026-12-17T14:56:43+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
