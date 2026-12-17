@@ -36,7 +36,12 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_live_order"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Give every model-using agent native tool calling by analogy with the coding agent: each role declares the actions it may take to the model through the provider's native tool-calling capability and executes the structured tool calls it returns, so no agent depends on the model guessing JSON in free text and the controlling agent stops cycling on re-asks; no hard limit or counter of repeated attempts may be introduced that interrupts the development loop.",
@@ -47,7 +52,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -56,11 +61,138 @@
     {
       "status": "running",
       "at": "2026-12-17T21:51:38+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-17T21:59:23+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T21:59:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T22:07:28+00:00"
     }
   ],
   "created_at": "2026-12-17T21:51:38+00:00",
-  "started_at": "2026-12-17T21:51:38+00:00",
-  "finished_at": "",
-  "result": {},
+  "started_at": "2026-12-17T21:59:24+00:00",
+  "finished_at": "2026-12-17T22:07:28+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-17T21:59:23+00:00",
+    "summary": "The live work view now keeps status entries in the order they occurred. In the journal painter, a status entry (a task change, tool activity or release-stage change) that arrives while an earlier tool action is still awaiting its outcome is held behind that action instead of being written ahead of it, and held entries are written in occurrence order once what stands ahead of them has settled. Entries already written are never rewritten, moved or duplicated. Added tests covering task change → tool activity → stage change in one answer, tool activity arriving before a task change, already-shown entries keeping their position as later entries arrive, and the resting section summarising the current state without reordering the entries. Existing live-activity suites (test_live_activity, test_actions, test_live_work, test_in_flight_indicator) still pass unchanged.",
+    "files_changed": [
+      "forgel_code/screen.py",
+      "tests/test_live_order.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity",
+          "tests.test_live_work",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order",
+          "tests.test_live_activity",
+          "tests.test_actions",
+          "tests.test_live_work",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....\n----------------------------------------------------------------------\nRan 4 tests in 15.598s\n\nOK\n",
+    "assumptions": [
+      "Ordering is established from the order entries reach the client, as the specification's assumption allows; no engine-side timestamps are added.",
+      "Answer text streaming is left as before per R5; the ordering guarantee applies to status entries (task changes, tool activity, release-stage changes) named in R1 and R3."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 38,
+      "estimated_input_tokens": 3741753,
+      "provider_input_tokens": 4603366,
+      "provider_output_tokens": 45423,
+      "cache_hit_tokens": 4490496,
+      "cache_miss_tokens": 112870,
+      "estimated_tokens": 126579,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0c90dd29993e80452dfaa7ab76ede0aeed5de689",
+      "head": "587c091d4cd43704f818e448794a995714e01d5a",
+      "commit": "587c091d4cd43704f818e448794a995714e01d5a",
+      "commits": [
+        "587c091d4cd43704f818e448794a995714e01d5a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217215138_keep-live-work-activity-in-the-order-it-.md"
+  },
   "request": ""
 }
