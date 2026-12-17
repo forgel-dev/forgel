@@ -199,6 +199,23 @@ the release policy changes.
   e2e step is skipped and the process works without it. The rules are in
   `AGENTS.md` **End-to-End Verification Rules** and in
   `src/forgel/runtime_model.py`.
+- **End-to-end scenario outcomes are deterministic and reliably verifiable:**
+  every scenario exercised end-to-end must have an outcome that is
+  deterministic and can be verified reliably. When an outcome cannot be
+  verified reliably, the criterion is changed to one that can be verified
+  reliably; when that is not possible, the scenario is removed from the
+  declared end-to-end set, and the removal is always recorded together with
+  its justification so nothing is dropped silently. This rule binds every
+  plan, specification, acceptance criterion, implementation, verification,
+  review and release audit.
+- **End-to-end state is fully reset between scenarios:** state must be fully
+  reset between end-to-end scenarios, or between related groups of scenarios,
+  so that the order in which scenarios run cannot affect any outcome. The cost
+  of the reset must stay proportionate to the goal it serves; when the cost of
+  a reset would grow out of proportion to that goal, the approach must change
+  instead of the cost being accepted. This rule binds every plan,
+  specification, acceptance criterion, implementation, verification, review
+  and release audit.
 - **A failed handover holds its source (D-121):** when a task hands its work
   over while failed, the source task is held at once. The same failure is
   never handed over twice and no duplicate task is created.
