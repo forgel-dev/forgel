@@ -158,7 +158,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -183,13 +183,21 @@
     {
       "status": "pending",
       "at": "2026-12-17T12:58:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-17T12:58:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T12:58:41+00:00"
     }
   ],
   "created_at": "2026-12-16T11:58:14+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-17T12:58:14+00:00",
+  "finished_at": "2026-12-17T12:58:41+00:00",
   "result": {
-    "summary": "Implemented the release's real-terminal client gate on the deterministic declared scenario set with isolated, order-independent state.\n\nChanges:\n- Added per-scenario isolation to `tests/e2e/run_client_terminal_e2e.py`: the prepared fixture projects and client state are snapshotted and restored before every scenario, the work client home is cleared, the ledger session and bridge state are reset, and each scenario opens its own real terminal session. The runner keeps the requested order, rejects unknown scenarios, fails a scenario that raises or judges nothing, and reports the run against a stated 1800 s budget and a 25% reset-cost share.\n- Added the release input-path scenarios: `enter_send` (single Enter sends, clears the input and shows the reply), `empty_task_list` (empty `/tasks` result states nothing to show, keeps focus, typed text appears and first Enter sends), `free_text` (task identifier and action-like free text reach the engine unaltered with no local task-without-action refusal and no converted operation), and `session_exit` (a phrase containing the exit word reaches the engine; the exit word ends the session locally without a model request or engine message call).\n- Extended `task_list` so once the list closes the input regains focus and the next Enter sends; extended `ordinary_input` with an empty input sending nothing; made `continuing`, `hand_typed`, `command` and `project_command` standalone and aligned with the client's slash-command input and the removed local ordinary-text parsing. Added an engine invocation log in the gate's engine wrapper for the local session-exit proof.\n- Added the new scenarios to `environment.yaml` and updated `tests/e2e/README.md` and the driver documentation.\n- Added `tests/test_client_terminal_gate.py` covering declaration/execution consistency, ordered selection and unknown-scenario failure, fixture snapshot/restore, the empty-task-list fixture, free-text refusal detection, empty task-list reading, bridge reset, and missing-capability failures (Xvfb/xterm, X11 libraries).\n\nVerification:\n- Ran the full declared real-terminal client gate: all 46 scenarios passed in 720.1 s of the 1800 s budget; state reset took 9.00 s (limit 180.04 s).\n- Ran a reordered subset of the updated and new scenarios on the real terminal: green.\n- Ran the new and existing terminal-gate unit modules: 124 tests passed (17 new in `tests.test_client_terminal_gate`).; task review failed",
+    "summary": "Fixed the remaining review defect in tests/e2e/README.md: the client terminal gate section no longer states that the run prepares two temporary projects with their git fixtures or names local environment details; it now describes the run's isolated fixtures, client state, display, terminal emulator and installed client without the incorrect count or volatile local detail. No code changed in this attempt; the terminal-gate unit modules (124 tests) still pass.",
     "files_changed": [
       "environment.yaml",
       "tests/e2e/README.md",
@@ -1053,39 +1061,78 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "............................................................................................................................\n----------------------------------------------------------------------\nRan 124 tests in 0.849s\n\nOK\n",
+    "test_output": "............................................................................................................................\n----------------------------------------------------------------------\nRan 124 tests in 1.024s\n\nOK\n",
     "assumptions": [
-      "Scenario isolation uses a cheap copy/restore of the prepared fixture projects and client home plus a bridge reset instead of rebuilding the installed client or terminal environment; costs are reported by the gate's reset check.",
-      "The session-exit word is tested with the existing English word 'exit'; idle client polling of engine state may still occur, but no model request and no engine message ('say') invocation is made after the word.",
-      "After the release's removal of local ordinary-text parsing, the installed client resolves its active project from the startup folder; the project-by-command scenario therefore proves the client's own 'use' command moves the engine session and that the session opened on that project shows only it, filters another project's work and attributes sent messages to it.",
-      "A hand-typed slash command is entered with '/resume', its suggestion list dismissed, and the engine chat answer ('The daemon is running again.') or the CLI answer ('Daemon resumed') is accepted as proof that the hand-typed command ran.",
-      "The gate's stated duration budget is the 1800 s code constant and the reset share limit is 25%."
+      "The documentation fix removes the implementation-specific environment description rather than updating the fixture count, since the documentation rules forbid such volatile detail."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 189,
-      "estimated_input_tokens": 66238177,
-      "provider_input_tokens": 65300796,
-      "provider_output_tokens": 209242,
-      "cache_hit_tokens": 64791680,
-      "cache_miss_tokens": 509116,
-      "estimated_tokens": 674079,
+      "model_calls": 196,
+      "estimated_input_tokens": 66656569,
+      "provider_input_tokens": 65621442,
+      "provider_output_tokens": 211723,
+      "cache_hit_tokens": 65084032,
+      "cache_miss_tokens": 537410,
+      "estimated_tokens": 62652,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "49f8c28c67110965fd9ce140fd91f3b5e7298f9f",
-      "head": "289be783c727fc92cb11ba6a5e24f30b54c88821",
-      "commit": "289be783c727fc92cb11ba6a5e24f30b54c88821",
+      "base": "9258a60012bc959795ee3df8281a7749f7838b3d",
+      "head": "d3e6c4d749379bafc46a7eadc0c45a1172bf256b",
+      "commit": "d3e6c4d749379bafc46a7eadc0c45a1172bf256b",
       "commits": [
-        "289be783c727fc92cb11ba6a5e24f30b54c88821"
+        "289be783c727fc92cb11ba6a5e24f30b54c88821",
+        "d3e6c4d749379bafc46a7eadc0c45a1172bf256b"
       ]
     },
     "report": "docs/program/agent/20261216115814_verify-the-release-s-client-behaviour-in.md",
@@ -1244,6 +1291,7 @@
       "kind": "review",
       "message": "The change is coherent and well-scoped: environment.yaml declares the release's real-terminal scenarios (enter_send, empty_task_list, free_text, session_exit) in the same order as the gate's SCENARIOS tuple, the gate restores the fixture projects per scenario and opens its own session so the set runs in any order, the scenario selection keeps the order it names and refuses unknown names, a third fixture project with an empty task list supports the empty-task-list case, and new unit tests cover the declaration, selection, state reset, the fixture and the missing-capability failure. QA's unit suite and the declared environment e2e command pass, and no existing no-project check or delivered engine work is touched. One defect remains in a file this task edits: tests/e2e/README.md still describes the gate run as preparing \"two temporary projects with their git fixtures\", while prepare() now creates three (the added empty-task project). The changed document therefore states the run environment incorrectly and, by naming it at all, carries the local-environment detail the repository's documentation rules say such a document must not carry.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
