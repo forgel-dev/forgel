@@ -103,7 +103,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -156,11 +156,15 @@
     {
       "status": "running",
       "at": "2026-12-17T17:08:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-17T17:11:12+00:00"
     }
   ],
   "created_at": "2026-12-15T19:36:37+00:00",
   "started_at": "2026-12-17T16:47:05+00:00",
-  "finished_at": "2026-12-17T17:08:50+00:00",
+  "finished_at": "2026-12-17T17:11:12+00:00",
   "result": {
     "summary": "The chat agent's move onto the shared native tool-calling foundation is in place (it declares its permitted actions natively, executes returned tool calls in order with results fed back, keeps plain-text owner replies, keeps the text answer path for clients without tool support, and adds no attempt counter or limit). The remaining environment e2e failure is fixed at its root cause: the release-session e2e stops the runtime child with SIGINT, but a child Python process inherits an ignored SIGINT when its launch environment does, so the daemon never stopped, kept its live cycle lock, and the chat session deferred the following status/control messages instead of answering them. `run_daemon` now installs its stop handler for SIGINT as well as SIGTERM (and restores both), so the daemon stops and releases its lock on the operator interrupt regardless of inherited disposition; tests/test_daemon_lock.py adds a test proving SIGINT stops the daemon and releases its lock even when SIGINT was ignored before startup. The chat agent's deferral of messages while a cycle runs is unchanged and intentional (D-061); with the interrupted runtime releasing control, the kept message waits whole, the running iteration delivers its own result, the next iteration takes the message up, and the status and control questions are answered live from the release, task, roadmap and process description the engine holds.\n\nVerified: `python3 -m unittest tests.test_agent_native tests.test_agent tests.test_daemon_lock tests.test_install`, `python3 -m unittest tests.test_agent_native tests.test_daemon_lock` (task test command), all six environment e2e commands from environment.yaml (self-hosting, client, session, control, release session, client terminal), and the release-session e2e rerun under inherited ignored SIGINT (the QA failure condition); all passed.; escalated unrelated changes for the planner: src/forgel/daemon.py, tests/test_daemon_lock.py",
     "plan_note": "the release requirements review failed: the release review did not return a verdict; model objects: []; output: {\"action\": \"context_page\", \"key\": \"spec:0\", \"page\": 3\"}",
@@ -892,6 +896,15 @@
         "tag": "v0.9.0-alpha.13"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
