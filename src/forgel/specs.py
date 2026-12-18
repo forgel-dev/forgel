@@ -324,11 +324,15 @@ Check the set as a whole:
    deploy, an artifact that does not exist yet, or any implementation detail
    the requirement rules forbid. Such a criterion cannot be satisfied by the
    process; report it as a defect.
-6. Decomposition: a complex request — several independent behaviours,
-   surfaces or deliverables, or a milestone — must be split into cohesive
-   tasks. A single task is only correct for an atomic request: one small
-   feature, one fix, one cohesive change. A plan that puts a multi-part
-   request into one task is a finding: the planner must decompose it.
+6. Decomposition: judge the number of tasks by the volume and cohesion of
+   the work, not by the number of files, layers or functions a change
+   touches. One fix or one cohesive behaviour is one task even when it spans
+   the planner, a runtime operation, a release record, documentation and
+   tests; splitting one change into separate planner, record, runtime and
+   test tasks is a finding. A complex request — several genuinely independent
+   behaviours, surfaces or deliverables, or a milestone — must be split into
+   cohesive tasks. A plan that puts a multi-part request into one task is a
+   finding: the planner must decompose it.
 7. Language: every task title, description, specification, decision,
    assumption and user decision is in English (D-025), the project artifact
    language. A document written in another language is a concrete language

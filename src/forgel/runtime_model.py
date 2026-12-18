@@ -152,7 +152,8 @@ ROLES: dict[str, tuple[str, ...]] = {
         "or replaces it with a weaker observable, a manual owner check or an "
         "assumption; require the real scenario or an explicit owner decision "
         "to change the scope. Decomposition: a complex request must split "
-        "into cohesive tasks; one task is only correct for an atomic request.",
+        "into cohesive tasks, while one cohesive fix stays one task even "
+        "when it spans layers, records and tests.",
     ),
     "coding agent": (
         "You implement exactly one task in exactly one repository: read, "

@@ -271,14 +271,23 @@ Rules:
   specification. Your job is the decomposition: a clear outcome, the right
   repository and the right order. Do not write the detailed specification
   here; put uncertainty and ordering rationale in "notes".
-- Every task must be a single repository change that a coding agent can
-  implement, test and commit on its own.
-- A single task is only correct for an atomic request: one small feature,
-  one fix, one cohesive change. A complex request — several independent
-  behaviours, surfaces or deliverables, or a milestone — must be split into
-  cohesive tasks in execution order. A task is a cohesive work package, not a
+- Every task must be a change in a single repository that a coding agent can
+  implement, test and commit on its own; it may touch several files and
+  layers of that repository.
+- Judge the number of tasks by the volume and cohesion of the work, not by
+  the number of files, layers or functions a change touches. One fix or one
+  cohesive behaviour is one task even when it spans the planner, a runtime
+  operation, a release record, documentation and tests; do not split one
+  change into separate tasks for the planner, the record, the runtime call
+  and its tests.
+- Split into several tasks only when the plan has several genuinely
+  independent deliverables or the volume of one cohesive change is too large
+  for a single coding attempt. A task is a cohesive work package, not a
   bundle of independent features. The release requirements gate rejects a
   multi-part request packed into one task.
+- A declared real-run end-to-end scenario that is separate work may be its
+  own task; unit and integration tests of a change belong to the task that
+  makes the change.
 - When the context states the bounded scope of one release, the plan
   delivers that release only: its functionality together with the part of the
   request that belongs to it. A functionality the context records for a later
