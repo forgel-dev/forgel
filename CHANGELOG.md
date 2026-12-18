@@ -269,6 +269,16 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.12.0] - 2026-12-18
+
+### Added
+
+- Deliver complete failure contexts without tail truncation — QA output, failed test output and the respec issue reach the prompts of the roles that read them as complete text, with no tail cut applied anywhere on those paths; long-context tests prove that the tail of a long failure context arrives in the prompt. Needed because a truncated failure context hides the very end of a failure and makes the working roles reason from a partial picture.
+- Require recorded owner answers for request ambiguities — Every ambiguity in the owner's request is resolved through a question to the owner and its recorded answer instead of a planner assumption: a planner question is recorded in the question store, pauses the plan and continues from the recorded owner answer rather than ending in an error; all recorded questions and answers reach the planning gate and the release audit, plan notes cite the recorded owner answer for each ambiguity, and both the planning gate and the release audit verify each ambiguity against the recorded store and the conversation.
+- Split oversized audit diffs among reviewer subagents and re-verify findings — The release auditor measures the diff against the model's context limit and audits it directly in a paged window when it fits; otherwise it splits the diff into chunks with stated scopes, hands each chunk to a reviewer subagent with the same task and rules limited to that chunk (chunks may overlap, no once-only rule), aggregates the subagents' findings and re-verifies each concrete finding against the full diff through paged context before returning the audit result, treating subagent output as evidence and not a verdict, while preserving the existing audit prompt rules and audit result format.
+- Oversized audit change sets split among scoped reviewer subagents and their findings re-verified — When a release change set is too large to fit the audit's context, the release audit examines it in several chunks, each given to a reviewer with its own stated scope, aggregates the findings those reviewers report, and re-verifies every concrete finding against the full change set before deciding; a change set that fits is audited in one pass, and the audit's existing rules and result shape stay unchanged.
+
+
 ## [0.11.0] - 2026-12-18
 
 ### Added
