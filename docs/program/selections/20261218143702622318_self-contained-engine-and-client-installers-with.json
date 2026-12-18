@@ -1,0 +1,72 @@
+{
+  "id": "20261218143702622318_self-contained-engine-and-client-installers-with",
+  "at": "2026-12-18T14:37:02+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "The leading candidates are dependency-free, no direct continuation is identified, and no explicit importance ranking is recorded, so the earliest queue entry wins.",
+  "chosen": {
+    "title": "Self-contained engine and client installers with a dedicated dependency environment",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+    "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+    "id": "roadmap:1:self-contained-engine-and-client-installers-with",
+    "kind": "roadmap_entry",
+    "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Self-contained engine and client installers with a dedicated dependency environment",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:1:self-contained-engine-and-client-installers-with",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Native tool calling for the roles that turn an owner request into work",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:2:native-tool-calling-for-the-roles-that-turn-an-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    },
+    {
+      "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:3:native-tool-calling-for-the-remaining-model-usin",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 3
+    },
+    {
+      "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+      "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551",
+      "id": "roadmap:4:user-messages-handled-inside-the-daemon-step-lev",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 4
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua"
+}

@@ -1,9 +1,9 @@
 # Release plan 20261218141445506607_both-installers-create-their-own-isolated-virtua
 
 - Project: `forgel-1d2bf685`
-- Request: Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.
+- Request: Self-contained engine and client installers with a dedicated dependency environment
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-18T14:37:02+00:00
 - Plan: `20261218141512_both-installers-create-their-own-isolate`
 
@@ -17,7 +17,7 @@ Both installers create their own isolated virtual environment, install every run
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.13.0
+- `main` — pending, preset python, base 0.13.0, releases 0.14.0
 
 ## Tasks
 

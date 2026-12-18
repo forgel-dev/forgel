@@ -1,13 +1,13 @@
 {
   "id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
   "project": "forgel-1d2bf685",
-  "title": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+  "title": "Self-contained engine and client installers with a dedicated dependency environment",
   "request": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
   "release_class": "minor",
   "plan_id": "20261218141512_both-installers-create-their-own-isolate",
   "scope": {},
   "created_at": "2026-12-18T14:37:02+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261218143701_add-daemon-worker-status-and-stop-operat",
     "20261218143701_process-every-engine-command-inside-the-",
@@ -20,8 +20,8 @@
       "base_version": "0.13.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.14.0",
+      "version": "0.14.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -43,6 +43,16 @@
     {
       "status": "planned",
       "at": "2026-12-18T14:37:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T14:37:02+00:00"
     }
-  ]
+  ],
+  "roadmap_entry": {
+    "title": "Self-contained engine and client installers with a dedicated dependency environment",
+    "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+    "index": 1
+  },
+  "next_at": ""
 }
