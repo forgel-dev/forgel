@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Move the end-to-end launch contract into the acceptance repository
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-18T10:26:33+00:00
 - Plan: `20261218100338_on-control-extraction-carry-the-e2e-laun`
 
@@ -22,10 +22,10 @@ On control extraction, carry the e2e launch declaration and scenarios into the a
 ## Tasks
 
 - `20261218102632_carry-the-end-to-end-launch-declaration-` — Carry the end-to-end launch declaration into the acceptance repository (main, done)
-- `20261218102632_run-the-declared-end-to-end-commands-fro` — Run the declared end-to-end commands from the acceptance repository (main, pending)
+- `20261218102632_run-the-declared-end-to-end-commands-fro` — Run the declared end-to-end commands from the acceptance repository (main, done)
 
 ## Audit
 
-- Rounds: 1
-- Verdict: fail
+- Rounds: 2
+- Verdict: pass
 - Report: `docs/program/releases/20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla/audit.md`
