@@ -128,7 +128,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -145,11 +145,15 @@
     {
       "status": "running",
       "at": "2026-12-18T21:16:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T21:24:06+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T20:44:45+00:00",
-  "finished_at": "2026-12-18T21:16:35+00:00",
+  "finished_at": "2026-12-18T21:24:06+00:00",
   "result": {
     "summary": "The engine installer now creates and owns an isolated dependency environment for every installation and update, installs into it every runtime dependency the engine declares (including the `github` and `tokens` extras that carry repository-hosting integration and token/cost accounting), and runs the installed engine, its launcher and the restarted daemon from that environment's own runtime instead of the interpreter that performed the installation.\n\nChanges:\n- `install.sh`: after staging and publishing the version tree, creates a copied-interpreter virtual environment inside it, reads the runtime dependency set from the staged `pyproject.toml` (source installs) or from the distribution's core `METADATA` `Requires-Dist`/`Provides-Extra` for the runtime extras (distribution-channel wheel installs), and installs those dependencies with pip in non-interactive mode. Every preparation step fails with a named step and next action, reports no version and leaves the previous installation untouched (staging happens before any live state changes, and the published tree, dependency-environment link and launcher are rolled back on any later failure). An atomic `$INSTALL_ROOT/venv` link points at the installed version's environment, the `forgel` launcher execs that environment's runtime, and the engine's existing session check now proves the prepared engine starts from the created environment. Updates replace the environment with one matching the installed version and delete the old version tree with its environment; removal deletes the installation root including the environment; `--resolve` still changes nothing. Existing daemon-restart behaviour now runs the new daemon from the created environment.\n- `docs/install.md` and `README.md`: state that the installation creates and uses its own dependency environment holding all runtime dependencies, that no manual dependency or environment step is needed, that the installed engine/daemon/client launchers use it exclusively, that updates replace it, that removal takes it back and that a running daemon is restarted onto the installed copy from that environment.\n- `tests/install_channel.py`: the recorded local PEP 503 distribution-channel stub used by the installer tests.\n- `tests/test_install.py`: existing tests now serve runtime dependencies from the local stub channel; added tests covering creation and exclusive use of the environment (including `cryptography` signing and token accounting via the engine's own code), survival after the outside runtime and its libraries disappear, the installed daemon running from the installed copy/environment after upgrade and repeat, dependency/environment preparation failures on fresh and existing installations, idempotent repeat, upgrade replacing the environment, uninstall removing the environment, channel installs from wheel metadata (excluding non-runtime extras), and a simulated combined engine+client installation sharing the created environment.",
     "files_changed": [
@@ -791,6 +795,15 @@
         "tag": "v0.14.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
