@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -107,11 +107,15 @@
     {
       "status": "running",
       "at": "2026-12-18T23:00:28+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T23:04:48+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T22:09:12+00:00",
-  "finished_at": "2026-12-18T23:00:27+00:00",
+  "finished_at": "2026-12-18T23:04:48+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on the credential-absence tests for merge and release-publish failures.\n\nThis attempt changed only tests:\n- Replaced the partial credential-absence helpers in `tests/test_github_flow.py`, `tests/test_release.py`, and `tests/test_providers.py` with a single context manager that neutralises every credential source the engine consults: it removes or empties all GitHub token, GitHub App, and API-base environment variables, forces the stored `github.token` secret (`pat`), `app_ready`, and the GitHub CLI session (`session_token`) to answer empty, and patches `urllib.request.urlopen` to fail with an assertion if a test ever reaches the GitHub API. Both the empty-value and absent-variable variants remain covered.\n- Made the credential-present release tests deterministic by making the stored token the only credential source that can answer (environment cleared, App and CLI session disabled, network guarded), so host credentials cannot change the outcome.\n- Added the same explicit session/network isolation to the missing-credential and broken-App tests in `tests/test_github_auth.py`, and guarded the release-train missing-credential test against any real API request in `tests/test_release_train.py`.\n- No existing test was removed, skipped or weakened; all credential-present behaviour (successful merge/publish, rejection/403 explanations not misreported as missing) remains covered.\n\nVerification:\n- Ran the task test modules: 153 tests, OK.\n- Re-ran the credential-absence tests with every credential source populated in the environment (`FORGEL_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, GitHub App variables, dead `FORGEL_GITHUB_API_BASE`): 12 tests, OK.\n- Re-ran the credential-present merge/publish/rejection tests under the same hostile environment: 5 tests, OK.\n- Ran the complete repository unit suite (`python3 -m unittest discover -s tests`) as requested: exit code 0, no failures or errors; the only conditional skips in the suite (root-readable folder, missing bash, non-POSIX, missing `/usr/bin/env`) do not apply on this host, so nothing was skipped.",
     "files_changed": [
@@ -515,7 +519,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
