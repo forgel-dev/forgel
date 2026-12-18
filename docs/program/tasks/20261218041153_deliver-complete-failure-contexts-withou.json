@@ -1,0 +1,662 @@
+{
+  "id": "20261218041153_deliver-complete-failure-contexts-withou",
+  "title": "Deliver complete failure contexts without tail truncation",
+  "spec": "docs/program/specs/20261218041153_deliver-complete-failure-contexts-withou.md",
+  "summary": "QA output, failed test output and the respec issue reach the prompts of the roles that read them as complete text, with no tail cut applied anywhere on those paths; long-context tests prove that the tail of a long failure context arrives in the prompt. Needed because a truncated failure context hides the very end of a failure and makes the working roles reason from a partial picture.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Complete failure texts delivered to the reading roles",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Long-context proof of the tail and unchanged ordinary behaviour",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_task_qa",
+    "tests.test_console",
+    "tests.test_controller",
+    "tests.test_runtime_ops",
+    "tests.test_coding_agent"
+  ],
+  "assumptions": [],
+  "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
+  "plan_goal": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+  "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T04:11:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T04:11:54+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T04:23:32+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T04:11:53+00:00",
+  "started_at": "2026-12-18T04:11:54+00:00",
+  "finished_at": "2026-12-18T04:23:32+00:00",
+  "result": {
+    "summary": "Removed remaining tail truncation on the three failure-context texts and added long-context regression tests.\n\nChanges:\n- QA failure messages no longer cut the failing check's output at 1,200 characters (both ordinary and skipped-e2e branches).\n- The coding agent stores the final test output without the stale 6,000-character cap.\n- The outcome-explainer context now carries the complete QA report and complete failed test output, and the release explanation keeps the recorded failure message whole.\n- The controlling agent's task context now resolves the QA and review report artifacts under their real names (the previous suffix construction looked for `.qa.md.md` / `.review.md.md`), and transcript evidence in the failure context is no longer clipped per field.\n- Added unit tests with 12,000-character texts and distinct tail markers covering QA output, failed test output, respec issue, all three together across context pages, and ordinary-size behavior.",
+    "plan_note": "task Split oversized audit diffs among reviewer subagents and re-verify findings: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py; the release requirements review found defects: task 2 [completeness]: Task 2 is a blocked stub: requirements, acceptance, goals, scope, user decisions and end-to-end scope are all empty ('Requirements: - none', 'Acceptance: - none', 'Scope: - none', 'Constraints: - Blocked on a product decision'). The milestone requirement to split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff is therefore delivered by no task and verified by no acceptance criterion or test. The specification must be written and cover D-078: measure the diff against the model context limit, page the audit directly when it fits, split with stated chunk scopes when it does not, hand each chunk to a reviewer subagent with the same task and rules limited to that chunk (chunks may overlap, no once-only rule), treat subagent output as evidence and not a verdict, aggregate findings and re-verify each concrete finding against the full diff, and preserve the existing audit prompt rules and audit result format.; task 2 [open_question]: The block is misattributed to an owner decision: the task states 'Outcome: The owner decides this task's scope before it can be implemented', 'Constraints: Blocked on a product decision' and 'Risks: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400'. The recorded decision D-078 already settles the expected behaviour in full for this task (measure the diff against the model context limit, split among reviewer subagents with the chunk scope stated in each subagent's prompt, overlapping chunks allowed, aggregate and re-verify each concrete finding against the full diff, subagent output as evidence not a verdict, audit prompt rules and result format preserved), so no product question remains for the owner to answer; the block is a requirements-writer model failure, not a missing owner decision. Correct the task by writing its specification from D-078 instead of asking the owner to define the scope.; task -1 [coverage]: One third of the milestone is uncovered: the required outcome 'Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff' has no delivering task, no acceptance criterion and no evidence, because the only task for it (task 2) carries an empty specification.",
+    "files_changed": [
+      "src/forgel/coding_agent.py",
+      "src/forgel/console.py",
+      "src/forgel/controller.py",
+      "src/forgel/task_qa.py",
+      "tests/test_console.py",
+      "tests/test_controller.py",
+      "tests/test_runtime_ops.py",
+      "tests/test_task_qa.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "\\[-[0-9_]+:\\]|\\[:[0-9_]+\\]|\\[:1_?[0-9]{3}\\]|text\\[|output\\[",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MAX_OUTPUT",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "requested_changes\\|current_spec\\|qa_report\\|\\.qa\\.md\\|qa\\b",
+          "src/forgel/specs.py",
+          "src/forgel/planner.py",
+          "src/forgel/release_train.py",
+          "src/forgel/task_qa.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "D-080\\|tail trunc\\|failure context\\|respec issue",
+          "docs",
+          "PLAN.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "QA output\\|failed test\\|respec issue\\|-3000\\|-4000\\|\\[-2_000:\\]\\|\\[-4_000:\\]",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "failure",
+          "src/forgel/release_audit.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\.qa\\.md\\|qa_report\\|respec\\|failure",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\.qa\\.md\\|qa_report\\|test_output\\|respec_issue\\|requested_changes",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "QA output\\|qa output\\|Failed test\\|failed test output\\|test output\\|Test output\\|respec issue\\|Respec issue",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent.CodingAgentTest.test_a_command_output_beyond_its_bound_says_so",
+          "tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "tail",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MAX_.*CHARS\\|MAX_.*OUTPUT\\|MAX_.*OBSERVATION",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "failure context\\|failure_context\\|failed test\\|qa output\\|respec issue",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_cap_output\\|_cap_observation\\|_prompt_observation\\|output truncated\\|truncated\\|failure context\\|respec issue\\|long-context\\|long context",
+          "tests/test_coding_agent.py",
+          "tests/test_controller.py",
+          "tests/test_task_review.py",
+          "tests/test_task_qa.py",
+          "tests/test_specs.py",
+          "tests/test_planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "12000\\|12_000\\|MARKER\\|marker\\|tail\\|complete",
+          "tests/test_task_qa.py",
+          "tests/test_task_review.py",
+          "tests/test_specs.py",
+          "tests/test_controller.py",
+          "tests/test_protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "retry\\|previous attempt\\|failure",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "qa\\|test_output\\|respec\\|issue\\|failure",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "tail truncation\\|QA output\\|respec issue\\|failed test output",
+          "docs/program",
+          "--include=*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "failure_tail\\|EVIDENCE_TAIL\\|output_tail\\|tail_text",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Failed QA\\|QA failed\\|failed test\\|Failing\\|Failure:\\|failure:\\|qa_output\\|qa output\\|respec_issue\\|Respec",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rni",
+          "truncat\\|failure context\\|complete text\\|whole observation",
+          "CHANGELOG.md",
+          "PLAN.md",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "qa_output\\|qa.report\\|qa_report\\|result.qa\\|qa.get",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "test_output\\|respec_issue\\|requested_changes\\|respec",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def process_task_result\\|qa.output\\|\\.output\\|feedback",
+          "src/forgel/task_review.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\[-\\(\\)\\w_ .:+]*\\]",
+          "src/forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_cap_observation\\|_cap_output\\|_prompt_observation\\|delivered whole\\|delivered in full\\|not cut",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "qa\\|QA\\|test_output\\|respec",
+          "src/forgel/context.py",
+          "src/forgel/documents.py",
+          "src/forgel/instructions.py",
+          "src/forgel/requirements.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "12_000\\|12000\\|failure context\\|complete failure\\|tail",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MAX_QA_CHARS\\|ReviewResult\\|result\\.output\\|review\\.output\\|\\.output",
+          "src/forgel/task_review.py",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Kept for callers\\|delivered whole\\|never cut\\|failure context\\|Kept for",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "output",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "QA\\|qa",
+          "tests/test_controller.py",
+          "tests/test_coding_agent.py",
+          "tests/test_daemon.py",
+          "tests/test_protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rni",
+          "qa-output\\|qa_output\\|test-output\\|test_output\\|respec-issue\\|respec_issue\\|LONG-QA\\|LONG-TEST\\|LONG-RESPEC",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def test_.*failure\\|def test_.*retry\\|def test_.*spec",
+          "tests/test_daemon.py",
+          "tests/test_controller.py",
+          "tests/test_coding_agent.py",
+          "tests/test_specs.py",
+          "tests/test_protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "unbounded\\|whole\\|truncat\\|delivered whole\\|observation",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "failure context\\|failure-context\\|failure_context",
+          "src",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "QA output\\|failed test output\\|respec issue",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_cap(\\|_tail_text\\|MAX_QA_CHARS\\|failure context\\|tail truncation",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "git show 7fff8fc.*task_qa\\|7fff8fc.*daemon",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "7fff8fc",
+          "docs/program/agent",
+          "docs/program/releases",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--",
+          "src/forgel/task_qa.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\[truncated\\]\\|\\.\\.\\. \\[truncated\\|truncated,",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_tail_text\\|_reachable\\|tail=True\\|\\[-\\(limit\\)",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "respec\\|issue\\|changes",
+          "src/forgel/console.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_qa",
+          "tests.test_console",
+          "tests.test_controller",
+          "tests.test_runtime_ops",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_qa",
+          "tests.test_console",
+          "tests.test_controller",
+          "tests.test_runtime_ops",
+          "tests.test_coding_agent",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_protocol",
+          "tests.test_specs",
+          "tests.test_context_window",
+          "tests.test_planner",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_qa",
+          "tests.test_console",
+          "tests.test_controller",
+          "tests.test_runtime_ops",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 209 tests in 64.491s\n\nOK\n[agent] 20261218042253_inspect-and-finish: context handoff to session 2 (~9504/3072 tokens)\n[agent] 20261218042302_record-the-handoff: context handoff to session 2 (~5751/3072 tokens)\n[agent] 20261218042302_record-the-handoff: context handoff to session 3 (~10008/3072 tokens)\n",
+    "assumptions": [
+      "The QA failure message keeps its existing whitespace normalization while removing the length cut; failure contexts of ordinary size therefore keep the same content as before.",
+      "The QA and review report artifact paths in the controlling agent context were corrected so those already-declared report items are actually delivered; the agent report path is unchanged."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 105,
+      "estimated_input_tokens": 33016920,
+      "provider_input_tokens": 36925724,
+      "provider_output_tokens": 71383,
+      "cache_hit_tokens": 36302976,
+      "cache_miss_tokens": 622748,
+      "estimated_tokens": 611835,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "a9e2872c6662fc846d9868db9d017ef442263291",
+      "head": "fae1663af8f8bd51690f5f197828bc0a4315c7ac",
+      "commit": "fae1663af8f8bd51690f5f197828bc0a4315c7ac",
+      "commits": [
+        "fae1663af8f8bd51690f5f197828bc0a4315c7ac"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218041153_deliver-complete-failure-contexts-withou.md"
+  }
+}
