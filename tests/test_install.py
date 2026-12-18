@@ -6,6 +6,7 @@ touched. The engine the installer reports about is then asked for its own
 version, which is the value the contract promises.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -21,12 +22,68 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tests.install_channel import DistributionChannel
+
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "install.sh"
 DECLARED = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))[
     "project"
 ]["version"]
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+TIKTOKEN_SOURCE = '''"""Minimal tokenizer stand-in served by the test package index."""
+
+
+class _Encoding:
+    def __init__(self, name):
+        self.name = name
+
+    def encode(self, text, disallowed_special=()):
+        return text.split()
+
+
+def encoding_for_model(model):
+    return _Encoding("cl100k_base")
+
+
+def get_encoding(name):
+    return _Encoding(name or "cl100k_base")
+'''
+
+CRYPTOGRAPHY_FILES = {
+    "cryptography/__init__.py": '__version__ = "42.0.0"\n',
+    "cryptography/hazmat/__init__.py": "",
+    "cryptography/hazmat/primitives/__init__.py": "",
+    "cryptography/hazmat/primitives/hashes.py": "class SHA256:\n    pass\n",
+    "cryptography/hazmat/primitives/serialization.py": (
+        "class _PrivateKey:\n"
+        "    def sign(self, data, padding, algorithm):\n"
+        "        return b'signature'\n\n\n"
+        "def load_pem_private_key(data, password=None):\n"
+        "    return _PrivateKey()\n"
+    ),
+    "cryptography/hazmat/primitives/asymmetric/__init__.py": "",
+    "cryptography/hazmat/primitives/asymmetric/padding.py": (
+        "def PKCS1v15():\n    return object()\n"
+    ),
+}
+
+TIKTOKEN_FILES = {"tiktoken/__init__.py": TIKTOKEN_SOURCE}
+
+
+def publish_runtime_dependencies(channel: DistributionChannel) -> None:
+    """Serve the engine's runtime dependency set from the test index."""
+
+    channel.add_release(
+        "cryptography",
+        "42.0.0",
+        package_files=CRYPTOGRAPHY_FILES,
+    )
+    channel.add_release(
+        "tiktoken",
+        "0.7.0",
+        package_files=TIKTOKEN_FILES,
+    )
 
 
 class InstallerTest(unittest.TestCase):
@@ -37,6 +94,9 @@ class InstallerTest(unittest.TestCase):
         self.home.mkdir()
         self.root = self.home / ".local/share/forgel"
         self.bin = self.home / ".local/bin"
+        self.channel = DistributionChannel().start()
+        self.addCleanup(self.channel.close)
+        publish_runtime_dependencies(self.channel)
 
     def _env(self, **extra: str) -> dict[str, str]:
         env = {
@@ -49,6 +109,8 @@ class InstallerTest(unittest.TestCase):
             "FORGEL_PYTHON": sys.executable,
             "FORGEL_INSTALL_ROOT": str(self.root),
             "FORGEL_BIN_DIR": str(self.bin),
+            "PIP_INDEX_URL": self.channel.index_url,
+            "PIP_CONFIG_FILE": os.devnull,
         }
         env.update(extra)
         return env
@@ -141,6 +203,32 @@ class InstallerTest(unittest.TestCase):
         versions = list((self.root / "versions").iterdir())
         self.assertEqual(len(versions), 1)
         return versions[0]
+
+    def _environment(self) -> Path:
+        return self._installed_tree() / "venv"
+
+    def _run_in_engine(self, script: str) -> subprocess.CompletedProcess:
+        """Run engine code with the installed environment's own runtime."""
+
+        tree = self._installed_tree()
+        package = tree / "src" if (tree / "src").is_dir() else tree
+        source = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(package)!r})\n"
+            + script
+        )
+        return subprocess.run(
+            [str(self._environment() / "bin" / "python"), "-c", source],
+            env={
+                "HOME": str(self.home),
+                "PATH": SYSTEM_PATH,
+                "LC_ALL": "C",
+            },
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
 
     def _make_daemon_ignore_sigterm(self) -> None:
         module = self._installed_tree() / "src" / "forgel" / "daemon.py"
@@ -266,6 +354,19 @@ class InstallerTest(unittest.TestCase):
         pid = self._daemon_pid()
         if pid is not None:
             self._kill_pid(pid)
+
+    def _daemon_status(self) -> dict[str, object]:
+        completed = subprocess.run(
+            [str(self.bin / "forgel"), "daemon", "--status", "--json"],
+            env=self._daemon_env(),
+            cwd=str(self.tmp),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout)
 
     def _start_daemon(self) -> int:
         completed = subprocess.run(
@@ -770,6 +871,432 @@ class InstallerTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(projects, [(project_id,)])
+
+    def test_installation_creates_and_uses_its_own_dependency_environment(
+        self,
+    ) -> None:
+        completed = self._run()
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout, f"{DECLARED}\n")
+        environment = self._environment()
+        self.assertTrue((environment / "bin" / "python").is_file())
+        link = self.root / "venv"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), environment.resolve())
+        launcher = (self.bin / "forgel").read_text(encoding="utf-8")
+        self.assertNotIn(sys.executable, launcher)
+        self.assertIn(str(link / "bin" / "python"), launcher)
+        probe = self._run_in_engine(
+            "import sys\n"
+            "from forgel.tokens import tokenizer_name\n"
+            "print(sys.prefix)\n"
+            "print(tokenizer_name())\n"
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        lines = probe.stdout.strip().splitlines()
+        self.assertEqual(Path(lines[0]).resolve(), environment.resolve())
+        self.assertEqual(lines[1], "tiktoken:cl100k_base")
+        modules = self._run_in_engine(
+            "import cryptography, tiktoken\n"
+            "print(cryptography.__file__)\n"
+            "print(tiktoken.__file__)\n"
+        )
+        self.assertEqual(modules.returncode, 0, modules.stderr)
+        for line in modules.stdout.strip().splitlines():
+            self.assertTrue(
+                Path(line).resolve().is_relative_to(self.root.resolve()),
+                line,
+            )
+        jwt = self._run_in_engine(
+            "from pathlib import Path\n"
+            "from forgel.providers.github_auth import GithubAuth\n"
+            "auth = GithubAuth(Path("
+            f"{str(self.home)!r}), "
+            "{'FORGEL_GITHUB_APP_ID': '42', "
+            "'FORGEL_GITHUB_APP_PRIVATE_KEY': 'pem'})\n"
+            "print(auth._jwt())\n"
+        )
+        self.assertEqual(jwt.returncode, 0, jwt.stderr)
+        self.assertEqual(jwt.stdout.strip().count("."), 2)
+        self.assertEqual(
+            sorted(path.name for path in self.tmp.iterdir()), ["home"]
+        )
+
+    def test_installed_engine_and_daemon_survive_the_outside_runtime(
+        self,
+    ) -> None:
+        outside = self.tmp / "outside"
+        subprocess.run(
+            [sys.executable, "-m", "venv", "--without-pip", str(outside)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        outside_python = outside / "bin" / "python"
+        site = subprocess.run(
+            [
+                str(outside_python),
+                "-c",
+                "import sysconfig; print(sysconfig.get_paths()['purelib'])",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        broken = Path(site) / "tiktoken.py"
+        broken.write_text(
+            "raise ImportError('outside runtime library')\n", encoding="utf-8"
+        )
+
+        installed = self._run(FORGEL_PYTHON=str(outside_python))
+
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        shutil.rmtree(outside)
+        self.assertFalse(outside.exists())
+        self.assertEqual(self._engine_version(), DECLARED)
+        probe = self._run_in_engine(
+            "from forgel.tokens import tokenizer_name\n"
+            "print(tokenizer_name())\n"
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        self.assertEqual(probe.stdout.strip(), "tiktoken:cl100k_base")
+        pid = self._start_daemon()
+        self.assertTrue(self._alive(pid))
+        arguments = self._process_args(pid)
+        self.assertIn(
+            str(self._installed_tree() / "forgel-launcher.py"), arguments
+        )
+        self.assertNotIn(str(outside), arguments)
+        launcher = (self.bin / "forgel").read_text(encoding="utf-8")
+        self.assertIn(
+            str(self.root / "venv" / "bin" / "python"), launcher
+        )
+        status = self._daemon_status()
+        self.assertTrue(status.get("running"))
+        self.assertEqual(status.get("version"), DECLARED)
+        self.assertEqual(status.get("engine"), str(self._installed_tree()))
+
+    def test_a_dependency_failure_leaves_the_previous_installation_working(
+        self,
+    ) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+        with DistributionChannel() as empty:
+            failed = self._run(
+                FORGEL_SOURCE=str(tree), PIP_INDEX_URL=empty.index_url
+            )
+
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, "")
+        self.assertIn("error:", failed.stderr)
+        self.assertIn("next:", failed.stderr)
+        self.assertIn("dependency environment", failed.stderr)
+        self.assertEqual(self._engine_version(), DECLARED)
+        self.assertEqual(len(self._installed_versions()), 1)
+        self.assertEqual(
+            (self.root / "venv").resolve(), self._environment().resolve()
+        )
+        probe = self._run_in_engine(
+            "from forgel.tokens import tokenizer_name\n"
+            "print(tokenizer_name())\n"
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        self.assertEqual(probe.stdout.strip(), "tiktoken:cl100k_base")
+
+    def test_a_dependency_failure_on_a_fresh_install_selects_nothing(
+        self,
+    ) -> None:
+        with DistributionChannel() as empty:
+            failed = self._run(PIP_INDEX_URL=empty.index_url)
+
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, "")
+        self.assertIn("error:", failed.stderr)
+        self.assertIn("next:", failed.stderr)
+        self.assertIn("dependency environment", failed.stderr)
+        self.assertFalse((self.bin / "forgel").exists())
+        self.assertFalse((self.root / "venv").exists())
+        self.assertEqual(self._terminal(), "")
+
+    def test_a_broken_environment_preparation_fails_with_the_step(
+        self,
+    ) -> None:
+        broken = self.tmp / "broken-python"
+        broken.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "-m" ] && [ "$2" = "venv" ]; then\n'
+            '    echo "no venv module" >&2\n'
+            "    exit 1\n"
+            "fi\n"
+            f'exec "{sys.executable}" "$@"\n',
+            encoding="utf-8",
+        )
+        broken.chmod(0o755)
+
+        failed = self._run(FORGEL_PYTHON=str(broken))
+
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, "")
+        self.assertIn("error:", failed.stderr)
+        self.assertIn("next:", failed.stderr)
+        self.assertIn("dependency environment", failed.stderr)
+        self.assertFalse((self.bin / "forgel").exists())
+        self.assertFalse((self.root / "venv").exists())
+
+    def test_repeating_the_installation_keeps_one_environment_working(
+        self,
+    ) -> None:
+        first = self._run()
+        second = self._run()
+
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout, f"{DECLARED}\n")
+        self.assertEqual(len(self._installed_versions()), 1)
+        link = self.root / "venv"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), self._environment().resolve())
+        self.assertEqual(
+            (self.home / ".profile")
+            .read_text(encoding="utf-8")
+            .count("# >>> forgel installer >>>"),
+            1,
+        )
+        probe = self._run_in_engine(
+            "from forgel.tokens import tokenizer_name\n"
+            "print(tokenizer_name())\n"
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        self.assertEqual(probe.stdout.strip(), "tiktoken:cl100k_base")
+
+    def test_upgrade_replaces_the_environment_of_the_older_version(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_tree = self._installed_tree()
+        old_environment = old_tree / "venv"
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        upgraded = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        self.assertEqual(upgraded.stdout, f"{newer}\n")
+        self.assertFalse(old_environment.exists())
+        new_tree = self._installed_tree()
+        self.assertNotEqual(new_tree, old_tree)
+        self.assertTrue((new_tree / "venv" / "bin" / "python").is_file())
+        self.assertEqual(
+            (self.root / "venv").resolve(), (new_tree / "venv").resolve()
+        )
+        launcher = (self.bin / "forgel").read_text(encoding="utf-8")
+        self.assertIn(str(new_tree / "forgel-launcher.py"), launcher)
+        self.assertNotIn(str(old_tree), launcher)
+
+    def test_a_restarted_daemon_runs_from_the_created_environment(self) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_tree = self._installed_tree()
+        old_pid = self._start_daemon()
+        self.assertEqual(self._daemon_status().get("engine"), str(old_tree))
+        newer = "0.1.1"
+        tree = self._source_tree(newer)
+
+        upgraded = self._run(FORGEL_SOURCE=str(tree))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        new_pid = self._daemon_pid()
+        assert new_pid is not None
+        self.assertNotEqual(new_pid, old_pid)
+        self.assertTrue(self._alive(new_pid))
+        self.assertFalse(self._alive(old_pid))
+        new_tree = self._installed_tree()
+        self.assertNotEqual(new_tree, old_tree)
+        arguments = self._process_args(new_pid)
+        self.assertIn(str(new_tree / "forgel-launcher.py"), arguments)
+        self.assertNotIn(str(old_tree), arguments)
+        self.assertEqual(self._processes_under_root(), [new_pid])
+        self.assertEqual(
+            (self.root / "venv").resolve(), (new_tree / "venv").resolve()
+        )
+        status = self._daemon_status()
+        self.assertTrue(status.get("running"))
+        self.assertEqual(status.get("version"), newer)
+        self.assertEqual(status.get("engine"), str(new_tree))
+        self.assertIn(
+            str(self.root / "venv" / "bin" / "python"),
+            (self.bin / "forgel").read_text(encoding="utf-8"),
+        )
+
+    def test_repeating_the_installation_restarts_the_daemon_in_the_environment(
+        self,
+    ) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        old_pid = self._start_daemon()
+
+        second = self._run()
+
+        self.assertEqual(second.returncode, 0, second.stderr)
+        new_pid = self._daemon_pid()
+        assert new_pid is not None
+        self.assertNotEqual(new_pid, old_pid)
+        self.assertTrue(self._alive(new_pid))
+        self.assertFalse(self._alive(old_pid))
+        self.assertEqual(self._processes_under_root(), [new_pid])
+        self.assertEqual(
+            (self.root / "venv").resolve(), self._environment().resolve()
+        )
+        status = self._daemon_status()
+        self.assertTrue(status.get("running"))
+        self.assertEqual(status.get("version"), DECLARED)
+        self.assertEqual(status.get("engine"), str(self._installed_tree()))
+
+    def test_channel_installation_installs_the_declared_dependencies(
+        self,
+    ) -> None:
+        version = "0.9.0"
+        files: dict[str, bytes] = {}
+        source = REPO / "src" / "forgel"
+        for path in sorted(source.rglob("*")):
+            if not path.is_file() or path.suffix == ".pyc":
+                continue
+            if "__pycache__" in path.parts:
+                continue
+            relative = path.relative_to(source).as_posix()
+            files[f"forgel/{relative}"] = path.read_bytes()
+        filename = self.channel.add_release(
+            "forgel",
+            version,
+            requires_dist=(
+                "cryptography>=42; extra == 'github'",
+                "tiktoken>=0.7; extra == 'tokens'",
+                "unused-dependency>=1; extra == 'dev'",
+            ),
+            extras=("github", "tokens", "dev"),
+            package_files=files,
+        )
+        archive = (self.channel.packages / filename).read_bytes()
+        base = self.channel.index_url.rsplit("/simple", 1)[0]
+        document = {
+            "info": {"version": version},
+            "releases": {
+                version: [
+                    {
+                        "filename": filename,
+                        "url": f"{base}/packages/{filename}",
+                        "digests": {
+                            "sha256": hashlib.sha256(archive).hexdigest()
+                        },
+                    }
+                ]
+            },
+        }
+        index = self.channel.root / "pypi" / "forgel"
+        index.mkdir(parents=True, exist_ok=True)
+        (index / "json").write_text(json.dumps(document), encoding="utf-8")
+
+        installed = self._run(FORGEL_SOURCE=f"{base}/pypi/forgel/json")
+
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        self.assertEqual(installed.stdout, f"{version}\n")
+        self.assertEqual(self._engine_version(), version)
+        probe = self._run_in_engine(
+            "import cryptography, tiktoken\n"
+            "from forgel.tokens import tokenizer_name\n"
+            "print(tokenizer_name())\n"
+            "print(cryptography.__file__)\n"
+            "print(tiktoken.__file__)\n"
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        lines = probe.stdout.strip().splitlines()
+        self.assertEqual(lines[0], "tiktoken:cl100k_base")
+        for line in lines[1:]:
+            self.assertTrue(
+                Path(line).resolve().is_relative_to(self.root.resolve()),
+                line,
+            )
+
+    def test_uninstall_takes_back_the_created_dependency_environment(
+        self,
+    ) -> None:
+        self.assertEqual(self._run().returncode, 0)
+        environment = self._environment()
+        self.assertTrue((environment / "bin" / "python").is_file())
+
+        removed = self._run("--uninstall")
+
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertFalse((self.root / "venv").exists())
+        self.assertFalse((self.root / "venv").is_symlink())
+        self.assertFalse(environment.exists())
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self._terminal(), "")
+
+    def test_combined_installation_shares_the_created_environment(self) -> None:
+        self.channel.add_release(
+            "forgel-code",
+            "0.1.0",
+            entry_points=(
+                "[console_scripts]\n"
+                "forgel-code = forgel_code:main\n"
+            ),
+            package_files={
+                "forgel_code/__init__.py": (
+                    "import sys\n"
+                    "def main():\n"
+                    "    print('forgel-code', sys.executable, sys.prefix)\n"
+                    "    return 0\n"
+                )
+            },
+        )
+        self.assertEqual(self._run().returncode, 0)
+        link = self.root / "venv"
+        self.assertTrue(link.is_symlink())
+        installed = subprocess.run(
+            [
+                str(link / "bin" / "python"),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--no-input",
+                "--no-cache-dir",
+                "--quiet",
+                "forgel-code",
+            ],
+            env=self._env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        client = self.bin / "forgel-code"
+        client.write_text(
+            "#!/bin/sh\n"
+            "# Installed by the Forgel installer. "
+            "Removed by: sh install.sh --uninstall\n"
+            f'exec "{link / "bin" / "forgel-code"}" "$@"\n',
+            encoding="utf-8",
+        )
+        client.chmod(0o755)
+        started = subprocess.run(
+            [str(client)],
+            env={
+                "HOME": str(self.home),
+                "PATH": SYSTEM_PATH,
+                "LC_ALL": "C",
+            },
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.assertIn(os.path.realpath(link), started.stdout)
+        self.assertNotIn(sys.executable, started.stdout)
+        self.assertEqual(self._engine_version(), DECLARED)
+        engine_launcher = (self.bin / "forgel").read_text(encoding="utf-8")
+        self.assertIn(str(link / "bin" / "python"), engine_launcher)
 
 
 if __name__ == "__main__":

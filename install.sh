@@ -32,6 +32,13 @@ ROOT_CREATED=0
 BIN_CREATED=0
 PY=''
 DAEMON_STOPPED=0
+COMMITTED=0
+MUTATED=0
+LAUNCHER_CHANGED=0
+VENV_LINK=''
+VENV_SWITCHED=0
+PREVIOUS_VENV=''
+PREVIOUS_VENV_KIND='absent'
 
 HELPER=$(cat <<'PYTHON'
 """The installer's parsing and probing, kept in one program.
@@ -44,6 +51,7 @@ caller reads a value from.
 
 from __future__ import annotations
 
+import email.parser
 import hashlib
 import json
 import os
@@ -99,6 +107,18 @@ SESSION_DRAIN = 5
 DAEMON_STALE = 1_200.0
 DAEMON_STOP_LIMIT = 10.0
 DAEMON_START_LIMIT = 60.0
+
+# The engine's runtime extras: its repository-hosting integration and its
+# token and cost accounting. Every installation puts them in its own
+# dependency environment.
+RUNTIME_EXTRAS = ("github", "tokens")
+ENVIRONMENT_TIMEOUT = 600
+DEPENDENCY_TIMEOUT = 1800
+
+# The optional-dependency marker carried by published wheel metadata.
+EXTRA_CLAUSE = re.compile(
+    "extra\\s*==\\s*(?P<quote>[\x27\"])(?P<name>[^\x27\"]+)(?P=quote)"
+)
 
 PYTHON_LAUNCHER = '''"""Start the installed engine from its own tree."""
 
@@ -437,6 +457,192 @@ def unpack_wheel(url: str, version: str, target: Path) -> None:
         )
 
 
+def last_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[-1] if lines else ""
+
+
+def normalize_extra(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
+def select_requirements(requirements: list[str], extras: set[str]) -> list[str]:
+    """The requirements usable without an extra, plus those of ``extras``."""
+
+    chosen: list[str] = []
+    for raw in requirements:
+        text = raw.strip()
+        if not text:
+            continue
+        requirement, separator, marker = text.partition(";")
+        if not separator:
+            chosen.append(text)
+            continue
+        clauses = list(EXTRA_CLAUSE.finditer(marker))
+        if not clauses:
+            chosen.append(text)
+            continue
+        names = {normalize_extra(match.group("name")) for match in clauses}
+        if names.isdisjoint(extras):
+            continue
+        cleaned = marker
+        for match in reversed(clauses):
+            cleaned = cleaned[: match.start()] + cleaned[match.end() :]
+        for _ in range(3):
+            cleaned = re.sub(r"\(\s*\)", "", cleaned)
+            cleaned = re.sub(r"\(\s*(?:and|or)\s+", "(", cleaned)
+            cleaned = re.sub(r"\s+(?:and|or)\s*\)", ")", cleaned)
+            cleaned = re.sub(r"\s+(?:and|or)\s+(?=(?:and|or)\b)", " ", cleaned)
+            cleaned = re.sub(r"^\s*(?:and|or)\s+", "", cleaned)
+            cleaned = re.sub(r"\s+(?:and|or)\s*$", "", cleaned)
+        cleaned = cleaned.strip().strip("()").strip()
+        if cleaned:
+            chosen.append(f"{requirement.strip()}; {cleaned}")
+        else:
+            chosen.append(requirement.strip())
+    return chosen
+
+
+def runtime_requirements(tree: Path) -> list[str]:
+    """The engine's runtime dependency list, as its own declaration carries it."""
+
+    declaration = tree / "pyproject.toml"
+    if declaration.is_file():
+        try:
+            data = tomllib.loads(declaration.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+            fail(
+                f"the runtime dependencies of the prepared engine cannot be read: {exc}",
+                "check the target source, then run the installer again",
+            )
+        project = data.get("project")
+        if not isinstance(project, dict):
+            return []
+        requirements: list[str] = []
+        direct = project.get("dependencies")
+        if isinstance(direct, list):
+            requirements.extend(str(item) for item in direct)
+        optional = project.get("optional-dependencies")
+        if isinstance(optional, dict):
+            for extra in RUNTIME_EXTRAS:
+                values = optional.get(extra)
+                if isinstance(values, list):
+                    requirements.extend(str(item) for item in values)
+        return requirements
+    metadata = sorted(tree.glob("*.dist-info/METADATA"))
+    if not metadata:
+        return []
+    try:
+        message = email.parser.Parser().parsestr(
+            metadata[0].read_text(encoding="utf-8"),
+            headersonly=True,
+        )
+    except (OSError, UnicodeDecodeError) as exc:
+        fail(
+            f"the runtime dependencies of the prepared engine cannot be read: {exc}",
+            "check the target release, then run the installer again",
+        )
+    declared = {
+        normalize_extra(str(value))
+        for value in (message.get_all("Provides-Extra") or [])
+    }
+    extras = {normalize_extra(name) for name in RUNTIME_EXTRAS}
+    if declared:
+        extras &= declared
+    requires = [
+        str(value) for value in (message.get_all("Requires-Dist") or [])
+    ]
+    return select_requirements(requires, extras)
+
+
+def environment(tree: str, python: str) -> None:
+    """Create the installation's own dependency environment inside ``tree``."""
+
+    target = Path(tree) / "venv"
+    try:
+        completed = subprocess.run(
+            [python, "-m", "venv", "--copies", str(target)],
+            capture_output=True,
+            text=True,
+            timeout=ENVIRONMENT_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        fail(
+            "the dependency environment for this installation could not be "
+            f"prepared: {exc}",
+            "check that the runtime interpreter works and that "
+            "FORGEL_INSTALL_ROOT is writable, then run the installer again",
+        )
+    if completed.returncode != 0 or not (target / "bin" / "python").is_file():
+        detail = (
+            last_line(completed.stderr or completed.stdout)
+            or "the environment was not created"
+        )
+        fail(
+            "the dependency environment for this installation could not be "
+            f"prepared: {detail}",
+            "check that the chosen interpreter can create a virtual "
+            "environment, then run the installer again",
+        )
+    requirements = runtime_requirements(Path(tree))
+    if not requirements:
+        return
+    interpreter = str(target / "bin" / "python")
+    try:
+        installed = subprocess.run(
+            [
+                interpreter,
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--no-input",
+                "--no-cache-dir",
+                "--quiet",
+                *requirements,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=DEPENDENCY_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        fail(
+            "the runtime dependencies could not be installed into the "
+            f"dependency environment: {exc}",
+            "check the network connection and the configured package index, "
+            "then run the installer again",
+        )
+    if installed.returncode != 0:
+        detail = (
+            last_line(installed.stderr or installed.stdout)
+            or "the package index did not provide them"
+        )
+        fail(
+            "the runtime dependencies could not be installed into the "
+            f"dependency environment: {detail}",
+            "check the network connection and the configured package index, "
+            "then run the installer again",
+        )
+
+
+def env_link(root: str, target: str) -> None:
+    """Point the installation's dependency environment at ``target``."""
+
+    root_path = Path(root)
+    link = root_path / "venv"
+    temporary = root_path / f".venv.link.{os.getpid()}"
+    try:
+        temporary.unlink(missing_ok=True)
+        temporary.symlink_to(target)
+        os.replace(temporary, link)
+    except OSError as exc:
+        temporary.unlink(missing_ok=True)
+        fail(
+            f"the dependency environment cannot be made active at '{link}': {exc}",
+            "check that you own the install location, then run the installer again",
+        )
+
+
 def sh_launcher(path: str, python: str, engine: str) -> None:
     text = (
         "#!/bin/sh\n"
@@ -450,6 +656,36 @@ def sh_launcher(path: str, python: str, engine: str) -> None:
 
 def check(tree: str, python: str, version: str) -> None:
     engine = Path(tree) / "forgel-launcher.py"
+    expected_prefix = Path(tree) / "venv"
+    try:
+        probe = subprocess.run(
+            [python, "-c", "import sys; print(sys.prefix)"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        fail(
+            f"the prepared dependency environment cannot be started: {exc}",
+            "check that the runtime interpreter works, then run the installer again",
+        )
+    try:
+        prefix = Path(probe.stdout.strip()).resolve()
+    except OSError:
+        prefix = Path(probe.stdout.strip())
+    if (
+        probe.returncode != 0
+        or not probe.stdout.strip()
+        or prefix != expected_prefix.resolve()
+    ):
+        fail(
+            "the prepared engine does not start from the dependency "
+            "environment created for this installation: it reported "
+            f"'{probe.stdout.strip() or last_line(probe.stderr) or 'no runtime'}'"
+            f" instead of '{expected_prefix}'",
+            "run the installer again; if it repeats, report the runtime "
+            "interpreter chosen for the installation",
+        )
     try:
         completed = subprocess.run(
             [python, str(engine), "version", "--json"],
@@ -1105,6 +1341,10 @@ def main(argv: list[str]) -> int:
             print(resolve(arguments[0], arguments[1]))
         elif step == "stage":
             stage(arguments[0], arguments[1], arguments[2])
+        elif step == "environment":
+            environment(arguments[0], arguments[1])
+        elif step == "env-link":
+            env_link(arguments[0], arguments[1])
         elif step == "check":
             check(arguments[0], arguments[1], arguments[2])
         elif step == "sh-launcher":
@@ -1159,6 +1399,9 @@ die() {
 }
 
 cleanup() {
+    if [ "$MUTATED" -eq 1 ] && [ "$COMMITTED" -ne 1 ]; then
+        rollback
+    fi
     if [ -n "$STAGE" ]; then
         rm -rf "$STAGE"
     fi
@@ -1242,25 +1485,53 @@ startup_session() {
     "$PY" -c "$HELPER" startup "$HOME"
 }
 
-rollback() {
-    if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then
-        mv -f "$BACKUP" "$BIN/forgel" 2>/dev/null || true
-        BACKUP=''
-    else
-        rm -f "$BIN/forgel" 2>/dev/null || true
+restore_venv() {
+    if [ "$VENV_SWITCHED" -ne 1 ]; then
+        return 0
     fi
+    case $PREVIOUS_VENV_KIND in
+        link)
+            "$PY" -c "$HELPER" env-link "$ROOT" "$PREVIOUS_VENV" >/dev/null 2>&1 || true
+            ;;
+        other)
+            rm -f "$VENV_LINK" 2>/dev/null || true
+            if [ -n "$PREVIOUS_VENV" ] && [ -e "$PREVIOUS_VENV" ]; then
+                mv "$PREVIOUS_VENV" "$VENV_LINK" 2>/dev/null || true
+            fi
+            PREVIOUS_VENV=''
+            ;;
+        *)
+            rm -f "$VENV_LINK" 2>/dev/null || true
+            ;;
+    esac
+    VENV_SWITCHED=0
+}
+
+rollback() {
+    if [ "$LAUNCHER_CHANGED" -eq 1 ]; then
+        if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then
+            mv -f "$BACKUP" "$BIN/forgel" 2>/dev/null || true
+        else
+            rm -f "$BIN/forgel" 2>/dev/null || true
+        fi
+        BACKUP=''
+        LAUNCHER_CHANGED=0
+    fi
+    restore_venv
     if [ -n "$PUBLISHED" ]; then
         rm -rf "$PUBLISHED" 2>/dev/null || true
         PUBLISHED=''
     fi
     if [ "$BLOCK_STATE" = added ]; then
         "$PY" -c "$HELPER" profile "$PROFILE" "$BIN" remove >/dev/null 2>&1 || true
+        BLOCK_STATE='absent'
     fi
     if [ -n "$STAGE" ]; then
         rm -rf "$STAGE" 2>/dev/null || true
         STAGE=''
     fi
     if [ "$ROOT_CREATED" -eq 1 ] && [ -d "$ROOT" ]; then
+        rm -f "$ROOT/.installer" 2>/dev/null || true
         rmdir "$ROOT/versions" "$ROOT" 2>/dev/null || true
     fi
     if [ "$BIN_CREATED" -eq 1 ] && [ -d "$BIN" ]; then
@@ -1302,6 +1573,7 @@ do_install() {
     if [ ! -d "$BIN" ]; then
         BIN_CREATED=1
     fi
+    MUTATED=1
     mkdir -p "$ROOT/versions" 2>/dev/null || die "the install location '$ROOT' cannot be created" \
         "check that you own '$ROOT' and its parent, or set FORGEL_INSTALL_ROOT to a directory you own, then run the installer again"
     printf 'forgel installer\n' >"$ROOT/.installer" || die "the install location '$ROOT' is not writable" \
@@ -1313,7 +1585,6 @@ do_install() {
     mkdir -p "$STAGE"
     info "Preparing the engine in $STAGE"
     "$PY" -c "$HELPER" stage "$SOURCE" "$version" "$STAGE"
-    "$PY" -c "$HELPER" check "$STAGE" "$PY" "$version"
 
     STEP='publish'
     PUBLISHED="$ROOT/versions/$version-$$"
@@ -1323,6 +1594,33 @@ do_install() {
             "check the free space and your permissions on '$ROOT', then run the installer again"
     fi
     STAGE=''
+
+    STEP='dependency environment'
+    info "Preparing the dependency environment for Forgel $version"
+    "$PY" -c "$HELPER" environment "$PUBLISHED" "$PY"
+
+    STEP='check'
+    "$PY" -c "$HELPER" check "$PUBLISHED" "$PUBLISHED/venv/bin/python" "$version"
+
+    STEP='dependency environment'
+    VENV_LINK="$ROOT/venv"
+    if [ -L "$VENV_LINK" ]; then
+        PREVIOUS_VENV=$(readlink "$VENV_LINK" 2>/dev/null || true)
+        PREVIOUS_VENV_KIND='link'
+    elif [ -e "$VENV_LINK" ]; then
+        PREVIOUS_VENV="$ROOT/.venv.previous.$$"
+        PREVIOUS_VENV_KIND='other'
+        if ! mv "$VENV_LINK" "$PREVIOUS_VENV"; then
+            die "the existing dependency environment at '$VENV_LINK' cannot be moved aside" \
+                "check that you own '$ROOT', then run the installer again"
+        fi
+        VENV_SWITCHED=1
+    fi
+    if ! "$PY" -c "$HELPER" env-link "$ROOT" "versions/$version-$$/venv"; then
+        rollback
+        exit 1
+    fi
+    VENV_SWITCHED=1
 
     STEP='start-up settings'
     info "Making the engine reachable through $PROFILE"
@@ -1335,13 +1633,14 @@ do_install() {
         BACKUP="$ROOT/.launcher.$$"
         cp -p "$BIN/forgel" "$BACKUP"
     fi
-    "$PY" -c "$HELPER" sh-launcher "$BIN/.forgel.$$" "$PY" "$PUBLISHED/forgel-launcher.py"
+    "$PY" -c "$HELPER" sh-launcher "$BIN/.forgel.$$" "$VENV_LINK/bin/python" "$PUBLISHED/forgel-launcher.py"
     if ! mv -f "$BIN/.forgel.$$" "$BIN/forgel"; then
         rm -f "$BIN/.forgel.$$"
         rollback
         die "the engine command cannot be placed at '$BIN/forgel'" \
             "check that you own '$BIN', then run the installer again"
     fi
+    LAUNCHER_CHANGED=1
     STEP='reachability'
     info "Checking a newly started terminal session of the kind this user starts"
     if ! "$PY" -c "$HELPER" session "$SESSION_SHELL" "$BIN/forgel" "$version" "$HOME" "$PROFILE" "$SESSION_KIND"; then
@@ -1375,6 +1674,12 @@ do_install() {
     if [ -n "$BACKUP" ]; then
         rm -f "$BACKUP"
         BACKUP=''
+    fi
+
+    COMMITTED=1
+    if [ "$PREVIOUS_VENV_KIND" = other ] && [ -n "$PREVIOUS_VENV" ]; then
+        rm -rf "$PREVIOUS_VENV" 2>/dev/null || true
+        PREVIOUS_VENV=''
     fi
 
     STEP='clean up'

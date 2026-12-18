@@ -5,8 +5,10 @@ user on Linux and macOS, without administrator rights, without a shared
 location and without asking questions, so another installer can drive it
 unattended. Before you start, satisfy its prerequisites: a Linux or macOS
 machine, a checkout of this repository, and Python 3.11 or newer on `PATH`.
-Nothing else is required, and the command below — run from the checkout root —
-is the complete install step.
+The installer uses that runtime to prepare the installation's own dependency
+environment and obtains every runtime dependency itself, so no package,
+environment or configuration step is needed before or after it. The command
+below — run from the checkout root — is the complete install step.
 
 ```
 sh install.sh
@@ -45,6 +47,29 @@ entry point by its full path — `~/.local/bin/forgel` by default, or the
 `forgel` command in the command directory the installer named — and check that
 your shell reads the start-up file the installer named; adding that directory
 to `PATH` in the file your shell reads has the same effect.
+
+## The installation's dependency environment
+
+Every installation and update creates and owns a dedicated dependency
+environment and places in it every runtime dependency the engine needs,
+including its repository-hosting integration and its token and cost
+accounting. The installer obtains those dependencies itself as part of the
+same single action; you never prepare, activate or extend an environment and
+never install a dependency by hand, and the action stays unattended and asks no
+questions.
+
+The installed engine and its daemon start only from the runtime and dependency
+set of the environment created for that installation. They never use the
+runtime that carried out the installation or anything installed elsewhere on
+the machine, and they keep working after those outside runtimes or libraries
+change or disappear. A client installed together with the engine shares the
+same environment, so every installed entry point and launcher starts from that
+one dependency set.
+
+When the environment or one of its dependencies cannot be prepared, the run
+ends unsuccessfully, names the failed step and the next action, reports no
+version, and leaves a previously working installation working at its previous
+version with nothing partially replaced.
 
 ## Confirming the installation
 
@@ -90,13 +115,13 @@ sh install.sh --uninstall
 ```
 
 Removal takes back exactly what the installer added: the installed engine
-under `FORGEL_INSTALL_ROOT` and the `forgel` entry point in `FORGEL_BIN_DIR`,
-together with the installer's contribution to the user's terminal start-up
-settings. It leaves every other line of that file as it was and keeps the
-user's own configuration and project material under `~/.forgel`, which the
-engine's home holds. Afterwards `forgel` is no longer reachable by name in a
-newly started terminal session. When nothing was installed, removal succeeds
-and says that nothing was installed.
+under `FORGEL_INSTALL_ROOT`, the `forgel` entry point in `FORGEL_BIN_DIR`, the
+dependency environment the installation created, and the installer's
+contribution to the user's terminal start-up settings. It leaves every other
+line of that file as it was and keeps the user's own configuration and project
+material under `~/.forgel`, which the engine's home holds. Afterwards `forgel`
+is no longer reachable by name in a newly started terminal session. When
+nothing was installed, removal succeeds and says that nothing was installed.
 
 ## Inputs
 
@@ -106,7 +131,7 @@ The installer reads its inputs from the environment and never prompts.
 |-------|---------|---------|
 | `FORGEL_SOURCE` | the official distribution channel (PyPI) | the target source: the engine source tree directory, or a channel address |
 | `FORGEL_REF` | the latest stable release | the target reference: a release version, or `latest` |
-| `FORGEL_PYTHON` | a supported interpreter already on `PATH` | the runtime interpreter |
+| `FORGEL_PYTHON` | a supported interpreter already on `PATH` | the runtime interpreter used to create the installation's dependency environment |
 | `FORGEL_INSTALL_ROOT` | `~/.local/share/forgel` | the install location, owned by and reserved for the invoking user |
 | `FORGEL_BIN_DIR` | `~/.local/bin` | the directory that holds the `forgel` command |
 
@@ -127,7 +152,10 @@ for the available version first and installs only when the rule says to.
 The engine needs Python 3.11 or newer. When no interpreter at or above that
 version is present, the installer stops before changing anything, ends
 unsuccessfully and names the required minimum and what to obtain. The
-installer never installs an interpreter itself.
+installer never installs an interpreter itself: a runtime already present on
+the machine builds the installation's dependency environment, and after
+installation the installed product starts only from the runtime and
+dependencies of that environment.
 
 Platforms other than Linux and macOS are reported as unsupported rather than
 partially supported.
@@ -159,17 +187,21 @@ and says that it cannot tell.
 
 Running the same installer again is the supported way to repair or upgrade an
 installation. A run for the target that is already installed reports the same
-version again; a run for a newer target installs it, reports the newer version
-and leaves no older engine competing. No prior removal is needed and no run
-leaves a partially replaced installation: the chosen target is prepared and
-checked before anything live is replaced.
+version again and leaves one coherent installation working from its dependency
+environment; a run for a newer target installs it, reports the newer version,
+replaces the dependency environment with one matching that version and leaves
+no older engine competing or selected. No prior removal is needed and no run
+leaves a partially replaced installation: the chosen target and its dependency
+environment are prepared and checked before anything live is replaced.
 
 ## Replacing a running daemon
 
 When a daemon of this user's engine home is running at installation time, the
 installation restarts that daemon on the newly installed version as part of the
-installation and reports the restart. The previous daemon process no longer
-serves the engine afterwards, and only one daemon serves the project.
+installation and reports the restart. The restarted daemon runs from the
+dependency environment created for the installed copy. The previous daemon
+process no longer serves the engine afterwards, and only one daemon serves the
+project.
 Replacing the daemon needs no stop, start or reconfiguration by the owner.
 
 Repeating an installation of the same version while a daemon runs restarts it

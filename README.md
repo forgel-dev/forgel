@@ -18,8 +18,13 @@
 
 On Linux or macOS, one action installs the engine for your user — no
 administrator rights, no shared location and no start-up file edited by hand.
-The only prerequisite is Python 3.11 or newer on `PATH`; the installer never
-installs an interpreter itself.
+The installation creates and owns its own dependency environment holding every
+runtime dependency the engine needs, including its repository-hosting
+integration and token accounting, so no dependency or environment step is
+needed before or after it. The only prerequisite is Python 3.11 or newer on
+`PATH`; the installer never installs an interpreter itself. When a daemon is
+running at installation time, the installation restarts it on the newly
+installed copy.
 
 Run the installer from the checkout root, once:
 
@@ -72,11 +77,12 @@ strictly newer, and an equal or older available version leaves the installed
 engine untouched. `sh install.sh` itself installs the target it resolved, so
 the comparison belongs to the caller that keeps the engine current.
 
-`sh install.sh --uninstall` removes the engine, its entry point and the
-installer's block in the start-up file; a new terminal session no longer
-reaches `forgel`, and your configuration and project material under `~/.forgel`
-are kept. Target source, target reference, runtime interpreter and locations
-are inputs with documented defaults. See [docs/install.md](docs/install.md).
+`sh install.sh --uninstall` removes the engine, its entry point, the
+dependency environment the installation created and the installer's block in
+the start-up file; a new terminal session no longer reaches `forgel`, and your
+configuration and project material under `~/.forgel` are kept. Target source,
+target reference, runtime interpreter and locations are inputs with documented
+defaults. See [docs/install.md](docs/install.md).
 
 ## Engine Entry Point
 
