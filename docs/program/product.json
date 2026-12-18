@@ -676,13 +676,6 @@
   "roadmap": {
     "milestones": [
       {
-        "title": "Move the end-to-end launch contract into the acceptance repository",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
-        "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868"
-      },
-      {
         "title": "Self-contained engine and client installers with a dedicated dependency environment",
         "status": "recorded later release",
         "release": "",

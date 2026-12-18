@@ -1,9 +1,9 @@
 # Release plan 20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla
 
 - Project: `forgel-1d2bf685`
-- Request: On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.
+- Request: Move the end-to-end launch contract into the acceptance repository
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-18T10:26:33+00:00
 - Plan: `20261218100338_on-control-extraction-carry-the-e2e-laun`
 
@@ -17,7 +17,7 @@ On control extraction, carry the e2e launch declaration and scenarios into the a
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.12.0
+- `main` — pending, preset python, base 0.12.0, releases 0.13.0
 
 ## Tasks
 
