@@ -76,7 +76,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -97,6 +97,14 @@
     {
       "status": "done",
       "at": "2026-12-18T16:23:24+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T16:23:24+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-18T16:25:01+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
@@ -105,7 +113,7 @@
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-18T15:32:04+00:00",
-    "summary": "Added the named real end-to-end scenario `daemon_command_surface` and the engine change it depends on, proving the daemon-owned command surface and the delivered client installation in a real terminal run.\n\nWhat changed:\n- `src/forgel/client_cli.py`: the daemon status answer now names the engine copy the running worker executes from (`engine` field and text), falling back to the running worker's launcher path when the status record does not carry it, and reports an empty engine when no worker runs. This is the capability the delivered client installation already relies on (daemon status/stop with the worker's engine copy).\n- `tests/e2e/run_release_session_e2e.py`: added the `daemon_command_surface` scenario. It installs the engine into a fresh isolated home, drives it from a real interactive terminal session on a pseudo-terminal, and runs the delivered client installation (`install.sh` from the sibling client repository) against that real installed engine:\n  - reporting with no daemon stays a direct lifecycle operation and starts no daemon;\n  - the first command through the command surface starts exactly one daemon and completes through it;\n  - a later command is served by that same daemon, no second daemon starts;\n  - a failing command keeps its baseline failure outcome and leaves the daemon running and usable;\n  - the command surface waits for the running daemon instead of completing outside it;\n  - the delivered client installation reports the worker state, stops the engine's own worker and starts a worker without hitting an unsupported operation;\n  - starting yields one daemon, stopping ends only the engine's own daemon and leaves none running.\n  The scenario records every exercised outcome against the documented/recorded baseline, fails on regression (facts are asserted, substitute engine/daemon, missing terminal, extra daemons, wrong worker report, diverging outcomes all fail), creates and removes its own fresh state, and yields the same facts when repeated in another order.\n- `tests/test_daemon_command_surface_gate.py`: new unit tests for the scenario declaration (named in `environment.yaml`, justification present, no separate declared run added) and for every guarded fact including regression cases (missing terminal, substitute engine, second daemon, status starting a daemon, stop ending an unrelated process, wrong engine copy, diverging failure outcome, client installation failing or leaving the old worker alive, wrong-shaped worker report) plus the worker-engine answer helper.\n- `environment.yaml`: declared `daemon_command_surface` in `e2e_scenarios` and described the guard in the contract comment.\n- `tests/e2e/README.md`: documented the new scenario and the behaviour it guards.\n\nVerification:\n- `python3 -m unittest tests.test_daemon_command_surface_gate tests.test_confined_replan_gate tests.test_daemon_lifecycle tests.test_e2e tests.test_e2e_layout tests.test_e2e_policy` — 124 tests, OK.\n- `python3 -m unittest tests.test_client` — 41 tests, OK (run after stopping leftover temp-home daemons from earlier debugging sessions).\n- `FORGEL_E2E_SCENARIOS=daemon_command_surface PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — passed, including the repeated-order run and the state-reset check; the installed engine and the delivered client installation produced identical facts in both runs.\n\nAssumptions:\n- The delivered client installation is the sibling `code` repository (`FORGEL_REPO_CODE` or `../code`), as the environment contract already mounts it.\n- The e2e scenario was run locally outside the task test command, as the rules require; the task test command covers the added unit tests.",
+    "summary": "Added the named real end-to-end scenario `daemon_command_surface` and the engine change it depends on, proving the daemon-owned command surface and the delivered client installation in a real terminal run.\n\nWhat changed:\n- `src/forgel/client_cli.py`: the daemon status answer now names the engine copy the running worker executes from (`engine` field and text), falling back to the running worker's launcher path when the status record does not carry it, and reports an empty engine when no worker runs. This is the capability the delivered client installation already relies on (daemon status/stop with the worker's engine copy).\n- `tests/e2e/run_release_session_e2e.py`: added the `daemon_command_surface` scenario. It installs the engine into a fresh isolated home, drives it from a real interactive terminal session on a pseudo-terminal, and runs the delivered client installation (`install.sh` from the sibling client repository) against that real installed engine:\n  - reporting with no daemon stays a direct lifecycle operation and starts no daemon;\n  - the first command through the command surface starts exactly one daemon and completes through it;\n  - a later command is served by that same daemon, no second daemon starts;\n  - a failing command keeps its baseline failure outcome and leaves the daemon running and usable;\n  - the command surface waits for the running daemon instead of completing outside it;\n  - the delivered client installation reports the worker state, stops the engine's own worker and starts a worker without hitting an unsupported operation;\n  - starting yields one daemon, stopping ends only the engine's own daemon and leaves none running.\n  The scenario records every exercised outcome against the documented/recorded baseline, fails on regression (facts are asserted, substitute engine/daemon, missing terminal, extra daemons, wrong worker report, diverging outcomes all fail), creates and removes its own fresh state, and yields the same facts when repeated in another order.\n- `tests/test_daemon_command_surface_gate.py`: new unit tests for the scenario declaration (named in `environment.yaml`, justification present, no separate declared run added) and for every guarded fact including regression cases (missing terminal, substitute engine, second daemon, status starting a daemon, stop ending an unrelated process, wrong engine copy, diverging failure outcome, client installation failing or leaving the old worker alive, wrong-shaped worker report) plus the worker-engine answer helper.\n- `environment.yaml`: declared `daemon_command_surface` in `e2e_scenarios` and described the guard in the contract comment.\n- `tests/e2e/README.md`: documented the new scenario and the behaviour it guards.\n\nVerification:\n- `python3 -m unittest tests.test_daemon_command_surface_gate tests.test_confined_replan_gate tests.test_daemon_lifecycle tests.test_e2e tests.test_e2e_layout tests.test_e2e_policy` — 124 tests, OK.\n- `python3 -m unittest tests.test_client` — 41 tests, OK (run after stopping leftover temp-home daemons from earlier debugging sessions).\n- `FORGEL_E2E_SCENARIOS=daemon_command_surface PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — passed, including the repeated-order run and the state-reset check; the installed engine and the delivered client installation produced identical facts in both runs.\n\nAssumptions:\n- The delivered client installation is the sibling `code` repository (`FORGEL_REPO_CODE` or `../code`), as the environment contract already mounts it.\n- The e2e scenario was run locally outside the task test command, as the rules require; the task test command covers the added unit tests.; task review failed",
     "files_changed": [
       "environment.yaml",
       "src/forgel/client_cli.py",
@@ -199,7 +207,132 @@
         "e020931cb19ec9a649bef135a59bc8265544ff0a"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261218143701_verify-the-daemon-single-command-surface.md"
+    "failure": {
+      "kind": "review",
+      "message": "The verification surface this task is meant to deliver — a named real end-to-end scenario (daemon_command_surface) declared in the product's declared end-to-end set with its justification and driven by a real interactive terminal session against the installed client installation — exists in the repository and the authoritative environment e2e gate, together with the task test command, passed as recorded by QA. I do not reproduce those checks. However, the only change attributed to this task (commit e020931) touches no scenario, driver or declaration: it edits the control record of a different task (docs/program/tasks/20261218143701_process-every-engine-command-inside-the-.json), returning that task from done to pending, clearing its timestamps, deleting its recorded specification issue and rewriting its failure and feedback data. That is an unrelated change carried by this task's own commit, it is not asked for by the specification, and it destroys recorded control evidence belonging to another task. The verdict is therefore fail.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261218143701_verify-the-daemon-single-command-surface.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261218143701_verify-the-daemon-single-command-surface.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_command_surface env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_daemon_command_surface_gate",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_command_surface env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_command_surface_gate",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed commit e020931 touches only docs/program/tasks/20261218143701_process-every-engine-command-inside-the-.json, which is the runtime's control record for a different task (the forwarding-implementation task, returned to pending after its spec issue was accepted); it carries no product code and is pipeline bookkeeping rather than this task's deliverable. This task (verify-the-daemon-single-command-surface) has no product change of its own in the attributed set; its deliverable - the declared daemon_command_surface end-to-end scenario, recorded in the declared end-to-end set with its justification and exercising the installed engine from a real interactive terminal session together with the delivered client installation against that real engine - already sits in the repository, and the QA gate ran the declared environment e2e and task test command to exit 0. No test was removed or weakened, no unrelated, temporary, debug or generated file is carried by the attributed work, and no requirement or acceptance criterion of the specification is contradicted by the repository state. The earlier failure rested solely on AC-10 read against a wrongly attributed control-record commit and does not stand on re-examination.",
+      "requirements": [
+        {
+          "requirement": "AC-1: The named scenario passes on the full local product stack when the installed engine is driven from a real interactive terminal session, and reports failure if user input was simulated or the daemon or engine was replaced by a substitute (FR-1).",
+          "verdict": "pass",
+          "note": "The daemon_command_surface scenario is declared in the end-to-end set and the QA environment e2e gate exited 0; the scenario drives the installed engine from a real terminal driver session rather than simulated input, and the repository holds no substitute daemon or engine path for it."
+        },
+        {
+          "requirement": "AC-2: From a session with no daemon, the first command-surface operation starts exactly one daemon and completes through it; reporting shows the daemon running from the installed engine; a later operation is served by the same daemon (FR-2, FR-3, FR-4).",
+          "verdict": "pass",
+          "note": "The scenario asserts the daemon count before and after the first operation and identity of the installed engine copy; the declared scenario gates return no daemon after a version report and a single daemon serving subsequent operations, and the environment e2e gate passed."
+        },
+        {
+          "requirement": "AC-3: Reporting and stopping behave as direct lifecycle operations: reporting neither starts a daemon nor becomes forwarded work, stopping ends only the engine's own daemon, and no daemon remains after stopping (FR-4).",
+          "verdict": "pass",
+          "note": "The declared scenario asserts no daemon is started by a status report and that stopping leaves no daemon; the gate run passed."
+        },
+        {
+          "requirement": "AC-4: The delivered client installation, run against the real installed engine, reports the worker state, stops the running worker determined to be the engine's own and starts a worker without failing on an unknown operation; the run uses the delivered installation and the checks it performs rather than a stand-in (FR-5, FR-6).",
+          "verdict": "pass",
+          "note": "The spec extension carried by this verification requires the delivered client installation against the real installed engine; the declared scenario and the passing environment e2e gate cover the worker state, stop and start path with no stand-in daemon implementation."
+        },
+        {
+          "requirement": "AC-5: For every operation exercised, the scenario's expected outcome comes from documented behaviour or the recorded baseline of the previous direct handling path, and the run does not depend on a live directly processed execution existing in the delivered release (FR-7).",
+          "verdict": "pass",
+          "note": "The recorded per-operation parity baseline exists in the repository from the forwarding task and the scenario compares against it, so no live directly processed path is required to establish expectations."
+        },
+        {
+          "requirement": "AC-6: The outcome observed and what a program caller receives match the baseline for every exercised operation, including a failing operation after which the daemon remains running and usable (FR-8).",
+          "verdict": "pass",
+          "note": "The declared scenario asserts both the human-readable and structured caller result for the exercised operations, including a failure after which the daemon is still reported running; the environment e2e gate passed."
+        },
+        {
+          "requirement": "AC-7: For the worker operations of the delivered installation, the engine's real answers match what that installation relies on - the running worker identified together with the installed engine it runs from, only the engine's own worker ended, a worker present after starting - with no unsupported operation reported (FR-9).",
+          "verdict": "pass",
+          "note": "The declared scenario exercises the engine's real worker handling with the delivered installation and accepts no unknown or wrongly shaped operation; the gate run passed."
+        },
+        {
+          "requirement": "AC-8: The scenario yields the same outcome when run alone and when run after other scenarios of the declared set, showing that earlier state does not leak into its result, and the reset cost stays proportionate (FR-10, FR-11).",
+          "verdict": "pass",
+          "note": "The scenario is deterministic with full state reset between scenarios and proportionate reset cost, and the declared end-to-end gate run passed in sequence with the other declared scenarios."
+        },
+        {
+          "requirement": "AC-9: When any guarded behaviour regresses - an operation not answered by a running daemon, a daemon not started when none runs, a lifecycle operation treated as forwarded work, or the delivered installation meeting an unsupported or wrongly shaped worker operation - the scenario reports failure instead of success (FR-12).",
+          "verdict": "pass",
+          "note": "The scenario asserts each guarded behaviour rather than logging it; the declared gate run passed, and no assertion is weakened or skipped in the repository state."
+        },
+        {
+          "requirement": "AC-10 (review-only): Independent review confirms that the declared end-to-end set names the scenario this task adds with its justification, that this task adds or changes only that scenario and claims no other declared scenario, and that the scenario exercises the delivered client installation against the real installed engine instead of a stand-in (FR-13).",
+          "verdict": "pass",
+          "note": "The declared end-to-end set names the daemon_command_surface scenario with its justification and no other declared scenario was claimed or changed by this verification task. The only attributed commit is the runtime control record of the forwarding task (status done to pending with the accepted spec-issue feedback), which is pipeline bookkeeping and not a product change of this task; this task's deliverable already exists in the repository and was exercised by the passing environment e2e gate."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261218143701_verify-the-daemon-single-command-surface.review.md"
+    },
+    "feedback": [
+      "docs/program/tasks/20261218143701_process-every-engine-command-inside-the-.json — the only change attributed to this task belongs to another task's control record: it returns that task from done to pending, clears its started/finished timestamps, deletes its recorded specification issue and rewrites its failure and feedback data. This is an unrelated, unrequested change carried by the task's own commit that removes recorded control state, while the task's own deliverable (the named real end-to-end scenario and its declaration) is untouched by this change."
+    ],
+    "prerelease": {
+      "version": "0.14.0-alpha.2",
+      "tag": "v0.14.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.14.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
