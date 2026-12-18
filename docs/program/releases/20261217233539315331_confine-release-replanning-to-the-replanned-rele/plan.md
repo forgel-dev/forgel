@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Confine release replanning to the replanned release
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-17T23:48:28+00:00
 - Plan: `20261217233745_confine-release-replanning-to-the-replan`
 
@@ -21,7 +21,7 @@ Confine release replanning to the replanned release alone, complete native tool 
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.10.0, releases 0.11.0
+- `main` — released, preset python, base 0.10.0, releases 0.11.0
 
 ## Tasks
 
