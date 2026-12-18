@@ -1,0 +1,84 @@
+{
+  "id": "20261218041154103181_harden-audit-and-failure-context-handling",
+  "at": "2026-12-18T04:11:54+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "No offered candidate records a dependency on another, and none is identifiable as a direct continuation, so the first entry in queue order is selected.",
+  "chosen": {
+    "title": "Harden audit and failure-context handling",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+    "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
+    "id": "roadmap:1:harden-audit-and-failure-context-handling",
+    "kind": "roadmap_entry",
+    "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Harden audit and failure-context handling",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+      "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
+      "id": "roadmap:1:harden-audit-and-failure-context-handling",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Move the end-to-end launch contract into the acceptance repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
+      "request_digest": "a81495e542b4861ecdb6ea4e56f752724a73004f344e3a325cdc720464b2c868",
+      "id": "roadmap:2:move-the-end-to-end-launch-contract-into-the-acc",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    },
+    {
+      "title": "Self-contained engine and client installers with a dedicated dependency environment",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:3:self-contained-engine-and-client-installers-with",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 3
+    },
+    {
+      "title": "Native tool calling for the roles that turn an owner request into work",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:4:native-tool-calling-for-the-roles-that-turn-an-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 4
+    },
+    {
+      "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:5:native-tool-calling-for-the-remaining-model-usin",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 5,
+      "queue_position": 5
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag"
+}
