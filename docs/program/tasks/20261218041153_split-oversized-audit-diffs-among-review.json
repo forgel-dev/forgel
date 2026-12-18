@@ -28,7 +28,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -45,11 +45,15 @@
     {
       "status": "running",
       "at": "2026-12-18T04:44:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T04:47:27+00:00"
     }
   ],
   "created_at": "2026-12-18T04:11:53+00:00",
   "started_at": "2026-12-18T04:38:40+00:00",
-  "finished_at": "2026-12-18T04:44:45+00:00",
+  "finished_at": "2026-12-18T04:47:27+00:00",
   "result": {
     "summary": "Implemented D-078 for the release audit: the runtime now measures the full diff against the resolved model context limit, keeps the direct paged-context audit when the diff fits, and otherwise splits the diff into chunks with stated scopes (per-file groups or line ranges, with one-line overlap allowed and no once-only restriction). Each chunk is handed to a reviewer subagent using the existing AUDIT_PROMPT rules limited to that chunk, its findings are aggregated as evidence in the auditor's context, and the auditor remains responsible for re-verifying each concrete finding against the full paged diff before returning the unchanged audit result format. Existing manual review_chunk delegation and all audit prompt rules are preserved.",
     "plan_note": "the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py",
@@ -290,6 +294,15 @@
         "tag": "v0.12.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
