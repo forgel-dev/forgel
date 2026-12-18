@@ -41,7 +41,16 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_github_auth",
+    "tests.test_github_flow",
+    "tests.test_release",
+    "tests.test_providers",
+    "tests.test_release_train"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
@@ -61,7 +70,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -70,11 +79,208 @@
     {
       "status": "running",
       "at": "2026-12-18T19:15:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T19:29:37+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T19:15:50+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-18T19:29:37+00:00",
+  "result": {
+    "summary": "Merge and release-publish attempts now fail with a clear missing-credential explanation when no GitHub access credential is configured, instead of surfacing a raw host or git error or reporting a silent `tagged` outcome.\n\nImplementation:\n- `GithubAuth.resolve` now distinguishes a completely absent credential (no App, no token, no `gh` session) from a configured source that failed (broken App key, rejected credential, unreachable service), raising a dedicated `GithubCredentialMissingError` carrying an explanation that names the missing credential (`FORGEL_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, the `github.token` secret, GitHub App credentials, GitHub CLI session). Other auth failures keep their existing message.\n- `github_flow.merge_pr` reports the clear missing-credential explanation (naming the credential) for absent, empty or unprovided tokens, and the client builder rejects an empty supplied token. Credential-present merge failures still raise their own `GithubAPIError`.\n- `release.release_project` and `release_train._finalize_repo` fail a GitHub-hosted repository with the clear missing-credential explanation before creating or pushing any tag when no credential is configured; non-GitHub/local remotes keep their existing `tagged` behavior, and credential-present API failures keep their own explanation (`tagged` with the API detail).\n- `release_train._push_repo` and `_provider_release` prefix the missing-credential explanation ahead of any raw push/host error so the raw error is only supplementary diagnostic detail.\n- README updated to describe the new merge and release publish behavior.\n\nTests added (no existing test removed, skipped or weakened): classification of missing vs configured-but-broken credentials; merge without credentials (empty and absent env) names the credential; merge with a credential keeps its 403 explanation; release publish without credentials (empty and absent env) fails naming the credential and creates no tag; release publish with a configured token keeps its 403 explanation; release train finalize without credentials fails clearly naming the credential; release train with a rejected credential keeps its own explanation; the GitHub provider's release call without a credential raises the clear missing-credential error. All changed test modules and the release-train, adopt, repo-create, console, GitHub API, provider tests and the lint compile step pass.",
+    "files_changed": [
+      "README.md",
+      "src/forgel/github_flow.py",
+      "src/forgel/providers/github_auth.py",
+      "src/forgel/release.py",
+      "src/forgel/release_train.py",
+      "tests/test_github_auth.py",
+      "tests/test_github_flow.py",
+      "tests/test_providers.py",
+      "tests/test_release.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_a_github_release_without_a_credential_fails_clearly",
+          "tests.test_release_train.ReleaseTrainTest.test_a_rejected_credential_keeps_its_own_explanation",
+          "tests.test_release_train.ReleaseTrainTest.test_a_github_release_is_created_when_a_provider_is_available"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_adopt",
+          "tests.test_repo_create"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_console",
+          "tests.test_github_api",
+          "tests.test_providers"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_providers",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release",
+          "tests.test_providers"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_a_github_release_without_a_credential_fails_clearly",
+          "tests.test_release_train.ReleaseTrainTest.test_a_rejected_credential_keeps_its_own_explanation",
+          "tests.test_release_train.ReleaseTrainTest.test_a_github_release_is_created_when_a_provider_is_available"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "flake8",
+          "--version"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src/forgel/providers/github_auth.py",
+          "src/forgel/github_flow.py",
+          "src/forgel/release.py",
+          "src/forgel/release_train.py",
+          "tests/test_github_auth.py",
+          "tests/test_github_flow.py",
+          "tests/test_release.py",
+          "tests/test_release_train.py",
+          "tests/test_providers.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_release",
+          "tests.test_providers",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".........................................................................................................................................................\n----------------------------------------------------------------------\nRan 153 tests in 162.303s\n\nOK\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-54952d92: no API credentials (the GitHub access credential is missing or not configured: no GitHub token in FORGEL_GITHUB_TOKEN, GITHUB_TOKEN or GH_TOKEN (or the github.token secret), no GitHub App credentials and no GitHub CLI session; set FORGEL_GITHUB_TOKEN or log in with `gh auth login`); pushing the branch without a pull request\n",
+    "assumptions": [
+      "'Publishing a release' covers the release command and the release train's provider release; the separate branch/PR push of `github publish` keeps its documented push-only fallback when API credentials are absent, as asserted by an existing test.",
+      "'Not configured' means the credential is absent from the environment and secret store, empty, or an empty token supplied to the flow; a credential source that is configured but fails (unreadable App key, rejected token, unavailable service) is kept as its own explanation and never reported as missing.",
+      "The missing credential is named as the GitHub token (`FORGEL_GITHUB_TOKEN`, `GITHUB_TOKEN`/`GH_TOKEN`, the `github.token` secret), GitHub App credentials and a GitHub CLI session; no new configuration key or interface was introduced."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 69,
+      "estimated_input_tokens": 6522767,
+      "provider_input_tokens": 8706853,
+      "provider_output_tokens": 52016,
+      "cache_hit_tokens": 8590464,
+      "cache_miss_tokens": 116389,
+      "estimated_tokens": 123935,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8c8756165d221a40358045083b36df72a0bebd55",
+      "head": "9f7682badf0742d87ac85b8b2798e6577e31a815",
+      "commit": "9f7682badf0742d87ac85b8b2798e6577e31a815",
+      "commits": [
+        "9f7682badf0742d87ac85b8b2798e6577e31a815"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218191549_explain-github-failures-that-happen-with.md"
+  },
   "request": ""
 }
