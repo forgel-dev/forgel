@@ -199,44 +199,47 @@ class KeptMessageTest(unittest.TestCase):
         self.assertEqual(get_task(self.layout, str(task["id"]))["status"], "running")
 
 
-    def test_a_message_sent_while_a_task_runs_is_kept_whole(self) -> None:
+    def test_a_message_sent_while_a_task_runs_is_acted_on_inside_the_daemon(
+        self,
+    ) -> None:
         task = self._running_task()
         recorded = get_task(self.layout, str(task["id"]))
-        # No scripted answer exists, so an agent call would fail the request;
-        # a successful answer therefore shows the message was not acted on.
-        self._model_script([])
+        self._model_script(
+            ['{"kind": "answer", "reply": "The task is still running."}']
+        )
 
         code, data = self._say("please change the plan")
 
         self.assertEqual(code, 0, data)
         self.assertTrue(data["ok"], data)
-        self.assertTrue(data["queued"], data)
-        waiting = pending.waiting(self.layout)
-        self.assertEqual(len(waiting), 1)
-        kept = waiting[0][1]
-        self.assertEqual(kept["text"], "please change the plan")
-        self.assertEqual(kept["actor"], "owner")
-        self.assertEqual(kept["project"], self.project_id)
-        self.assertTrue(kept["queued_at"])
+        self.assertFalse(data.get("queued", False), data)
+        self.assertIn("The task is still running.", data["text"])
+        self.assertEqual(pending.waiting(self.layout), [])
         self.assertEqual(get_task(self.layout, str(task["id"])), recorded)
 
-    def test_a_message_sent_while_a_release_runs_is_kept(self) -> None:
+    def test_a_message_sent_while_a_release_runs_is_acted_on(self) -> None:
         self._release("running")
         self._engine_at_work()
-        self._model_script([])
+        self._model_script(
+            ['{"kind": "answer", "reply": "Nothing was stopped."}']
+        )
 
         code, data = self._say("stop this release")
 
         self.assertEqual(code, 0, data)
-        self.assertTrue(data["queued"], data)
-        self.assertEqual(len(pending.waiting(self.layout)), 1)
+        self.assertTrue(data["ok"], data)
+        self.assertFalse(data.get("queued", False), data)
+        self.assertEqual(pending.waiting(self.layout), [])
 
     def test_a_kept_message_is_still_waiting_after_a_restart(self) -> None:
         task = self._running_task()
-        self._model_script([])
-        code, data = self._say("this must survive a restart")
-        self.assertEqual(code, 0, data)
-        self.assertTrue(data["queued"], data)
+        pending.queue_message(
+            self.layout,
+            self.project_id,
+            "local",
+            "owner",
+            "this must survive a restart",
+        )
         # The cycle the message arrived in finishes and records its result.
         update_task(
             self.layout,
@@ -386,10 +389,13 @@ class KeptMessageTest(unittest.TestCase):
     ) -> None:
         task = self._running_task()
         before = get_task(self.layout, str(task["id"]))
-        self._model_script([])
 
-        self._say("first remark")
-        self._say("second remark")
+        pending.queue_message(
+            self.layout, self.project_id, "local", "owner", "first remark"
+        )
+        pending.queue_message(
+            self.layout, self.project_id, "local", "owner", "second remark"
+        )
 
         after = get_task(self.layout, str(task["id"]))
         self.assertEqual(after, before)
@@ -423,9 +429,13 @@ class KeptMessageTest(unittest.TestCase):
             },
         )
         self._engine_at_work()
-        self._model_script([])
-
-        self._say("how does the work stand")
+        pending.queue_message(
+            self.layout,
+            self.project_id,
+            "local",
+            "owner",
+            "how does the work stand",
+        )
 
         self.assertEqual(len(pending.waiting(self.layout)), 1)
         pipeline = self._settings(task_qa=True, task_review=False)

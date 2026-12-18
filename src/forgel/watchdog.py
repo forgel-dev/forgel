@@ -1439,6 +1439,8 @@ def guard_call(
 class WatchedModelClient:
     """Wrap a model client so every call is watched for liveness."""
 
+    preemption_aware = True
+
     def __init__(
         self,
         client: Any,
@@ -1516,11 +1518,13 @@ class WatchedModelClient:
         messages: Sequence[Any],
         model: str | None = None,
     ) -> str:
+        from . import preemption
         from .model import ModelError
 
+        preemption.checkpoint()
         self._wait_for_step()
         try:
-            return guard_call(
+            answer = guard_call(
                 lambda: self.inner.complete(messages, model=model),
                 self._context(messages, model),
                 self.diagnoser,
@@ -1529,6 +1533,8 @@ class WatchedModelClient:
             )
         except WatchdogStopped as exc:
             raise ModelError(str(exc)) from exc
+        preemption.checkpoint()
+        return answer
 
     def complete_with_tools(
         self,
@@ -1536,11 +1542,13 @@ class WatchedModelClient:
         tools: Sequence[Mapping[str, Any]],
         model: str | None = None,
     ) -> Any:
+        from . import preemption
         from .model import ModelError
 
+        preemption.checkpoint()
         self._wait_for_step()
         try:
-            return guard_call(
+            reply = guard_call(
                 lambda: self.inner.complete_with_tools(
                     messages, tools, model=model
                 ),
@@ -1551,6 +1559,8 @@ class WatchedModelClient:
             )
         except WatchdogStopped as exc:
             raise ModelError(str(exc)) from exc
+        preemption.checkpoint()
+        return reply
 
     def stream(
         self,
@@ -1560,6 +1570,9 @@ class WatchedModelClient:
         # A stream is consumed one piece at a time, so it is renewed on
         # progress: every piece the source produces keeps the call's budget
         # alive, while a stream that produces nothing ends with the budget.
+        from . import preemption
+
+        preemption.checkpoint()
         self._wait_for_step()
         stream = getattr(self.inner, "stream", None)
         if stream is None:
@@ -1569,6 +1582,9 @@ class WatchedModelClient:
         return self._watched_stream(stream(messages, model=model))
 
     def _watched_stream(self, pieces: Any) -> Any:
+        from . import preemption
+
         for piece in pieces:
             self._renew()
             yield piece
+        preemption.checkpoint()

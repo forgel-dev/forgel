@@ -35,7 +35,7 @@ from .artifacts import write_text
 from .approvals import awaits_approval, latest_approval
 from .agent import ProjectAgent
 from .coding_agent import CodingAgent
-from . import pending
+from . import pending, preemption
 from .task_review import (
     accept_parked_green_tasks,
     process_task_result,
@@ -1203,6 +1203,36 @@ def _run_task(
     client: ModelClient | None,
     log: Callable[[str], None],
 ) -> bool:
+    with preemption.project_scope(
+        project,
+        layout,
+        settings=settings,
+        ledger=ledger,
+        client=client,
+        log=log,
+    ) as slot:
+        return _run_task_in_scope(
+            settings,
+            ledger,
+            project,
+            layout,
+            task,
+            client,
+            log,
+            slot,
+        )
+
+
+def _run_task_in_scope(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    task: dict[str, Any],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+    slot: preemption.ProjectSlot | None,
+) -> bool:
     task_id = str(task["id"])
     if str(task.get("status") or "") == "cancelled" or specs.cancelled(
         layout, task
@@ -1286,6 +1316,10 @@ def _run_task(
         set_gate = getattr(model, "set_gate", None)
         if callable(set_gate):
             set_gate(step_gate)
+    if model is not None:
+        model = preemption.wrap_model_client(model)
+        if slot is not None:
+            slot.set_client(model)
     if model is None:
         tasks.update_task(
             layout,
@@ -1534,11 +1568,16 @@ def _project_client(
         else adapter.step_gate(policy, settings.peak_hours, log=log)
     )
     if client is None:
-        return build_model_client(settings.home, log=log, gate=gate)
-    set_gate = getattr(client, "set_gate", None)
-    if callable(set_gate):
-        set_gate(gate)
-    return client
+        model = build_model_client(settings.home, log=log, gate=gate)
+    else:
+        model = client
+        set_gate = getattr(model, "set_gate", None)
+        if callable(set_gate):
+            set_gate(gate)
+    model = preemption.wrap_model_client(model)
+    if model is not None:
+        preemption.set_current_client(model)
+    return model
 
 
 def _select_next_release(
@@ -1614,11 +1653,12 @@ def _take_up_message(
         keep_when_running=False,
     )
     try:
-        reply = router.handle(
-            chat_id,
-            str(message.get("text") or ""),
-            str(message.get("actor") or "local"),
-        )
+        with preemption.owner_message_guard():
+            reply = router.handle(
+                chat_id,
+                str(message.get("text") or ""),
+                str(message.get("actor") or "local"),
+            )
     except Exception as exc:  # noqa: BLE001 - one message must not stop the daemon
         pending.settle(taken, "failed", str(exc))
         log(f"[daemon] {project_id}: a kept owner message failed: {exc}")
@@ -1635,6 +1675,30 @@ def _take_up_message(
     return True
 
 
+def _project_releases(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> list[str]:
+    with preemption.project_scope(
+        project,
+        layout,
+        settings=settings,
+        ledger=ledger,
+        client=client,
+        log=log,
+    ) as slot:
+        scoped = _project_client(settings, layout, client, log)
+        if slot is not None and scoped is not None:
+            slot.set_client(scoped)
+        return process_releases(
+            settings, ledger, project, layout, scoped, log
+        )
+
+
 def run_once(
     settings: Settings,
     ledger: Ledger,
@@ -1643,6 +1707,18 @@ def run_once(
 ) -> list[str]:
     """Run every project that has pending work. Returns processed project ids."""
 
+    with preemption.daemon_scope(
+        settings, ledger, log, client=client
+    ):
+        return _run_once_in_scope(settings, ledger, log, client)
+
+
+def _run_once_in_scope(
+    settings: Settings,
+    ledger: Ledger,
+    log: Callable[[str], None] = print,
+    client: ModelClient | None = None,
+) -> list[str]:
     processed: list[str] = []
     seen: dict[str, str] = {}
     for project in ledger.list_projects():
@@ -1708,13 +1784,8 @@ def run_once(
                 log(f"[escalations] {project_id}: {action}")
             processed.append(project_id)
         if project_is_done(ledger, project_id):
-            actions = process_releases(
-                settings,
-                ledger,
-                project,
-                layout,
-                _project_client(settings, layout, client, log),
-                log,
+            actions = _project_releases(
+                settings, ledger, project, layout, client, log
             )
             if any(
                 action.startswith(RELEASE_WORK_ACTIONS)
@@ -1741,22 +1812,25 @@ def run_once(
                 f"[daemon] {project_id}: settled accepted task "
                 f"{task['id']} to done"
             )
-        release_actions = process_releases(
-            settings,
-            ledger,
-            project,
-            layout,
-            _project_client(settings, layout, client, log),
-            log,
+        release_actions = _project_releases(
+            settings, ledger, project, layout, client, log
         )
         if any(
             action.startswith(RELEASE_WORK_ACTIONS)
             for action in release_actions
         ):
             processed.append(project_id)
-        chosen_next = _select_next_release(
-            settings, ledger, project, layout, client, log
-        )
+        with preemption.project_scope(
+            project,
+            layout,
+            settings=settings,
+            ledger=ledger,
+            client=client,
+            log=log,
+        ):
+            chosen_next = _select_next_release(
+                settings, ledger, project, layout, client, log
+            )
         if chosen_next.get("changed"):
             processed.append(project_id)
         if chosen_next.get("status") in {
@@ -2367,38 +2441,41 @@ def run_daemon(
             server = DaemonRequestServer(settings.home, log)
         except OSError as exc:  # noqa: BLE001 - background work still runs
             log(f"[daemon] could not listen for commands: {exc}")
-        while True:
-            if lost.is_set():
-                log("[daemon] the lock was taken over; stopping")
-                return cycles
-            if server is not None:
-                server.serve_pending()
-            if is_paused(settings.home):
-                processed = []
-                log("[daemon] paused")
-            else:
-                processed = run_once(settings, ledger, log, client)
-            if server is not None:
-                server.serve_pending()
-            cycles += 1
-            if once or (max_cycles is not None and cycles >= max_cycles):
-                return cycles
-            wait = interval
-            if not processed:
-                retry_wait = next_retry_wait(ledger)
-                if retry_wait is not None:
-                    wait = retry_wait
-                log(f"[daemon] idle; next poll in {wait:g}s")
-            if server is None:
-                time.sleep(wait)
-            else:
-                deadline = time.monotonic() + wait
-                while True:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        break
-                    if server.wait(remaining):
-                        break
+        with preemption.daemon_scope(
+            settings, ledger, log, server=server, client=client
+        ):
+            while True:
+                if lost.is_set():
+                    log("[daemon] the lock was taken over; stopping")
+                    return cycles
+                if server is not None:
+                    server.serve_pending()
+                if is_paused(settings.home):
+                    processed = []
+                    log("[daemon] paused")
+                else:
+                    processed = run_once(settings, ledger, log, client)
+                if server is not None:
+                    server.serve_pending()
+                cycles += 1
+                if once or (max_cycles is not None and cycles >= max_cycles):
+                    return cycles
+                wait = interval
+                if not processed:
+                    retry_wait = next_retry_wait(ledger)
+                    if retry_wait is not None:
+                        wait = retry_wait
+                    log(f"[daemon] idle; next poll in {wait:g}s")
+                if server is None:
+                    time.sleep(wait)
+                else:
+                    deadline = time.monotonic() + wait
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        if server.wait(remaining):
+                            break
     except _DaemonStopped:
         log("[daemon] stopped")
         return cycles

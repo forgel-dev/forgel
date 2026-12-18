@@ -41,7 +41,6 @@ from .chat import CommandRouter
 from .config import Settings
 from .control import is_paused, set_paused
 from .daemon import (
-    cycle_running,
     daemon_status,
     ensure_daemon,
     project_state,
@@ -368,9 +367,11 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     layout = ProjectLayout.detect(project["workspace"])
     adapter = adapter_for(project_model_name(layout.control))
     policy = model_adapters.project_policy(settings, layout.control)
-    held = not answers_supplied_locally() and adapter.defer(
-        policy, settings.peak_hours
-    )
+    from . import preemption
+
+    held = not answers_supplied_locally(
+        preemption.current_client()
+    ) and adapter.defer(policy, settings.peak_hours)
     if held:
         pending.queue_message(
             layout, str(project["id"]), str(key), actor, text
@@ -389,28 +390,13 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             ),
         )
         return 0
-    if cycle_running(ledger, layout):
-        # The engine is in the middle of a working cycle. The message keeps
-        # its place and is taken up as soon as that cycle closes, so the work
-        # in progress finishes exactly as it would without it.
-        pending.queue_message(
-            layout, str(project["id"]), str(key), actor, text
-        )
-        emit(
-            args,
-            envelope(
-                True,
-                "answer",
-                _say(args, "client_say_kept"),
-                queued=True,
-            ),
-        )
-        return 0
     # Only a request whose input can carry the owner's decision may propose a
     # change of the project's files; every other caller keeps its outcome.
     decidable = bool(getattr(args, "json", False) and _answer_stream())
     agent = None
-    client = build_model_client(settings.home, log=_log)
+    client = preemption.current_client() or build_model_client(
+        settings.home, log=_log
+    )
     if client is not None:
         agent = ProjectAgent(settings, ledger, client)
         agent.change_proposals = decidable
@@ -418,7 +404,13 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             # The caller reads this request as a stream, so the work it does
             # is reported to it as it happens, not only in the closing answer.
             agent.on_step = StepEvents()
-    router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
+    router = CommandRouter(
+        settings,
+        ledger,
+        daemon_enabled=True,
+        agent=agent,
+        keep_when_running=False,
+    )
     watcher: _ReleaseStageWatcher | None = None
     if decidable and agent is not None:
         report = getattr(agent, "_step_taken", None)

@@ -1,0 +1,802 @@
+"""Owner messages interrupt daemon work at a step boundary."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from forgel import forwarding
+from forgel.adopt import adopt_repository
+from forgel.config import Settings
+from forgel.daemon import run_daemon
+from forgel.layout import ProjectLayout
+from forgel.ledger import Ledger
+from forgel.tasks import create_task, get_task
+from tests import pin_peak_always
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
+    )
+
+
+class StepClient:
+    """Scripted answers split by the role that asks for them."""
+
+    answers_local = True
+
+    def __init__(
+        self,
+        coding: list[str],
+        agent: list[str] | None = None,
+        specs: list[str] | None = None,
+        hold_role: str = "coding",
+        hold_first_agent: bool = False,
+    ) -> None:
+        self.coding = list(coding)
+        self.agent = list(agent or [])
+        self.specs = list(specs or [])
+        self.calls: list[str] = []
+        self.started = threading.Event()
+        self.message_sent = threading.Event()
+        self.agent_started = threading.Event()
+        self.continue_agent = threading.Event()
+        self.classifications: list[str] = []
+        self._held = False
+        self._held_agent = False
+        self.hold_role = hold_role
+        self.hold_first_agent = hold_first_agent
+
+    def complete(self, messages, model=None) -> str:
+        system = str(messages[0].content) if messages else ""
+        if "You classify the owner's message" in system:
+            self.classifications.append(system)
+            return json.dumps({"kind": "question"})
+        if "You are Forgel's requirements writer" in system:
+            role = "spec"
+            answers = self.specs
+        elif "You are Forgel's project agent" in system:
+            role = "agent"
+            answers = self.agent
+        else:
+            role = "coding"
+            answers = self.coding
+        self.calls.append(role)
+        if role == self.hold_role and not self._held:
+            self._held = True
+            self.started.set()
+            self.message_sent.wait(10)
+        if role == "agent" and self.hold_first_agent and not self._held_agent:
+            self._held_agent = True
+            self.agent_started.set()
+            self.continue_agent.wait(10)
+        if not answers:
+            raise AssertionError(f"no {role} answer scripted")
+        return answers.pop(0)
+
+
+class OwnerMessageInterruptionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        self.settings = Settings(
+            home=self.home,
+            registry_path=REPO_ROOT / "registry" / "recipes.json",
+            templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=REPO_ROOT / "jurisdiction",
+            qa_runtime="local",
+            task_qa=False,
+            task_review=False,
+            peak_policy="always",
+        )
+        self.ledger = Ledger(self.settings.db_path)
+        self.addCleanup(self.ledger.close)
+        source = self.home / "source"
+        source.mkdir()
+        (source / "README.md").write_text("source\n", encoding="utf-8")
+        _run(source, "init", "-q")
+        _run(source, "add", "-A")
+        _run(
+            source,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "initial",
+        )
+        origin = self.home / "source-origin.git"
+        _run(
+            self.home,
+            "init",
+            "--bare",
+            "-q",
+            "-b",
+            "main",
+            str(origin),
+        )
+        _run(source, "remote", "add", "origin", str(origin))
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(source),
+            brief="A project",
+            name="owner-messages",
+        )
+        self.project_id = adopted.project_id
+        self.project = self.ledger.get_project(self.project_id)
+        assert self.project is not None
+        pin_peak_always(self.project["workspace"])
+        self.layout = ProjectLayout.detect(self.project["workspace"])
+        self.repo = self.layout.repo_path("main")
+
+    def _open_say(self, text: str) -> socket.socket:
+        path = forwarding.socket_path(self.home)
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.settimeout(30)
+        connection.connect(str(path))
+        frame = {
+            "type": "request",
+            "argv": [
+                "say",
+                "--json",
+                "--text",
+                text,
+                "--actor",
+                "owner",
+                "--project",
+                self.project_id,
+                "--home",
+                str(self.home),
+            ],
+            "cwd": str(self.repo),
+            "env": dict(os.environ),
+            "stdin_isatty": False,
+            "stdin_present": False,
+        }
+        connection.sendall(
+            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
+        )
+        return connection
+
+    def _read_say(self, connection: socket.socket) -> dict:
+        reader = forwarding.FrameReader(connection)
+        output: list[str] = []
+        try:
+            while True:
+                reply = reader.read()
+                if not isinstance(reply, dict):
+                    break
+                if reply.get("type") == "output":
+                    output.append(str(reply.get("data") or ""))
+                elif reply.get("type") == "done":
+                    break
+        finally:
+            connection.close()
+        lines = [line for line in "".join(output).splitlines() if line.strip()]
+        self.assertTrue(lines, "no reply arrived")
+        return json.loads(lines[-1])
+
+    def _send_say(self, text: str) -> dict:
+        return self._read_say(self._open_say(text))
+
+    def _start_daemon(self, client, logs: list[str]):
+        errors: list[BaseException] = []
+
+        def loop() -> None:
+            ledger = Ledger(self.settings.db_path)
+            try:
+                run_daemon(
+                    self.settings,
+                    ledger,
+                    interval=0.02,
+                    once=True,
+                    log=logs.append,
+                    client=client,
+                )
+            except BaseException as exc:  # noqa: BLE001 - surfaced by test
+                errors.append(exc)
+            finally:
+                ledger.close()
+
+        thread = threading.Thread(target=loop, daemon=True)
+        thread.start()
+        deadline = __import__("time").monotonic() + 10
+        while __import__("time").monotonic() < deadline:
+            if forwarding.socket_path(self.home).exists():
+                break
+            __import__("time").sleep(0.01)
+        return thread, errors
+
+    def test_a_question_is_handled_after_one_step_and_work_continues(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Add a feature module",
+            ["The feature module exists"],
+            ["The feature module can be imported"],
+            repo_id="main",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {"kind": "answer", "reply": "The task is running."}
+                )
+            ],
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10), "coding step did not start")
+
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say("what is happening?")
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertIn("reply", reply_box)
+        reply = reply_box["reply"]
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn("The task is running.", reply.get("text", ""))
+        calls = client.calls
+        self.assertGreaterEqual(len(calls), 2, calls)
+        self.assertEqual(calls[0], "coding")
+        self.assertEqual(calls[1], "agent")
+        self.assertEqual(calls[2], "coding")
+        started_index = next(
+            i for i, line in enumerate(logs) if "step boundary" in line
+        )
+        resumed_index = next(
+            i
+            for i, line in enumerate(logs)
+            if "background work resumes" in line
+        )
+        self.assertLess(started_index, resumed_index)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(task)[:1]],
+            ["read_file"],
+        )
+
+    def test_another_agent_yields_after_its_step_and_continues(self) -> None:
+        self.settings = Settings(
+            home=self.home,
+            registry_path=REPO_ROOT / "registry" / "recipes.json",
+            templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=REPO_ROOT / "jurisdiction",
+            qa_runtime="local",
+            task_qa=False,
+            task_review=False,
+            free_text_spec=True,
+            peak_policy="always",
+        )
+        task = create_task(
+            self.layout,
+            "Specified task",
+            ["The feature exists"],
+            ["The feature exists"],
+            repo_id="main",
+            task_id="20260101000003_spec",
+        )
+        spec = json.dumps(
+            {
+                "title": "Specified task",
+                "summary": "The feature exists",
+                "problem": "Missing",
+                "outcome": "Present",
+                "scope": ["the feature"],
+                "non_goals": [],
+                "requirements": ["The feature exists"],
+                "acceptance": ["The feature exists"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "open_questions": [],
+                "research": [],
+                "external_dependencies": [],
+                "goals": ["The feature exists"],
+                "user_stories": [],
+                "tests": [],
+            }
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "done", "summary": "done"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {"kind": "answer", "reply": "Writing the spec."}
+                )
+            ],
+            specs=[
+                json.dumps({"action": "list_files", "path": "."}),
+                spec,
+            ],
+            hold_role="spec",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10), "spec step did not start")
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say("how is it going?")
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(client.calls[:4], ["spec", "agent", "spec", "coding"])
+        self.assertEqual(client.calls.count("spec"), 2)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+        self.assertTrue(stored["spec"].endswith("docs/program/specs/20260101000003_spec.md"))
+
+    def test_current_task_requirements_change_continues_the_same_task(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "The running task",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            task_id="20260101000004_current",
+        )
+        from forgel import specs
+        from forgel.artifacts import write_text
+
+        write_text(
+            self.layout.artifact(specs.spec_path(str(task["id"]))),
+            "# Task\n\nOld requirement\n",
+        )
+        spec = json.dumps(
+            {
+                "title": "The running task",
+                "summary": "Changed",
+                "problem": "Old",
+                "outcome": "New",
+                "scope": ["the feature"],
+                "non_goals": [],
+                "requirements": ["The new requirement"],
+                "acceptance": ["The new acceptance"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "open_questions": [],
+                "research": [],
+                "external_dependencies": [],
+                "goals": ["The new goal"],
+                "user_stories": [],
+                "tests": [],
+            }
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "continued"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_respec",
+                            "task_id": str(task["id"]),
+                            "changes": "The new requirement",
+                        },
+                    }
+                ),
+                "The requirements were updated.",
+            ],
+            specs=[spec],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                "change this task's requirements"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+        self.assertIn("The new requirement", stored["requirements"])
+        self.assertEqual(stored["requirements"], ["The new requirement"])
+        self.assertEqual(client.calls.count("coding"), 2)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(task)],
+            ["read_file"],
+        )
+
+    def test_a_new_request_during_a_release_is_recorded_on_the_roadmap(
+        self,
+    ) -> None:
+        from forgel import product, release_train
+
+        release = release_train.plan_release(
+            self.layout,
+            self.project,
+            "20260101000000000000_owner-release",
+            "the owner release",
+            "run the owner release",
+            "minor",
+            [],
+        )
+        release["status"] = "running"
+        release_train.save_release(self.layout, release)
+        task = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            task_id="20260101000005_running",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "finished"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "plan",
+                        "action_args": {"goal": "Add billing exports"},
+                    }
+                ),
+                "Recorded on the roadmap.",
+            ],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                "also add billing exports later"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        milestones = product.load(self.layout)["roadmap"]["milestones"]
+        self.assertTrue(
+            any(
+                item["functionality"] == "Add billing exports"
+                for item in milestones
+            ),
+            milestones,
+        )
+        after = release_train.load_release(self.layout, release["id"])
+        assert after is not None
+        self.assertEqual(after["status"], "running")
+        self.assertEqual(after["tasks"], release["tasks"])
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+
+    def test_cancelling_the_current_task_is_carried_out_and_not_finished(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            task_id="20260101000007_cancel",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "should not run"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_cancel",
+                            "task_id": str(task["id"]),
+                        },
+                    }
+                ),
+                "The task is cancelled.",
+            ],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say("cancel this task")
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "cancelled", stored)
+        self.assertEqual(client.calls.count("coding"), 1)
+        self.assertEqual(self._transcript(task), [])
+
+    def test_messages_are_handled_one_at_a_time_in_arrival_order(
+        self,
+    ) -> None:
+        from forgel.agent import load_history
+
+        task = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            task_id="20260101000006_running",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "finished"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps({"kind": "answer", "reply": "First answer."}),
+                json.dumps({"kind": "answer", "reply": "Second answer."}),
+            ],
+            hold_role="coding",
+            hold_first_agent=True,
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        replies: dict[str, dict] = {}
+        connections: dict[str, socket.socket] = {}
+
+        def first() -> None:
+            connections["first"] = self._open_say("first message")
+            client.message_sent.set()
+            self.assertTrue(client.agent_started.wait(10))
+            connections["second"] = self._open_say("second message")
+            client.continue_agent.set()
+            replies["first"] = self._read_say(connections["first"])
+            replies["second"] = self._read_say(connections["second"])
+
+        ask_thread = threading.Thread(target=first, daemon=True)
+        ask_thread.start()
+        ask_thread.join(30)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(replies["first"].get("text"), "First answer.")
+        self.assertEqual(replies["second"].get("text"), "Second answer.")
+        self.assertEqual(
+            client.calls[:4], ["coding", "agent", "agent", "coding"]
+        )
+        users = [
+            str(turn["text"])
+            for turn in load_history(self.layout)
+            if turn["role"] == "user"
+        ]
+        self.assertEqual(users[-2:], ["first message", "second message"])
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+
+    def _transcript(self, task: dict) -> list[dict]:
+        path = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        if not path.is_file():
+            return []
+        return [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+    def test_queued_task_requirements_change_leaves_it_queued_and_resumes(
+        self,
+    ) -> None:
+        running = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            task_id="20260101000001_running",
+        )
+        queued = create_task(
+            self.layout,
+            "The queued task",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            task_id="20260101000002_queued",
+        )
+        from forgel import specs
+        from forgel.artifacts import write_text
+
+        write_text(
+            self.layout.artifact(specs.spec_path(str(queued["id"]))),
+            "# Task\n\nOld requirement\n",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "resumed"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_respec",
+                            "task_id": str(queued["id"]),
+                            "changes": "The new requirement",
+                        },
+                    }
+                ),
+                "The queued task changed.",
+            ],
+            specs=[
+                json.dumps(
+                    {
+                        "title": "The queued task",
+                        "summary": "Changed",
+                        "problem": "Old",
+                        "outcome": "New",
+                        "scope": ["the feature"],
+                        "non_goals": [],
+                        "requirements": ["The new requirement"],
+                        "acceptance": ["The new acceptance"],
+                        "constraints": [],
+                        "assumptions": [],
+                        "risks": [],
+                        "open_questions": [],
+                        "research": [],
+                        "external_dependencies": [],
+                        "goals": ["The new goal"],
+                        "user_stories": [],
+                        "tests": [],
+                    }
+                )
+            ],
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                f"change task {queued['id']} requirements"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        stored = get_task(self.layout, str(queued["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertIn("The new requirement", stored["requirements"])
+        running_stored = get_task(self.layout, str(running["id"]))
+        assert running_stored is not None
+        self.assertEqual(running_stored["status"], "done", running_stored)
+
+
+if __name__ == "__main__":
+    unittest.main()

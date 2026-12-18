@@ -1570,6 +1570,7 @@ class CommandRouter:
         roadmap: list[str] | None = None,
         max_tasks: int | None = None,
         request_path: str = "",
+        title: str = "",
     ) -> Reply:
         project = self._selected(chat_id)
         if isinstance(project, Reply):
@@ -1628,6 +1629,25 @@ class CommandRouter:
         if not goal:
             return self._error(chat_id, "chat_plan_usage")
         layout = ProjectLayout.detect(project["workspace"])
+        from . import selection as release_selection
+
+        active = release_selection.active_release(layout)
+        if active is not None and not dry_run:
+            recorded_title = str(title or "").strip() or derive_name(goal)
+            outcome = product.edit_roadmap(
+                layout,
+                "add",
+                title=recorded_title,
+                functionality=goal,
+            )
+            message = str(outcome.get("message") or "")
+            if outcome.get("applied"):
+                message = (
+                    f"Recorded the request as a later release "
+                    f"'{recorded_title}' on the roadmap; the active release "
+                    f"{active['id']} is unchanged.\n\n" + message
+                )
+            return Reply(message)
         announced: list[str] = []
 
         def announce(text: str) -> None:
@@ -2026,6 +2046,7 @@ class CommandRouter:
                     roadmap=roadmap,
                     max_tasks=max_tasks,
                     request_path=str(args.get("request") or ""),
+                    title=str(args.get("title") or ""),
                 )
             )
         if action == "status":

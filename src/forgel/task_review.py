@@ -898,9 +898,9 @@ other tasks recorded before it or between its commits is not part of it.
     current = get_task(layout, task_id)
     if (
         current is not None
-        and str(current.get("status") or "") == "paused"
+        and str(current.get("status") or "") in {"paused", "cancelled"}
     ):
-        # The pause wins over the stage verdict: the work stays held.
+        # The pause or cancellation wins over the stage verdict.
         update_task(layout, task_id, result=data)
     else:
         update_task(layout, task_id, status=status, result=data)
@@ -1309,6 +1309,8 @@ def finish_reviewed(
 
     layout = ProjectLayout.detect(str(project["workspace"]))
     current = get_task(layout, str(task["id"])) or dict(task)
+    if str(current.get("status") or "") in {"cancelled", "paused"}:
+        return current
     result = dict(current.get("result") or {})
     review = dict(result.get("review") or {})
     if str(review.get("status") or "") not in {"pass", "skipped"}:
@@ -1685,7 +1687,7 @@ def process_task_result(
         stored_qa = dict((task.get("result") or {}).get("qa") or {})
         if qa.status == "fail":
             return
-        if str(task.get("status") or "") == "paused":
+        if str(task.get("status") or "") in {"paused", "cancelled"}:
             return
     if settings.task_review:
         review = run_task_review(
@@ -1698,7 +1700,7 @@ def process_task_result(
             note=review_note,
         )
         task = get_task(layout, str(task["id"])) or task
-        if str(task.get("status") or "") == "paused":
+        if str(task.get("status") or "") in {"paused", "cancelled"}:
             return
         if review.status in {"fail", "error"}:
             return
@@ -1726,7 +1728,7 @@ def process_task_result(
         (result.get("review") or {}).get("status", review.status)
     )
     task = get_task(layout, str(task["id"])) or task
-    if str(task.get("status") or "") == "paused":
+    if str(task.get("status") or "") in {"paused", "cancelled"}:
         return
     if review_status in {"pass", "skipped"}:
         # Review is the last stage of the work. A green review completes the

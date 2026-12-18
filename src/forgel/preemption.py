@@ -1,0 +1,365 @@
+"""Step-level interruption of daemon work by owner messages.
+
+The daemon runs every background agent through this module's checkpoint. At a
+step boundary - after one act of model reasoning or one action an agent
+performs - the checkpoint takes up owner messages that arrived while the work
+was running. The work stays on the same stack and resumes from the step it
+reached once the chat agent has handled the message.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import threading
+from typing import Any, Callable, Iterator
+
+_state = threading.local()
+
+
+class ProjectSlot:
+    """One project whose background work is active on this thread."""
+
+    def __init__(
+        self,
+        project: dict[str, Any],
+        layout: Any,
+        settings: Any,
+        ledger: Any,
+        client: Any,
+        log: Callable[[str], None] | None,
+    ) -> None:
+        self.project = project
+        self.layout = layout
+        self.settings = settings
+        self.ledger = ledger
+        self.client = client
+        self.log = log
+
+    def set_client(self, client: Any) -> None:
+        self.client = client
+
+
+class Controller:
+    """The daemon's owner-message inbox and step checkpoint."""
+
+    def __init__(
+        self,
+        settings: Any,
+        ledger: Any,
+        log: Callable[[str], None],
+        server: Any,
+        client: Any,
+    ) -> None:
+        self.settings = settings
+        self.ledger = ledger
+        self.log = log
+        self.server = server
+        self.client = wrap_model_client(client)
+        self.slots: list[ProjectSlot] = []
+        self.handling = 0
+
+    def current_slot(self) -> ProjectSlot | None:
+        return self.slots[-1] if self.slots else None
+
+    def current_client(self) -> Any:
+        slot = self.current_slot()
+        if slot is not None and slot.client is not None:
+            return slot.client
+        return self.client
+
+    def _announce(self, slot: ProjectSlot | None, action: str) -> None:
+        log = slot.log if slot is not None and slot.log is not None else self.log
+        project_id = (
+            str(slot.project.get("id") or "") if slot is not None else ""
+        )
+        prefix = f"[daemon] {project_id}: " if project_id else "[daemon] "
+        try:
+            log(prefix + action)
+        except Exception:  # noqa: BLE001 - reporting never stops the work
+            pass
+        if slot is None or slot.layout is None:
+            return
+        try:
+            from . import activity
+
+            activity.step(
+                slot.layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="execution",
+                action=action,
+                target=project_id or str(slot.project.get("name") or ""),
+            )
+        except Exception:  # noqa: BLE001 - reporting never stops the work
+            pass
+
+    def drain(self) -> None:
+        handled = False
+        slot: ProjectSlot | None = None
+        while True:
+            current = self.current_slot()
+            if not self._take_one():
+                break
+            handled = True
+            if current is not None:
+                slot = current
+        if handled:
+            self._announce(
+                slot,
+                "background work resumes from the step it reached",
+            )
+
+    def _take_one(self) -> bool:
+        slot = self.current_slot()
+        if self.server is not None:
+            item = self.server.take_owner_request()
+            if item is not None:
+                connection, reader, request = item
+                self._announce(
+                    slot,
+                    "an owner message was taken up at a step boundary; "
+                    "background work is suspended",
+                )
+                self.handling += 1
+                try:
+                    self.server.execute_request(connection, reader, request)
+                except Exception:  # noqa: BLE001 - background work continues
+                    pass
+                finally:
+                    self.handling -= 1
+                    try:
+                        connection.close()
+                    except OSError:
+                        pass
+                return True
+        if slot is None:
+            return False
+        from . import pending
+
+        waiting = pending.waiting(slot.layout)
+        if not waiting:
+            return False
+        path, message = waiting[0]
+        client = slot.client or self.client
+        if client is None:
+            try:
+                from .daemon import _project_client
+
+                client = _project_client(
+                    slot.settings, slot.layout, None, slot.log or self.log
+                )
+            except Exception:  # noqa: BLE001 - keep the message waiting
+                client = None
+        if client is None:
+            return False
+        try:
+            from . import model_adapters
+            from .model import answers_supplied_locally, project_model_name
+            from .model_profiles import adapter_for
+
+            adapter = adapter_for(project_model_name(slot.layout.control))
+            policy = model_adapters.project_policy(
+                slot.settings, slot.layout.control
+            )
+            if not answers_supplied_locally(
+                client
+            ) and adapter.defer(policy, slot.settings.peak_hours):
+                return False
+        except Exception:  # noqa: BLE001 - keep the message for later
+            return False
+        slot.set_client(client)
+        self._announce(
+            slot,
+            "an owner message was taken up at a step boundary; background "
+            "work is suspended",
+        )
+        self.handling += 1
+        taken = True
+        try:
+            from .daemon import _take_up_message
+
+            taken = _take_up_message(
+                slot.settings,
+                slot.ledger,
+                slot.project,
+                slot.layout,
+                path,
+                message,
+                client,
+                slot.log or self.log,
+            )
+        except Exception:  # noqa: BLE001 - background work continues
+            taken = False
+        finally:
+            self.handling -= 1
+        return bool(taken)
+
+
+def _controller() -> Controller | None:
+    controller = getattr(_state, "controller", None)
+    return controller if isinstance(controller, Controller) else None
+
+
+@contextlib.contextmanager
+def daemon_scope(
+    settings: Any,
+    ledger: Any,
+    log: Callable[[str], None],
+    *,
+    server: Any = None,
+    client: Any = None,
+) -> Iterator[Controller]:
+    """Make one daemon loop the owner of owner-message handling."""
+
+    existing = _controller()
+    if existing is not None:
+        if existing.server is None and server is not None:
+            existing.server = server
+        if existing.client is None and client is not None:
+            existing.client = wrap_model_client(client)
+        yield existing
+        return
+    controller = Controller(settings, ledger, log, server, client)
+    _state.controller = controller
+    try:
+        yield controller
+    finally:
+        if getattr(_state, "controller", None) is controller:
+            _state.controller = None
+
+
+@contextlib.contextmanager
+def project_scope(
+    project: dict[str, Any],
+    layout: Any,
+    *,
+    settings: Any,
+    ledger: Any,
+    client: Any = None,
+    log: Callable[[str], None] | None = None,
+) -> Iterator[ProjectSlot | None]:
+    """Name the project whose background work is running now."""
+
+    controller = _controller()
+    if controller is None:
+        yield None
+        return
+    slot = ProjectSlot(
+        project,
+        layout,
+        settings,
+        ledger,
+        wrap_model_client(client),
+        log,
+    )
+    controller.slots.append(slot)
+    try:
+        yield slot
+    finally:
+        if controller.slots and controller.slots[-1] is slot:
+            controller.slots.pop()
+        elif slot in controller.slots:
+            controller.slots.remove(slot)
+
+
+def set_current_client(client: Any) -> None:
+    """Record the client the active background work uses for owner messages."""
+
+    controller = _controller()
+    if controller is None:
+        return
+    wrapped = wrap_model_client(client)
+    slot = controller.current_slot()
+    if slot is not None:
+        slot.set_client(wrapped)
+
+
+def current_client() -> Any:
+    """The model client of the active daemon work, if any."""
+
+    controller = _controller()
+    if controller is None:
+        return None
+    return controller.current_client()
+
+
+def handling_owner_message() -> bool:
+    controller = _controller()
+    return controller is not None and controller.handling > 0
+
+
+@contextlib.contextmanager
+def owner_message_guard() -> Iterator[None]:
+    """Keep an owner message from interrupting its own handling."""
+
+    controller = _controller()
+    if controller is None:
+        yield
+        return
+    controller.handling += 1
+    try:
+        yield
+    finally:
+        controller.handling -= 1
+
+
+def checkpoint() -> None:
+    """Take up waiting owner messages at the current step boundary."""
+
+    controller = _controller()
+    if controller is None or controller.handling > 0:
+        return
+    controller.drain()
+
+
+class PreemptibleModelClient:
+    """A model client that offers a checkpoint around every model step."""
+
+    preemption_aware = True
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    def complete(
+        self,
+        messages: Any,
+        model: str | None = None,
+    ) -> str:
+        checkpoint()
+        answer = self.inner.complete(messages, model=model)
+        checkpoint()
+        return answer
+
+    def complete_with_tools(
+        self,
+        messages: Any,
+        tools: Any,
+        model: str | None = None,
+    ) -> Any:
+        checkpoint()
+        reply = self.inner.complete_with_tools(messages, tools, model=model)
+        checkpoint()
+        return reply
+
+    def stream(self, messages: Any, model: str | None = None) -> Any:
+        checkpoint()
+        source = self.inner.stream(messages, model=model)
+
+        def pieces() -> Iterator[Any]:
+            for piece in source:
+                yield piece
+            checkpoint()
+
+        return pieces()
+
+
+def wrap_model_client(client: Any) -> Any:
+    """Give an external client the daemon's step checkpoint, once."""
+
+    if client is None:
+        return None
+    if bool(getattr(client, "preemption_aware", False)):
+        return client
+    return PreemptibleModelClient(client)

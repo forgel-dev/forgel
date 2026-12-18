@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import activity, contract, git_ops, language, prerelease, tasks, watchdog
+from . import activity, contract, git_ops, language, prerelease, preemption, tasks, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -1237,13 +1237,22 @@ class CodingAgent:
             context_stats,
             test_removals,
         )
+        latest = tasks.get_task(layout, str(task["id"]))
+        cancelled = (
+            latest is not None
+            and str(latest.get("status") or "") == "cancelled"
+        )
         tasks.update_task(
             layout,
             str(task["id"]),
             status=(
-                "done"
-                if status == "done"
-                else ("paused" if status == "paused" else "failed")
+                "cancelled"
+                if cancelled
+                else (
+                    "done"
+                    if status == "done"
+                    else ("paused" if status == "paused" else "failed")
+                )
             ),
             finished_at=_now(),
             result={
@@ -1265,7 +1274,7 @@ class CodingAgent:
                 },
                 "failure": (
                     {"kind": failure_kind, "message": summary}
-                    if status == "failed"
+                    if status == "failed" and not cancelled
                     else {}
                 ),
                 "report": _ref(layout, report),
@@ -2003,6 +2012,25 @@ class CodingAgent:
             handed_off = False
             session_steps = 0
             while True:
+                preemption.checkpoint()
+                current = tasks.get_task(layout, str(task["id"]))
+                if (
+                    current is not None
+                    and str(current.get("status") or "") == "cancelled"
+                ):
+                    status = "failed"
+                    failure_kind = "agent"
+                    summary = "task cancelled by the runtime"
+                    terminal = True
+                    break
+                if (
+                    current is not None
+                    and str(current.get("status") or "") == "paused"
+                ):
+                    status = "paused"
+                    summary = "the task was paused while the attempt ran"
+                    terminal = True
+                    break
                 projected_tokens = (
                     estimated_input_tokens
                     + budget.usage(messages, model)
@@ -2223,6 +2251,25 @@ class CodingAgent:
                     )
                     continue
                 for index, action in enumerate(batch):
+                    preemption.checkpoint()
+                    current = tasks.get_task(layout, str(task["id"]))
+                    if (
+                        current is not None
+                        and str(current.get("status") or "") == "cancelled"
+                    ):
+                        status = "failed"
+                        failure_kind = "agent"
+                        summary = "task cancelled by the runtime"
+                        terminal = True
+                        break
+                    if (
+                        current is not None
+                        and str(current.get("status") or "") == "paused"
+                    ):
+                        status = "paused"
+                        summary = "the task was paused while the attempt ran"
+                        terminal = True
+                        break
                     call_id = call_ids[index] if call_ids else ""
                     kind = str(action["action"])
                     if not tool_calls:

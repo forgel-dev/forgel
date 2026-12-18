@@ -562,9 +562,9 @@ def _record(
     current = get_task(layout, task_id)
     if (
         current is not None
-        and str(current.get("status") or "") == "paused"
+        and str(current.get("status") or "") in {"paused", "cancelled"}
     ):
-        # The pause wins over the stage verdict: the work stays held.
+        # The pause or cancellation wins over the stage verdict.
         update_task(layout, task_id, result=data)
     else:
         update_task(layout, task_id, status=status, result=data)

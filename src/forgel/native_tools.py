@@ -211,6 +211,9 @@ def _run_native(
             ModelMessage("assistant", text, tool_calls=calls)
         )
         for call in calls:
+            from . import preemption
+
+            preemption.checkpoint()
             call_id = str(getattr(call, "id", "") or "")
             action, failure = _native_call(call, declaration)
             if action is None:
@@ -224,6 +227,7 @@ def _run_native(
                     "tool", _result_text(result), tool_call_id=call_id
                 )
             )
+            preemption.checkpoint()
 
 
 def _run_text(
@@ -240,6 +244,9 @@ def _run_text(
             return raw
         conversation.append(ModelMessage("assistant", raw))
         for action in actions:
+            from . import preemption
+
+            preemption.checkpoint()
             if action.error:
                 text = _failed(action.error)
                 label = action.name or "action"
@@ -250,6 +257,7 @@ def _run_text(
             conversation.append(
                 ModelMessage("user", f"Result of {label}:\n{text}")
             )
+            preemption.checkpoint()
 
 
 def run_role(

@@ -181,6 +181,9 @@ def execute_repo_action(
 ) -> str:
     """Run one read-only research action and return an observation."""
 
+    from . import preemption
+
+    preemption.checkpoint()
     if actor:
         from . import activity
 
@@ -202,8 +205,11 @@ def execute_repo_action(
                 if text.startswith(marker):
                     step.finish(activity.STATE_FAILED, text[:500])
                     break
+            preemption.checkpoint()
             return observation
-    return _execute_repo_action(layout, repos, action, research)
+    observation = _execute_repo_action(layout, repos, action, research)
+    preemption.checkpoint()
+    return observation
 
 
 def _execute_repo_action(

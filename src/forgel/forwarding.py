@@ -269,6 +269,14 @@ class DaemonRequestServer:
             pass
         self.socket.listen(128)
         self.socket.setblocking(False)
+        self._stashed: list[
+            tuple[
+                socket.socket,
+                FrameReader,
+                dict[str, Any] | None,
+                str,
+            ]
+        ] = []
 
     def fileno(self) -> int:
         return self.socket.fileno()
@@ -284,9 +292,58 @@ class DaemonRequestServer:
             return False
         return bool(ready)
 
+    def _read_request(
+        self, connection: socket.socket
+    ) -> tuple[FrameReader, dict[str, Any] | None, str]:
+        reader = FrameReader(connection)
+        request = _read_frame(reader)
+        if request is None or request.get("type") != "request":
+            return reader, None, "the daemon received no request"
+        arguments = request.get("argv")
+        if not isinstance(arguments, list) or not all(
+            isinstance(item, str) for item in arguments
+        ):
+            return reader, None, "the daemon received an invalid request"
+        return reader, request, ""
+
+    def _send_request_error(
+        self, connection: socket.socket, message: str
+    ) -> None:
+        _Sender(connection).send(
+            {
+                "type": "done",
+                "code": 1,
+                "system_exit": False,
+                "error": message,
+            }
+        )
+
+    def _finish_stashed(
+        self,
+        connection: socket.socket,
+        reader: FrameReader,
+        request: dict[str, Any] | None,
+        error: str,
+    ) -> None:
+        try:
+            if request is None:
+                self._send_request_error(connection, error)
+            else:
+                self._execute_request(connection, reader, request)
+        except OSError:
+            pass
+        finally:
+            try:
+                connection.close()
+            except OSError:
+                pass
+
     def serve_pending(self) -> None:
         """Carry out every operation waiting at this loop boundary."""
 
+        while self._stashed:
+            connection, reader, request, error = self._stashed.pop(0)
+            self._finish_stashed(connection, reader, request, error)
         while True:
             try:
                 connection, _address = self.socket.accept()
@@ -297,7 +354,11 @@ class DaemonRequestServer:
             try:
                 connection.setblocking(True)
                 connection.settimeout(REQUEST_SECONDS)
-                self._handle(connection)
+                reader, request, error = self._read_request(connection)
+                if request is None:
+                    self._send_request_error(connection, error)
+                else:
+                    self._execute_request(connection, reader, request)
             except OSError:
                 pass
             finally:
@@ -306,33 +367,69 @@ class DaemonRequestServer:
                 except OSError:
                     pass
 
+    def take_owner_request(
+        self,
+    ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
+        """Accept connections until one carries an owner message.
+
+        Other operations already accepted are kept whole for the next loop
+        boundary, so an owner message never reorders or drops them.
+        """
+
+        while True:
+            try:
+                connection, _address = self.socket.accept()
+            except BlockingIOError:
+                return None
+            except OSError:
+                return None
+            try:
+                connection.setblocking(True)
+                connection.settimeout(REQUEST_SECONDS)
+                reader, request, error = self._read_request(connection)
+            except OSError:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+                continue
+            if request is None:
+                self._stashed.append((connection, reader, None, error))
+                continue
+            arguments = request.get("argv")
+            if (
+                isinstance(arguments, list)
+                and arguments
+                and arguments[0] == "say"
+            ):
+                return connection, reader, request
+            self._stashed.append((connection, reader, request, ""))
+
+    def execute_request(
+        self,
+        connection: socket.socket,
+        reader: FrameReader,
+        request: dict[str, Any],
+    ) -> None:
+        self._execute_request(connection, reader, request)
+
     def _handle(self, connection: socket.socket) -> None:
-        reader = FrameReader(connection)
+        connection.setblocking(True)
+        connection.settimeout(REQUEST_SECONDS)
+        reader, request, error = self._read_request(connection)
+        if request is None:
+            self._send_request_error(connection, error)
+            return
+        self._execute_request(connection, reader, request)
+
+    def _execute_request(
+        self,
+        connection: socket.socket,
+        reader: FrameReader,
+        request: dict[str, Any],
+    ) -> None:
         sender = _Sender(connection)
-        request = _read_frame(reader)
-        if request is None or request.get("type") != "request":
-            sender.send(
-                {
-                    "type": "done",
-                    "code": 1,
-                    "system_exit": False,
-                    "error": "the daemon received no request",
-                }
-            )
-            return
-        arguments = request.get("argv")
-        if not isinstance(arguments, list) or not all(
-            isinstance(item, str) for item in arguments
-        ):
-            sender.send(
-                {
-                    "type": "done",
-                    "code": 1,
-                    "system_exit": False,
-                    "error": "the daemon received an invalid request",
-                }
-            )
-            return
+        arguments = list(request.get("argv") or [])
         connection.settimeout(None)
         cwd = str(request.get("cwd") or os.getcwd())
         environment = request.get("env")
@@ -347,49 +444,57 @@ class DaemonRequestServer:
         code = 0
         system_exit = False
         failure = ""
-        try:
-            try:
-                os.chdir(cwd)
-                if environment is not None:
-                    os.environ.clear()
-                    os.environ.update(
-                        {
-                            str(key): str(value)
-                            for key, value in environment.items()
-                        }
-                    )
-                sys.stdin = (
-                    _SocketInput(reader, sender, isatty, present)
-                    if present
-                    else None
-                )
-                sys.stdout = _SocketOutput(sender, "stdout")
-                sys.stderr = _SocketOutput(sender, "stderr")
-                from . import entry
+        from . import preemption
 
+        guard = (
+            preemption.owner_message_guard()
+            if arguments and arguments[0] == "say"
+            else contextlib.nullcontext()
+        )
+        try:
+            with guard:
                 try:
-                    code = int(entry.execute(arguments))
-                except SystemExit as exc:
-                    system_exit = True
-                    value = exc.code
-                    if value is None:
-                        code = 0
-                    elif isinstance(value, int):
-                        code = int(value)
-                    else:
-                        sys.stderr.write(str(value) + "\n")
+                    os.chdir(cwd)
+                    if environment is not None:
+                        os.environ.clear()
+                        os.environ.update(
+                            {
+                                str(key): str(value)
+                                for key, value in environment.items()
+                            }
+                        )
+                    sys.stdin = (
+                        _SocketInput(reader, sender, isatty, present)
+                        if present
+                        else None
+                    )
+                    sys.stdout = _SocketOutput(sender, "stdout")
+                    sys.stderr = _SocketOutput(sender, "stderr")
+                    from . import entry
+
+                    try:
+                        code = int(entry.execute(arguments))
+                    except SystemExit as exc:
+                        system_exit = True
+                        value = exc.code
+                        if value is None:
+                            code = 0
+                        elif isinstance(value, int):
+                            code = int(value)
+                        else:
+                            sys.stderr.write(str(value) + "\n")
+                            code = 1
+                    except Exception as exc:  # noqa: BLE001 - keep daemon up
+                        failure = f"{type(exc).__name__}: {exc}"
+                        sys.stderr.write(traceback.format_exc())
                         code = 1
-                except Exception as exc:  # noqa: BLE001 - keep the daemon up
+                except Exception as exc:  # noqa: BLE001 - report, keep daemon
                     failure = f"{type(exc).__name__}: {exc}"
-                    sys.stderr.write(traceback.format_exc())
                     code = 1
-            except Exception as exc:  # noqa: BLE001 - report, keep the daemon
-                failure = f"{type(exc).__name__}: {exc}"
-                code = 1
-                try:
-                    sys.stderr.write(failure + "\n")
-                except OSError:
-                    pass
+                    try:
+                        sys.stderr.write(failure + "\n")
+                    except OSError:
+                        pass
         finally:
             try:
                 os.chdir(old_cwd)
