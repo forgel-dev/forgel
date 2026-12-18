@@ -2389,9 +2389,20 @@ def _run_program_e2e(
     """
 
     from . import task_qa, watchdog
-    from .environment import load_e2e_environment
+    from .environment import (
+        EnvironmentError,
+        acceptance_repository,
+        load_e2e_environment,
+        verify_installed_engine,
+    )
 
-    environment = load_e2e_environment(layout)
+    try:
+        environment = load_e2e_environment(layout)
+        if acceptance_repository(layout) and environment is not None:
+            verify_installed_engine(environment)
+    except EnvironmentError as exc:
+        message = "The declared end-to-end verification is unusable: " + str(exc)
+        return message, [("environment e2e", 2, message)]
     if environment is None or not environment.e2e:
         return (
             "The environment contract declares no program e2e commands.",

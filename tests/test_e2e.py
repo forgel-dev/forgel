@@ -379,6 +379,19 @@ class ProofRunContractTest(unittest.TestCase):
         driver = _driver("run_control_e2e")
         self._contract(driver, driver.make_fixture)
 
+    def test_the_control_scenarios_are_selected_in_any_order(self) -> None:
+        driver = _driver("run_control_e2e")
+        self.assertEqual(
+            driver.scenario_selection(""),
+            ["control_extraction", "acceptance_e2e"],
+        )
+        self.assertEqual(
+            driver.scenario_selection("acceptance_e2e,control_extraction"),
+            ["acceptance_e2e", "control_extraction"],
+        )
+        with self.assertRaises(Exception):
+            driver.scenario_selection("unknown")
+
 
 class ProofRunReportTest(unittest.TestCase):
     """A proof run reports success only when every step it judged passed."""

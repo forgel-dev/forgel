@@ -838,9 +838,9 @@ def write_task_spec(
     instructions = instruction_context(
         layout, [repo_id] if repo_id else None
     )
-    from .environment import load_environment
+    from .environment import load_e2e_environment
 
-    environment = load_environment(layout)
+    environment = load_e2e_environment(layout)
     e2e_commands = list(environment.e2e) if environment is not None else []
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)

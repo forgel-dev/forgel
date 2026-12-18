@@ -19,6 +19,7 @@ The gate fails on the first assertion that does not hold.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
+from forgel import engine_version  # noqa: E402
 from forgel.adopt import adopt_repository, extract_control  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.daemon import run_once  # noqa: E402
@@ -47,7 +49,43 @@ from forgel.program_manifest import (  # noqa: E402
     set_entries,
     write_program,
 )
-from forgel.tasks import get_task  # noqa: E402
+from forgel.release_train import _run_program_e2e  # noqa: E402
+from forgel.task_qa import run_task_qa  # noqa: E402
+from forgel.tasks import create_task, get_task, update_task  # noqa: E402
+
+CONTROL_SCENARIO = "control_extraction"
+ACCEPTANCE_SCENARIO = "acceptance_e2e"
+SCENARIOS = (CONTROL_SCENARIO, ACCEPTANCE_SCENARIO)
+ACCEPTANCE_COMMAND = "python e2e/check.py"
+ACCEPTANCE_SCRIPT = (
+    "import os\n"
+    "from pathlib import Path\n"
+    "root = Path(__file__).resolve().parents[1]\n"
+    "if Path.cwd().resolve() != root:\n"
+    "    print('wrong cwd', Path.cwd().resolve(), root)\n"
+    "    raise SystemExit(3)\n"
+    "print('ACCEPTANCE_E2E ' + os.environ.get('FORGEL_E2E_SCENARIOS', ''))\n"
+)
+
+
+class ScenarioSelectionError(ValueError):
+    """The run was asked for a scenario the gate does not declare."""
+
+
+def scenario_selection(raw: str) -> list[str]:
+    names = [item.strip() for item in raw.split(",") if item.strip()]
+    if not names:
+        return list(SCENARIOS)
+    unknown = sorted(set(names) - set(SCENARIOS))
+    if unknown:
+        raise ScenarioSelectionError(
+            "unknown e2e scenario(s): " + ", ".join(unknown)
+        )
+    selected: list[str] = []
+    for name in names:
+        if name not in selected:
+            selected.append(name)
+    return selected
 
 # How the fixture says it is prepared and exercised end to end. Neither step is
 # a unit-test step: the fixture's own repository gate owns those.
@@ -224,8 +262,9 @@ def report(checks: list[tuple[str, bool, str]]) -> int:
     return 0
 
 
-def main() -> int:
-    tmp = Path(tempfile.mkdtemp(prefix="forgel-control-e2e-"))
+def run_control_extraction(
+    tmp: Path,
+) -> list[tuple[str, bool, str]]:
     home = tmp / "home"
     home.mkdir()
     fixture = tmp / "fixture"
@@ -465,9 +504,378 @@ def main() -> int:
         checks.append(("the driver did not crash", False, traceback.format_exc(limit=5)))
     finally:
         ledger.close()
-    code = report(checks)
-    print(f"TMP {tmp}")
-    return code
+    return checks
+
+
+def make_acceptance_fixture(root: Path) -> None:
+    root.mkdir(parents=True)
+    (root / "README.md").write_text(
+        "# Fixture\n\nA local fixture.\n", encoding="utf-8"
+    )
+    (root / "environment.yaml").write_text(
+        "image: python:3.12-slim\n"
+        "repo: main\n"
+        "setup:\n  - " + json.dumps(PREPARE) + "\n"
+        "env:\n  PYTHONPATH: src\n",
+        encoding="utf-8",
+    )
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    origin = root.parent / "fixture-origin.git"
+    git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "push", "-q", "origin", "main")
+
+
+def add_acceptance_material(fixture: Path) -> None:
+    (fixture / "e2e").mkdir()
+    (fixture / "e2e" / "check.py").write_text(
+        ACCEPTANCE_SCRIPT, encoding="utf-8"
+    )
+    (fixture / "environment.yaml").write_text(
+        "image: python:3.12-slim\n"
+        "repo: main\n"
+        "setup:\n  - " + json.dumps(PREPARE) + "\n"
+        "e2e:\n  - " + json.dumps(ACCEPTANCE_COMMAND) + "\n"
+        "e2e_scenarios:\n"
+        "  - " + json.dumps(ACCEPTANCE_COMMAND + " :: first,second") + "\n"
+        "env:\n  PYTHONPATH: src\n",
+        encoding="utf-8",
+    )
+    git(fixture, "add", "e2e", "environment.yaml")
+    git(
+        fixture,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "declare acceptance scenarios",
+    )
+
+
+def make_minimal_acceptance_project(
+    root: Path, version: str | None
+) -> tuple[Path, Path]:
+    main = root / "main"
+    (main / ".forgel").mkdir(parents=True)
+    acceptance = root / "acceptance"
+    acceptance.mkdir()
+    (main / ".forgel" / "project.json").write_text(
+        json.dumps(
+            {
+                "id": "mini",
+                "name": "mini",
+                "layout": "linked",
+                "mode": "brownfield",
+                "repos": [
+                    {
+                        "id": "main",
+                        "path": ".",
+                        "role": "application",
+                    },
+                    {
+                        "id": "e2e",
+                        "path": "../acceptance",
+                        "role": "acceptance",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    if version is not None:
+        (acceptance / "environment.yaml").write_text(
+            "image: python:3.12-slim\n"
+            "repo: e2e\n"
+            "setup:\n  - "
+            + json.dumps(f"python -m pip install forgel=={version}")
+            + "\n"
+            "e2e:\n  - " + json.dumps(ACCEPTANCE_COMMAND) + "\n"
+            "e2e_scenarios:\n"
+            "  - " + json.dumps(ACCEPTANCE_COMMAND + " :: first,second") + "\n",
+            encoding="utf-8",
+        )
+        (acceptance / "e2e").mkdir()
+        (acceptance / "e2e" / "check.py").write_text(
+            ACCEPTANCE_SCRIPT, encoding="utf-8"
+        )
+    return main, acceptance
+
+
+def run_acceptance_e2e(
+    tmp: Path,
+) -> list[tuple[str, bool, str]]:
+    home = tmp / "home"
+    home.mkdir()
+    fixture = tmp / "fixture"
+    make_acceptance_fixture(fixture)
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="off_peak",
+        peak_hours="0-24",
+        task_qa=True,
+        task_review=True,
+    )
+    ledger = Ledger(settings.db_path)
+    checks: list[tuple[str, bool, str]] = []
+    try:
+        adopted = adopt_repository(
+            settings, ledger, str(fixture), brief="A fixture.", name="probe"
+        )
+        project = ledger.get_project(adopted.project_id)
+        assert project is not None
+        add_acceptance_material(fixture)
+        control = tmp / "probe-program"
+        with patch(
+            "forgel.adopt._maybe_create_remote", return_value=None
+        ):
+            extract_control(
+                settings, ledger, project, str(control)
+            )
+        project = ledger.get_project(adopted.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        acceptance = next(
+            (
+                item
+                for item in entries(layout)
+                if item["id"] == "e2e"
+            ),
+            None,
+        )
+        acceptance_path = (
+            Path(str(acceptance["path"])) if acceptance is not None else None
+        )
+        checks.append(
+            (
+                "the separated project has an acceptance repository",
+                acceptance_path is not None
+                and acceptance_path.is_dir(),
+                str(acceptance_path),
+            )
+        )
+        checks.append(
+            (
+                "the scenario material lives in the acceptance repository",
+                acceptance_path is not None
+                and (acceptance_path / "e2e" / "check.py").is_file()
+                and not (fixture / "e2e").exists(),
+                "",
+            )
+        )
+        checks.append(
+            (
+                "the working repository holds no engine sources",
+                not (fixture / "src" / "forgel").exists()
+                and not (fixture / "forgel").exists(),
+                "",
+            )
+        )
+        target = engine_version.engine_version()
+        declaration = load_e2e_environment(layout)
+        working_contract = load_environment(layout)
+        checks.append(
+            (
+                "the acceptance repository declaration is read, not the "
+                "working repository's",
+                declaration is not None
+                and declaration.repo == "e2e"
+                and list(declaration.e2e) == [ACCEPTANCE_COMMAND]
+                and declaration.scenarios(ACCEPTANCE_COMMAND)
+                == ("first", "second")
+                and working_contract is not None
+                and not working_contract.e2e
+                and not working_contract.e2e_scenarios,
+                "",
+            )
+        )
+        checks.append(
+            (
+                "the declaration names the installed engine version",
+                declaration is not None
+                and any(
+                    f"forgel=={target}" in item
+                    for item in declaration.setup
+                )
+                and "PYTHONPATH" not in declaration.env_map,
+                str(declaration.setup if declaration else ""),
+            )
+        )
+        declaration_path = (
+            acceptance_path / "environment.yaml"
+            if acceptance_path is not None
+            else None
+        )
+        declared_before = (
+            declaration_path.read_bytes()
+            if declaration_path is not None
+            else b""
+        )
+        task = create_task(
+            layout,
+            "Exercise the acceptance scenarios",
+            ["Run the declared end-to-end scenarios."],
+            ["The scenarios run from the acceptance repository."],
+            repo_id="main",
+            test_command=["python", "-c", "print('unit ok')"],
+            e2e=[{"command": ACCEPTANCE_COMMAND, "scenarios": ["second"]}],
+        )
+        update_task(
+            layout,
+            task["id"],
+            status="done",
+            result={"files_changed": ["main.py"], "summary": "kept"},
+        )
+        qa = run_task_qa(
+            settings, ledger, project, task, log=lambda _m: None
+        )
+        e2e_checks = [
+            item for item in qa.checks if item.get("scope") == "e2e"
+        ]
+        checks.append(
+            (
+                "the task e2e check runs the declared scenario from the "
+                "acceptance repository",
+                qa.status == "pass"
+                and bool(e2e_checks)
+                and acceptance_path is not None
+                and e2e_checks[0]["repo"] == "e2e"
+                and Path(
+                    str(e2e_checks[0].get("workdir") or "")
+                ).resolve()
+                == acceptance_path.resolve()
+                and "FORGEL_E2E_SCENARIOS=second"
+                in str(e2e_checks[0]["command"])
+                and "ACCEPTANCE_E2E second" in qa.output
+                and "unit ok" in qa.output,
+                f"status={qa.status} checks={e2e_checks} "
+                f"output={qa.output[-300:]!r}",
+            )
+        )
+        e2e_text, failures = _run_program_e2e(
+            layout, ScriptedModelClient([]), lambda _m: None
+        )
+        checks.append(
+            (
+                "the release-level e2e run exercises the acceptance "
+                "repository declaration",
+                not failures
+                and "exit 0" in e2e_text
+                and "ACCEPTANCE_E2E" in e2e_text
+                and acceptance_path is not None
+                and str(acceptance_path.resolve()) in e2e_text,
+                e2e_text[-300:],
+            )
+        )
+        checks.append(
+            (
+                "the launch declaration is unchanged by the verification",
+                declaration_path is not None
+                and declaration_path.read_bytes() == declared_before,
+                "",
+            )
+        )
+        unavailable_main, _unavailable = make_minimal_acceptance_project(
+            tmp / "unavailable", version="0.0.0-unavailable"
+        )
+        unavailable_text, unavailable_failures = _run_program_e2e(
+            ProjectLayout.detect(unavailable_main),
+            ScriptedModelClient([]),
+            lambda _m: None,
+        )
+        checks.append(
+            (
+                "an unavailable declared engine version fails instead of "
+                "using working-repository sources",
+                bool(unavailable_failures)
+                and "0.0.0-unavailable" in unavailable_text
+                and "unavailable" in unavailable_text,
+                unavailable_text[-300:],
+            )
+        )
+        missing_main, _missing = make_minimal_acceptance_project(
+            tmp / "missing", version=None
+        )
+        missing_text, missing_failures = _run_program_e2e(
+            ProjectLayout.detect(missing_main),
+            ScriptedModelClient([]),
+            lambda _m: None,
+        )
+        checks.append(
+            (
+                "a missing acceptance declaration fails and states what "
+                "must be provided",
+                bool(missing_failures)
+                and "no readable e2e launch declaration" in missing_text
+                and "environment.yaml" in missing_text,
+                missing_text[-300:],
+            )
+        )
+    except Exception:
+        checks.append(
+            ("the driver did not crash", False, traceback.format_exc(limit=5))
+        )
+    finally:
+        ledger.close()
+    return checks
+
+
+SCENARIO_RUNNERS = {
+    CONTROL_SCENARIO: run_control_extraction,
+    ACCEPTANCE_SCENARIO: run_acceptance_e2e,
+}
+
+
+def main() -> int:
+    checks: list[tuple[str, bool, str]] = []
+    try:
+        selected = scenario_selection(
+            os.environ.get("FORGEL_E2E_SCENARIOS", "")
+        )
+    except Exception:
+        checks.append(
+            (
+                "the requested scenarios are declared",
+                False,
+                traceback.format_exc(limit=3),
+            )
+        )
+        return report(checks)
+    for name in selected:
+        tmp = Path(
+            tempfile.mkdtemp(prefix=f"forgel-control-e2e-{name}-")
+        )
+        try:
+            checks.extend(SCENARIO_RUNNERS[name](tmp))
+        except Exception:
+            checks.append(
+                (
+                    "the driver did not crash",
+                    False,
+                    traceback.format_exc(limit=5),
+                )
+            )
+        print(f"TMP {tmp}")
+    return report(checks)
 
 
 if __name__ == "__main__":

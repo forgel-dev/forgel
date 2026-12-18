@@ -30,7 +30,7 @@ import re
 import shlex
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -655,37 +655,153 @@ def environment_path(layout: ProjectLayout) -> Path:
     return control
 
 
-def load_e2e_environment(layout: ProjectLayout) -> Environment | None:
-    """Read the launch contract of the e2e repository, else the project's.
+def acceptance_repository(layout: ProjectLayout) -> str:
+    """The id of the separate acceptance repository, or ``""``.
 
-    When the e2e scenarios live in their own repository, that repository
-    carries their launch declaration: the e2e commands, the setup that
-    installs the engine and the repository the commands run in. The project
-    contract stays the source for everything else. Without an e2e repository
-    the project contract is the only one.
+    A combined layout keeps its scenarios in the repository that owns the
+    code, so it has no separate acceptance repository. The default template
+    list names an ``e2e`` entry even when no repository exists; only an actual
+    separate repository counts.
     """
 
-    e2e_path = None
-    for entry in entries(layout):
-        if str(entry.get("id") or "") == E2E_REPO_ID:
-            e2e_path = layout.repo_path(E2E_REPO_ID) / FILENAME
-            break
-    if e2e_path is None or not e2e_path.is_file():
+    from .e2e_layout import e2e_entry
+
+    if not layout.is_project:
+        return ""
+    entry = e2e_entry(layout)
+    if entry is None:
+        return ""
+    repo_id = str(entry["id"])
+    path = layout.repo_path(repo_id).resolve()
+    if layout.is_linked and (
+        layout.root.resolve() in path.parents
+        and not (path / ".git").exists()
+    ):
+        return ""
+    return repo_id
+
+
+def declared_engine_version(environment: Environment) -> str:
+    """The installed engine version the declaration prepares, or ``""``."""
+
+    found: list[str] = []
+    for command in environment.setup:
+        try:
+            argv = shlex.split(command)
+        except ValueError:
+            continue
+        for token in argv:
+            if not token.startswith("forgel=="):
+                continue
+            version = token.split("==", 1)[1].strip()
+            if version and version not in found:
+                found.append(version)
+    if len(found) > 1:
+        raise EnvironmentError(
+            "the setup prepares more than one engine version: "
+            + ", ".join(found)
+        )
+    return found[0] if found else ""
+
+
+def verify_installed_engine(environment: Environment) -> str:
+    """Check that the installed engine version named by the declaration runs.
+
+    A separated acceptance repository's launch declaration names the engine
+    version its scenarios run against. Verification fails when that version is
+    unavailable instead of falling back to engine sources of a working
+    repository. Returns the verified version.
+    """
+
+    target = declared_engine_version(environment)
+    if not target:
+        raise EnvironmentError(
+            "the e2e launch declaration names no installed engine version; "
+            "provide a setup step that installs it: "
+            "python -m pip install forgel==<version>"
+        )
+    from . import engine_version
+
+    available = engine_version.resolved_version()
+    if not available or available != target:
+        raise EnvironmentError(
+            f"the declared installed engine version {target} is unavailable "
+            f"(this engine is {available or 'unknown'}); install "
+            f"forgel=={target}; verification does not fall back to engine "
+            "sources of a working repository"
+        )
+    return target
+
+
+def load_e2e_environment(layout: ProjectLayout) -> Environment | None:
+    """Read the launch declaration of the repository that owns the scenarios.
+
+    When the e2e scenarios live in their own acceptance repository, that
+    repository carries their launch declaration: the e2e commands, the named
+    scenarios, the requirements those commands state and the installed engine
+    version they target. The declaration is read solely from there; a missing
+    or unreadable declaration fails and states what must be provided instead
+    of falling back to another repository. Without a separate acceptance
+    repository the project contract stays the only source.
+    """
+
+    acceptance_id = acceptance_repository(layout)
+    if not acceptance_id:
         return load_environment(layout)
+    from .project_config import e2e_enabled
+
+    if not e2e_enabled(layout.control):
+        return load_environment(layout)
+    e2e_path = layout.repo_path(acceptance_id) / FILENAME
+    if not e2e_path.is_file():
+        raise EnvironmentError(
+            f"the acceptance repository {acceptance_id!r} has no readable "
+            f"e2e launch declaration ({e2e_path} is missing); provide "
+            f"{FILENAME} there declaring the end-to-end commands, their named "
+            "scenarios, the e2e requirements and the installed engine version "
+            "the scenarios run against"
+        )
     try:
         text = e2e_path.read_text(encoding="utf-8")
     except OSError as exc:
         raise EnvironmentError(
-            f"{e2e_path}: cannot read: {exc}"
+            f"{e2e_path}: cannot read the acceptance repository's e2e launch "
+            f"declaration: {exc}"
         ) from exc
     environment = parse_environment(
         text, source=str(e2e_path), base=e2e_path.parent
     )
     known = {entry["id"] for entry in entries(layout)}
-    repo_id = environment.repository(layout)
-    if environment.repo and repo_id not in known:
+    if environment.repo and environment.repo != acceptance_id:
         raise EnvironmentError(
-            f"{e2e_path}: the repository {repo_id!r} is not in the project"
+            f"{e2e_path}: the launch declaration runs in repository "
+            f"{environment.repo!r}; the scenarios live in the acceptance "
+            f"repository {acceptance_id!r}"
+        )
+    if environment.repo and environment.repo not in known:
+        raise EnvironmentError(
+            f"{e2e_path}: the repository {environment.repo!r} is not in the project"
+        )
+    unknown_mounts = sorted(set(environment.mounts) - known)
+    if unknown_mounts:
+        raise EnvironmentError(
+            f"{e2e_path}: unknown repository id(s) in 'mounts': "
+            + ", ".join(unknown_mounts)
+        )
+    if not environment.repo:
+        environment = replace(environment, repo=acceptance_id)
+    if not environment.e2e:
+        raise EnvironmentError(
+            f"{e2e_path}: the acceptance repository's launch declaration "
+            "declares no end-to-end commands; provide the e2e commands, their "
+            "named scenarios and the installed engine version the scenarios "
+            "run against"
+        )
+    if not declared_engine_version(environment):
+        raise EnvironmentError(
+            f"{e2e_path}: the acceptance repository's launch declaration names "
+            "no installed engine version; add a setup step that installs it: "
+            "python -m pip install forgel==<version>"
         )
     return environment
 

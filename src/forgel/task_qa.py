@@ -33,10 +33,14 @@ from .artifacts import write_text
 from .config import Settings
 from .environment import (
     Environment,
+    EnvironmentError,
+    acceptance_repository,
     command_argv,
     command_env,
+    load_e2e_environment,
     load_environment,
     mount_env_name,
+    verify_installed_engine,
 )
 from .git_ops import status_paths
 from .integration import integration_problem, integration_warning
@@ -139,10 +143,11 @@ def _qa_checks(
     task: dict[str, Any],
     repo_id: str,
     include_e2e: bool = True,
+    e2e_environment: Environment | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Executable checks with an explicit scope and working directory.
 
-    Environment commands run where the environment contract lives. Task
+    Environment commands run where the e2e launch declaration lives. Task
     checks and the task test command always run in the task repository; that
     is the invariant the QA gate depends on.
     """
@@ -151,9 +156,12 @@ def _qa_checks(
     review: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     task_root = layout.repo_path(repo_id) if repo_id else layout.root
-    env_root = environment.workdir(layout) if environment is not None else None
+    e2e_env = (
+        e2e_environment if e2e_environment is not None else environment
+    )
+    env_root = e2e_env.workdir(layout) if e2e_env is not None else None
     env_repo = (
-        environment.repository(layout) if environment is not None else ""
+        e2e_env.repository(layout) if e2e_env is not None else ""
     )
 
     def add(
@@ -162,6 +170,7 @@ def _qa_checks(
         scope: str,
         workdir: Path,
         repo: str,
+        environment: Environment | None,
     ) -> None:
         key = (command, str(workdir))
         if key in seen:
@@ -175,24 +184,25 @@ def _qa_checks(
                 "scope": scope,
                 "repo": repo,
                 "workdir": str(workdir),
+                "environment": environment,
             }
         )
 
-    if environment is not None:
+    if e2e_env is not None:
         root = env_root or layout.root
         if include_e2e:
             for entry in task.get("e2e") or []:
                 if not isinstance(entry, dict):
                     continue
                 command = str(entry.get("command") or "").strip()
-                if command not in environment.e2e:
+                if command not in e2e_env.e2e:
                     continue
                 scenarios = [
                     str(item).strip()
                     for item in (entry.get("scenarios") or [])
                     if str(item).strip()
                 ]
-                declared = environment.scenarios(command)
+                declared = e2e_env.scenarios(command)
                 if declared:
                     scenarios = [
                         item for item in scenarios if item in declared
@@ -204,7 +214,14 @@ def _qa_checks(
                         + " "
                         + command
                     )
-                add("environment e2e", command, "e2e", root, env_repo)
+                add(
+                    "environment e2e",
+                    command,
+                    "e2e",
+                    root,
+                    env_repo,
+                    e2e_env,
+                )
     test_command = [str(item) for item in task.get("test_command", [])]
     if test_command:
         add(
@@ -213,6 +230,7 @@ def _qa_checks(
             "task",
             task_root,
             repo_id,
+            environment,
         )
     else:
         # Without an explicit task command, run only the tests this task
@@ -230,6 +248,7 @@ def _qa_checks(
                 "task",
                 task_root,
                 repo_id,
+                environment,
             )
     return executable, review
 
@@ -276,16 +295,11 @@ def _run_local(
     """
 
     fallback = _workdir(layout, environment, repo_id)
-    env = {
+    base_env = {
         key: os.environ[key]
         for key in SAFE_ENV_KEYS
         if key in os.environ
     }
-    env.update(environment.env_map if environment is not None else {})
-    if environment is not None:
-        for mount in environment.mounts:
-            env[mount_env_name(mount)] = str(layout.repo_path(mount))
-    env = command_env(env)
     results: list[tuple[dict[str, Any], int, str]] = []
     for check in checks:
         command = check["command"]
@@ -296,6 +310,15 @@ def _run_local(
         except Exception as exc:  # noqa: BLE001 - reported as a failure
             results.append((check, 2, f"invalid command: {exc}"))
             continue
+        active = check.get("environment")
+        if not isinstance(active, Environment):
+            active = environment
+        env = dict(base_env)
+        if active is not None:
+            env.update(active.env_map)
+            for mount in active.mounts:
+                env[mount_env_name(mount)] = str(layout.repo_path(mount))
+        env = command_env(env)
         output += f"$ {command}\n# cwd: {workdir}\n"
         code, text = watchdog.run_command(
             argv,
@@ -338,13 +361,19 @@ def _run_sandbox(
     if not available:
         raise SandboxError(f"sandbox unavailable: {detail}")
     fallback = _workdir(layout, environment, repo_id)
-    groups: dict[Path, list[dict[str, Any]]] = {}
+    groups: dict[tuple[Path, int], tuple[Path, Environment | None, list[dict[str, Any]]]] = {}
     for check in checks:
         workdir = Path(str(check.get("workdir") or fallback))
-        groups.setdefault(workdir, []).append(check)
+        active = check.get("environment")
+        if not isinstance(active, Environment):
+            active = environment
+        key = (workdir, id(active) if active is not None else 0)
+        if key not in groups:
+            groups[key] = (workdir, active, [])
+        groups[key][2].append(check)
     results: list[tuple[dict[str, Any], int, str]] = []
     labels: list[str] = []
-    for workdir, group in groups.items():
+    for workdir, active, group in groups.values():
         group_repo = _repo_for_workdir(layout, workdir)
         if not group_repo:
             # The sandbox mounts one repository. Do not run a project-level
@@ -367,7 +396,7 @@ def _run_sandbox(
                 )
             continue
         session = sandbox.session(
-            layout, environment, str(project["id"]), group_repo
+            layout, active, str(project["id"]), group_repo
         )
         labels.append(session.image)
         with session:
@@ -705,6 +734,7 @@ def _run_task_qa(
         )
     try:
         environment = load_environment(layout)
+        e2e_environment = load_e2e_environment(layout)
     except Exception as exc:  # noqa: BLE001 - environment is project data
         return _record(
             ledger,
@@ -720,17 +750,18 @@ def _run_task_qa(
             2,
             log,
         )
+    e2e_provider = e2e_environment if e2e_environment is not None else environment
     e2e_on = e2e_enabled(layout.control)
     task_e2e = {
         str(item.get("command") or "").strip()
         for item in (task.get("e2e") or [])
         if isinstance(item, dict)
     }
-    if environment is not None:
-        task_e2e &= set(environment.e2e)
+    if e2e_provider is not None:
+        task_e2e &= set(e2e_provider.e2e)
     else:
         task_e2e = set()
-    problem = integration_problem(layout, environment) if task_e2e else ""
+    problem = integration_problem(layout, e2e_provider) if task_e2e else ""
     integration_skips: list[dict[str, Any]] = []
     if problem:
         # The plan carries a task that declares the e2e. Until that task
@@ -742,8 +773,8 @@ def _run_task_qa(
                     "criterion": "program e2e",
                     "command": "",
                     "repo": (
-                        environment.repository(layout)
-                        if environment is not None
+                        e2e_provider.repository(layout)
+                        if e2e_provider is not None
                         else ""
                     ),
                 },
@@ -752,7 +783,12 @@ def _run_task_qa(
             )
         )
     executable, review = _qa_checks(
-        layout, environment, task, repo_id, include_e2e=e2e_on
+        layout,
+        environment,
+        task,
+        repo_id,
+        include_e2e=e2e_on,
+        e2e_environment=e2e_environment,
     )
     e2e_checks = [
         item for item in executable if item.get("scope") == "e2e"
@@ -760,9 +796,30 @@ def _run_task_qa(
     other_checks = [
         item for item in executable if item.get("scope") != "e2e"
     ]
-    deferred = integration_warning(layout, environment) if task_e2e else ""
+    if e2e_checks and acceptance_repository(layout) and e2e_provider is not None:
+        try:
+            verify_installed_engine(e2e_provider)
+        except EnvironmentError as exc:
+            detail = f"environment e2e: {exc}"
+            return _record(
+                ledger,
+                layout,
+                project,
+                task,
+                TaskQAResult(
+                    status="fail",
+                    runtime="environment",
+                    output=detail,
+                    failure_kind="environment",
+                ),
+                2,
+                log,
+            )
+    deferred = (
+        integration_warning(layout, e2e_provider) if task_e2e else ""
+    )
     missing = (
-        capabilities.unavailable(environment, layout)
+        capabilities.unavailable(e2e_provider, layout)
         if e2e_on and task_e2e
         else []
     )
@@ -783,8 +840,8 @@ def _run_task_qa(
             parts.append(deferred)
         skip_message = "\n".join(parts)
         workdir = str(
-            environment.workdir(layout)
-            if environment is not None
+            e2e_provider.workdir(layout)
+            if e2e_provider is not None
             else layout.root
         )
         skipped_e2e = [
@@ -793,8 +850,8 @@ def _run_task_qa(
                     "criterion": "environment e2e (deferred)",
                     "command": "",
                     "repo": (
-                        environment.repository(layout)
-                        if environment is not None
+                        e2e_provider.repository(layout)
+                        if e2e_provider is not None
                         else ""
                     ),
                     "workdir": workdir,
@@ -876,7 +933,7 @@ def _run_task_qa(
             diagnoser=watchdog.diagnoser_for_home(settings.home, log=log),
         )
         runtime = "local"
-        if environment is not None and environment.e2e:
+        if e2e_provider is not None and e2e_provider.e2e:
             runtime += " + environment.yaml"
     if skipped_e2e:
         runtime += " + e2e skipped"
