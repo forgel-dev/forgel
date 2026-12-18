@@ -37,7 +37,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_confined_replan_gate",
+    "tests.test_release_selection_gate"
+  ],
   "assumptions": [],
   "plan_id": "20261217233745_confine-release-replanning-to-the-replan",
   "plan_goal": "Confine release replanning to the replanned release",
@@ -55,15 +61,169 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-17T23:48:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T00:27:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T00:32:27+00:00"
     }
   ],
   "created_at": "2026-12-17T23:48:27+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-18T00:27:34+00:00",
+  "finished_at": "2026-12-18T00:32:27+00:00",
+  "result": {
+    "summary": "Added the `confined_replan` scenario to the already declared release-work real-run end-to-end set. The scenario prepares a fresh isolated project with an active release, other releases and their tasks, roadmap entries, product description and another request's sizing and request doc; it opens the real `forgel live` studio session on a pseudo-terminal and sends the owner's replan request adding a requirement. The real release replan path runs with only the external model answers scripted by the bridge. The scenario verifies that the new plan of the replanned release contains the added requirement, that no volume sizing step ran, and that the product description, roadmap, other requests' sizing/requirements and every other release and its tasks are unchanged. The scripted planner only carries the added requirement when the replan prompt provides it, and the scripted product update deliberately changes state if a regression re-runs product refresh. Added unit tests covering the scenario declaration, its single declared run, its selectable order, the conditional scripted planner answer, and every regression the facts must fail on. Also updated the environment contract comment and the e2e documentation for the named scenario. Verified the scenario end-to-end with `FORGEL_E2E_SCENARIOS=confined_replan` and in a combined order with `selection_none` (`FORGEL_E2E_SCENARIOS=confined_replan,selection_none`), both green; ran the new and existing relevant unit tests green.",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_confined_replan_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=selection_none",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=confined_replan",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan_gate",
+          "tests.test_release_selection_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=confined_replan,selection_none",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan_gate",
+          "tests.test_release_selection_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py",
+          "tests/test_confined_replan_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan_gate",
+          "tests.test_release_selection_gate"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".................................\n----------------------------------------------------------------------\nRan 33 tests in 0.009s\n\nOK\n",
+    "assumptions": [
+      "The scenario is named `confined_replan` and is appended to the existing release-session `e2e_scenarios` declaration, adding no separate declared run or user surface.",
+      "Initial fixture state (active and other releases, roadmap, product description, other request and sizing) is prepared through the engine's own record helpers; the replan result and post-replan surrounding state come only from the real studio path.",
+      "The absence of a volume sizing step is observed through the external model bridge role requests plus the unchanged sizing record, without inferring from timing or logs.",
+      "The scenario scripts a changed product answer for the product-agent role so that a regression re-running product refresh changes the recorded product description and fails the scenario."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 54,
+      "estimated_input_tokens": 6791659,
+      "provider_input_tokens": 8040126,
+      "provider_output_tokens": 58299,
+      "cache_hit_tokens": 7875456,
+      "cache_miss_tokens": 164670,
+      "estimated_tokens": 176653,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "251ec299c6ab49326c60951660361f7ef593b34e",
+      "head": "72990158a6cd81621cf933a047c17d3aa5231bc3",
+      "commit": "72990158a6cd81621cf933a047c17d3aa5231bc3",
+      "commits": [
+        "72990158a6cd81621cf933a047c17d3aa5231bc3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217234827_verify-confined-replanning-in-a-declared.md"
+  }
 }
