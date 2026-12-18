@@ -1,0 +1,142 @@
+{
+  "id": "20261218191549_installers-build-their-own-isolated-depe",
+  "title": "Installers build their own isolated dependency environment and run everything from it",
+  "spec": "docs/program/specs/20261218191549_installers-build-their-own-isolated-depe.md",
+  "summary": "Both the engine installer and the client installer create their own isolated environment for the installation, place every runtime dependency there — including the GitHub integration and token counting — and switch all installed executables and launchers (engine, client and daemon) to it, so nothing relies on system Python or globally installed packages. Installing and updating are one self-contained action with no manual dependency or environment steps that works immediately after it finishes, including from a newly started terminal, and a daemon that is already running is restarted on the newly installed copy.",
+  "requirements": [
+    "R1: The installation creates and owns a dedicated dependency environment for the installation and places there every runtime dependency the engine needs, including its repository-hosting integration and its token and cost accounting.",
+    "R2: The installed engine and the daemon start only from the runtime and dependency set of the environment created for that installation, never from the runtime that carried out the installation or from anything installed elsewhere on the machine, and keep working after those outside runtimes or libraries change or disappear.",
+    "R3: In a combined installation of engine and client, the installed client and every launcher placed for either of them also start from the environment created for the installation, so all installed entry points share one dependency set.",
+    "R4: Every dependency is put in place by the installation itself during the same action; the owner is never required to prepare, activate or extend a dependency environment before or after.",
+    "R5: Installing and updating are the same single self-contained action; preparing the dependency environment and its contents is part of that action, and the action stays unattended and asks no questions.",
+    "R6: Repeating the action is idempotent: for the already installed version it leaves one coherent installation working from its environment, and for a newer version it replaces the installation in place with a dependency environment matching the installed version and leaves no older copy selected.",
+    "R7: After a successful installation or update, the installed product is reachable by name in a newly started terminal and works at once from the created environment, with no manual change to terminal start-up settings.",
+    "R8: When the dependency environment cannot be prepared or a required dependency cannot be obtained, the run ends unsuccessfully, states the failed step and the next action, reports no version, and leaves a previously working installation working at its previous version with nothing partially replaced.",
+    "R9: When a daemon of the owner's installation is running at the moment an installation or update completes, the installation restarts that daemon as part of the same action, so afterwards the daemon serving the project is the newly installed copy running from the created environment, the earlier process no longer serves, only one daemon serves the project, and the owner stops, starts or reconfigures nothing by hand.",
+    "R10: An installation with no daemon running starts none, while repeating an installation of the already installed version with a daemon running restarts it on that version and leaves one working daemon.",
+    "R11: Work in progress when a daemon is restarted by an installation continues on the restarted daemon, and recorded work and durable state are kept without loss or duplication.",
+    "R12: When the running daemon cannot be brought onto the newly installed copy, the run ends unsuccessfully naming that daemon and never reports success while the previous copy keeps serving.",
+    "R13: Behaviour not replaced by this change stays in force: the version-answering mode changes nothing, a successful run reports exactly one value separately from its messages, and removal takes back exactly what the installation added — the installed product, the name it is reached by, its contribution to terminal start-up settings and the dependency environment it created — while keeping the owner's other settings and project data.",
+    "R14: Installation and update change nothing outside the invoking user's own home and the installation locations chosen for the product.",
+    "R15: The installation guide states that the installation creates and uses its own dependency environment holding all runtime dependencies, that no manual dependency or environment step is needed, and that a running daemon is restarted onto the installed copy; the text is judged by reading it.",
+    "R16: The installation keeps choosing what to install and where through the same choices as before, and keeps its guarantees that the installed product is reachable by name in a newly started terminal and that a failed run ends unsuccessfully with a named cause and next action."
+  ],
+  "acceptance": [
+    "A1: After an installation, the installed engine and the daemon work from the runtime and dependency locations that belong to the environment made for that installation and to no shared location on the machine.",
+    "A2: With the machine's shared libraries unavailable, the installed engine and the daemon still start and the repository-hosting integration and token accounting still work.",
+    "A3: In a combined engine and client installation, the installed client and every launcher placed by the installation use the environment made for that installation rather than the runtime that carried out the installation.",
+    "A4: The owner performs one installation action and then uses the installed product in a newly started terminal with no dependency, environment or configuration step in between.",
+    "A5: One installation action on a machine that has none of the engine's runtime dependencies installed anywhere produces a working installation whose dependencies all live in the environment made for it.",
+    "A6: Running the action again for the installed version succeeds, leaves one installation and one contribution to terminal start-up settings, and the environment stays usable.",
+    "A7: Running the action for a newer version replaces the installation, leaves no older version selected, and the environment corresponds to the installed version.",
+    "A8: When preparation of the environment or of a dependency fails, the run ends unsuccessfully stating the failed step and the next action, reports no version, and a previously working installation still works at its previous version.",
+    "A9: With a daemon running before an installation or update, after a successful run the process serving the project uses the newly installed copy and the created environment, the earlier process no longer serves, and exactly one daemon serves the project.",
+    "A10: With no daemon running, an installation starts none; repeating an installation of the installed version while a daemon runs restarts it on that version and leaves one working daemon.",
+    "A11: Work in progress and durable state recorded before a restart caused by an installation are intact and not duplicated after the daemon serves the newly installed copy.",
+    "A12: When the running daemon cannot be brought onto the newly installed copy, the run ends unsuccessfully naming that daemon and reports no success.",
+    "A13: The version-answering mode leaves the machine untouched; a successful run reports exactly one value separately from its messages; removal removes the installed product, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, and keeps the owner's project data.",
+    "A14: No change is made outside the invoking user's own home and the installation locations chosen for the product.",
+    "A15: The installation guide's text describes the created dependency environment, the absence of manual dependency or environment steps and the daemon restart on installation, judged by review of the text.",
+    "A16: The installation still honours the existing choice of what to install and where, still makes the installed product reachable by name in a newly started terminal, and still ends unsuccessfully with a named cause and next action when a step fails."
+  ],
+  "work_packages": [
+    {
+      "title": "Isolated dependency environment used by every installed entry point",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "One self-contained action for installing and updating",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Running daemon restarted onto the newly installed copy",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Installation behaviour that stays and the documented behaviour",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Package distribution channel",
+      "interface": "A local PEP 503 simple index serving PEP 427 wheels. The installer resolves a project version through the index and reads each wheel's core METADATA (Name, Version, Requires-Dist, Provides-Extra) to obtain the engine distributions and their declared dependency set, including extra-gated repository-hosting and token/cost dependencies. Tests point pip/venv installation at the stub index URL instead of the external channel.",
+      "docs": "Repository installation guide describing target source and target reference choices, and the distribution channel's published project-metadata interface.",
+      "mode": "stub",
+      "evidence": "The repository installation guide (docs/installation.md) documents obtaining the engine from a selected target source/reference; repository package metadata (pyproject.toml, [project.optional-dependencies]) declares the optional dependency sets exposed by published distribution metadata. The environment contract does not provide a local package-index service or vendored distribution channel, so the external channel must be stubbed deterministically.",
+      "stub": "from __future__ import annotations\n\nimport base64\nimport functools\nimport hashlib\nimport html\nimport http.server\nimport io\nimport re\nimport tempfile\nimport threading\nimport zipfile\nfrom dataclasses import dataclass, field\nfrom pathlib import Path\nfrom typing import Iterable, Mapping\n\n\ndef _normalize_project(name: str) -> str:\n    return re.sub(r\"[-_.]+\", \"-\", name).lower()\n\n\ndef _wheel_component(name: str) -> str:\n    return re.sub(r\"[^A-Za-z0-9]+\", \"_\", name).strip(\"_\")\n\n\ndef _record_line(path: str, data: bytes) -> str:\n    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b\"=\").decode(\"ascii\")\n    return f\"{path},sha256={digest},{len(data)}\"\n\n\ndef _build_wheel(\n    project: str,\n    version: str,\n    requires_dist: Iterable[str],\n    extras: Iterable[str],\n    entry_points: str,\n    package_files: Mapping[str, bytes],\n) -> tuple[str, bytes]:\n    distribution = _wheel_component(project)\n    dist_info = f\"{distribution}-{version}.dist-info\"\n    filename = f\"{distribution}-{version}-py3-none-any.whl\"\n\n    files: dict[str, bytes] = {}\n    for path, content in package_files.items():\n        files[path] = content if isinstance(content, bytes) else content.encode(\"utf-8\")\n\n    metadata = [\n        \"Metadata-Version: 2.1\",\n        f\"Name: {project}\",\n        f\"Version: {version}\",\n    ]\n    for extra in extras:\n        metadata.append(f\"Provides-Extra: {extra}\")\n    for requirement in requires_dist:\n        metadata.append(f\"Requires-Dist: {requirement}\")\n    files[f\"{dist_info}/METADATA\"] = (\"\\n\".join(metadata) + \"\\n\").encode(\"utf-8\")\n    files[f\"{dist_info}/WHEEL\"] = (\n        \"Wheel-Version: 1.0\\n\"\n        \"Generator: forgel-distribution-channel-stub\\n\"\n        \"Root-Is-Purelib: true\\n\"\n        \"Tag: py3-none-any\\n\"\n    ).encode(\"utf-8\")\n    if entry_points:\n        files[f\"{dist_info}/entry_points.txt\"] = entry_points.encode(\"utf-8\")\n\n    record_path = f\"{dist_info}/RECORD\"\n    record_lines = [_record_line(path, files[path]) for path in sorted(files)]\n    record_lines.append(f\"{record_path},,\")\n    files[record_path] = (\"\\n\".join(record_lines) + \"\\n\").encode(\"utf-8\")\n\n    archive = io.BytesIO()\n    with zipfile.ZipFile(archive, \"w\", compression=zipfile.ZIP_DEFLATED) as wheel:\n        for path in sorted(files):\n            info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))\n            info.compress_type = zipfile.ZIP_DEFLATED\n            wheel.writestr(info, files[path])\n    return filename, archive.getvalue()\n\n\n@dataclass(frozen=True)\nclass Release:\n    project: str\n    version: str\n    requires_dist: tuple[str, ...] = ()\n    extras: tuple[str, ...] = ()\n    entry_points: str = \"\"\n    package_files: Mapping[str, bytes] = field(default_factory=dict)\n\n\nclass _QuietHandler(http.server.SimpleHTTPRequestHandler):\n    def log_message(self, format: str, *args: object) -> None:\n        return None\n\n\nclass DistributionChannel:\n    \"\"\"Deterministic local PEP 503 simple index for installer tests.\"\"\"\n\n    def __init__(self) -> None:\n        self._temporary = tempfile.TemporaryDirectory(prefix=\"forgel-distribution-channel-\")\n        self.root = Path(self._temporary.name)\n        self.packages = self.root / \"packages\"\n        self.simple = self.root / \"simple\"\n        self.packages.mkdir(parents=True)\n        self.simple.mkdir(parents=True)\n        self._releases: list[tuple[Release, str]] = []\n        self._server: http.server.ThreadingHTTPServer | None = None\n        self._thread: threading.Thread | None = None\n\n    def add_release(\n        self,\n        project: str,\n        version: str,\n        *,\n        requires_dist: Iterable[str] = (),\n        extras: Iterable[str] = (),\n        entry_points: str = \"\",\n        package_files: Mapping[str, bytes] | None = None,\n    ) -> str:\n        release = Release(\n            project=project,\n            version=version,\n            requires_dist=tuple(requires_dist),\n            extras=tuple(extras),\n            entry_points=entry_points,\n            package_files=dict(package_files or {}),\n        )\n        filename, wheel = _build_wheel(\n            release.project,\n            release.version,\n            release.requires_dist,\n            release.extras,\n            release.entry_points,\n            release.package_files,\n        )\n        (self.packages / filename).write_bytes(wheel)\n        self._releases.append((release, filename))\n        self._write_project_page(project)\n        return filename\n\n    def _write_project_page(self, project: str) -> None:\n        normalized = _normalize_project(project)\n        project_dir = self.simple / normalized\n        project_dir.mkdir(parents=True, exist_ok=True)\n        links: list[str] = []\n        for release, filename in self._releases:\n            if _normalize_project(release.project) != normalized:\n                continue\n            data = (self.packages / filename).read_bytes()\n            digest = hashlib.sha256(data).hexdigest()\n            href = html.escape(f\"../../packages/{filename}\")\n            links.append(f'<a href=\"{href}#sha256={digest}\">{html.escape(filename)}</a><br/>')\n        document = \"<!DOCTYPE html><html><body>\\n\" + \"\\n\".join(links) + \"\\n</body></html>\\n\"\n        (project_dir / \"index.html\").write_text(document, encoding=\"utf-8\")\n\n    @property\n    def index_url(self) -> str:\n        if self._server is None:\n            raise RuntimeError(\"DistributionChannel has not been started\")\n        host, port = self._server.server_address[:2]\n        return f\"http://{host}:{port}/simple\"\n\n    def start(self) -> \"DistributionChannel\":\n        if self._server is not None:\n            return self\n        handler = functools.partial(_QuietHandler, directory=str(self.root))\n        self._server = http.server.ThreadingHTTPServer((\"127.0.0.1\", 0), handler)\n        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)\n        self._thread.start()\n        return self\n\n    def close(self) -> None:\n        if self._server is not None:\n            self._server.shutdown()\n            self._server.server_close()\n            if self._thread is not None:\n                self._thread.join(timeout=5)\n            self._server = None\n            self._thread = None\n        self._temporary.cleanup()\n\n    def __enter__(self) -> \"DistributionChannel\":\n        return self.start()\n\n    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:\n        self.close()\n\n\n# Example usage in an installer test:\n#\n# with DistributionChannel() as channel:\n#     channel.add_release(\n#         \"forgel\", \"1.2.3\",\n#         requires_dist=(\n#             \"PyGithub>=2; extra == 'github'\",\n#             \"tiktoken>=0.7; extra == 'tokens'\",\n#         ),\n#         extras=(\"github\", \"tokens\"),\n#     )\n#     env = {\"PIP_INDEX_URL\": channel.index_url, \"PIP_NO_INDEX\": \"1\"}"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T19:15:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T20:44:45+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T19:15:49+00:00",
+  "started_at": "2026-12-18T20:44:45+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
