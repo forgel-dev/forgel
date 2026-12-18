@@ -1,0 +1,189 @@
+{
+  "id": "20261217234827_confine-the-release-replan-operation-to-",
+  "title": "Confine the release replan operation to its release",
+  "spec": "docs/program/specs/20261217234827_confine-the-release-replan-operation-to-.md",
+  "summary": "The runtime operation that replans a release must exercise only the confined path: no sizing run, no product-description or roadmap change, no request document rewritten, and the owner's added requirements enter the new plan of that same release. Needed because the operation currently refreshes the request record and runs the full planning path, which is what disturbed the product description, sizing and other releases. Delivered with tests that snapshot the product description, roadmap, sizing, request documents and every other release before the replan and prove them unchanged afterwards, while the replanned release's plan contains the added requirements.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A replan starts no sizing and leaves the product description and the roadmap alone",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "A replan leaves other releases, other requests' sizing and other requests' stored requirements untouched",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The added requirements and the replanned release's own state are carried into its new plan",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Surrounding state proven identical before and after a replan",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_confined_replan"
+  ],
+  "assumptions": [],
+  "plan_id": "20261217233745_confine-release-replanning-to-the-replan",
+  "plan_goal": "Confine release replanning to the replanned release",
+  "release_id": "20261217233539315331_confine-release-replanning-to-the-replanned-rele",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-17T23:48:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T00:24:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T00:26:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-17T23:48:27+00:00",
+  "started_at": "2026-12-18T00:24:10+00:00",
+  "finished_at": "2026-12-18T00:26:30+00:00",
+  "result": {
+    "summary": "Release replanning is confined to the replanned release: the confined planning path skips product refresh, volume sizing, roadmap/sizing recording and scope recomputation, works from the release's own scope plus the requirements added during the replan, and leaves the release identity, completed tasks and surrounding state intact. Verified by unit tests comparing the full surrounding state before and after a replan: product description, roadmap, relevant product decisions, sizing, stored requirements of other requests, every other release record and other releases' tasks; the added requirement appears in the replanned release's new plan while ordinary new requests still refresh, size and split as before.",
+    "files_changed": [
+      "tests/test_confined_replan.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "6",
+          "docs/program/agent/20261217234827_confine-the-release-replan-operation-to-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_ops",
+          "tests.test_planner",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.400s\n\nOK\n",
+    "assumptions": [
+      "The replan records its own refreshed request document for the added requirements while pre-existing stored requirements of other requests remain unchanged.",
+      "Documentation updates were not required; no tests read documentation."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 29,
+      "estimated_input_tokens": 2076962,
+      "provider_input_tokens": 2439315,
+      "provider_output_tokens": 22847,
+      "cache_hit_tokens": 2355968,
+      "cache_miss_tokens": 83347,
+      "estimated_tokens": 92336,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0a1a2855f8e0c00d7e280b60b1d7f848d07e8da7",
+      "head": "92f3934ae34912f3979291a2c72d5d06b03e6553",
+      "commit": "92f3934ae34912f3979291a2c72d5d06b03e6553",
+      "commits": [
+        "92f3934ae34912f3979291a2c72d5d06b03e6553"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261217234827_confine-the-release-replan-operation-to-.md"
+  }
+}
