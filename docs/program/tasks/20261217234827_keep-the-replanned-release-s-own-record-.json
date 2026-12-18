@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -122,11 +122,15 @@
     {
       "status": "failed",
       "at": "2026-12-18T00:20:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T00:24:00+00:00"
     }
   ],
   "created_at": "2026-12-17T23:48:27+00:00",
   "started_at": "2026-12-18T00:19:01+00:00",
-  "finished_at": "2026-12-18T00:20:04+00:00",
+  "finished_at": "2026-12-18T00:24:00+00:00",
   "result": {
     "summary": "Recording a plan for an existing release now updates that release in place instead of replacing it, preserving its identity and accumulated state. The replanned release keeps its creation record, attached repositories, carried completed tasks with their results and earlier superseded-task bookkeeping, records the new plan and the owner's added requirements, clears the prior audit outcome for the new change set, and leaves every surrounding release's recorded files and the release list unchanged. Added unit tests covering the full replan path, preserved release state, replaced/abandoned plan tasks excluded from the active plan, audit reset, and an observable surrounding-release comparison that fails on any change and passes when surrounding releases are untouched.; task review failed",
     "files_changed": [
@@ -396,6 +400,15 @@
         "tag": "v0.11.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
