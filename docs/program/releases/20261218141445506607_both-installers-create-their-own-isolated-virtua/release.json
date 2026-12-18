@@ -9,13 +9,13 @@
   "created_at": "2026-12-18T14:37:02+00:00",
   "status": "running",
   "tasks": [
+    "20261218191549_explain-github-failures-that-happen-with",
+    "20261218191549_handle-owner-messages-inside-the-daemon-",
+    "20261218191549_installers-build-their-own-isolated-depe",
     "20261218143701_add-daemon-worker-status-and-stop-operat",
     "20261218143701_process-every-engine-command-inside-the-",
     "20261218143701_verify-the-daemon-single-command-surface",
-    "20261218143701_document-the-daemon-command-surface-and-",
-    "20261218191549_explain-github-failures-that-happen-with",
-    "20261218191549_installers-build-their-own-isolated-depe",
-    "20261218191549_handle-owner-messages-inside-the-daemon-"
+    "20261218143701_document-the-daemon-command-surface-and-"
   ],
   "repos": {
     "main": {

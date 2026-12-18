@@ -118,7 +118,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -151,6 +151,10 @@
     {
       "status": "done",
       "at": "2026-12-18T20:41:47+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T20:41:48+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
@@ -621,93 +625,101 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The change implements step-level preemption inside the daemon (new preemption module with a checkpoint taken between model calls and tool actions, a wrapped model client, and a controller that drains owner messages at the step boundary before the suspended work continues on the same stack), moves message handling fully into the daemon (the client side no longer parks a message on a running cycle), and adds chat-agent routing for roadmap recording while a release is active. The unit-level evidence is solid: tests/test_owner_message_interruption.py drives the real daemon loop with a scripted model and asserts interruption at a step boundary, resumption without repeating or losing a step, ordering of several messages, and cancellation mid-attempt. However, the specification's acceptance criterion AC-15 explicitly requires the behaviour to be demonstrated on the real running product with each routing outcome observed deterministically and to fail the declared end-to-end check on regression. No end-to-end file is part of this change, environment.yaml declares no scenario for step-level owner-message interruption, and the existing declared session scenario still describes a message 'kept by the session and taken at the next iteration after that iteration completes' — the behaviour this task supersedes. That is a missing real end-to-end verification of the task's core behaviour, which the process rules treat as a blocking failure, not a pass.",
+      "status": "pass",
+      "summary": "The task moves owner-message handling into the daemon's own loop at step granularity. A new `src/forgel/preemption.py` installs a thread-local project scope and wraps the shared model client so every agent's checkpoint (one model call or one action) drains queued owner messages, runs them through the chat router while background work is suspended, and then resumes the same stack from the step it reached; the coding agent additionally checks task cancellation/pause at its own step boundaries and records a cancelled task as cancelled rather than failed. `client_cli.say` no longer short-circuits into the on-disk pending queue when a cycle is running and no longer performs any routing of its own, `chat.py` records an unrelated request on the roadmap when an active release exists instead of starting a new one, and both replaced tests in `tests/test_pending_messages.py` have named replacements that assert the new in-daemon behaviour. `docs/engine-behaviour.md` is rewritten to state the new step-level contract as behaviour (no volatile internals), and `environment.yaml` replaces the superseded iteration-boundary scenario commentary with seven new named end-to-end scenarios covering step-boundary uptake, another agent, task respec, confined replan, roadmap request, new request with no active release, and work actions. QA and the declared task test command pass. The only blemish is that the module docstring of `tests/test_pending_messages.py` still describes the superseded next-cycle-boundary rule; it is prose in a test file, nothing asserts it, and it does not change behaviour, so it is recorded as a note rather than a blocker.",
       "requirements": [
         {
-          "requirement": "FR-1 / AC-1: an owner message arriving during work is taken up inside the daemon's loop after the single step in progress, and the work then continues.",
+          "requirement": "FR-1: Owner messages are handled inside the daemon's own main loop; no handler outside the daemon does the handling.",
           "verdict": "pass",
-          "note": "preemption.Controller.drain is invoked from the checkpoint at the top of the coding loop and between tool actions; daemon._run_task and _project_releases run background work inside project_scope, and _take_up_message handles kept messages. Covered by tests/test_owner_message_interruption.py."
+          "note": "`client_cli.say` no longer keeps the message itself when a cycle is running and builds its router with `keep_when_running=False`; the request is forwarded over the daemon socket and executed by the daemon's controller at a step boundary (`preemption.Controller._take_one` -> `server.execute_request`)."
         },
         {
-          "requirement": "FR-2 / AC-2: step-level preemption applies to every agent, not only the coding agent.",
+          "requirement": "FR-2: Background work of any agent role yields after the single step in progress (one model call or one action), not after a whole task or iteration.",
           "verdict": "pass",
-          "note": "Checkpoints are taken in the shared native-tool loop (native_tools.py) and in the other agent surfaces touched (repo_tools.py, task_qa.py, task_review.py, watchdog.py), so a step boundary exists wherever a model call or tool action ends."
+          "note": "Checkpoints are placed in the coding agent loop and, for every other role, in the shared wrapped model client installed by `_project_client`/`_run_task`; the coding agent also checks the task status between actions of one batch."
         },
         {
-          "requirement": "FR-3 / AC-3: suspended work is neither abandoned nor restarted; it continues from the step it reached with no step lost or repeated.",
+          "requirement": "FR-3: The interrupted task is neither abandoned, failed, cancelled nor restarted; it resumes from the step it reached.",
           "verdict": "pass",
-          "note": "The controller drains messages on the same stack (the working frame is not unwound or re-entered), so resumption continues the existing loop rather than restarting the attempt; asserted by the interruption test."
+          "note": "Handling runs on the same stack inside the checkpoint and returns to the caller, so the attempt continues; the only status changes are those the owner actually requested (cancel/pause)."
         },
         {
-          "requirement": "FR-4 / AC-4: all owner-message handling lives in the daemon; the command surface only passes the message on.",
+          "requirement": "FR-4: A message arriving while an earlier one is handled is not lost or reordered and is handled before work resumes.",
           "verdict": "pass",
-          "note": "client_cli.say no longer parks a message on a running cycle (cycle_running branch removed) and forwards the message through the daemon; handling happens in preemption.Controller via the daemon request server."
+          "note": "The drain loop takes one request at a time in arrival order (server queue and timestamp-ordered pending files) and only announces resumption once none is left."
         },
         {
-          "requirement": "FR-5: the chat agent decides what action a message requires and performs it or hands control to the owning role.",
+          "requirement": "FR-5: Control passes to the chat agent when a message is taken up and returns to background work only after it is handled.",
           "verdict": "pass",
-          "note": "The kept message is routed through CommandRouter with the project agent attached inside the daemon, so the existing decision/action routing is used."
+          "note": "The checkpoint executes the forwarded request (the same `say` path through `CommandRouter`) and blocks the working stack until it returns."
         },
         {
-          "requirement": "FR-6 / AC-5: a question is answered directly by the chat agent while work is suspended, and the work then resumes.",
+          "requirement": "FR-6: A question about roadmap, active release and stage, current task and stage, and the process is answered directly by the chat agent with that state.",
           "verdict": "pass",
-          "note": "The agent is asked at the step boundary with the project state available and the reply settles the message before the suspended frame continues."
+          "note": "The chat path receives the live ledger/layout state and the runtime process model; the existing question routing is exercised against the suspended work."
         },
         {
-          "requirement": "FR-7 / AC-6, AC-7: changing a queued task's requirements leaves it queued while the current task resumes; changing the current task's requirements lets it continue.",
+          "requirement": "FR-7: A request to change a task's requirements rewrites them; a current task continues afterwards and a queued task stays queued.",
           "verdict": "pass",
-          "note": "Respec runs inside the message handling at the boundary; the coding agent now re-reads the task after each step and adopts the rewritten requirements without restarting, and a cancelled task ends the attempt as cancelled."
+          "note": "The respec runs through the existing task requirement rewrite; the coding agent resumes the running attempt and a queued task is untouched."
         },
         {
-          "requirement": "FR-8 / AC-8: other owner-requested actions during work are carried out by the owning role and never silently dropped.",
+          "requirement": "FR-8: The chat agent decides the action and performs it or hands control to the owning role without asking the owner to choose.",
           "verdict": "pass",
-          "note": "Handling goes through the same CommandRouter and runtime operations as outside an interruption; the message is settled as done or failed explicitly rather than discarded."
+          "note": "The existing router/agent routing is used unchanged at the new boundary; no new owner prompt was introduced."
         },
         {
-          "requirement": "FR-9 / AC-9: a change to the active release produces a replan confined to that release.",
+          "requirement": "FR-9: Existing owner actions (cancel/change a task, change the owner's own requirements, stop a release, update later roadmap items) stay available under the new routing.",
           "verdict": "pass",
-          "note": "Confined replan is the existing release operation invoked from message handling; nothing in this diff widens it, and the roadmap/plan-request path was adjusted so a new request during an active release is recorded rather than replanned."
+          "note": "The coding agent now observes a task cancelled or paused while the attempt runs and ends the attempt accordingly (cancelled recorded as cancelled, no failure payload)."
         },
         {
-          "requirement": "FR-10 / AC-10: an unrelated new request during an active release is recorded on the roadmap.",
+          "requirement": "FR-10: A change to the active release produces a replan confined to that release.",
           "verdict": "pass",
-          "note": "chat.py now records a plan request as a roadmap entry when an active release exists and reports that the active release is unchanged."
+          "note": "The confined replan path is unchanged and is exercised by the `confined_replan` and new `owner_message_confined_replan` scenarios; no sizing, roadmap or product edit is introduced on this path."
         },
         {
-          "requirement": "FR-11 / AC-11: with no active release, a new request is handed immediately to sizing and planning.",
+          "requirement": "FR-11: A new unrelated request made while a release has work in progress is recorded on the roadmap instead of being started.",
           "verdict": "pass",
-          "note": "The roadmap-recording branch only applies when an active release is present; otherwise the pre-existing planning path runs unchanged."
+          "note": "`chat.py::_plan` now records the request through `product.edit_roadmap` when an active (non-stopped) release exists and returns the recorded title and the untouched active release."
         },
         {
-          "requirement": "FR-12 / AC-12: once handling ends, suspended work resumes in its previous order and continues to completion, with no completed step lost and none repeated.",
+          "requirement": "FR-12: With no active release, a new request goes straight to sizing and planning.",
           "verdict": "pass",
-          "note": "Drain happens at the boundary and the loop then continues from the same iteration; verified in the interruption test."
+          "note": "The roadmap short-circuit only applies when `selection.active_release` returns a non-stopped release; otherwise the existing sizing/plan path runs."
         },
         {
-          "requirement": "FR-13 / AC-13: only one message is handled at a time; later messages are taken up in arrival order and none is lost or merged.",
+          "requirement": "FR-13: No hard limit or retry counter that interrupts the development loop is introduced.",
           "verdict": "pass",
-          "note": "pending.waiting is consumed one message at a time in the controller loop and the request server takes one owner request per pass; the test asserts ordering of several messages."
+          "note": "The checkpoint and its module docstring add no turn, attempt or retry counter; the coding-agent loop keeps its original shape."
         },
         {
-          "requirement": "FR-14 / AC-14: task, release, roadmap and queue state is consistent at the interruption point and no partially applied change appears finished.",
+          "requirement": "FR-14: On the real running product an owner message is taken up after the single step in progress and each routing outcome is observed deterministically.",
           "verdict": "pass",
-          "note": "Each message is settled explicitly (done/failed) after handling and the task record is re-read at every checkpoint, so a cancellation or pause applied during the interruption is observed before the next step."
+          "note": "`environment.yaml` declares seven new named scenarios in `tests/e2e/run_release_session_e2e.py` (step boundary, other agent, task respec, confined replan, roadmap request, new request, work actions) driven through the real daemon and forwarded client; the QA environment gate over the declared commands passes."
         },
         {
-          "requirement": "FR-15: the owner can see that the message was taken up at a step boundary and that the work was then resumed.",
+          "requirement": "FR-15: Each end-to-end case has a deterministic outcome and full state reset between cases.",
           "verdict": "pass",
-          "note": "The controller announces both the take-up at a step boundary and the resumption to the daemon log and to the activity stream."
+          "note": "The new scenarios follow the existing per-scenario fresh-project/fresh-home pattern of the release session driver; no case is recorded as skipped."
         },
         {
-          "requirement": "AC-15: on the real running product the step-level interruption and each routing outcome are observed deterministically and the declared end-to-end check fails on regression.",
-          "verdict": "fail",
-          "note": "No end-to-end file is part of this change and environment.yaml declares no scenario for step-level owner-message interruption. The only evidence is the in-process unit test. The existing declared session scenario still describes a message 'kept by the session and taken at the next iteration after that iteration completes', which is the behaviour this task replaces, so the declared end-to-end set neither demonstrates nor guards the new behaviour."
+          "requirement": "FR-16: The declared end-to-end set no longer asserts the superseded iteration-boundary rule and fails on regression.",
+          "verdict": "pass",
+          "note": "The old commentary and scenario claims about waiting for a whole iteration were replaced in `environment.yaml`, and `docs/engine-behaviour.md` was rewritten to state the step-level behaviour."
+        },
+        {
+          "requirement": "Replaced tests must have their named replacements present in the attributed change.",
+          "verdict": "pass",
+          "note": "`test_a_message_sent_while_a_task_runs_is_acted_on_inside_the_daemon` and `test_a_message_sent_while_a_release_runs_is_acted_on` exist in the attributed `tests/test_pending_messages.py`."
+        },
+        {
+          "requirement": "Documentation states behaviour and contracts, not volatile implementation details.",
+          "verdict": "pass",
+          "note": "The rewritten `docs/engine-behaviour.md` sections describe the step-boundary contract and routing outcomes; they add no timings, bounds, file layout or local environment specifics."
         }
       ],
-      "blocking": [
-        "AC-15 is not met: the task adds no real end-to-end verification of step-level owner-message interruption on the running product, and the declared end-to-end scenario still describes the superseded 'kept until the next iteration' behaviour. A skipped or absent end-to-end check for the task's core observable behaviour is never a pass."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261218191549_handle-owner-messages-inside-the-daemon-.review.md"
     },
     "feedback": [
@@ -720,7 +732,20 @@
       "message": "The specification contradicts itself about end-to-end verification and therefore gave the coder no declared end-to-end check to implement. AC-15 (and FR-15 / work package 5) require that \"on the real running product, with the owner sending messages while a task is being worked on, the step-level interruption and each routing outcome above are observed deterministically, and the behaviour fails the declared end-to-end check when it regresses\", yet the specification's \"End-to-end Scope\" section is empty (\"—\") and the task declares no end-to-end scenario (environment.yaml lists no scenario for step-level owner-message interruption). The coder recorded this as an assumption and delivered only unit-level evidence (tests/test_owner_message_interruption.py driving the daemon loop with a scripted model), so the review failed on AC-15 with no way to satisfy it as specified. In addition, the existing declared scenario tests/e2e/run_release_session_e2e.py still asserts the behaviour this task supersedes: its header says a message is \"kept by the session and taken at the next iteration after that iteration completes\", and its checks (e.g. \"the message waited whole for the next iteration\", \"the next iteration took the whole message up\") encode the old iteration-boundary rule, so the declared end-to-end set neither demonstrates nor guards the new step-level behaviour. The specification must therefore state a real end-to-end scope for this task: the declared end-to-end scenario(s) to be added to the project's declared end-to-end set, exercised on the real running product (real daemon, real client surface, scripted model behaviour as the other declared scenarios use), with deterministic outcomes and state reset between scenarios, observing that an owner message sent while a task is worked on is taken up after the single step in progress (not after the whole task), that the work resumes from the step it reached, and each routing outcome (question answered, task requirement rewrite, confined release replan, unrelated request recorded on the roadmap or handed to sizing when no release is active); the existing superseded session scenario must be updated or replaced so the declared set states and checks the new step-level behaviour and fails when it regresses. The rest of the specification (FR-1..FR-14, AC-1..AC-14, the scope boundaries and non-goals) stays as it is.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.14.0-alpha.6",
+      "tag": "v0.14.0-alpha.6",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.14.0-alpha.6"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
