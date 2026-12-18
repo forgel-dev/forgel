@@ -719,28 +719,27 @@
         "release": "",
         "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
         "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef"
+      },
+      {
+        "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+        "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551"
       }
     ]
   },
   "sizing": {
     "kind": "several_releases",
-    "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+    "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551",
     "releases": [
       {
-        "title": "Confine release replanning to the replanned release",
-        "functionality": "Make `release_replan` local to one release only: no sizing run and no recalculation or change of the product description, the roadmap, other requests' sizing or any other release; requirements the owner adds during a replan belong to the replanned release and enter its new plan; roadmap entries and other sizings stay untouched, with tests proving the surrounding state is unchanged after a replan."
+        "title": "Make the daemon the single command surface: CLI forwarding plus daemon worker status and stop",
+        "functionality": "Give the engine's daemon the status and stop operations the client installer already calls, and move the direct processing of every command-line command into one loop inside the daemon so the CLI only forwards the call and relays the daemon's result or error envelope; the command surface, arguments and machine-readable output stay unchanged for callers, with tests proving each command produces the same outcome when executed through the daemon."
       },
       {
-        "title": "Self-contained engine and client installers with a dedicated dependency environment",
-        "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy."
-      },
-      {
-        "title": "Native tool calling for the roles that turn an owner request into work",
-        "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop."
-      },
-      {
-        "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
-        "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression."
+        "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+        "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run."
       }
     ]
   },
