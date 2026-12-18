@@ -49,7 +49,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e_layout",
+    "tests.test_e2e"
+  ],
   "assumptions": [],
   "plan_id": "20261218100338_on-control-extraction-carry-the-e2e-laun",
   "plan_goal": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
@@ -65,18 +71,360 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-18T10:26:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T10:43:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T10:59:19+00:00"
     }
   ],
   "created_at": "2026-12-18T10:26:32+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-18T10:43:40+00:00",
+  "finished_at": "2026-12-18T10:59:19+00:00",
   "result": {
-    "summary": "plan note: the release review correction returned no respec changes",
-    "plan_note": "the release review correction returned no respec changes"
+    "summary": "Implemented layout-aware reading and execution of the end-to-end launch declaration. For control-separated projects, the engine now reads the declaration solely from the acceptance repository, fails with explicit guidance when it is missing, unreadable, has no e2e commands or names no installed engine version, and verifies that the named engine version is the one available to the run instead of falling back to working-repository sources. Combined-layout projects keep their existing declaration source. Task QA, the legacy verification stage, the requirements writer context and the release-level e2e run all use this rule; task checks keep the working contract's environment while e2e checks use the acceptance declaration and its workdir, and the declaration is never modified. Added the declared real-run scenario `acceptance_e2e` to the control-extraction e2e unit alongside `control_extraction`, with named scenario selection, fresh per-scenario state, deterministic checks for declaration source, acceptance-repository execution, engine-version enforcement and declaration immutability, plus declared both scenarios in environment.yaml. Added unit tests for declaration sourcing, fail-fast paths, engine target verification, per-scope QA environments, declaration immutability and scenario selection. Verified the declared control-extraction command in both scenario orders (all PASS).",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/environment.py",
+      "src/forgel/orchestrator.py",
+      "src/forgel/release_train.py",
+      "src/forgel/specs.py",
+      "src/forgel/task_qa.py",
+      "tests/e2e/run_control_e2e.py",
+      "tests/test_e2e.py",
+      "tests/test_e2e_layout.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.metadata, forgel; print(forgel.__file__); print(importlib.metadata.version('forgel'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-C",
+          "4",
+          "e2e",
+          "tests/test_task_qa.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_control_e2e",
+          "tests",
+          "src",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.path)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import hatchling; print(hatchling.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.prefix); import site; print(site.getsitepackages())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.metadata as m; print(m.version('forgel'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,sys; print(sys.executable); print(os.environ.get('PYTHONPATH'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "load_environment",
+          "src/forgel/coding_agent.py",
+          "src/forgel/controller.py",
+          "src/forgel/specs.py",
+          "src/forgel/task_qa.py",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_E2E_SCENARIOS",
+          "tests/e2e",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_task_qa",
+          "tests.test_e2e_policy",
+          "tests.test_environment"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_e2e_policy",
+          "tests.test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=acceptance_e2e",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=acceptance_e2e",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=acceptance_e2e,control_extraction",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=control_extraction,acceptance_e2e",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_task_qa",
+          "tests.test_e2e_policy",
+          "tests.test_environment",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_release_train",
+          "tests.test_specs",
+          "tests.test_integration",
+          "tests.test_qa_env_command",
+          "tests.test_environment_env_prefix",
+          "tests.test_sandbox",
+          "tests.test_capabilities"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "load_environment",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....................................................\n----------------------------------------------------------------------\nRan 52 tests in 15.409s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "assumptions": [
+      "The acceptance repository's declaration names its installed engine target through the existing setup step installing `forgel==<version>`; no new declaration field was introduced.",
+      "The named installed engine version is considered available when it matches the engine version reported by the running engine (declared source version in a source checkout, installed distribution metadata when installed).",
+      "The two named scenarios of the control-extraction unit are `control_extraction` (existing flow) and `acceptance_e2e` (new separated-layout proof)."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 65,
+      "estimated_input_tokens": 8019648,
+      "provider_input_tokens": 10896432,
+      "provider_output_tokens": 99786,
+      "cache_hit_tokens": 10739072,
+      "cache_miss_tokens": 157360,
+      "estimated_tokens": 176071,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "64eb9054c544ad4cb13c720c45a41d69082766ea",
+      "head": "ae82b7d87444e1d33f7f536059443595afb9dca1",
+      "commit": "ae82b7d87444e1d33f7f536059443595afb9dca1",
+      "commits": [
+        "ae82b7d87444e1d33f7f536059443595afb9dca1"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218102632_run-the-declared-end-to-end-commands-fro.md"
   }
 }
