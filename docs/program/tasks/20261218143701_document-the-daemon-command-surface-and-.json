@@ -64,15 +64,62 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-18T14:37:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T16:46:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T16:48:16+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-18T16:46:44+00:00",
+  "finished_at": "2026-12-18T16:48:16+00:00",
+  "result": {
+    "summary": "Documented the daemon command contract and lifecycle operations in the public engine documentation. README now states that every operation other than the daemon lifecycle operations is executed inside the running daemon and that the command line only forwards the invocation and relays the outcome or failure unchanged; that a forwarded command arriving with no daemon running starts one first and completes through it with the same observable outcome; and that starting, stopping and reporting on the daemon stay direct because they control it. It also documents what `--status` answers (whether a daemon runs and which installed engine copy it runs from) and what `--stop` ends (the engine's own daemon, leaving one daemon for the project), lists `--status` and `--stop` in the command surface, updates the quick-start section to match, and removes volatile timing/lock internals from the daemon paragraphs. The engine behaviour specification states the same contract and acceptance criteria, and the install and deployment notes were reworded to avoid contradicting direct daemon lifecycle operations. Documentation text only; no code or behaviour changed.",
+    "files_changed": [
+      "README.md",
+      "docs/engine-behaviour.md",
+      "docs/install.md"
+    ],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [
+      "Public documentation for this task is README.md, docs/engine-behaviour.md and docs/install.md; PLAN.md only mentions the daemon loop and does not describe the command surface."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 19,
+      "estimated_input_tokens": 1141726,
+      "provider_input_tokens": 1287300,
+      "provider_output_tokens": 15446,
+      "cache_hit_tokens": 1216256,
+      "cache_miss_tokens": 71044,
+      "estimated_tokens": 80825,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8dd5a453d24f984272e73988cb138bae1e737bf7",
+      "head": "e08c9390aafb51ae1bc89e262a245ce48968af19",
+      "commit": "e08c9390aafb51ae1bc89e262a245ce48968af19",
+      "commits": [
+        "e08c9390aafb51ae1bc89e262a245ce48968af19"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218143701_document-the-daemon-command-surface-and-.md"
+  }
 }
