@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -135,11 +135,15 @@
     {
       "status": "running",
       "at": "2026-12-18T16:52:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T16:56:38+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
   "started_at": "2026-12-18T16:51:32+00:00",
-  "finished_at": "2026-12-18T16:52:48+00:00",
+  "finished_at": "2026-12-18T16:56:38+00:00",
   "result": {
     "summary": "Corrected the public engine documentation to describe the delivered contract instead of the over-broad blanket claim. README.md and docs/engine-behaviour.md now state that an operation served by the daemon is executed inside the running daemon and the command line only forwards it and relays the daemon's outcome unchanged (reply or reason-carrying failure, never a silent or partial success), that a forwarded command arriving with no daemon running starts one first and completes through it with the same observable outcome and no separate start step, and they list the operations that stay direct in the invoking process with the reason for each class: the daemon lifecycle operations (foreground run, background start only when none runs reporting the daemon it started, status reporting running state and installed engine copy, stop ending the engine's own daemon so one serves the project), the pure version and cost reports (must work before setup and never start a daemon), and the long-lived interactive and server sessions (chat, telegram, serve, live — ongoing connection with continuous output). Each case states what the caller receives, forwarding is documented as leaving the offered operations, accepted arguments and single call result unchanged, and the acceptance section of docs/engine-behaviour.md carries the same contract. docs/install.md remains consistent with direct lifecycle operations. Documentation text only; no code or behaviour changed and no documentation-reading test was added.",
     "files_changed": [
@@ -289,6 +293,15 @@
         "tag": "v0.14.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
