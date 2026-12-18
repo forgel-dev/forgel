@@ -28,11 +28,104 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The audited release moves the e2e launch declaration into the acceptance repository and makes the QA stage read it from there. The delivered change set covers the launch-declaration work (adopt.py, e2e_layout.py, environment.py, task_qa.py, docs, plus control e2e scenarios and unit tests) and the program e2e commands ran green. However the unit suite the runtime ran for this audit exits nonzero: the container project tests error out because the QA stage now demands an environment.yaml in the acceptance repository that existing projects do not have, so QA fails for a project that previously ran. That regression blocks the release.",
+    "report": "docs/program/releases/20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla/audit.md",
+    "task_ids": [
+      "20261218102632_carry-the-end-to-end-launch-declaration-",
+      "20261218102632_run-the-declared-end-to-end-commands-fro"
+    ],
+    "revisions": {
+      "20261218102632_carry-the-end-to-end-launch-declaration-": "done|55412061d13919ad579b6d5e72fd3407341789e1|0",
+      "20261218102632_run-the-declared-end-to-end-commands-fro": "done|ae82b7d87444e1d33f7f536059443595afb9dca1|0"
+    },
+    "at": "2026-12-18T11:52:52+00:00",
+    "phase": "done",
+    "calls": 7,
+    "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "critical",
+        "repo_id": "main",
+        "issue": "The unit suite fails: the QA stage now hard-requires an e2e launch declaration in the acceptance repository, so existing container projects without that file error out during stage_qa.",
+        "behavior": "A project whose acceptance repository has no e2e launch declaration can no longer pass QA: the stage raises an environment contract error instead of running, which previously worked.",
+        "evidence": "units result exit 1, 12 ERRORs including test_container.ContainerProjectTest.test_environment_contract_drives_qa and test_complexity_aggregates_repository_patches: 'forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (.../repos/e2e/environment.yaml is missing)' raised at src/forgel/orchestrator.py:1115 from src/forgel/environment.py:757 load_e2e_environment.",
+        "suggestion": "Keep the moved declaration requirement, but make the QA stage tolerate a project whose acceptance repository declares no e2e runs (or derive the declaration when absent) so existing projects keep passing QA.",
+        "action": "rework",
+        "task_id": "20261218102632_run-the-declared-end-to-end-commands-fro",
+        "feedback": [
+          "The unit suite is red: tests in tests/test_container.py raise 'the acceptance repository e2e has no readable e2e launch declaration' during stage_qa.",
+          "Make the QA stage work for a project whose acceptance repository has no launch declaration, without weakening the requirement that a split control project carries its declaration in the acceptance repository.",
+          "Keep the acceptance repository's declaration requirement for newly extracted/split projects and confirm the full unit suite exits zero."
+        ]
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "On control extraction the e2e launch declaration (commands, named scenarios, e2e requirements and the preparation step that installs the engine as an installed version) moves with the scenarios into the acceptance repository",
+        "tasks": [
+          "20261218102632_carry-the-end-to-end-launch-declaration-"
+        ],
+        "acceptance": [
+          "environment.yaml exists in the acceptance repository with the e2e commands, scenarios, requirements and a preparation step installing the engine",
+          "the working repository's settings declare no e2e runs while its other declarations stay intact"
+        ],
+        "evidence": "diff src/forgel/adopt.py (write_launch_declaration), src/forgel/e2e_layout.py, docs/engine-behaviour.md; e2e scenario 'run_control_e2e.py :: control_extraction,acceptance_e2e' added to environment.yaml; e2e control scenario green in the program e2e run"
+      },
+      {
+        "requirement": "Preparing the same project again leaves a single launch declaration in the acceptance repository",
+        "tasks": [
+          "20261218102632_carry-the-end-to-end-launch-declaration-"
+        ],
+        "acceptance": [
+          "a second preparation does not duplicate the declaration"
+        ],
+        "evidence": "diff src/forgel/e2e_layout.py write_launch_declaration; docs/engine-behaviour.md states preparing the same project again leaves that single declaration"
+      },
+      {
+        "requirement": "End-to-end commands run from the acceptance repository against an installed engine version rather than working-repository sources",
+        "tasks": [
+          "20261218102632_run-the-declared-end-to-end-commands-fro"
+        ],
+        "acceptance": [
+          "the acceptance repository's declaration launches the e2e commands against an installed engine version"
+        ],
+        "evidence": "diff src/forgel/adopt.py (setup installs forgel==<version>, commands without PYTHONPATH=src), src/forgel/environment.py, docs/engine-behaviour.md; e2e control scenario green"
+      },
+      {
+        "requirement": "QA stage logic stays in the engine and loads the launch declaration from the acceptance repository",
+        "tasks": [
+          "20261218102632_run-the-declared-end-to-end-commands-fro"
+        ],
+        "acceptance": [
+          "the engine's QA stage reads the declaration from the acceptance repository and reports its absence"
+        ],
+        "evidence": "diff src/forgel/orchestrator.py (stage_qa load_e2e_environment), src/forgel/environment.py load_e2e_environment; tests/test_environment.py, tests/test_e2e.py, tests/test_e2e_layout.py added"
+      },
+      {
+        "requirement": "A project whose scenarios live in the repository that owns the code keeps its declaration where it is",
+        "tasks": [
+          "20261218102632_carry-the-end-to-end-launch-declaration-"
+        ],
+        "acceptance": [
+          "combined projects keep their e2e declaration in their own repository"
+        ],
+        "evidence": "diff src/forgel/e2e_layout.py and docs/engine-behaviour.md; tests/test_e2e_layout.py, tests/test_environment.py"
+      },
+      {
+        "requirement": "Existing projects and their QA stage keep working after the declaration moved",
+        "tasks": [
+          "20261218102632_run-the-declared-end-to-end-commands-fro"
+        ],
+        "acceptance": [
+          "unit suite is green"
+        ],
+        "evidence": "units result exit 1: 12 errors in tests/test_container.py (test_complexity_aggregates_repository_patches, test_environment_contract_drives_qa and others) from load_e2e_environment raising EnvironmentError for the 'e2e' repository without environment.yaml"
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
@@ -52,5 +145,6 @@
     "functionality": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
     "index": 1
   },
-  "next_at": ""
+  "next_at": "",
+  "error_retries": 0
 }

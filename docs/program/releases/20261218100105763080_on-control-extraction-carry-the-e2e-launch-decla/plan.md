@@ -21,11 +21,11 @@ On control extraction, carry the e2e launch declaration and scenarios into the a
 
 ## Tasks
 
-- `20261218102632_carry-the-end-to-end-launch-declaration-` — Carry the end-to-end launch declaration into the acceptance repository (main, pending)
+- `20261218102632_carry-the-end-to-end-launch-declaration-` — Carry the end-to-end launch declaration into the acceptance repository (main, done)
 - `20261218102632_run-the-declared-end-to-end-commands-fro` — Run the declared end-to-end commands from the acceptance repository (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla/audit.md`

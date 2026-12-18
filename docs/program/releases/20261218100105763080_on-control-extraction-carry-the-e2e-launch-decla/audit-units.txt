@@ -1,0 +1,932 @@
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+..................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
+.error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4sm99sxz/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp4sm99sxz/model-script.json does not exist
+.........[spec] task 1/1: writing
+[plan] client-f4f87efb: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+.................error: task 20261218110548_broken-change is not complete (failed); its state is unchanged
+.error: task 20261218110548_add-a-health-endpoint needs --notes with the reason it is sent back
+......................................................................................................................................................................................................................................................................................................................[agent] 20261218110618_inspect-and-finish: context handoff to session 2 (~9507/3072 tokens)
+[agent] 20261218110628_record-the-handoff: context handoff to session 2 (~5754/3072 tokens)
+[agent] 20261218110628_record-the-handoff: context handoff to session 3 (~10011/3072 tokens)
+.EEEEEE...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpu3gdddzp/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpu3gdddzp/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgf0cvgrz/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgf0cvgrz/private'
+.....................................[spec] task 1/1: writing
+[plan] proposals-f92e9ada: 1 task(s) recorded and queued
+........................................................................................................................................................................................................................................................................................................EEEEEE..............................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+ERROR: test_complexity_aggregates_repository_patches (test_container.ContainerProjectTest.test_complexity_aggregates_repository_patches)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpymnz9h3o/projects/container-demo-ee8885de/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 246, in test_complexity_aggregates_repository_patches
+    self._finish(orchestrator, project_id)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 81, in _finish
+    orchestrator.run(project_id)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpymnz9h3o/projects/container-demo-ee8885de/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_environment_contract_drives_qa (test_container.ContainerProjectTest.test_environment_contract_drives_qa)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp70qo76ip/projects/container-demo-273d11d2/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 189, in test_environment_contract_drives_qa
+    self._finish(orchestrator, project_id)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 81, in _finish
+    orchestrator.run(project_id)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp70qo76ip/projects/container-demo-273d11d2/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_malformed_environment_fails_qa (test_container.ContainerProjectTest.test_malformed_environment_fails_qa)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfado060g/projects/container-demo-b6ed18b1/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 231, in test_malformed_environment_fails_qa
+    self._finish(orchestrator, project_id)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 81, in _finish
+    orchestrator.run(project_id)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfado060g/projects/container-demo-b6ed18b1/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_pipeline_runs_in_a_container (test_container.ContainerProjectTest.test_pipeline_runs_in_a_container)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5pqgpuze/projects/container-demo-d8c369b5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 95, in test_pipeline_runs_in_a_container
+    result = orchestrator.run(project_id)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5pqgpuze/projects/container-demo-d8c369b5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_qa_can_run_in_the_docker_sandbox (test_container.ContainerProjectTest.test_qa_can_run_in_the_docker_sandbox)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmporqcj7oi/projects/container-demo-35e98fb5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 210, in test_qa_can_run_in_the_docker_sandbox
+    self._finish(orchestrator, project_id)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 81, in _finish
+    orchestrator.run(project_id)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmporqcj7oi/projects/container-demo-35e98fb5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_sync_and_rollback_across_repositories (test_container.ContainerProjectTest.test_sync_and_rollback_across_repositories)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1111, in stage_qa
+    environment = load_e2e_environment(self._layout(project))
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe2364iq1/projects/container-demo-d755a2c3/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 150, in test_sync_and_rollback_across_repositories
+    self._finish(orchestrator, project_id)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_container.py", line 81, in _finish
+    orchestrator.run(project_id)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 184, in run
+    refs = getattr(self, f"stage_{stage}")(project)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/orchestrator.py", line 1115, in stage_qa
+    raise StageError(f"environment contract: {exc}") from exc
+forgel.orchestrator.StageError: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe2364iq1/projects/container-demo-d755a2c3/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_respec_passes_a_long_issue_whole (test_runtime_ops.RuntimeOpsTest.test_task_respec_passes_a_long_issue_whole)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 1073, in test_task_respec_passes_a_long_issue_whole
+    run_operation(
+    ~~~~~~~~~~~~~^
+        self.settings,
+        ^^^^^^^^^^^^^^
+    ...<4 lines>...
+        client=client,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 658, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<12 lines>...
+        ),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpvobhq0j9/projects/runtime-ops-b234fb50/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_respec_resolves_a_task_by_title_or_description (test_runtime_ops.RuntimeOpsTest.test_task_respec_resolves_a_task_by_title_or_description)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 1096, in test_task_respec_resolves_a_task_by_title_or_description
+    run_operation(
+    ~~~~~~~~~~~~~^
+        self.settings,
+        ^^^^^^^^^^^^^^
+    ...<7 lines>...
+        client=client,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 658, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<12 lines>...
+        ),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkpzkx8m9/projects/runtime-ops-65c6744a/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_respec_rewrites_requirements_without_starting (test_runtime_ops.RuntimeOpsTest.test_task_respec_rewrites_requirements_without_starting)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 1036, in test_task_respec_rewrites_requirements_without_starting
+    text = run_operation(
+        self.settings,
+    ...<4 lines>...
+        client=client,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 658, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<12 lines>...
+        ),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpre_7jyof/projects/runtime-ops-d7b4cf44/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_restart_passes_requested_changes_to_the_writer (test_runtime_ops.RuntimeOpsTest.test_task_restart_passes_requested_changes_to_the_writer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 991, in test_task_restart_passes_requested_changes_to_the_writer
+    run_operation(
+    ~~~~~~~~~~~~~^
+        self.settings,
+        ^^^^^^^^^^^^^^
+    ...<4 lines>...
+        client=client,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 633, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<8 lines>...
+        replace_requirements=bool(args.get("replace")),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp943svbxa/projects/runtime-ops-3ccf5cf2/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_restart_rewrites_the_spec_and_starts_over (test_runtime_ops.RuntimeOpsTest.test_task_restart_rewrites_the_spec_and_starts_over)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 951, in test_task_restart_rewrites_the_spec_and_starts_over
+    text = run_operation(
+        self.settings,
+    ...<4 lines>...
+        client=client,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 633, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<8 lines>...
+        replace_requirements=bool(args.get("replace")),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpewyp5sha/projects/runtime-ops-2488f76e/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+======================================================================
+ERROR: test_task_restart_uses_the_explicit_task (test_runtime_ops.RuntimeOpsTest.test_task_restart_uses_the_explicit_task)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_runtime_ops.py", line 1015, in test_task_restart_uses_the_explicit_task
+    run_operation(
+    ~~~~~~~~~~~~~^
+        self.settings,
+        ^^^^^^^^^^^^^^
+    ...<4 lines>...
+        client=client,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 633, in run_operation
+    return _rewrite_specification(
+        settings,
+    ...<8 lines>...
+        replace_requirements=bool(args.get("replace")),
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/runtime_ops.py", line 159, in _rewrite_specification
+    spec = specs.write_task_spec(
+        settings,
+    ...<8 lines>...
+        replace_requirements=replace_requirements,
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/specs.py", line 843, in write_task_spec
+    environment = load_e2e_environment(layout)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/environment.py", line 757, in load_e2e_environment
+    raise EnvironmentError(
+    ...<5 lines>...
+    )
+forgel.environment.EnvironmentError: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwsowupzy/projects/runtime-ops-98a3768c/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+
+----------------------------------------------------------------------
+Ran 1837 tests in 694.333s
+
+FAILED (errors=12)
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpymnz9h3o/projects/container-demo-ee8885de/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp70qo76ip/projects/container-demo-273d11d2/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfado060g/projects/container-demo-b6ed18b1/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5pqgpuze/projects/container-demo-d8c369b5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmporqcj7oi/projects/container-demo-35e98fb5/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] FAILED: environment contract: the acceptance repository 'e2e' has no readable e2e launch declaration (/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe2364iq1/projects/container-demo-d755a2c3/repos/e2e/environment.yaml is missing); provide environment.yaml there declaring the end-to-end commands, their named scenarios, the e2e requirements and the installed engine version the scenarios run against
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-1f64949a: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] awaiting staging approval (pending)
+
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/code
+..............................................................................................................................................................................................................................................................................................................................................F................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+FAIL: test_a_session_that_never_answers_ends_inside_the_limit (test_install_bounded_stop.BoundedStopTest.test_a_session_that_never_answers_ends_inside_the_limit)
+Never answering and refusing the stop is still over at the limit.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_bounded_stop.py", line 322, in test_a_session_that_never_answers_ends_inside_the_limit
+    self.assertLess(
+    ~~~~~~~~~~~~~~~^
+        alive,
+        ^^^^^^
+    ...<2 lines>...
+        "it declares" % (alive, STEP_LIMIT),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 4.126190185546875 not less than 3.75 : the step let what the session started run 4.13s, past the 3s limit it declares
+
+----------------------------------------------------------------------
+Ran 1135 tests in 1251.539s
+
+FAILED (failures=1)
