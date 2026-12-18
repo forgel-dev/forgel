@@ -109,22 +109,35 @@ After adoption, describe a change or ask what is happening as the free text of
   renews it while it runs; a lease left by a departed or silent holder is
   taken over. A second daemon refuses to start while a live one holds the
   lease, and the local console operation takes the same lease.
-- Every engine operation invoked from the command line other than the daemon
-  lifecycle operations is executed inside the running daemon; the command line
-  only forwards the invocation and relays the daemon's outcome unchanged — its
-  reply, or its failure with the reason. A failed operation is reported as a
-  failure with its reason, never as a silent or partial success. A forwarded
-  command that arrives while no daemon is running starts one first and
-  completes through it, so a caller needs no separate start step and sees the
-  same observable outcome whether or not a daemon was already running.
-- Starting the daemon, stopping it and reporting on it are direct operations,
-  not forwarded into the daemon, because they control the daemon rather than
-  being served by it. `forgel daemon` runs the daemon in the foreground;
-  `forgel daemon --ensure` starts a background daemon only when none is
-  running and reports its pid. `forgel daemon --status` reports whether a
-  daemon is running and which installed engine copy it runs from, and
-  `forgel daemon --stop` ends the daemon the engine identifies as its own so
-  one daemon serves the project afterwards.
+- An operation served by the daemon is executed inside the running daemon; the
+  command line only forwards the invocation and relays the daemon's outcome
+  unchanged — its reply, or its failure with the reason. A failed operation is
+  reported as a failure with its reason, never as a silent or partial success.
+  A forwarded command that arrives while no daemon is running starts one first
+  and completes through it, so a caller needs no separate start step and sees
+  the same observable outcome whether or not a daemon was already running.
+- Some operations stay direct in the invoking process, not forwarded into the
+  daemon. The daemon lifecycle operations stay direct because they control the
+  daemon rather than being served by it: `forgel daemon` runs the daemon in the
+  foreground; `forgel daemon --ensure` starts a background daemon only when none
+  is running and reports the daemon it started (its pid); `forgel daemon
+  --status` reports whether a daemon is running and which installed engine copy
+  it runs from; and `forgel daemon --stop` ends the daemon the engine identifies
+  as its own so one daemon serves the project afterwards. Each answers with its
+  own reported result: the running daemon, the started daemon's identity, the
+  running state together with the engine copy in use, or the outcome of
+  stopping.
+- The pure reports `forgel version` and `forgel cost` stay direct: they must
+  work before any setup and never start a daemon, and each answers with its
+  report's own value.
+- The long-lived sessions `forgel chat`, `forgel telegram`, `forgel serve` and
+  `forgel live` stay direct: they hold an ongoing connection instead of a
+  one-shot request, and each produces its own continuous output for as long as
+  it lasts.
+- Every other engine operation is served by the daemon as described above.
+  Forwarding changes nothing a caller observes: the operations offered, the
+  arguments each accepts and the single result a call yields stay as described
+  here, so what a caller reads is unaffected by where its outcome was produced.
 - After each command the daemon runs until it reaches a real stop: a task in
   review, a stalled or finished milestone, or a scheduled retry (it waits
   through the backoff; Ctrl-C returns to the prompt). Review is the last stage,

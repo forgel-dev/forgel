@@ -963,22 +963,42 @@ the following:
 
 ### Required behaviour
 
-**Where a command runs.** Every engine operation invoked from the command line
-other than the daemon lifecycle operations is executed inside the running
-daemon; the command line only forwards the invocation and relays the daemon's
-outcome. A caller receives that outcome unchanged — the daemon's reply, or its
-failure with the reason — and a failed operation is reported as a failure with
-its reason, not as a silent or partial success. A forwarded command that
-arrives while no daemon is running starts one first and completes through it,
-so a caller needs no separate start step and sees the same observable outcome
-whether or not a daemon was already running.
+**Where a command runs.** An operation served by the daemon is executed inside
+the running daemon; the command line only forwards the invocation and relays the
+daemon's outcome unchanged — its reply, or its failure with the reason. A failed
+forwarded operation is reported as a failure with its reason, never as a silent
+or partial success. A forwarded command that arrives while no daemon is running
+starts one first and completes through it, so a caller needs no separate start
+step and sees the same observable outcome whether or not a daemon was already
+running.
 
-**Daemon lifecycle operations.** Starting the daemon, stopping it and reporting
-on it are direct operations, not forwarded into the daemon, because they
-control the daemon rather than being served by it. Reporting answers whether a
-daemon is running and which installed engine copy it runs from. Stopping ends
-the daemon the engine identifies as its own, so one daemon serves the project
-afterwards.
+**Operations that stay direct.** Some operations are not forwarded; they are
+carried out directly in the invoking process, each for its own reason.
+
+- The daemon lifecycle operations control the daemon rather than being served by
+  it. Running the daemon runs it in the foreground; starting a background daemon
+  starts one only when none is running and reports the daemon it started;
+  reporting answers whether a daemon is running and which installed engine copy
+  it runs from; and stopping ends the daemon the engine identifies as its own,
+  so one daemon serves the project afterwards. Each answers with its own
+  reported result — the running daemon, the started daemon's identity, the
+  running state together with the engine copy in use, or the outcome of
+  stopping.
+- The pure reports — the version report and the cost report — must work before
+  any setup and must never start a daemon; each answers with its report's own
+  value.
+- The long-lived sessions — the engine's interactive console session, its chat
+  gateway, its project server and its streaming session — hold an ongoing
+  connection instead of a one-shot request; each produces its own continuous
+  output for as long as it lasts.
+
+Every other operation the engine offers is served by the daemon as described
+above.
+
+**The same caller view.** Forwarding changes nothing a caller observes: the
+operations offered, the arguments each accepts and the single result a call
+yields stay exactly as described, so what a caller reads is unaffected by where
+its outcome was produced.
 
 **The same result.** The parameterized command surface used by scripts keeps its
 documented behaviour while a session is open — whether that session is the one
@@ -1001,16 +1021,31 @@ Delivery of this area is judged by reading this area together with the checks
 named in the [behaviour delivery audit](engine-behaviour-audit.md), and is
 accepted when a reader can confirm each of the following:
 
-- operations other than the daemon lifecycle operations are executed inside the
-  running daemon, the command line only forwards the invocation and relays its
-  outcome, and a failed operation is reported as a failure with its reason;
-- a forwarded command that arrives while no daemon is running starts one and
-  completes through it, so a caller sees the same observable outcome whether or
-  not a daemon was already running;
-- starting, stopping and reporting on the daemon are direct operations because
-  they control the daemon rather than being served by it, reporting answers
-  whether it runs and which installed engine copy it runs from, and stopping
-  ends the engine's own daemon so one daemon serves the project afterwards;
+- an operation served by the daemon is executed inside the running daemon, the
+  command line only forwards the invocation and relays its outcome unchanged —
+  its reply, or its failure with the reason — and a failed operation is reported
+  as a failure with its reason, not as a silent or partial success;
+- a forwarded command that arrives while no daemon is running starts one first
+  and completes through it, so a caller needs no separate start step and sees
+  the same observable outcome whether or not a daemon was already running;
+- the daemon lifecycle operations stay direct because they control the daemon
+  rather than being served by it: running the daemon runs it in the foreground,
+  starting a background daemon starts one only when none is running and reports
+  the daemon it started, reporting answers whether a daemon is running and which
+  installed engine copy it runs from, and stopping ends the engine's own daemon
+  so one daemon serves the project afterwards;
+- the pure reports — the version report and the cost report — stay direct
+  because they must work before any setup and must never start a daemon, and
+  each answers with its report's own value;
+- the long-lived sessions — the engine's interactive console, its chat gateway,
+  its project server and its streaming session — stay direct because they hold
+  an ongoing connection instead of a one-shot request, and each produces its own
+  continuous output for as long as it lasts;
+- every other operation the engine offers is served by the daemon, so a reader
+  determines for each operation whether its outcome is produced in the invoking
+  process or inside the daemon;
+- forwarding changes nothing a caller observes: the operations offered, the
+  arguments each accepts and the single result a call yields stay as described;
 - a script's invocation returns the same outcome and the same reported content
   for its project while a session is open as it does with no session open,
   whichever of the two sessions is open;
