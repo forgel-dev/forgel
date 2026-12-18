@@ -3,16 +3,33 @@
   "title": "Run the declared end-to-end commands from the acceptance repository",
   "spec": "docs/program/specs/20261218102632_run-the-declared-end-to-end-commands-fro.md",
   "summary": "One cohesive change: read the launch declaration from the repository that owns the scenarios and run the commands it declares there. For a project whose end-to-end scenarios live in a separate acceptance repository (control separated), the engine reads the launch declaration from that acceptance repository and runs its commands with that repository as their working directory, against the installed engine version the declaration names and not against engine sources of any working repository; for a project whose control is combined with the code repository the declaration continues to be read from the repository that owns the scenarios, as the layout rule requires. The same reading applies wherever the engine runs the declared end-to-end set — a task's affected end-to-end verification and the release-level run of the whole set alike. The engine keeps owning the verification stage; the commands themselves come only from the declaration. When a separated acceptance repository does not hold a readable declaration the work fails naming what must be provided, instead of running nothing or falling back to an earlier location. This change does not place, move, rewrite or remove the declaration in the acceptance repository; it only consumes what that repository declares. Included in the same change is the declared real-run scenario that proves the behaviour in a real run: a project whose control has been separated runs its declared end-to-end commands from the acceptance repository against the installed engine version the declaration names, with no engine sources of a working repository present, passes, and fails on regression; it follows the deterministic-outcome and state-reset rules. End-to-end scope: the declared end-to-end command that runs the control-extraction scenario, only the scenario(s) this task adds or affects together with that control-extraction scenario; the other declared commands and named scenario sets stay declared and unchanged.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "When a project's control has been extracted into a separate control repository and its end-to-end scenarios live in a separate acceptance repository, the launch declaration is read from that acceptance repository rather than from a working repository, and the declared end-to-end entries resolve within the acceptance repository.",
+    "A launch declaration held in the acceptance repository is the source of the declared end-to-end set whenever it exists, regardless of the project's layout; a project whose control was never extracted, and any project whose acceptance repository carries no declaration, keeps using its project environment contract exactly as before, and verification of such a project still passes.",
+    "When control was extracted, the scenarios and their declaration were expected to have moved, and the acceptance repository holds no readable declaration, the run fails and names what must be provided; it does not run nothing and does not fall back to the earlier location of the declaration.",
+    "The same reading of the declaration applies wherever the engine runs the declared end-to-end set: both the affected run of a single task and the release-level run of the whole set locate the declaration, choose the working location and check the engine version in the same way.",
+    "Whenever the engine uses a launch declaration, the declared end-to-end entries are executed against the installed engine version that declaration names, not against engine sources of a working repository, and the run fails unless that named installed engine version is actually installed, so a run that would only work from working-repository sources without the named installed version fails instead of passing.",
+    "The engine keeps owning the verification stage: it decides when the declared set runs and what its outcome is and takes the entries only from the declaration; no verification logic moves into the acceptance repository, and no entry is run that the declaration does not state.",
+    "The change only consumes the declaration: nothing is placed, moved, written, rewritten or removed in the acceptance repository or in any project as part of it.",
+    "A declared real-run scenario proves the behaviour: a project whose control has been separated runs its declared end-to-end entries from its acceptance repository with no engine sources of a working repository present, against the installed engine version the declaration names, and succeeds; the scenario fails when the declaration is sourced from the wrong repository, when the wrong working location is used, or when the named installed engine version is not the one that executes. The scenario has a deterministic outcome and resets its state between runs so the order of scenarios cannot affect the result."
+  ],
+  "acceptance": [
+    "For a control-extracted project whose acceptance repository holds a declaration, the entries that run are the ones that repository declares, they resolve within that acceptance repository, and verification succeeds when the installed engine version named by the declaration is installed.",
+    "A declaration present in the acceptance repository is used for any layout; a project whose acceptance repository carries no declaration keeps using its project environment contract unchanged and still passes verification, and a newly created project is not required to carry a declaration in its acceptance repository.",
+    "For a project whose control was extracted and whose scenarios and declaration were expected to have moved, an absent or unreadable declaration in the acceptance repository makes verification fail with a statement of what must be provided; nothing runs in its place and the earlier location is not consulted.",
+    "A run whose declared entries could only resolve against engine sources of a working repository, or whose named installed engine version is not installed, fails instead of passing; a run in which the named installed engine version is installed succeeds.",
+    "The declared control-extraction scenario succeeds in a real run on the full product stack and fails when the declaration is sourced from the wrong repository, when the working location is not the acceptance repository, or when the named installed engine version is not the one that executes; repeating it in a different order yields the same outcome."
+  ],
   "work_packages": [
     {
-      "title": "Declaration source and layout",
+      "title": "Declared end-to-end set read from the repository that owns the scenarios",
       "requirements": [
         0,
         1,
         2,
-        3
+        3,
+        5,
+        6
       ],
       "acceptance": [
         0,
@@ -21,29 +38,21 @@
       ]
     },
     {
-      "title": "Execution context and stage ownership",
+      "title": "Declared end-to-end set runs against the named installed engine version",
       "requirements": [
-        4,
-        5,
-        6,
-        7
+        4
       ],
       "acceptance": [
-        3,
-        4,
-        5
+        3
       ]
     },
     {
-      "title": "Declared real-run proof",
+      "title": "Real-run scenario for a separated acceptance repository",
       "requirements": [
-        8,
-        9,
-        10
+        7
       ],
       "acceptance": [
-        6,
-        7
+        4
       ]
     }
   ],
@@ -71,7 +80,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -112,13 +121,21 @@
     {
       "status": "done",
       "at": "2026-12-18T12:29:14+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T12:29:14+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-18T12:34:14+00:00"
     }
   ],
   "created_at": "2026-12-18T10:26:32+00:00",
   "started_at": "2026-12-18T12:16:04+00:00",
   "finished_at": "2026-12-18T12:29:14+00:00",
   "result": {
-    "summary": "Retry completed: the QA stage now works for a project whose acceptance repository carries no end-to-end launch declaration, while a split-control (linked) project is still required to carry its declaration in the acceptance repository.\n\nWhat changed in this attempt:\n- Added `declared_acceptance(layout)` in `src/forgel/environment.py`: a linked project's separate acceptance repository must carry the launch declaration; a container project keeps reading its project contract unless its acceptance repository already states a declaration.\n- `load_e2e_environment` falls back to the project contract for a container project when the acceptance repository has no declaration, and still fails with explicit guidance for a split-control project whose acceptance repository declaration is missing or unreadable, for incomplete declarations, and for declarations naming no installed engine version.\n- `orchestrator.stage_qa`, `task_qa._run_task_qa` and `release_train._run_program_e2e` verify the named installed engine version only where the acceptance-repository rule applies; task QA and the release-level e2e run keep consuming the acceptance declaration without modifying it.\n- Added a unit test in `tests/test_e2e_layout.py` proving a container project reads its own contract when its acceptance repository has no declaration.\n\nVerification:\n- Full unit suite `python3 -m unittest discover -s tests`: 1838 tests, OK (exit 0).\n- Task test command `python3 -m unittest tests.test_e2e_layout tests.test_e2e`: 53 tests, OK.\n- Declared control-extraction e2e unit run in both scenario orders (`FORGEL_E2E_SCENARIOS=control_extraction,acceptance_e2e` and reversed): all checks PASS, covering the separated-layout declaration source, acceptance-repository execution, installed-engine-version enforcement, fail-fast on missing declaration and declaration immutability.",
+    "summary": "Retry completed: the QA stage now works for a project whose acceptance repository carries no end-to-end launch declaration, while a split-control (linked) project is still required to carry its declaration in the acceptance repository.\n\nWhat changed in this attempt:\n- Added `declared_acceptance(layout)` in `src/forgel/environment.py`: a linked project's separate acceptance repository must carry the launch declaration; a container project keeps reading its project contract unless its acceptance repository already states a declaration.\n- `load_e2e_environment` falls back to the project contract for a container project when the acceptance repository has no declaration, and still fails with explicit guidance for a split-control project whose acceptance repository declaration is missing or unreadable, for incomplete declarations, and for declarations naming no installed engine version.\n- `orchestrator.stage_qa`, `task_qa._run_task_qa` and `release_train._run_program_e2e` verify the named installed engine version only where the acceptance-repository rule applies; task QA and the release-level e2e run keep consuming the acceptance declaration without modifying it.\n- Added a unit test in `tests/test_e2e_layout.py` proving a container project reads its own contract when its acceptance repository has no declaration.\n\nVerification:\n- Full unit suite `python3 -m unittest discover -s tests`: 1838 tests, OK (exit 0).\n- Task test command `python3 -m unittest tests.test_e2e_layout tests.test_e2e`: 53 tests, OK.\n- Declared control-extraction e2e unit run in both scenario orders (`FORGEL_E2E_SCENARIOS=control_extraction,acceptance_e2e` and reversed): all checks PASS, covering the separated-layout declaration source, acceptance-repository execution, installed-engine-version enforcement, fail-fast on missing declaration and declaration immutability.; task review failed",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "environment.yaml",
@@ -588,71 +605,64 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "pass",
-      "summary": "The change implements the separated-acceptance declaration sourcing described by the specification: a new `acceptance_repository` helper identifies a genuinely separate acceptance repository (ignoring the template `e2e` entry that has no repository behind it), `load_e2e_environment` now reads the launch declaration solely from that repository and fails with a clear statement of what must be provided when the declaration is missing, unreadable, empty, mis-targeted or names no installed engine version, and it pins the commands to the acceptance repository. The same layout-dependent sourcing is wired into the task QA path (`task_qa._qa_checks`/`run_task_qa`, per-check environment so e2e runs under the acceptance declaration while task checks stay in the task repository), the release-level program e2e run (`release_train._run_program_e2e`, which reports the unusable declaration as a failed e2e result instead of an empty success), the orchestrator QA stage and spec writing. Combined and legacy layouts still resolve to the project contract, the declaration is only consumed and never written, and `environment.yaml` adds the control-extraction scenario unit carrying both the existing `control_extraction` and the new `acceptance_e2e` scenario while leaving every other declared unit and scenario set untouched. New unit coverage (`tests/test_e2e_layout.py`) and the declared real-run scenario (`tests/e2e/run_control_e2e.py`) exercise the separated layout, the fail-fast path and the version naming; the QA test command and the environment e2e gate both pass. No documentation, generated, temporary or unrelated files were committed and no test was weakened or removed.",
+      "status": "fail",
+      "summary": "The change moves the end-to-end launch declaration to the acceptance repository for linked (control-extracted) layouts, wires it into task QA, the orchestrator QA stage, the release-level run and the spec writer, and adds a declared real-run scenario plus unit tests; QA's deterministic checks pass. However, the declaration rules of the specification are not applied to every control-separated layout: `declared_acceptance()` in `src/forgel/environment.py` returns an empty string for container projects, so a container project whose control is separated and whose acceptance repository carries no readable declaration silently falls back to the control repository's project contract instead of failing, and its declared installed engine version is never verified. In addition, `verify_installed_engine()` decides availability from `engine_version.resolved_version()`, which prefers the working repository's `pyproject.toml`, so the required failure when the named installed engine version is unavailable does not occur in a source checkout.",
       "requirements": [
         {
-          "requirement": "FR-1 — separated control reads the declaration solely from the acceptance repository",
-          "verdict": "pass",
-          "note": "`load_e2e_environment` resolves the acceptance repository via `acceptance_repository` and reads only its `environment.yaml`; no fallback to the project contract on that path."
+          "requirement": "R1/AC1 — For a control-separated project, task-level and release-level verification take the declaration solely from the acceptance repository.",
+          "verdict": "fail",
+          "note": "Implemented for linked (extracted) layouts through `acceptance_repository`/`load_e2e_environment`, but `declared_acceptance()` returns \"\" for container layouts, which are control-separated from their repositories (`layout.is_combined` is false). In that layout a missing acceptance declaration falls back to `load_environment`, i.e. the control repository's contract, so the sourcing is not solely from the acceptance repository."
         },
         {
-          "requirement": "FR-2 / AC-2 — combined-layout behaviour unchanged",
+          "requirement": "R2/AC2 — A project whose control is combined with its code repository keeps reading the declaration from the scenario-owning repository, unchanged.",
           "verdict": "pass",
-          "note": "`acceptance_repository` returns \"\" when no real separate acceptance repository exists (including the default template `e2e` entry without a repository), so the combined and legacy paths still call `load_environment` exactly as before; the repository's own declared e2e gate passes."
+          "note": "For combined layouts `acceptance_repository` returns \"\" when the e2e entry resolves inside the project root without its own git repository, and the project contract is used as before. Forgel's own declared e2e still passes in QA."
         },
         {
-          "requirement": "FR-3 — same rule for task-level and release-level e2e",
-          "verdict": "pass",
-          "note": "Task QA (`task_qa`), the release program e2e (`release_train._run_program_e2e`), the QA stage (`orchestrator.stage_qa`) and spec writing all go through `load_e2e_environment`."
+          "requirement": "R4/AC3 — A control-separated project whose acceptance repository has no readable declaration fails and states what must be provided, without falling back to a declaration outside it.",
+          "verdict": "fail",
+          "note": "`load_e2e_environment` raises only when `declared_acceptance(layout)` is non-empty, and that is only true for linked projects. A container project with a real acceptance repository and no declaration returns `load_environment(layout)` — the control repository's contract — instead of failing, which is exactly the fallback the requirement forbids."
         },
         {
-          "requirement": "FR-4 / AC-3 — clear failure when the separated acceptance declaration is missing or unreadable",
+          "requirement": "R5/AC4 — Declared e2e scenarios are exercised from the acceptance repository with their assets resolved there.",
           "verdict": "pass",
-          "note": "Missing file, unreadable file, empty e2e list, unknown mounts, wrong target repository and missing engine version each raise an `EnvironmentError` naming what must be provided; the release path converts it into a failed e2e result rather than an empty success. Disabling e2e deliberately returns to the project contract, since no e2e is then performed."
+          "note": "The acceptance environment's workdir resolves to the acceptance repository, and task QA pins e2e checks to that environment, so the declared commands run there. The new scenario's script asserts the working directory is the acceptance repository."
         },
         {
-          "requirement": "FR-5 / AC-4 — scenarios and assets exercised from the acceptance repository",
-          "verdict": "pass",
-          "note": "The declaration's `repo` is validated to be the acceptance repository and defaulted to it, and each check carries its own environment so the e2e workdir and mounted repositories resolve from the declaration; the new `acceptance_e2e` scenario asserts the running directory is the acceptance repository."
+          "requirement": "R6/AC5 — Scenarios run against the installed engine version named by the declaration and verification fails when that installed version is unavailable, never falling back to working-repository sources.",
+          "verdict": "fail",
+          "note": "`verify_installed_engine` compares the declared version with `engine_version.resolved_version()`, which reads the working repository's `pyproject.toml` before the installed distribution metadata. In a source checkout this passes whenever the two version strings match, even though no installed distribution of that version exists and the verification itself runs from working-repository sources. For container layouts the check is skipped entirely."
         },
         {
-          "requirement": "FR-6 / AC-5 — run against the named installed engine version, fail when unavailable",
+          "requirement": "R7/AC6 — The engine keeps owning the verification stage and reporting; the declaration is consumed only and left unchanged.",
           "verdict": "pass",
-          "note": "`declared_engine_version` extracts the pinned `forgel==<version>` from the declaration's setup and `verify_installed_engine` refuses to proceed when no version is named or when the engine cannot provide it, with a message that explicitly states no fallback to working-repository sources. It relies on `engine_version.resolved_version()`, which prefers the declared version and falls back to installed metadata — a check of the performing engine's version rather than of an installed distribution — but the scenarios themselves execute the declaration's setup and the source path is stripped there, so an unavailable version still fails the run."
+          "note": "Pass/fail determination and reporting stay in the engine (`task_qa`, `release_train`, `orchestrator`); the declaration is parsed and read, never written by this change."
         },
         {
-          "requirement": "FR-7 / AC-6 — engine keeps ownership of verification and consumes the declaration only",
+          "requirement": "R8 — The change consumes the declaration as stated and neither places, moves, rewrites nor removes it.",
           "verdict": "pass",
-          "note": "Pass/fail determination, reporting and the environment checks remain in engine code; loading the declaration only parses it and adjusts the in-memory value (`replace(environment, repo=acceptance_id)`), writing nothing into the acceptance repository."
+          "note": "The diff contains no writing of the acceptance declaration; the companion writer in `e2e_layout` is untouched."
         },
         {
-          "requirement": "FR-8 — declaration is consumed as stated",
+          "requirement": "R9/AC7 — A declared real-run scenario proves the separated-layout behaviour and fails on regression.",
           "verdict": "pass",
-          "note": "No code path in the diff writes, moves or rewrites a declaration; the file is opened read-only."
+          "note": "`tests/e2e/run_control_e2e.py` gains the `acceptance_e2e` scenario and the declaration unit now runs, together with `control_extraction`, in the declared scenario set; QA reports the environment e2e passing. The installed-engine part of the proof rests on the weak version check noted under R6."
         },
         {
-          "requirement": "FR-9 / AC-7 — declared real-run scenario proves the separated-layout behaviour",
+          "requirement": "R10/AC8 — Deterministic outcome and full state reset between scenarios.",
           "verdict": "pass",
-          "note": "`tests/e2e/run_control_e2e.py` gains the `acceptance_e2e` scenario asserting that the declaration is read from the acceptance repository, that the declared command runs with the acceptance repository as working directory, and that an unusable declaration fails; it is declared in the control-extraction scenario unit alongside `control_extraction` in `environment.yaml`."
+          "note": "Each scenario selection runs with fresh temporary state and the run fails on any unmet assertion; the declaration carries no order dependence."
         },
         {
-          "requirement": "FR-10 / AC-8 — deterministic outcome and full state reset",
+          "requirement": "R11 — The control-extraction e2e unit carries the new scenario with the existing one; other declared units and scenario sets are unchanged.",
           "verdict": "pass",
-          "note": "Scenario selection supports running either scenario alone or in any order, and each scenario builds its own temporary tree; the declared scenario set runs deterministically in the QA gate."
-        },
-        {
-          "requirement": "FR-11 — only the control-extraction unit and its scenarios change",
-          "verdict": "pass",
-          "note": "`environment.yaml` adds exactly one `e2e_scenarios` entry for the control-extraction script; the existing client-terminal and release-session scenario lines are byte-identical."
-        },
-        {
-          "requirement": "Constraints — no documentation change, no version assignment, no unrelated/temporary files",
-          "verdict": "pass",
-          "note": "The attributed diff touches only engine code, the declared scenarios and their tests; no documentation file, version statement, generated or temporary file is included, and no test was removed or weakened."
+          "note": "`environment.yaml` adds only the `run_control_e2e.py :: control_extraction,acceptance_e2e` scenario entry; the other e2e commands and scenario sets are untouched."
         }
       ],
-      "blocking": [],
+      "blocking": [
+        "src/forgel/environment.py — `declared_acceptance()` returns an empty string for container layouts, so a control-separated container project whose acceptance repository has no readable declaration falls back to the control repository's `environment.yaml` (via `load_e2e_environment` returning `load_environment`) instead of failing and stating what must be provided, and its declared engine version is never verified (R1, R4, R6, AC1, AC3, AC5).",
+        "src/forgel/environment.py — `verify_installed_engine()` decides availability from `engine_version.resolved_version()`, which prefers the working repository's `pyproject.toml`; in a source checkout the check passes with no installed distribution of the declared version present, so verification does not fail when the named installed engine version is unavailable (R6, AC5)."
+      ],
       "report": "docs/program/agent/20261218102632_run-the-declared-end-to-end-commands-fro.review.md"
     },
     "prerelease": {
@@ -678,15 +688,18 @@
       "next_at": ""
     },
     "feedback": [
-      "The unit suite is red: tests in tests/test_container.py raise 'the acceptance repository e2e has no readable e2e launch declaration' during stage_qa.",
-      "Make the QA stage work for a project whose acceptance repository has no launch declaration, without weakening the requirement that a split control project carries its declaration in the acceptance repository.",
-      "Keep the acceptance repository's declaration requirement for newly extracted/split projects and confirm the full unit suite exits zero."
+      "src/forgel/environment.py — `declared_acceptance()` returns an empty string for container layouts, so a control-separated container project whose acceptance repository has no readable declaration falls back to the control repository's `environment.yaml` (via `load_e2e_environment` returning `load_environment`) instead of failing and stating what must be provided, and its declared engine version is never verified (R1, R4, R6, AC1, AC3, AC5).",
+      "src/forgel/environment.py — `verify_installed_engine()` decides availability from `engine_version.resolved_version()`, which prefers the working repository's `pyproject.toml`; in a source checkout the check passes with no installed distribution of the declared version present, so verification does not fail when the named installed engine version is unavailable (R6, AC5)."
     ],
     "attempts": 0,
     "rework_count": 1,
     "resume_count": 1,
     "resumed_at": "2026-12-18T12:16:03+00:00",
     "last_summary": "Implemented layout-aware reading and execution of the end-to-end launch declaration. For control-separated projects, the engine now reads the declaration solely from the acceptance repository, fails with explicit guidance when it is missing, unreadable, has no e2e commands or names no installed engine version, and verifies that the named engine version is the one available to the run instead of falling back to working-repository sources. Combined-layout projects keep their existing declaration source. Task QA, the legacy verification stage, the requirements writer context and the release-level e2e run all use this rule; task checks keep the working contract's environment while e2e checks use the acceptance declaration and its workdir, and the declaration is never modified. Added the declared real-run scenario `acceptance_e2e` to the control-extraction e2e unit alongside `control_extraction`, with named scenario selection, fresh per-scenario state, deterministic checks for declaration source, acceptance-repository execution, engine-version enforcement and declaration immutability, plus declared both scenarios in environment.yaml. Added unit tests for declaration sourcing, fail-fast paths, engine target verification, per-scope QA environments, declaration immutability and scenario selection. Verified the declared control-extraction command in both scenario orders (all PASS).",
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The change moves the end-to-end launch declaration to the acceptance repository for linked (control-extracted) layouts, wires it into task QA, the orchestrator QA stage, the release-level run and the spec writer, and adds a declared real-run scenario plus unit tests; QA's deterministic checks pass. However, the declaration rules of the specification are not applied to every control-separated layout: `declared_acceptance()` in `src/forgel/environment.py` returns an empty string for container projects, so a container project whose control is separated and whose acceptance repository carries no readable declaration silently falls back to the control repository's project contract instead of failing, and its declared installed engine version is never verified. In addition, `verify_installed_engine()` decides availability from `engine_version.resolved_version()`, which prefers the working repository's `pyproject.toml`, so the required failure when the named installed engine version is unavailable does not occur in a source checkout.",
+      "retryable": false
+    }
   }
 }
