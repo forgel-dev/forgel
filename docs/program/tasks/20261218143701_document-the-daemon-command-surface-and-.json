@@ -3,11 +3,37 @@
   "title": "Document the daemon command surface and lifecycle operations",
   "spec": "docs/program/specs/20261218143701_document-the-daemon-command-surface-and-.md",
   "summary": "Public engine documentation states the contract: commands are processed by the daemon's main loop, the command-line interface forwards calls and relays results, daemon start, stop and status are direct lifecycle operations, and a forwarded command starts a daemon when none is running. The text describes behavior and stable contracts only, never volatile internals. Text-only change verified by review, with no test or guard that reads a documentation file.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "[Forwarded operations] The public engine documentation states that an operation served by the daemon is carried out inside the running daemon, and that the parameterized surface a caller invokes only passes the request on and relays the daemon's outcome unchanged — its reply, or its failure together with the reason.",
+    "[Forwarded operations] The documentation states that a failed forwarded operation reaches the caller as a failure with its reason, never as a silent or partial success.",
+    "[Forwarded operations] The documentation states that a forwarded operation arriving while no daemon runs has one started first and completes through it, so a caller needs no separate start step and sees the same observable outcome whether or not a daemon was already running.",
+    "[Direct operations] The documentation states that the daemon lifecycle operations are carried out directly in the invoking process and gives the reason: they control the daemon rather than being served by it.",
+    "[Direct operations] The documentation states what each daemon lifecycle operation answers: running the daemon in the foreground; starting a background daemon only when none is running and reporting the daemon it started; reporting whether a daemon is running and which installed engine copy it runs from; and ending the daemon the engine identifies as its own, so that one daemon serves the project afterwards.",
+    "[Direct operations] The documentation states that the remaining direct operations stay direct in the invoking process and gives the reason for each class: pure reports that must work before any setup and must never start a daemon — the version report and the cost report — and the long-lived interactive and server sessions, which hold an ongoing connection instead of a one-shot request.",
+    "[Classification and caller outcome] The documentation is explicit enough that a reader determines, for every operation the engine offers, whether its outcome is produced directly in the invoking process or inside the daemon.",
+    "[Classification and caller outcome] The documentation states what a caller receives in each case: for a daemon-served operation the daemon's reply or its reason-carrying failure relayed on; for a lifecycle operation its own reported result, namely the started daemon's identity, the running state together with the engine copy in use, or the outcome of stopping; for a pure report the report's own value; and for a long-lived session that session's own continuous output for as long as it lasts.",
+    "[Classification and caller outcome] The documentation states that forwarding changes nothing a caller observes: the operations offered, the arguments each accepts and the single result a call yields stay exactly as described, so what a caller reads is unaffected by where an outcome was produced.",
+    "[Consistency] No public engine document states or implies that every operation other than the daemon lifecycle operations is carried out inside the daemon, and none says that a pure report or a long-lived interactive or server session is served by the daemon.",
+    "[Consistency] Every public engine document that says where an operation's outcome is produced states the same contract, and no such statement contradicts another statement in the same document.",
+    "[Consistency] The text describes the delivered behaviour as it is and introduces no detail that changes with the implementation; where an existing description carries such a detail, the detail is removed rather than matched by changing behaviour."
+  ],
+  "acceptance": [
+    "[Forwarded operations] By reading the public engine text, a reviewer confirms that an operation served by the daemon is described as carried out inside the running daemon and the invoked surface as only passing the request on and relaying the outcome unchanged, including a failure with the reason.",
+    "[Forwarded operations] Reading the text, a reviewer confirms the stated outcome when a forwarded operation arrives while no daemon runs: one is started first, the operation completes through it, no separate start step is needed, and the observable outcome is the same as when a daemon was already running.",
+    "[Forwarded operations] Reading the text, a reviewer finds no statement presenting a failed forwarded operation as a success, a silent success or a partial success.",
+    "[Direct operations] Reading the text, a reviewer confirms which operations stay direct in the invoking process and the reason given for each class — lifecycle control, pure reports needed before setup that never start a daemon, and long-lived interactive and server sessions — and that the lifecycle operations are described as controlling the daemon rather than being served by it.",
+    "[Direct operations] Reading the text, a reviewer confirms what each daemon lifecycle operation answers: the daemon running in the foreground, a background daemon started only when none runs with the daemon it started reported, whether a daemon runs and which installed engine copy it runs from, and the engine's own daemon ended so that one daemon serves the project afterwards.",
+    "[Direct operations] For every operation of the documented surface, a reviewer can point to the public text that places it either in the invoking process or inside the daemon, and finds no operation left unclassified.",
+    "[Classification and caller outcome] Reading the text, a reviewer confirms what a caller receives in each case: the daemon's reply or its reason-carrying failure relayed on for daemon-served operations, the operation's own reported result for lifecycle operations, the report's value directly for pure reports, and the session's own continuous output for the duration of a long-lived session.",
+    "[Classification and caller outcome] Reading the text, a reviewer confirms the stated guarantee that forwarding leaves a caller's view unchanged: the operations offered, the arguments each accepts and the single result a call yields remain as described.",
+    "[Consistency] Reviewing the public engine documents, a reviewer finds no statement that every operation other than the daemon lifecycle operations is carried out inside the daemon, and no statement that a pure report or a long-lived interactive or server session is served by the daemon.",
+    "[Consistency] Reviewing the public engine documents side by side, a reviewer confirms that all statements about where an operation's outcome is produced say the same thing, and that none contradicts another statement in the same document.",
+    "[Consistency] Reviewing the text, a reviewer confirms that the described contract matches what the delivered engine does, and that no requirement, claim or wording asks the engine to change.",
+    "[Consistency] Reviewing the text, a reviewer finds that it describes behaviour and stable contracts only and introduces no detail that changes with the implementation, such as internal structure, timings, runtime bounds or local environment specifics."
+  ],
   "work_packages": [
     {
-      "title": "Commands executed inside the daemon",
+      "title": "Forwarded operations served inside the daemon",
       "requirements": [
         0,
         1,
@@ -15,39 +41,47 @@
       ],
       "acceptance": [
         0,
-        1
+        1,
+        2
       ]
     },
     {
-      "title": "Daemon lifecycle operations stay direct",
+      "title": "Direct operations and what each answers",
       "requirements": [
         3,
         4,
         5
       ],
       "acceptance": [
-        2
+        3,
+        4,
+        5
       ]
     },
     {
-      "title": "Documentation quality and reader completeness",
+      "title": "Determinable classification and caller outcome",
       "requirements": [
         6,
         7,
         8
       ],
       "acceptance": [
-        3,
-        4
+        6,
+        7,
+        8
       ]
     },
     {
-      "title": "Documentation text only",
+      "title": "Consistency across public documents without implementation detail",
       "requirements": [
-        9
+        9,
+        10,
+        11
       ],
       "acceptance": [
-        5
+        9,
+        10,
+        11
       ]
     }
   ],
@@ -64,7 +98,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -77,13 +111,21 @@
     {
       "status": "done",
       "at": "2026-12-18T16:48:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T16:48:16+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-18T16:49:44+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
   "started_at": "2026-12-18T16:46:44+00:00",
   "finished_at": "2026-12-18T16:48:16+00:00",
   "result": {
-    "summary": "Documented the daemon command contract and lifecycle operations in the public engine documentation. README now states that every operation other than the daemon lifecycle operations is executed inside the running daemon and that the command line only forwards the invocation and relays the outcome or failure unchanged; that a forwarded command arriving with no daemon running starts one first and completes through it with the same observable outcome; and that starting, stopping and reporting on the daemon stay direct because they control it. It also documents what `--status` answers (whether a daemon runs and which installed engine copy it runs from) and what `--stop` ends (the engine's own daemon, leaving one daemon for the project), lists `--status` and `--stop` in the command surface, updates the quick-start section to match, and removes volatile timing/lock internals from the daemon paragraphs. The engine behaviour specification states the same contract and acceptance criteria, and the install and deployment notes were reworded to avoid contradicting direct daemon lifecycle operations. Documentation text only; no code or behaviour changed.",
+    "summary": "Documented the daemon command contract and lifecycle operations in the public engine documentation. README now states that every operation other than the daemon lifecycle operations is executed inside the running daemon and that the command line only forwards the invocation and relays the outcome or failure unchanged; that a forwarded command arriving with no daemon running starts one first and completes through it with the same observable outcome; and that starting, stopping and reporting on the daemon stay direct because they control it. It also documents what `--status` answers (whether a daemon runs and which installed engine copy it runs from) and what `--stop` ends (the engine's own daemon, leaving one daemon for the project), lists `--status` and `--stop` in the command surface, updates the quick-start section to match, and removes volatile timing/lock internals from the daemon paragraphs. The engine behaviour specification states the same contract and acceptance criteria, and the install and deployment notes were reworded to avoid contradicting direct daemon lifecycle operations. Documentation text only; no code or behaviour changed.; task review failed",
     "files_changed": [
       "README.md",
       "docs/engine-behaviour.md",
@@ -119,7 +161,83 @@
         "e08c9390aafb51ae1bc89e262a245ce48968af19"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261218143701_document-the-daemon-command-surface-and-.md"
+    "failure": {
+      "kind": "review",
+      "message": "The task is a documentation-only change touching README.md, docs/engine-behaviour.md and docs/install.md, and it removes volatile detail (lease timings) and rewrites the daemon sections to describe start, status and stop as direct operations and forwarded commands as executing inside the daemon. However, the central claim it introduces — that every engine operation invoked from the command line other than the daemon lifecycle operations is executed inside the running daemon — does not match the delivered engine: the forwarding layer keeps `version`, `cost`, `chat`, `telegram`, `serve` and `live` direct in the invoking process, and the engine's own test suite asserts exactly that. The new public text therefore misstates which operations are served by the daemon and contradicts statements elsewhere in the same public documents (for example that `forgel version` writes nothing and needs no setup, and that `forgel live` holds a long-lived streaming session). The wording follows the contract as written in the specification, but as public documentation it states a behaviour the product does not have, so the accuracy requirement for a documentation task is not met.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261218143701_document-the-daemon-command-surface-and-.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "documentation-only",
+      "report": "docs/program/agent/20261218143701_document-the-daemon-command-surface-and-.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": true,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The task is a documentation-only change touching README.md, docs/engine-behaviour.md and docs/install.md, and it removes volatile detail (lease timings) and rewrites the daemon sections to describe start, status and stop as direct operations and forwarded commands as executing inside the daemon. However, the central claim it introduces — that every engine operation invoked from the command line other than the daemon lifecycle operations is executed inside the running daemon — does not match the delivered engine: the forwarding layer keeps `version`, `cost`, `chat`, `telegram`, `serve` and `live` direct in the invoking process, and the engine's own test suite asserts exactly that. The new public text therefore misstates which operations are served by the daemon and contradicts statements elsewhere in the same public documents (for example that `forgel version` writes nothing and needs no setup, and that `forgel live` holds a long-lived streaming session). The wording follows the contract as written in the specification, but as public documentation it states a behaviour the product does not have, so the accuracy requirement for a documentation task is not met.",
+      "requirements": [
+        {
+          "requirement": "FR-1: public documentation states that every CLI operation other than daemon lifecycle operations runs inside the daemon and that the CLI only forwards and relays",
+          "verdict": "pass",
+          "note": "README.md and docs/engine-behaviour.md both state this contract explicitly."
+        },
+        {
+          "requirement": "FR-2: documentation states the caller receives the daemon's outcome unchanged, failures reported as failures with reason, whether or not a daemon was running",
+          "verdict": "pass",
+          "note": "Stated in README engine-entry-point bullets and in docs/engine-behaviour.md 'Where a command runs'."
+        },
+        {
+          "requirement": "FR-3: documentation states a forwarded command arriving with no daemon running starts one first and completes through it",
+          "verdict": "pass",
+          "note": "Stated in both README places and in docs/engine-behaviour.md."
+        },
+        {
+          "requirement": "FR-4: documentation names starting, stopping and reporting on the daemon as direct operations and gives the reason",
+          "verdict": "pass",
+          "note": "README and docs/engine-behaviour.md both give the reason (they control the daemon rather than being served by it)."
+        },
+        {
+          "requirement": "FR-5: documentation states what reporting answers and what stopping ends",
+          "verdict": "pass",
+          "note": "Status answers whether a daemon runs and which installed engine copy it runs from; stop ends the engine's own daemon so one serves the project."
+        },
+        {
+          "requirement": "FR-6: no public engine document still presents starting a daemon as its only operation",
+          "verdict": "pass",
+          "note": "The earlier '--ensure ... Forgel Code asks for it' phrasing and the lock/heartbeat-only description were replaced; the command list now shows --ensure|--status|--stop."
+        },
+        {
+          "requirement": "FR-7: text is behaviour and stable contracts only, free of volatile internals",
+          "verdict": "pass",
+          "note": "The five-minute heartbeat and ten-minute stale window were removed from README; no timings, bounds or local-environment specifics were added."
+        },
+        {
+          "requirement": "FR-8: every public engine document stating the daemon command surface agrees, with no contradiction and no leftover earlier statement",
+          "verdict": "fail",
+          "note": "The new blanket statement in README.md and docs/engine-behaviour.md contradicts the delivered engine and the rest of the same documents: src/forgel/forwarding.py keeps `version`, `cost`, `chat`, `telegram`, `serve` and `live` direct, while README and docs/install.md say `forgel version` writes nothing and needs no setup, and README describes `forgel live` as an open streaming session."
+        },
+        {
+          "requirement": "FR-9: a reader of the public documentation alone can determine which operations are direct, which are served by the daemon, what a caller receives and what happens with no daemon running",
+          "verdict": "fail",
+          "note": "The reader is told only daemon lifecycle operations stay direct, so operations the engine in fact carries out directly (version, cost, chat, telegram, serve, live) are documented as served by the daemon; the documented answer is wrong for those operations."
+        },
+        {
+          "requirement": "FR-10: the change is documentation text only",
+          "verdict": "pass",
+          "note": "The attributed commit changes only README.md, docs/engine-behaviour.md and docs/install.md; no code, arguments or outputs changed."
+        }
+      ],
+      "blocking": [
+        "README.md and docs/engine-behaviour.md state that every engine operation invoked from the command line other than the daemon lifecycle operations is executed inside the running daemon, but the shipped engine (src/forgel/forwarding.py DIRECT_COMMANDS and tests/test_command_forwarding.py DIRECT_OPERATIONS) keeps `version`, `cost`, `chat`, `telegram`, `serve` and `live` direct in the invoking process. The public documentation therefore contracts for a behaviour the product does not deliver and contradicts the same documents' own statements that `forgel version` writes nothing and needs no setup and that `forgel live` holds a long-lived streaming session."
+      ],
+      "report": "docs/program/agent/20261218143701_document-the-daemon-command-surface-and-.review.md"
+    },
+    "feedback": [
+      "README.md and docs/engine-behaviour.md state that every engine operation invoked from the command line other than the daemon lifecycle operations is executed inside the running daemon, but the shipped engine (src/forgel/forwarding.py DIRECT_COMMANDS and tests/test_command_forwarding.py DIRECT_OPERATIONS) keeps `version`, `cost`, `chat`, `telegram`, `serve` and `live` direct in the invoking process. The public documentation therefore contracts for a behaviour the product does not deliver and contradicts the same documents' own statements that `forgel version` writes nothing and needs no setup and that `forgel live` holds a long-lived streaming session."
+    ]
   }
 }
