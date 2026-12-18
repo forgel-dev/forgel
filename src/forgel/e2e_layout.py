@@ -12,13 +12,23 @@ repository or folder created for it. Enabling e2e creates the location.
 
 from __future__ import annotations
 
+import re
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
 
-from . import git_ops, tasks
+from . import __version__, git_ops, tasks
 from .artifacts import write_text
 from .config import Settings
+from .environment import (
+    Environment,
+    EnvironmentError,
+    environment_path,
+    load_environment,
+    parse_environment,
+    render_environment,
+)
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .program_manifest import (
@@ -32,6 +42,9 @@ from .project_config import e2e_enabled
 E2E_ID = "e2e"
 E2E_ROLE = "acceptance"
 E2E_FOLDER = "e2e"
+
+_ENV_PREFIX = re.compile(r"^env\s+((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)")
+_DECLARATION_COMMIT = "Declare the end-to-end launch contract"
 
 
 def e2e_entry(layout: ProjectLayout) -> dict[str, Any] | None:
@@ -95,6 +108,144 @@ def e2e_location(layout: ProjectLayout) -> str:
     return "no location yet; enabling e2e creates it"
 
 
+def _acceptance_command(command: str) -> str:
+    """The same command without the working repository's source path.
+
+    The acceptance repository does not contain the working repository's
+    sources, so a leading ``env`` assignment that points the interpreter at
+    them is dropped. Every other assignment is kept as declared.
+    """
+
+    match = _ENV_PREFIX.match(command)
+    if not match:
+        return command
+    rest = command[match.end():]
+    assignments = [
+        item
+        for item in match.group(1).split()
+        if not item.startswith("PYTHONPATH=")
+    ]
+    return " ".join(["env", *assignments, rest]) if assignments else rest
+
+
+def _launch_declaration(environment: Environment) -> Environment:
+    """The launch declaration the acceptance repository carries.
+
+    It holds the declared e2e commands, the named scenarios each exposes, the
+    requirements they state and the preparation step that installs the engine
+    as an installed version, so the scenarios are aimed at that installation
+    instead of the working repository's sources.
+    """
+
+    commands: list[str] = []
+    for command in environment.e2e:
+        adjusted = _acceptance_command(command)
+        if adjusted not in commands:
+            commands.append(adjusted)
+    scenarios: dict[str, tuple[str, ...]] = {}
+    for command, names in environment.e2e_scenarios:
+        adjusted = _acceptance_command(command)
+        if adjusted in commands and adjusted not in scenarios:
+            scenarios[adjusted] = names
+    return Environment(
+        image=environment.image,
+        build=environment.build,
+        repo=E2E_ID,
+        setup=(f"python -m pip install forgel=={__version__}",),
+        e2e=tuple(commands),
+        e2e_scenarios=tuple(scenarios.items()),
+        e2e_requires=environment.e2e_requires,
+        env=tuple(
+            (name, value)
+            for name, value in environment.env
+            if name != "PYTHONPATH"
+        ),
+    )
+
+
+def _clear_e2e_declarations(
+    path: Path, environment: Environment
+) -> None:
+    """Stop the working repository's contract from declaring e2e runs."""
+
+    if not (
+        environment.e2e
+        or environment.e2e_scenarios
+        or environment.e2e_requires
+    ):
+        return
+    write_text(
+        path,
+        render_environment(
+            replace(
+                environment,
+                e2e=(),
+                e2e_scenarios=(),
+                e2e_requires=(),
+            )
+        ),
+    )
+
+
+def write_launch_declaration(
+    layout: ProjectLayout,
+    environment: Environment | None = None,
+) -> Path | None:
+    """Write the end-to-end launch declaration into the acceptance repository.
+
+    The declaration that launches the scenarios lives where the scenarios
+    live, so nothing is left declaring e2e runs in the working repository.
+    Every other declaration of the working repository's contract stays as it
+    is. Preparing the same project again leaves the single declaration the
+    acceptance repository already holds. Returns the declaration's path, or
+    ``None`` when the project has no separate acceptance repository or no
+    environment contract to move.
+    """
+
+    entry = e2e_entry(layout)
+    if entry is None:
+        return None
+    declaration = layout.repo_path(str(entry["id"])) / "environment.yaml"
+    if environment is None:
+        environment = load_environment(layout)
+    if environment is None or not environment.e2e:
+        return None
+    if not declaration.is_file():
+        write_text(
+            declaration,
+            render_environment(_launch_declaration(environment)),
+        )
+    elif not _declares_e2e(declaration):
+        return None
+    _clear_e2e_declarations(environment_path(layout), environment)
+    _commit_declaration(declaration)
+    return declaration
+
+
+def _declares_e2e(declaration: Path) -> bool:
+    """Whether the declaration already held declares e2e runs."""
+
+    try:
+        text = declaration.read_text(encoding="utf-8")
+        environment = parse_environment(
+            text, source=str(declaration), base=declaration.parent
+        )
+    except (OSError, EnvironmentError):
+        return False
+    return bool(environment.e2e)
+
+
+def _commit_declaration(declaration: Path) -> None:
+    try:
+        git_ops.commit_paths(
+            declaration.parent,
+            [declaration.name],
+            _DECLARATION_COMMIT,
+        )
+    except git_ops.GitOperationError:
+        pass
+
+
 def _init_repository(path: Path, project_name: str) -> None:
     path.mkdir(parents=True, exist_ok=True)
     write_text(
@@ -151,6 +302,7 @@ def ensure_e2e_location(
         layout.repo_path(str(existing["id"])).mkdir(
             parents=True, exist_ok=True
         )
+        write_launch_declaration(layout)
         return "existing", existing
     combined = combined_repository(layout)
     if combined is not None:
@@ -198,6 +350,7 @@ def ensure_e2e_location(
         f"Create e2e repository {E2E_ID}",
         _control_paths(layout, E2E_ID),
     )
+    write_launch_declaration(layout)
     ledger.append_event(
         str(project["id"]),
         "repo_create",

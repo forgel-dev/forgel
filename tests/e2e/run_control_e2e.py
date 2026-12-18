@@ -33,6 +33,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from forgel.adopt import adopt_repository, extract_control  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.daemon import run_once  # noqa: E402
+from forgel.e2e_layout import ensure_e2e_location  # noqa: E402
+from forgel.environment import (  # noqa: E402
+    load_e2e_environment,
+    load_environment,
+)
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.model import ScriptedModelClient  # noqa: E402
@@ -134,7 +139,11 @@ def make_fixture(root: Path) -> None:
         "setup:\n"
         "  - '" + PREPARE + "'\n"
         "e2e:\n"
-        "  - '" + EXERCISE + "'\n",
+        "  - '" + EXERCISE + "'\n"
+        "e2e_scenarios:\n"
+        "  - " + json.dumps(EXERCISE + " :: first,second") + "\n"
+        "env:\n"
+        "  PYTHONPATH: src\n",
         encoding="utf-8",
     )
     git(root, "init", "-q", "-b", "main")
@@ -292,6 +301,86 @@ def main() -> int:
             ("both working repositories are in the program manifest",
              "../code" in program and "../fixture" in program, "")
         )
+        acceptance = next(
+            (item for item in entries(layout) if item["id"] == "e2e"), None
+        )
+        acceptance_path = (
+            Path(str(acceptance["path"])) if acceptance is not None else None
+        )
+        checks.append(
+            ("the acceptance repository is recorded",
+             acceptance_path is not None
+             and (acceptance_path / "environment.yaml").is_file(),
+             str(acceptance_path))
+        )
+        declaration = load_e2e_environment(layout)
+        checks.append(
+            ("the acceptance repository declares the e2e commands",
+             declaration is not None
+             and declaration.repo == "e2e"
+             and list(declaration.e2e) == [EXERCISE],
+             str(declaration.e2e if declaration else ""))
+        )
+        checks.append(
+            ("the acceptance repository names the scenarios each exposes",
+             declaration is not None
+             and declaration.scenarios(EXERCISE) == ("first", "second"),
+             "")
+        )
+        checks.append(
+            ("the acceptance repository prepares by installing the engine",
+             declaration is not None
+             and any(
+                 item.startswith("python -m pip install forgel==")
+                 for item in declaration.setup
+             )
+             and "PYTHONPATH" not in declaration.env_map,
+             "")
+        )
+        working_contract = load_environment(layout)
+        checks.append(
+            ("the working repository declares no e2e runs",
+             working_contract is not None
+             and not working_contract.e2e
+             and not working_contract.e2e_scenarios
+             and not working_contract.e2e_requires,
+             "")
+        )
+        checks.append(
+            ("the working repository keeps its own declarations",
+             working_contract is not None
+             and working_contract.image == "python:3.12-slim"
+             and list(working_contract.setup) == [PREPARE]
+             and working_contract.env_map.get("PYTHONPATH") == "src",
+             "")
+        )
+        checks.append(
+            ("the acceptance repository holds no QA stage logic",
+             acceptance_path is not None
+             and sorted(
+                 item.name
+                 for item in acceptance_path.iterdir()
+                 if item.name != ".git"
+             )
+             == ["README.md", "environment.yaml"],
+             "")
+        )
+        if acceptance_path is not None:
+            written = (acceptance_path / "environment.yaml").read_text(
+                encoding="utf-8"
+            )
+            ensure_e2e_location(settings, ledger, project)
+            repeated = load_environment(layout)
+            checks.append(
+                ("preparing the project again keeps one declaration",
+                 (acceptance_path / "environment.yaml").read_text(
+                     encoding="utf-8"
+                 )
+                 == written
+                 and repeated is not None
+                 and not repeated.e2e,
+                 "")
+            )
         corigin = tmp / "program-origin.git"
         git(tmp, "init", "--bare", "-q", "-b", "main", str(corigin))
         git(control, "remote", "add", "origin", str(corigin))

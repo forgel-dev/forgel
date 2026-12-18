@@ -28,7 +28,7 @@ from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
 from .config import Settings
-from .environment import load_environment
+from .environment import load_e2e_environment
 from .integration import integration_problem, integration_warning
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -398,7 +398,7 @@ def _context(layout: ProjectLayout, project: Mapping[str, Any], ledger: Ledger) 
         for entry in repos
     ) or "- none"
     try:
-        environment = load_environment(layout)
+        environment = load_e2e_environment(layout)
     except Exception as exc:  # noqa: BLE001 - context is best effort
         environment_lines = f"- invalid environment: {exc}"
     else:
@@ -930,7 +930,7 @@ def plan_project(
             "assumption. Do not ask these questions again.\n\n"
         )
     try:
-        environment = load_environment(layout)
+        environment = load_e2e_environment(layout)
     except Exception as exc:  # noqa: BLE001 - the contract is project data
         raise PlanningError(f"environment contract: {exc}") from exc
     problem = integration_problem(layout, environment)

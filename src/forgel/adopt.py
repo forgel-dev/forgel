@@ -17,12 +17,11 @@ import re
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import __version__
 from . import git_ops
 from .artifacts import ensure_dir, write_json, write_text
 from . import product
@@ -38,12 +37,11 @@ from .e2e_layout import (
     E2E_ROLE,
     e2e_entry,
     ensure_e2e_location,
+    write_launch_declaration,
 )
 from .environment import (
-    Environment,
     environment_path,
     load_environment,
-    render_environment,
 )
 from .layout import (
     DEFAULT_CONTROL_DIR,
@@ -1834,48 +1832,23 @@ def extract_control(
                 "depends_on": depends_on,
             },
         )
-        if environment is not None:
-            # The launch declaration follows the scenarios: the e2e
-            # repository carries the e2e commands, the engine dependency and
-            # the repository the commands run in; the project contract keeps
-            # the product's build, setup and environment.
-            e2e_environment = replace(
-                environment,
-                repo=E2E_ID,
-                e2e=tuple(
-                    re.sub(
-                        r"^env PYTHONPATH=src\s+", "", command
-                    )
-                    for command in environment.e2e
-                ),
-                setup=(
-                    f"python -m pip install forgel=={__version__}",
-                ),
-                env=tuple(
-                    (name, value)
-                    for name, value in environment.env
-                    if name != "PYTHONPATH"
-                ),
+        # The launch declaration follows the scenarios: the acceptance
+        # repository carries the e2e commands, the named scenarios, their
+        # requirements and the setup that installs the engine as an installed
+        # version; the working repository keeps every other declaration.
+        write_launch_declaration(layout, environment)
+        working_env = environment_path(layout)
+        moved_paths = [str(relative)]
+        try:
+            moved_paths.append(
+                str(working_env.relative_to(layout.root))
             )
-            write_text(
-                e2e_target / "environment.yaml",
-                render_environment(e2e_environment),
-            )
-            write_text(
-                environment_path(layout),
-                render_environment(
-                    replace(
-                        environment,
-                        e2e=(),
-                        e2e_scenarios=(),
-                        e2e_requires=(),
-                    )
-                ),
-            )
+        except ValueError:
+            pass
         try:
             git_ops.commit_paths(
                 layout.root,
-                [str(relative)],
+                moved_paths,
                 f"Move e2e tests to {e2e_target.name}",
             )
         except git_ops.GitOperationError:

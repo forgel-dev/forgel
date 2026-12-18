@@ -752,6 +752,7 @@ def render_environment(environment: Environment) -> str:
         "services",
         "setup",
         "e2e",
+        "e2e_scenarios",
         "e2e_requires",
     ):
         if key not in data:

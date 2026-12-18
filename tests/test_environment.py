@@ -197,6 +197,22 @@ class ParseEnvironmentTest(unittest.TestCase):
             parse_environment(render_environment(environment)), environment
         )
 
+    def test_render_round_trips_named_scenarios_and_requirements(self) -> None:
+        environment = Environment(
+            image="python:3.12-slim",
+            setup=("python -m pip install forgel==1.0.0",),
+            e2e=("python e2e/check.py",),
+            e2e_scenarios=(
+                ("python e2e/check.py", ("first", "second")),
+            ),
+            e2e_requires=("docker",),
+        )
+        rendered = render_environment(environment)
+        self.assertIn("e2e_scenarios", rendered)
+        self.assertEqual(
+            parse_environment(rendered), environment
+        )
+
 
 class LoadEnvironmentTest(unittest.TestCase):
     def _layout(self, root: Path, kind: str = "legacy") -> ProjectLayout:

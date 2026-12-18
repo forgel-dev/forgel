@@ -87,6 +87,181 @@ class E2ELayoutTest(unittest.TestCase):
         assert project is not None
         return project, ProjectLayout.detect(root)
 
+    def _separate_control(
+        self, repos: list[dict]
+    ) -> tuple[dict, ProjectLayout]:
+        project, _layout = self._linked(repos)
+        root = Path(project["workspace"])
+        control = self.home / "control"
+        control.mkdir(exist_ok=True)
+        subprocess.run(
+            ["git", "init", "-q", "-b", "main"],
+            cwd=control,
+            check=True,
+        )
+        metadata = json.loads(
+            (root / ".forgel" / "project.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        metadata["control"] = str(control)
+        write_json(root / ".forgel" / "project.json", metadata)
+        return project, ProjectLayout.detect(root)
+
+    def test_a_new_e2e_repository_receives_the_launch_declaration(
+        self,
+    ) -> None:
+        project, layout = self._separate_control(
+            [
+                {"id": "main", "path": ".", "role": "application"},
+                {"id": "api", "path": "../api", "role": "backend"},
+            ]
+        )
+        write_text(layout.root / "compose.yaml", "services: {}\n")
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "services: [compose.yaml]\n"
+            "setup:\n"
+            "  - python -m pip install -r requirements.txt\n"
+            "e2e:\n"
+            "  - env PYTHONPATH=src python e2e/check.py\n"
+            "  - python e2e/whole.py\n"
+            "e2e_scenarios:\n"
+            '  - "env PYTHONPATH=src python e2e/check.py :: first,second"\n'
+            "e2e_requires: [docker]\n"
+            "env:\n"
+            "  PYTHONPATH: src\n"
+            "  APP_MODE: test\n"
+            "ports: [8000]\n"
+            'health: "/health"\n',
+        )
+        kind, entry = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "repository")
+        assert entry is not None
+        updated = ProjectLayout.detect(layout.root)
+        declaration = load_e2e_environment(updated)
+        self.assertIsNotNone(declaration)
+        assert declaration is not None
+        self.assertEqual(declaration.repo, "e2e")
+        self.assertEqual(
+            list(declaration.e2e),
+            ["python e2e/check.py", "python e2e/whole.py"],
+        )
+        self.assertEqual(
+            declaration.scenarios("python e2e/check.py"),
+            ("first", "second"),
+        )
+        self.assertEqual(list(declaration.e2e_requires), ["docker"])
+        self.assertTrue(
+            any(
+                item.startswith("python -m pip install forgel==")
+                for item in declaration.setup
+            )
+        )
+        self.assertNotIn("PYTHONPATH", declaration.env_map)
+        self.assertEqual(declaration.env_map.get("APP_MODE"), "test")
+        self.assertEqual(declaration.services, ())
+        self.assertEqual(declaration.ports, ())
+        self.assertEqual(declaration.health, "")
+        working = load_environment(updated)
+        self.assertIsNotNone(working)
+        assert working is not None
+        self.assertEqual(working.e2e, ())
+        self.assertEqual(working.e2e_scenarios, ())
+        self.assertEqual(working.e2e_requires, ())
+        self.assertEqual(
+            working.setup,
+            ("python -m pip install -r requirements.txt",),
+        )
+        self.assertEqual(working.services, ("compose.yaml",))
+        self.assertEqual(working.ports, (8000,))
+        self.assertEqual(working.health, "/health")
+        self.assertEqual(working.env_map.get("PYTHONPATH"), "src")
+        repo = Path(entry["path"])
+        self.assertEqual(
+            sorted(item.name for item in repo.iterdir()),
+            [".git", "README.md", "environment.yaml"],
+        )
+        from forgel import task_qa
+
+        self.assertTrue(callable(task_qa.run_task_qa))
+
+    def test_preparing_the_same_project_again_keeps_one_declaration(
+        self,
+    ) -> None:
+        project, layout = self._separate_control(
+            [
+                {"id": "main", "path": ".", "role": "application"},
+                {"id": "api", "path": "../api", "role": "backend"},
+            ]
+        )
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "e2e:\n"
+            "  - python e2e/check.py\n"
+            "e2e_scenarios:\n"
+            '  - "python e2e/check.py :: smoke"\n',
+        )
+        kind, entry = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "repository")
+        assert entry is not None
+        repo = Path(entry["path"])
+        first = (repo / "environment.yaml").read_text(encoding="utf-8")
+        kind, again = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "existing")
+        self.assertIsNotNone(again)
+        self.assertEqual(
+            (repo / "environment.yaml").read_text(encoding="utf-8"),
+            first,
+        )
+        declaring = [
+            path.resolve()
+            for path in self.home.rglob("environment.yaml")
+            if ".git" not in path.parts
+            and "e2e:" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(declaring, [(repo / "environment.yaml").resolve()])
+        working = load_environment(ProjectLayout.detect(layout.root))
+        self.assertIsNotNone(working)
+        assert working is not None
+        self.assertEqual(working.e2e, ())
+        self.assertEqual(working.e2e_scenarios, ())
+
+    def test_a_combined_layout_keeps_its_declaration(self) -> None:
+        project, layout = self._linked(
+            [{"id": "main", "path": ".", "role": "application"}]
+        )
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "e2e:\n"
+            "  - python e2e/check.py\n"
+            "e2e_scenarios:\n"
+            '  - "python e2e/check.py :: smoke"\n',
+        )
+        kind, _entry = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "folder")
+        self.assertFalse(
+            (layout.root / "e2e" / "environment.yaml").exists()
+        )
+        working = load_environment(ProjectLayout.detect(layout.root))
+        self.assertIsNotNone(working)
+        assert working is not None
+        self.assertEqual(list(working.e2e), ["python e2e/check.py"])
+        self.assertEqual(
+            working.scenarios("python e2e/check.py"), ("smoke",)
+        )
+
     def test_a_combined_project_uses_the_e2e_folder(self) -> None:
         project, layout = self._linked(
             [{"id": "main", "path": ".", "role": "application"}]
@@ -301,6 +476,98 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertNotIn("PYTHONPATH", e2e_environment.env_map)
         working = load_environment(updated)
         self.assertEqual(list(working.e2e), [])
+        self.assertEqual(working.env_map.get("PYTHONPATH"), "src")
+
+    def test_control_extraction_carries_the_complete_launch_declaration(
+        self,
+    ) -> None:
+        project, layout = self._linked(
+            [{"id": "main", "path": ".", "role": "application"}]
+        )
+        e2e = layout.root / "e2e"
+        e2e.mkdir(parents=True)
+        write_text(e2e / "check.py", "print('e2e')\n")
+        write_text(layout.root / "compose.yaml", "services: {}\n")
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "services: [compose.yaml]\n"
+            "setup:\n"
+            "  - python -m pip install -r requirements.txt\n"
+            "e2e:\n"
+            "  - env PYTHONPATH=src python e2e/check.py\n"
+            "e2e_scenarios:\n"
+            '  - "env PYTHONPATH=src python e2e/check.py :: first,second"\n'
+            "e2e_requires: [docker]\n"
+            "env:\n"
+            "  PYTHONPATH: src\n"
+            "ports: [8000]\n"
+            'health: "/health"\n',
+        )
+        subprocess.run(["git", "add", "-A"], cwd=layout.root, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@example.com",
+                "commit",
+                "-q",
+                "-m",
+                "e2e",
+            ],
+            cwd=layout.root,
+            check=True,
+        )
+        target = self.home / "program-state"
+        extract_control(self.settings, self.ledger, project, str(target))
+        updated = ProjectLayout.detect(layout.root)
+        entry = next(
+            item for item in entries(updated) if item["id"] == "e2e"
+        )
+        repo = Path(entry["path"])
+        self.assertEqual(
+            sorted(item.name for item in repo.iterdir()),
+            [
+                ".git",
+                ".gitignore",
+                "AGENTS.md",
+                "FORGEL.md",
+                "README.md",
+                "e2e",
+                "environment.yaml",
+            ],
+        )
+        declaration = load_e2e_environment(updated)
+        self.assertIsNotNone(declaration)
+        assert declaration is not None
+        self.assertEqual(declaration.repo, "e2e")
+        self.assertEqual(list(declaration.e2e), ["python e2e/check.py"])
+        self.assertEqual(
+            declaration.scenarios("python e2e/check.py"),
+            ("first", "second"),
+        )
+        self.assertEqual(list(declaration.e2e_requires), ["docker"])
+        self.assertTrue(
+            any(
+                item.startswith("python -m pip install forgel==")
+                for item in declaration.setup
+            )
+        )
+        working = load_environment(updated)
+        self.assertIsNotNone(working)
+        assert working is not None
+        self.assertEqual(working.e2e, ())
+        self.assertEqual(working.e2e_scenarios, ())
+        self.assertEqual(working.e2e_requires, ())
+        self.assertEqual(
+            working.setup,
+            ("python -m pip install -r requirements.txt",),
+        )
+        self.assertEqual(working.services, ("compose.yaml",))
+        self.assertEqual(working.ports, (8000,))
+        self.assertEqual(working.health, "/health")
         self.assertEqual(working.env_map.get("PYTHONPATH"), "src")
 
 

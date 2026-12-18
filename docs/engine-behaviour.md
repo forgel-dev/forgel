@@ -229,6 +229,15 @@ Splitting the control state moves the combined e2e folder into that
 repository. When e2e verification is disabled, no e2e repository or folder is
 created; enabling it creates the location the layout requires.
 
+When a project's e2e scenarios live in their own acceptance repository, the
+declaration that launches them lives there too: the declared end-to-end
+commands, the named scenarios each command exposes, the requirements those
+commands state and a preparation step that installs the engine as an installed
+version. The working repository's settings then declare no end-to-end runs,
+while every other declaration they make stays intact, and preparing the same
+project again leaves that single declaration. A project whose scenarios live in
+the repository that owns the code keeps its declaration where it is.
+
 **Adopted monorepo paths.** A combined project normally keeps the control layer
 in `docs/program` and e2e tests in `e2e`. When an adopted repository already
 uses those folders, a model inspects the tree and chooses safe alternatives;
@@ -371,10 +380,12 @@ confirm each of the following from the text above:
 - work the engine cannot place reaches the controlling agent with the reason
   and is never parked behind a dependency marker or a plan note;
 - combined control and code keeps e2e tests in a dedicated folder of that
-  repository, separate control puts them in their own acceptance repository,
-  a multi-repository project has that repository from the start, splitting
-  control moves the folder there, and a disabled e2e setting creates no
-  location until it is enabled;
+  repository, separate control puts them in their own acceptance repository
+  that carries their launch declaration and installs the engine as an installed
+  version, a multi-repository project has that repository from the start,
+  splitting control moves the folder there with its declaration while the
+  working repository stops declaring end-to-end runs, and a disabled e2e
+  setting creates no location until it is enabled;
 - an adopted monorepo uses `docs/program` and `e2e` when they are free, a
   model chooses alternatives when they are not, every proposal is checked
   against the real tree until both are free, and the chosen paths live in the
