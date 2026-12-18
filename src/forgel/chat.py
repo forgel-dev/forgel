@@ -56,7 +56,11 @@ from .artifacts import write_text
 from .planner import PlanningError, plan_project, plan_status
 from .project_config import ConfigError, render_project_config
 from .release import ReleaseError, release_project
-from .release_train import cancel_empty_release, resume_release
+from .release_train import (
+    STOPPED_RELEASE_STATUS,
+    cancel_empty_release,
+    resume_release,
+)
 from .runtime_ops import run_operation
 from .task_review import rerun_review
 from .program_manifest import entries as manifest_entries
@@ -1632,7 +1636,11 @@ class CommandRouter:
         from . import selection as release_selection
 
         active = release_selection.active_release(layout)
-        if active is not None and not dry_run:
+        if (
+            active is not None
+            and str(active.get("status") or "") != STOPPED_RELEASE_STATUS
+            and not dry_run
+        ):
             recorded_title = str(title or "").strip() or derive_name(goal)
             outcome = product.edit_roadmap(
                 layout,

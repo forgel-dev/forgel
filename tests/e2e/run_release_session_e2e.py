@@ -12,9 +12,10 @@ request answered with a sizing statement before any plan exists, the roadmap of
 its later releases and a plan confined to the first one, with the plan and the
 release audit of that release working from its own bounded scope and the
 roadmap; the release worked by
-the runtime while the session stays open; a message written while an iteration
-runs, kept by the session and taken at the next iteration after that iteration
-completes and records its own result; a status question and a question about the
+the runtime while the session stays open; a message written while a task is
+being worked, taken up by the daemon after the single step in progress while
+the task is still running, answered there and followed by the task resuming
+from the step it reached; a status question and a question about the
 order in which control passes between agents, answered from the state the engine
 held at the moment of the answer; each of the plan's three tasks worked to
 completion through its own checks and its independent review, the release still
@@ -53,9 +54,16 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from forgel import product as product_layer, release_train, tasks  # noqa: E402
+from forgel import (  # noqa: E402
+    forwarding,
+    product as product_layer,
+    release_train,
+    specs,
+    tasks,
+)
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
+from forgel.control import set_paused  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
@@ -1006,6 +1014,75 @@ def _child_environment(home: Path) -> dict[str, str]:
     return environment
 
 
+def _start_say(
+    home: Path, project_id: str, text: str, cwd: Path
+) -> subprocess.Popen[bytes]:
+    """Start the real client command that forwards one owner message."""
+
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "forgel",
+            "say",
+            "--json",
+            "--text",
+            text,
+            "--actor",
+            "owner",
+            "--project",
+            project_id,
+            "--home",
+            str(home),
+        ],
+        cwd=str(cwd),
+        env=_child_environment(home),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def _client_waiting(
+    process: subprocess.Popen[bytes], seconds: float = 0.8
+) -> bool:
+    """Whether the forwarded client is still waiting for the daemon's answer."""
+
+    started = time.monotonic()
+    while time.monotonic() - started < seconds:
+        if process.poll() is not None:
+            return False
+        time.sleep(0.05)
+    return process.poll() is None
+
+
+def _say_result(
+    process: subprocess.Popen[bytes], timeout: float = 120
+) -> dict[str, Any]:
+    """The outcome the real client command printed for one owner message."""
+
+    stdout, stderr = process.communicate(timeout=timeout)
+    text = stdout.decode("utf-8", errors="replace")
+    error_text = stderr.decode("utf-8", errors="replace")
+    lines = [line for line in text.splitlines() if line.strip()]
+    data: dict[str, Any] = {}
+    for line in reversed(lines):
+        try:
+            parsed = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            data = parsed
+            break
+    return {
+        "exit": int(process.returncode if process.returncode is not None else -1),
+        "json_ok": bool(data),
+        "data": data,
+        "stdout": text,
+        "stderr": error_text,
+    }
+
+
 class Session:
     """The real ``forgel live`` process on a real terminal device.
 
@@ -1623,26 +1700,21 @@ def prove(steps: Steps) -> None:
                 process.kill()
                 process.wait(timeout=60)
 
-        # 4. A message written while that iteration runs, and the iteration's
-        #    own result arriving whole.
-        def kept_step() -> tuple[bool, str]:
+        # 4. A message written while that task is worked, taken up by the
+        #    daemon after the single step in progress, and the task resuming.
+        def step_boundary_step() -> tuple[bool, str]:
             held_turn = _wait_for(lambda: bridge.coding_started, 120)
-            session.send(STATUS_REQUEST)
-            kept_request = session.request(STATUS_REQUEST)
-            kept_outcome = session.outcome(kept_request)
-            kept_reply = session.log_text(kept_request)
-            bridge.holds[PLANNED[0]["title"]].set()
-            during = recorded(layout)
-            held = next(
-                (
-                    task
-                    for task in during["tasks"]
-                    if task["id"] == running["id"]
-                ),
-                {},
+            client = _start_say(
+                home,
+                adopted.project_id,
+                STATUS_REQUEST,
+                layout.repo_path("main"),
             )
-            # The iteration completes with its own result: the coding agent of
-            # the first task answers and the cycle closes by itself.
+            forwarded = _client_waiting(client)
+            bridge.holds[PLANNED[0]["title"]].set()
+            said_result = _say_result(client, timeout=180)
+            data = dict(said_result.get("data") or {})
+            answer = str(data.get("text") or "")
             finished = _wait_for(
                 lambda: next(
                     (
@@ -1656,58 +1728,94 @@ def prove(steps: Steps) -> None:
                 240,
             )
             cycle = runtime.wait(timeout=300)
-            waiting = pending_waiting(layout)
-            following = start_runtime()
-            taken = _wait_for(
-                lambda: [
-                    record
-                    for record in pending_taken(layout)
-                    if str(record.get("status")) == "acted"
-                ],
-                300,
+            done = (finished or {}).get("result") or {}
+            log_path = home / "runtime-1.log"
+            daemon_log = (
+                log_path.read_text(encoding="utf-8", errors="replace")
+                if log_path.is_file()
+                else ""
             )
-            next_running = _wait_for(lambda: _running(recorded(layout)), 300)
+            start = daemon_log.find(
+                "an owner message was taken up at a step boundary"
+            )
+            resume = daemon_log.find(
+                "background work resumes from the step it reached"
+            )
+            transcript_path = layout.artifact(
+                f"docs/program/agent/{running['id']}.transcript.jsonl"
+            )
+            entries: list[dict[str, Any]] = []
+            if transcript_path.is_file():
+                for line in transcript_path.read_text(
+                    encoding="utf-8"
+                ).splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(item, dict):
+                        entries.append(item)
+            actions = [str(item.get("action") or "") for item in entries]
+            coding_calls = sum(
+                1 for item in bridge.systems if CODING_MARKER in item
+            )
+            written = layout.repo_path("main") / PLANNED[0]["file"]
+            waiting = pending_waiting(layout)
+            taken = pending_taken(layout)
+            # The release goes on to its next task while the session stays
+            # open, which the next judged step observes.
+            following = start_runtime()
+            next_running = _wait_for(
+                lambda: _running(recorded(layout)), 300
+            )
             _interrupt(following)
             following.wait(timeout=120)
-            done = (finished or {}).get("result") or {}
-            taken_text = str((taken[0] if taken else {}).get("text") or "")
             facts = {
-                "the message was kept while the iteration ran": (
+                "the owner message reached the running daemon": (
                     held_turn
-                    and kept_outcome["outcome"] == "completed"
-                    and "kept" in kept_reply.lower()
-                    and str(held.get("status")) == "running"
+                    and forwarded
+                    and said_result["exit"] == 0
+                    and said_result["json_ok"]
+                    and data.get("ok") is True
                 ),
-                "the iteration recorded its own result": (
+                "the message was taken up after one step while the task was "
+                "still running": (
+                    str(data.get("kind")) == "answer"
+                    and "Task status: running" in answer
+                    and f"Current task: {running['id']} —" in answer
+                    and "Current release: " in answer
+                    and "Release stage: execution" in answer
+                ),
+                "the daemon reported the step boundary and then the resume": (
+                    start >= 0 and resume > start
+                ),
+                "the message was not left for a later iteration": (
+                    not waiting and not taken
+                ),
+                "the task resumed from the step it reached and completed its "
+                "own result": (
                     str((finished or {}).get("status")) == "done"
                     and bool(done.get("summary") or done.get("committed"))
+                    and cycle == 0
                 ),
-                "the cycle ended by itself": cycle == 0,
-                "the message waited whole for the next iteration": (
-                    len(waiting) == 1
-                    and str(waiting[0].get("text") or "") == STATUS_REQUEST
+                "no step was lost or repeated": (
+                    actions.count("write_file") == 1
+                    and coding_calls == 2
+                    and written.is_file()
                 ),
-                "the next iteration took the whole message up": (
-                    bool(taken)
-                    and str(taken[0].get("status")) == "acted"
-                    and taken_text == STATUS_REQUEST
-                    and bool(str(taken[0].get("detail") or ""))
-                ),
-                "the release went on after the take-up": next_running is not None,
+                "the release went on to its next task": next_running is not None,
             }
             return (
                 all(facts.values()),
-                f"the reply to it was {kept_reply.strip()[:60]!r} with task "
-                f"{running['id']} {held.get('status')}; "
-                f"that iteration ended with {str((finished or {}).get('status'))}"
-                f" and code {cycle}, recording "
-                f"{done.get('summary') or 'its result'!r}; the message was "
-                f"still waiting then ({len(waiting)} kept whole: "
-                f"{str((waiting[0] if waiting else {}).get('text')) == STATUS_REQUEST})"
-                f" and the next iteration took it up "
-                f"({taken[0].get('status') if taken else 'not taken'}, "
-                f"whole: {taken_text == STATUS_REQUEST}), after "
-                "which the next task started"
+                f"the message was forwarded while the first coding step was "
+                f"held ({forwarded}) and answered with "
+                f"{answer.strip()[:120]!r}; the task ended "
+                f"{str((finished or {}).get('status'))} with code {cycle}, "
+                f"actions {actions}, coding calls {coding_calls}; the daemon "
+                f"log reported the step boundary at {start} and the resume at "
+                f"{resume}; pending waiting {len(waiting)}, taken {len(taken)}"
                 + (
                     ""
                     if all(facts.values())
@@ -1717,9 +1825,10 @@ def prove(steps: Steps) -> None:
             )
 
         steps.run(
-            "a message written while an iteration runs is kept, the iteration "
-            "delivers its own result, and the next iteration takes the message",
-            kept_step,
+            "a message written while a task is worked is taken up after the "
+            "single step in progress, answered while the task is still "
+            "running, and the task then resumes from the step it reached",
+            step_boundary_step,
         )
 
         # 5. The plan's first task, followed to the end of its life.
@@ -4133,6 +4242,1483 @@ def scenario_confined_replan() -> dict[str, Any]:
     return _result(checks, signature, run.reset_seconds)
 
 
+# ------------------------------------------- owner message scenarios
+
+OWNER_SECOND_QUESTION = "What comes after the current task?"
+OWNER_SECOND_ANSWER = "The next stage follows the recorded release order."
+OWNER_CURRENT_RESPEC_REQUEST = (
+    "Change this task's requirements: the tool must also show a status line."
+)
+OWNER_CURRENT_RESPEC_CHANGE = "the tool must also show a status line"
+OWNER_QUEUED_RESPEC_REQUEST = (
+    "Change the queued task's requirements: the report must also name the "
+    "release."
+)
+OWNER_QUEUED_RESPEC_CHANGE = "the report must also name the release"
+OWNER_REPLAN_ADDED = CONFINED_REPLAN_ADDED
+OWNER_ROADMAP_REQUEST = "Also add billing exports to a later release."
+OWNER_ROADMAP_TITLE = "Add billing exports"
+OWNER_ROADMAP_GOAL = "Add billing exports to a later release."
+OWNER_NEW_REQUEST = "Add a --quiet flag that suppresses normal output."
+OWNER_CANCEL_REQUEST = (
+    "Drop the task that is running now; it should not be worked."
+)
+OWNER_RELEASE_ID = "20260104000000_owner_step_release"
+OWNER_TASK_ID = "20260104000100_owner_step_task"
+OWNER_QUEUED_ID = "20260104000200_owner_queued_task"
+
+
+def _owner_product_state(
+    layout: ProjectLayout, roadmap: list[tuple[str, str]] | None = None
+) -> None:
+    product_layer.save(
+        layout,
+        {
+            "goal": "A small local tool that answers questions about its work.",
+            "stacks": [{"name": "Python", "parts": ["tool"]}],
+            "repositories": [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "function": "The local tool.",
+                }
+            ],
+            "decisions": [
+                {
+                    "id": "D-001",
+                    "decision": "Keep the work local to one release.",
+                    "source": "owner message",
+                    "supersedes": "",
+                }
+            ],
+            "roadmap": {
+                "milestones": [
+                    {
+                        "title": title,
+                        "status": product_layer.RECORDED_RELEASE,
+                        "release": "",
+                        "functionality": functionality,
+                        "request_digest": "",
+                    }
+                    for title, functionality in (roadmap or [])
+                ]
+            },
+            "sizing": {},
+            "request_digest": "",
+        },
+    )
+
+
+def _owner_task(
+    run: "OwnerMessageRun",
+    task_id: str,
+    title: str,
+    release_id: str,
+    *,
+    order: int = 1,
+    written: bool = True,
+    requirement: str = "",
+) -> dict[str, Any]:
+    statement = requirement or f"Deliver {title}."
+    spec_ref = ""
+    if written:
+        spec_ref = f"docs/program/specs/{task_id}.md"
+        path = run.layout.artifact(spec_ref)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            specs.render_spec(_spec(title, statement), task_id, "", "main"),
+            encoding="utf-8",
+        )
+    return tasks.create_task(
+        run.layout,
+        title,
+        [statement],
+        [statement],
+        repo_id="main",
+        test_command=list(TASK_TEST_COMMAND),
+        plan_goal=title,
+        order=order,
+        spec=spec_ref,
+        task_id=task_id,
+        release_id=release_id,
+        release_class="minor",
+        summary=statement,
+    )
+
+
+def _owner_release(
+    run: "OwnerMessageRun",
+    release_id: str,
+    title: str,
+    task_items: list[dict[str, Any]],
+    *,
+    status: str = "running",
+) -> dict[str, Any]:
+    release = release_train.plan_release(
+        run.layout,
+        run.project,
+        release_id,
+        title=title,
+        request=f"Deliver {title}.",
+        release_class="minor",
+        task_items=task_items,
+        ledger=run.ledger,
+        settings=run.settings,
+    )
+    release = release_train.load_release(run.layout, release_id) or release
+    release["status"] = status
+    release_train.save_release(run.layout, release)
+    return release
+
+
+def _owner_roles(roles: list[str]) -> tuple[list[int], list[int]]:
+    coding = [index for index, role in enumerate(roles) if role == "coding"]
+    agents = [index for index, role in enumerate(roles) if role == "agent"]
+    return coding, agents
+
+
+def _owner_transcript(layout: ProjectLayout, task_id: str) -> list[dict[str, Any]]:
+    path = layout.artifact(f"docs/program/agent/{task_id}.transcript.jsonl")
+    if not path.is_file():
+        return []
+    entries: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            entries.append(item)
+    return entries
+
+
+def _owner_task_after(layout: ProjectLayout, task_id: str) -> dict[str, Any]:
+    return next(
+        (
+            task
+            for task in recorded(layout)["tasks"]
+            if str(task.get("id") or "") == task_id
+        ),
+        {},
+    )
+
+
+def _owner_release_after(layout: ProjectLayout, release_id: str) -> dict[str, Any]:
+    return release_train.load_release(layout, release_id) or {}
+
+
+class OwnerMessageBridge(threading.Thread):
+    """Answer the model roles of one owner-message scenario through the bridge."""
+
+    def __init__(
+        self,
+        directory: Path,
+        layout: Callable[[], ProjectLayout],
+        hold_role: str = "coding",
+    ) -> None:
+        super().__init__(daemon=True)
+        self.directory = directory
+        self.layout = layout
+        self.hold_role = hold_role
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.targets: dict[str, str] = {}
+        self.roles: list[str] = []
+        self.sizing_prompts: list[str] = []
+        self.planner_prompts: list[str] = []
+        self.product_prompts: list[str] = []
+        self.unhandled: list[str] = []
+        self.failures: list[str] = []
+        self._stop = threading.Event()
+        self._answered: set[str] = set()
+        self._held = False
+        self._lock = threading.Lock()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self.release.set()
+
+    def run(self) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        while not self._stop.is_set():
+            for path in sorted(self.directory.glob("*.request.json")):
+                name = path.name[: -len(".request.json")]
+                if name in self._answered:
+                    continue
+                try:
+                    request = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                self._answered.add(name)
+                threading.Thread(
+                    target=self._guard, args=(name, request), daemon=True
+                ).start()
+            time.sleep(0.01)
+
+    def _guard(self, name: str, request: dict[str, Any]) -> None:
+        try:
+            self._reply(name, request)
+        except Exception:  # noqa: BLE001 - reported with the result
+            self.failures.append(traceback.format_exc(limit=3))
+
+    def _reply(self, name: str, request: dict[str, Any]) -> None:
+        messages = request.get("messages") or []
+        system = str(messages[0].get("content", "")) if messages else ""
+        prompt = str(messages[-1].get("content", "")) if messages else ""
+        answer = self._answer(system, prompt)
+        if answer is None:
+            self.unhandled.append(system[:120])
+            self._write(
+                name,
+                _json({"error": "no answer for this model role"}),
+                suffix=".error.json",
+            )
+            return
+        self._write(name, _json({"content": answer}))
+
+    @staticmethod
+    def _role(system: str) -> str:
+        for marker, role in (
+            (CLASSIFY_MARKER, "classify"),
+            (SIZING_MARKER, "sizing"),
+            (PRODUCT_MARKER, "product"),
+            (SPEC_MARKER, "spec"),
+            (GATE_MARKER, "gate"),
+            (PLANNER_MARKER, "planner"),
+            (SELECTION_MARKER, "selection"),
+            (CODING_MARKER, "coding"),
+            (REVIEW_MARKER, "review"),
+            (COMPLETION_MARKER, "completion"),
+            (REQUEST_MARKER, "request"),
+            (AGENT_MARKER, "agent"),
+            (NARRATE_MARKER, "narrate"),
+        ):
+            if marker in system:
+                return role
+        return ""
+
+    def _answer(self, system: str, prompt: str) -> str | None:
+        role = self._role(system)
+        with self._lock:
+            self.roles.append(role)
+        if self.hold_role and role == self.hold_role:
+            hold = False
+            with self._lock:
+                if not self._held:
+                    self._held = True
+                    hold = True
+            if hold:
+                self.started.set()
+                self.release.wait(timeout=180)
+        if CLASSIFY_MARKER in system:
+            text = _section(prompt, OWNER_MESSAGE)
+            kind = (
+                "question"
+                if text in {STATUS_REQUEST, OWNER_SECOND_QUESTION}
+                else "product_request"
+            )
+            return _json({"kind": kind, "reason": "the owner's message"})
+        if AGENT_MARKER in system:
+            return self._agent(_section(prompt, NEW_MESSAGE), prompt)
+        if NARRATE_MARKER in system:
+            return _narration(prompt)
+        if SIZING_MARKER in system:
+            self.sizing_prompts.append(prompt)
+            return _json(self._sizing(prompt))
+        if PRODUCT_MARKER in system:
+            self.product_prompts.append(prompt)
+            return self._product_answer(prompt)
+        if SPEC_MARKER in system:
+            return self._spec_answer(prompt)
+        if GATE_MARKER in system:
+            return _json(RELEASE_REVIEW)
+        if PLANNER_MARKER in system:
+            self.planner_prompts.append(prompt)
+            return self._plan_answer(prompt)
+        if CODING_MARKER in system:
+            return self._coding_answer()
+        if REVIEW_MARKER in system:
+            return _json(_review_verdict(prompt))
+        if COMPLETION_MARKER in system:
+            return _json(self._completion_answer(prompt))
+        if REQUEST_MARKER in system:
+            return _json(self._request_answer(prompt))
+        if SELECTION_MARKER in system:
+            return _selection_response(prompt)
+        return None
+
+    def _agent(self, text: str, prompt: str) -> str:
+        if text == STATUS_REQUEST:
+            return _json({"kind": "answer", "reply": _state_block(prompt)})
+        if text == OWNER_SECOND_QUESTION:
+            return _json({"kind": "answer", "reply": OWNER_SECOND_ANSWER})
+        if text == OWNER_CURRENT_RESPEC_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_respec",
+                        "task_id": self.targets.get("current", ""),
+                        "changes": OWNER_CURRENT_RESPEC_CHANGE,
+                    },
+                }
+            )
+        if text == OWNER_QUEUED_RESPEC_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_respec",
+                        "task_id": self.targets.get("queued", ""),
+                        "changes": OWNER_QUEUED_RESPEC_CHANGE,
+                    },
+                }
+            )
+        if text == CONFINED_REPLAN_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "release_replan",
+                    "action_args": {
+                        "release_id": self.targets.get("release", ""),
+                        "changes": OWNER_REPLAN_ADDED,
+                    },
+                }
+            )
+        if text == OWNER_ROADMAP_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "plan",
+                    "action_args": {
+                        "goal": OWNER_ROADMAP_GOAL,
+                        "title": OWNER_ROADMAP_TITLE,
+                    },
+                }
+            )
+        if text == OWNER_NEW_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "plan",
+                    "action_args": {"goal": OWNER_NEW_REQUEST},
+                }
+            )
+        if text == OWNER_CANCEL_REQUEST:
+            running = _running(recorded(self.layout())) or {}
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_cancel",
+                        "task_id": str(running.get("id") or ""),
+                    },
+                }
+            )
+        if text == STOP_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "release_stop",
+                    "action_args": {
+                        "release_id": self.targets.get("release", "")
+                    },
+                }
+            )
+        return _json({"kind": "answer", "reply": ""})
+
+    def _sizing(self, prompt: str) -> dict[str, Any]:
+        request = _section(
+            prompt, "New product request:\n", "\n\nReal conversation"
+        )
+        if request == OWNER_NEW_REQUEST:
+            return {
+                "sizing": {
+                    "kind": "one_release",
+                    "releases": [
+                        {
+                            "title": "Add the quiet flag",
+                            "functionality": OWNER_NEW_REQUEST,
+                        }
+                    ],
+                },
+                "reason": "One small change.",
+            }
+        return SIZING_COMPACT
+
+    def _product_answer(self, prompt: str) -> str:
+        current = _section(
+            prompt,
+            "Current product description:\n",
+            "\n\nLatest owner request:",
+        )
+        try:
+            data = json.loads(current)
+        except (TypeError, json.JSONDecodeError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        data["question"] = None
+        data["reason"] = "The recorded description still holds."
+        return _json(data)
+
+    def _spec_answer(self, prompt: str) -> str:
+        changes = _section(prompt, REPLACE_MARKER, "\n\nRewrite the")
+        if changes:
+            body = _section(prompt, "Task intent:\n", "\n\n")
+            try:
+                intent = json.loads(body) if body else {}
+            except json.JSONDecodeError:
+                intent = {}
+            title = (
+                str(intent.get("title") or "the task")
+                if isinstance(intent, dict)
+                else "the task"
+            )
+            return _json(_spec(title, changes))
+        return _confined_spec_response(prompt)
+
+    def _plan_answer(self, prompt: str) -> str:
+        if OWNER_NEW_REQUEST in prompt:
+            return _json(
+                {
+                    "notes": "One small task.",
+                    "repositories": [],
+                    "tasks": [
+                        {
+                            "title": "Add the quiet flag",
+                            "summary": OWNER_NEW_REQUEST,
+                            "repo_id": "main",
+                            "depends_on": [],
+                        }
+                    ],
+                }
+            )
+        return _confined_plan_response(prompt)
+
+    def _request_answer(self, prompt: str) -> dict[str, Any]:
+        if OWNER_REPLAN_ADDED in prompt or "palette" in prompt.lower():
+            return CONFINED_REFRESHED_REQUEST
+        return {
+            "title": "The requested tool change",
+            "summary": OWNER_NEW_REQUEST,
+            "product_intent": "Deliver the owner's request.",
+            "user_experience": OWNER_NEW_REQUEST,
+            "goals": [OWNER_NEW_REQUEST],
+            "non_goals": [],
+            "requirements": [OWNER_NEW_REQUEST],
+            "acceptance": [OWNER_NEW_REQUEST],
+            "constraints": [],
+            "assumptions": [],
+            "user_decisions": [],
+            "risks": [],
+            "open_questions": [],
+        }
+
+    def _coding_answer(self) -> str:
+        target = self.layout().repo_path("main") / "owner_feature.py"
+        if target.exists():
+            return _json(
+                {
+                    "action": "done",
+                    "summary": "Implemented the requested change.",
+                    "files": ["owner_feature.py"],
+                    "test_command": list(TASK_TEST_COMMAND),
+                }
+            )
+        return _json(
+            {
+                "action": "write_file",
+                "path": "owner_feature.py",
+                "content": "OWNER_FEATURE = True\n",
+            }
+        )
+
+    def _completion_answer(self, prompt: str) -> dict[str, Any]:
+        block = _section(prompt, "Uncommitted product files:\n", "\n\n")
+        paths: list[str] = []
+        for line in block.splitlines():
+            text = line.strip()
+            if not text.startswith("- "):
+                continue
+            name = text[2:].split(" (", 1)[0].strip()
+            if name and name != "none":
+                paths.append(name)
+        return {"commit": paths, "revert": [], "ignore": [], "escalate": []}
+
+    def _write(
+        self, name: str, text: str, suffix: str = ".response.json"
+    ) -> None:
+        path = self.directory / f"{name}{suffix}"
+        temporary = self.directory / f"{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+class OwnerMessageRun:
+    """One owner-message scenario's fresh, short-lived project state."""
+
+    def __init__(self, name: str, hold_role: str = "coding") -> None:
+        started = time.monotonic()
+        self.name = name
+        self.home = Path(
+            tempfile.mkdtemp(prefix=f"forgel-owner-message-{name}-")
+        )
+        self.fixture_root = self.home / "fixture"
+        _fixture(self.fixture_root)
+        self.settings = _selection_settings(self.home)
+        self.ledger = Ledger(self.settings.db_path)
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(self.fixture_root),
+            brief="A small local tool for the owner message scenario.",
+            name="tool",
+        )
+        project = self.ledger.get_project(adopted.project_id)
+        if project is None:
+            raise AssertionError("the project is missing from the ledger")
+        self.project = project
+        self.project_id = str(adopted.project_id)
+        self.layout = ProjectLayout.detect(project["workspace"])
+        self.repo = self.layout.repo_path("main")
+        self.bridge = OwnerMessageBridge(
+            self.home / "bridge", lambda: self.layout, hold_role=hold_role
+        )
+        self.bridge.start()
+        self.daemons: list[subprocess.Popen[bytes]] = []
+        self.log_handles: list[Any] = []
+        self.log_paths: dict[subprocess.Popen[bytes], Path] = {}
+        self.reset_seconds = time.monotonic() - started
+
+    def start_daemon(self, once: bool = True) -> subprocess.Popen[bytes]:
+        log_path = self.home / f"daemon-{len(self.daemons) + 1}.log"
+        handle = log_path.open("wb")
+        self.log_handles.append(handle)
+        argv = [sys.executable, "-m", "forgel", "daemon"]
+        if once:
+            argv.append("--once")
+        argv += ["--home", str(self.home)]
+        process = subprocess.Popen(
+            argv,
+            cwd=str(ROOT),
+            env=_child_environment(self.home),
+            stdin=subprocess.DEVNULL,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+        )
+        self.daemons.append(process)
+        self.log_paths[process] = log_path
+        _wait_for(
+            lambda: forwarding.socket_path(self.home).exists()
+            or process.poll() is not None,
+            30.0,
+            interval=0.02,
+        )
+        return process
+
+    def say(self, text: str, timeout: float = 120.0) -> dict[str, Any]:
+        process = _start_say(
+            self.home, self.project_id, text, self.repo
+        )
+        return _say_result(process, timeout=timeout)
+
+    def stop_daemon(
+        self, process: subprocess.Popen[bytes], timeout: float = 90.0
+    ) -> tuple[int, str]:
+        if process.poll() is None:
+            process.send_signal(signal.SIGTERM)
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=30.0)
+        return self._daemon_outcome(process)
+
+    def wait_daemon(
+        self, process: subprocess.Popen[bytes], timeout: float = 180.0
+    ) -> tuple[int, str]:
+        """Let a one-cycle daemon finish its task on its own, then report."""
+
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return self.stop_daemon(process)
+        return self._daemon_outcome(process)
+
+    def _daemon_outcome(
+        self, process: subprocess.Popen[bytes]
+    ) -> tuple[int, str]:
+        code = process.returncode if process.returncode is not None else -1
+        path = self.log_paths.get(process)
+        text = (
+            path.read_text(encoding="utf-8", errors="replace")
+            if path is not None and path.is_file()
+            else ""
+        )
+        return code, text
+
+    def close(self) -> None:
+        started = time.monotonic()
+        for process in self.daemons:
+            if process.poll() is None:
+                try:
+                    process.send_signal(signal.SIGTERM)
+                except OSError:
+                    pass
+                try:
+                    process.wait(timeout=10.0)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    try:
+                        process.wait(timeout=10.0)
+                    except subprocess.TimeoutExpired:
+                        pass
+        self.daemons = []
+        for handle in self.log_handles:
+            try:
+                handle.close()
+            except OSError:
+                pass
+        self.log_handles = []
+        self.bridge.release.set()
+        self.bridge.stop()
+        self.bridge.join(timeout=1.0)
+        self.ledger.close()
+        shutil.rmtree(self.home, ignore_errors=True)
+        self.reset_seconds += time.monotonic() - started
+
+
+def scenario_owner_message_step_boundary() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_step_boundary")
+    try:
+        _owner_product_state(
+            run.layout,
+            [("Later release", "Later release functionality.")],
+        )
+        task = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner step task",
+            OWNER_RELEASE_ID,
+            requirement="Deliver the owner step task.",
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner step release", [task]
+        )
+        run.bridge.targets["current"] = OWNER_TASK_ID
+        run.bridge.targets["release"] = OWNER_RELEASE_ID
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        first = _start_say(
+            run.home, run.project_id, STATUS_REQUEST, run.repo
+        )
+        first_waiting = _client_waiting(first)
+        second = _start_say(
+            run.home, run.project_id, OWNER_SECOND_QUESTION, run.repo
+        )
+        second_waiting = _client_waiting(second)
+        run.bridge.release.set()
+        first_result = _say_result(first, timeout=120.0)
+        second_result = _say_result(second, timeout=120.0)
+        code, daemon_log = run.wait_daemon(process)
+        report = recorded(run.layout)
+        task_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        first_data = dict(first_result.get("data") or {})
+        second_data = dict(second_result.get("data") or {})
+        first_answer = str(first_data.get("text") or "")
+        second_answer = str(second_data.get("text") or "")
+        roles = list(run.bridge.roles)
+        coding, agents = _owner_roles(roles)
+        actions = [
+            str(item.get("action") or "")
+            for item in _owner_transcript(run.layout, OWNER_TASK_ID)
+        ]
+        wanted = [
+            f"Current release: {OWNER_RELEASE_ID} — Owner step release",
+            "Release stage: execution",
+            f"Current task: {OWNER_TASK_ID} — Owner step task",
+            "Task status: running",
+            "Task stage: execution (developer)",
+            "Later release — Later release functionality.",
+            "Control flow, in order:",
+        ] + [f"- {stage}: {owner}" for stage, owner, _detail in PROCESS]
+        missing = [item for item in wanted if item not in first_answer]
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        written = run.repo / "owner_feature.py"
+        facts = {
+            "both messages reached the running daemon": (
+                started
+                and first_waiting
+                and second_waiting
+                and first_result["exit"] == 0
+                and second_result["exit"] == 0
+                and first_result["json_ok"]
+                and second_result["json_ok"]
+                and first_data.get("ok") is True
+                and second_data.get("ok") is True
+            ),
+            "the daemon took them up in order after one step and before the "
+            "next": (
+                len(coding) >= 2
+                and len(agents) >= 2
+                and coding[0] < agents[0] < agents[1] < coding[1]
+            ),
+            "both answers are distinct, in order and neither was merged": (
+                OWNER_SECOND_ANSWER in second_answer
+                and OWNER_SECOND_ANSWER not in first_answer
+                and "Task status: running" not in second_answer
+            ),
+            "the question is answered from the roadmap, release, task and "
+            "control flow": not missing,
+            "the daemon reported the step boundary and the resumption": (
+                step_index >= 0 and resume_index > step_index
+            ),
+            "the task resumed from the step it reached and completed": (
+                str(task_after.get("status") or "") == "done"
+                and actions.count("write_file") == 1
+                and roles.count("coding") == 2
+                and written.is_file()
+                and code == 0
+            ),
+            "no message waited for a later iteration": (
+                not pending_waiting(run.layout)
+                and not pending_taken(run.layout)
+            ),
+        }
+        _fact(
+            checks,
+            "with the real daemon working on a task, two owner messages are "
+            "taken up in order after the single step in progress, answered "
+            "while the task still runs and the task then resumes from the "
+            "step it reached",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roles {roles}; actions {actions}; missing {missing}; "
+            f"daemon exit {code}"
+            + (
+                f"; unhandled {run.bridge.unhandled[-3:]}"
+                if run.bridge.unhandled
+                else ""
+            ),
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "coding_calls": roles.count("coding"),
+            "agent_calls": roles.count("agent"),
+            "actions": actions,
+            "first_answer_has_state": "Task status: running" in first_answer,
+            "second_answer": second_answer,
+            "step_boundary_logged": step_index >= 0,
+            "resume_logged": resume_index >= 0,
+            "task_status": str(task_after.get("status") or ""),
+            "release_count": len(report["releases"]),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_other_agent() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_other_agent", hold_role="spec")
+    try:
+        _owner_product_state(run.layout)
+        task = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner written task",
+            OWNER_RELEASE_ID,
+            written=False,
+            requirement="Deliver the owner written task.",
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner written release", [task]
+        )
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        client = _start_say(
+            run.home, run.project_id, STATUS_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=120.0)
+        code, daemon_log = run.wait_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        task_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        roles = list(run.bridge.roles)
+        coding = [index for index, role in enumerate(roles) if role == "coding"]
+        agents = [index for index, role in enumerate(roles) if role == "agent"]
+        spec_positions = [
+            index for index, role in enumerate(roles) if role == "spec"
+        ]
+        actions = [
+            str(item.get("action") or "")
+            for item in _owner_transcript(run.layout, OWNER_TASK_ID)
+        ]
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        spec_ref = str(task_after.get("spec") or "")
+        spec_path = run.layout.artifact(spec_ref) if spec_ref else None
+        facts = {
+            "the owner message reached the running daemon": (
+                started
+                and waiting
+                and result["exit"] == 0
+                and result["json_ok"]
+                and data.get("ok") is True
+            ),
+            "the non-coding agent's step was the one in progress": (
+                bool(spec_positions)
+                and roles[0] == "spec"
+                and len(coding) == 2
+                and bool(agents)
+                and spec_positions[0] < agents[0] < coding[0]
+            ),
+            "the answer was given while the task was still running": (
+                "Task status: running" in answer
+                and f"Current task: {OWNER_TASK_ID} — Owner written task"
+                in answer
+            ),
+            "the daemon reported the step boundary and the resumption": (
+                step_index >= 0 and resume_index > step_index
+            ),
+            "the interrupted agent's work was kept and the task completed": (
+                str(task_after.get("status") or "") == "done"
+                and bool(spec_ref)
+                and spec_path is not None
+                and spec_path.is_file()
+                and bool(task_after.get("requirements"))
+                and actions.count("write_file") == 1
+                and roles.count("coding") == 2
+                and code == 0
+            ),
+        }
+        _fact(
+            checks,
+            "the step-level interruption holds for an agent other than the "
+            "coding agent: the requirements writer yields after its single "
+            "step, the message is answered and its work continues",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roles {roles}; actions {actions}; daemon exit {code}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "spec_written": bool(spec_ref),
+            "actions": actions,
+            "task_status": str(task_after.get("status") or ""),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_task_respec() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_task_respec")
+    try:
+        _owner_product_state(run.layout)
+        current = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner current task",
+            OWNER_RELEASE_ID,
+            order=1,
+        )
+        queued = _owner_task(
+            run,
+            OWNER_QUEUED_ID,
+            "Owner queued task",
+            OWNER_RELEASE_ID,
+            order=2,
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner respec release", [current, queued]
+        )
+        run.bridge.targets["current"] = OWNER_TASK_ID
+        run.bridge.targets["queued"] = OWNER_QUEUED_ID
+        run.bridge.targets["release"] = OWNER_RELEASE_ID
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        first = _start_say(
+            run.home, run.project_id, OWNER_CURRENT_RESPEC_REQUEST, run.repo
+        )
+        first_waiting = _client_waiting(first)
+        second = _start_say(
+            run.home, run.project_id, OWNER_QUEUED_RESPEC_REQUEST, run.repo
+        )
+        second_waiting = _client_waiting(second)
+        run.bridge.release.set()
+        first_result = _say_result(first, timeout=120.0)
+        second_result = _say_result(second, timeout=120.0)
+        code, daemon_log = run.wait_daemon(process)
+        first_data = dict(first_result.get("data") or {})
+        second_data = dict(second_result.get("data") or {})
+        first_answer = str(first_data.get("text") or "")
+        second_answer = str(second_data.get("text") or "")
+        current_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        queued_after = _owner_task_after(run.layout, OWNER_QUEUED_ID)
+        current_requirements = [
+            str(item) for item in current_after.get("requirements") or []
+        ]
+        queued_requirements = [
+            str(item) for item in queued_after.get("requirements") or []
+        ]
+        current_spec = run.layout.artifact(
+            f"docs/program/specs/{OWNER_TASK_ID}.md"
+        )
+        queued_spec = run.layout.artifact(
+            f"docs/program/specs/{OWNER_QUEUED_ID}.md"
+        )
+        actions = [
+            str(item.get("action") or "")
+            for item in _owner_transcript(run.layout, OWNER_TASK_ID)
+        ]
+        roles = list(run.bridge.roles)
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        facts = {
+            "both messages reached the running daemon": (
+                started
+                and first_waiting
+                and second_waiting
+                and first_result["exit"] == 0
+                and second_result["exit"] == 0
+                and first_result["json_ok"]
+                and second_result["json_ok"]
+                and first_data.get("ok") is True
+                and second_data.get("ok") is True
+            ),
+            "the current task's requirements were rewritten": (
+                any(
+                    OWNER_CURRENT_RESPEC_CHANGE in item
+                    for item in current_requirements
+                )
+                and current_spec.is_file()
+                and OWNER_CURRENT_RESPEC_CHANGE
+                in current_spec.read_text(encoding="utf-8")
+                and "requirements replaced" in first_answer
+            ),
+            "the queued task's requirements were rewritten and it stays "
+            "queued": (
+                str(queued_after.get("status") or "") == "pending"
+                and any(
+                    OWNER_QUEUED_RESPEC_CHANGE in item
+                    for item in queued_requirements
+                )
+                and queued_spec.is_file()
+                and OWNER_QUEUED_RESPEC_CHANGE
+                in queued_spec.read_text(encoding="utf-8")
+                and OWNER_QUEUED_RESPEC_CHANGE not in first_answer
+                and "requirements replaced" in second_answer
+            ),
+            "the current task continued without being restarted": (
+                str(current_after.get("status") or "") == "done"
+                and actions.count("write_file") == 1
+                and roles.count("coding") == 2
+                and (run.repo / "owner_feature.py").is_file()
+                and code == 0
+            ),
+            "the messages were handled in order at the step boundary": (
+                step_index >= 0 and resume_index > step_index
+            ),
+        }
+        _fact(
+            checks,
+            "requests to change the current and a queued task's requirements "
+            "rewrite both requirements, keep the queued task queued and let "
+            "the current task continue to completion",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; current {current_after.get('status')} requirements "
+            f"{current_requirements}; queued {queued_after.get('status')} "
+            f"requirements {queued_requirements}; roles {roles}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "current_status": str(current_after.get("status") or ""),
+            "queued_status": str(queued_after.get("status") or ""),
+            "current_changed": any(
+                OWNER_CURRENT_RESPEC_CHANGE in item
+                for item in current_requirements
+            ),
+            "queued_changed": any(
+                OWNER_QUEUED_RESPEC_CHANGE in item
+                for item in queued_requirements
+            ),
+            "coding_calls": roles.count("coding"),
+            "actions": actions,
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_confined_replan() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_confined_replan")
+    target_id = "20260103000000_active_release"
+    try:
+        _confined_product_state(run.layout)
+        _confined_other_release(
+            run,
+            "20260101000000_other_release",
+            "Other release",
+            "released",
+        )
+        _confined_other_release(
+            run,
+            "20260104000000_later_release",
+            "Later release",
+            "planned",
+        )
+        _confined_active_release(run, target_id)
+        # Work outside the replanned release stays out of this daemon cycle, so
+        # the observed change is confined to the release the owner named.
+        for item in tasks.list_tasks(run.layout):
+            if str(item.get("release_id") or "") == target_id:
+                continue
+            tasks.update_task(
+                run.layout,
+                str(item["id"]),
+                result={
+                    **dict(item.get("result") or {}),
+                    "retry_after": "2999-01-01T00:00:00+00:00",
+                },
+            )
+        run.bridge.targets["release"] = target_id
+        before = _confined_snapshot(run.layout, target_id)
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        client = _start_say(
+            run.home, run.project_id, CONFINED_REPLAN_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=180.0)
+        code, daemon_log = run.wait_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        after = _confined_snapshot(run.layout, target_id)
+        release = _owner_release_after(run.layout, target_id)
+        plan_text, task_texts = _confined_new_plan_texts(
+            run.layout, release
+        )
+        facts = confined_replan_facts(
+            before,
+            after,
+            added=OWNER_REPLAN_ADDED,
+            release=release,
+            plan_text=plan_text,
+            task_texts=task_texts,
+            sizing_prompts=len(run.bridge.sizing_prompts),
+            outcome_completed=bool(data.get("ok")),
+            answer=answer,
+        )
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        facts["the daemon took the message at its step boundary"] = (
+            started and waiting and result["exit"] == 0
+            and step_index >= 0 and resume_index > step_index
+        )
+        _fact(
+            checks,
+            "a request to change the running release during active work "
+            "replans that release confined to it while work is suspended and "
+            "the roadmap, product description, other releases and sizing "
+            "stay untouched",
+            code == 0 and all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; daemon exit {code}; unhandled {run.bridge.unhandled[-2:]}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "plan_recorded": bool(str(release.get("plan_id") or "")),
+            "sizing_prompts": len(run.bridge.sizing_prompts),
+            "release_status": str(release.get("status") or ""),
+            "answer_replanned": "replanned" in answer.lower(),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_roadmap_request() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_roadmap_request")
+    try:
+        existing = ("Existing later release", "Existing later functionality.")
+        _owner_product_state(run.layout, [existing])
+        task = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner roadmap task",
+            OWNER_RELEASE_ID,
+            requirement="Deliver the owner roadmap task.",
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner roadmap release", [task]
+        )
+        run.bridge.targets["release"] = OWNER_RELEASE_ID
+        before_product = product_layer.load(run.layout)
+        before_roadmap = list(
+            (before_product.get("roadmap") or {}).get("milestones") or []
+        )
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        client = _start_say(
+            run.home, run.project_id, OWNER_ROADMAP_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=120.0)
+        code, daemon_log = run.wait_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        report = recorded(run.layout)
+        after_product = product_layer.load(run.layout)
+        after_roadmap = list(
+            (after_product.get("roadmap") or {}).get("milestones") or []
+        )
+        added = [
+            item
+            for item in after_roadmap
+            if str(item.get("functionality") or "") == OWNER_ROADMAP_GOAL
+        ]
+        kept = [
+            item for item in after_roadmap if item not in added
+        ]
+        task_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        actions = [
+            str(item.get("action") or "")
+            for item in _owner_transcript(run.layout, OWNER_TASK_ID)
+        ]
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        facts = {
+            "the owner message reached the running daemon": (
+                started
+                and waiting
+                and result["exit"] == 0
+                and result["json_ok"]
+                and data.get("ok") is True
+            ),
+            "the unrelated request is recorded on the roadmap": (
+                len(added) == 1
+                and str(added[0].get("title") or "") == OWNER_ROADMAP_TITLE
+                and "roadmap" in answer.lower()
+            ),
+            "the existing roadmap entry stays whole": kept == before_roadmap,
+            "no sizing or planning ran and no new release or task started": (
+                not run.bridge.sizing_prompts
+                and not run.bridge.planner_prompts
+                and len(report["releases"]) == 1
+                and _owner_release_after(run.layout, OWNER_RELEASE_ID).get(
+                    "title"
+                )
+                == "Owner roadmap release"
+                and len(report["tasks"]) == 1
+            ),
+            "the active release is unchanged apart from the resumed task": (
+                str(after_product.get("goal") or "")
+                == str(before_product.get("goal") or "")
+                and after_product.get("decisions")
+                == before_product.get("decisions")
+                and after_product.get("stacks")
+                == before_product.get("stacks")
+            ),
+            "the task resumed and completed": (
+                str(task_after.get("status") or "") == "done"
+                and actions.count("write_file") == 1
+                and run.bridge.roles.count("coding") == 2
+                and code == 0
+                and step_index >= 0
+                and resume_index > step_index
+            ),
+        }
+        _fact(
+            checks,
+            "a new request unrelated to the active release is recorded on the "
+            "roadmap while the task resumes and completes, without sizing, "
+            "planning or starting it",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roadmap {after_roadmap}; roles {run.bridge.roles}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roadmap_titles": [
+                str(item.get("title") or "") for item in after_roadmap
+            ],
+            "roadmap_added": len(added),
+            "sizing_prompts": len(run.bridge.sizing_prompts),
+            "planner_prompts": len(run.bridge.planner_prompts),
+            "task_status": str(task_after.get("status") or ""),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_new_request() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_new_request", hold_role="")
+    try:
+        _owner_product_state(run.layout)
+        set_paused(run.home, True)
+        before = recorded(run.layout)
+        process = run.start_daemon(once=False)
+        _wait_for(
+            lambda: forwarding.socket_path(run.home).exists()
+            or process.poll() is not None,
+            30.0,
+            interval=0.02,
+        )
+        result = run.say(OWNER_NEW_REQUEST, timeout=120.0)
+        code, _daemon_log = run.stop_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        after = recorded(run.layout)
+        product_after = product_layer.load(run.layout)
+        roles = list(run.bridge.roles)
+        facts = {
+            "the new request reached the daemon with no release active": (
+                result["exit"] == 0
+                and result["json_ok"]
+                and data.get("ok") is True
+                and not before["releases"]
+            ),
+            "sizing ran immediately from the request": (
+                bool(run.bridge.sizing_prompts)
+                and any(
+                    OWNER_NEW_REQUEST in prompt
+                    for prompt in run.bridge.sizing_prompts
+                )
+                and str((product_after.get("sizing") or {}).get("kind") or "")
+                == "one_release"
+            ),
+            "planning ran immediately and produced a release with a task": (
+                bool(run.bridge.planner_prompts)
+                and len(after["releases"]) == 1
+                and len(after["tasks"]) == 1
+                and bool(_release_tasks(after, str(after["releases"][0].get("id") or "")))
+                and bool(answer.strip())
+            ),
+            "the request was not recorded on the roadmap instead": (
+                not any(
+                    str(item.get("functionality") or "") == OWNER_NEW_REQUEST
+                    for item in after["roadmap"]
+                )
+                and not after["roadmap"]
+            ),
+            "no coding work ran before the observation": (
+                roles.count("coding") == 0 and code == 0
+            ),
+        }
+        _fact(
+            checks,
+            "with no release active, a new owner request is handed "
+            "immediately to sizing and planning instead of being recorded on "
+            "the roadmap",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roles {roles}; releases {len(after['releases'])}; tasks "
+            f"{len(after['tasks'])}; roadmap {after['roadmap']}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "sizing_kind": str(
+                (product_after.get("sizing") or {}).get("kind") or ""
+            ),
+            "release_count": len(after["releases"]),
+            "task_count": len(after["tasks"]),
+            "roadmap_count": len(after["roadmap"]),
+            "answer_present": bool(answer.strip()),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_work_actions() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_work_actions")
+    try:
+        _owner_product_state(run.layout)
+        current = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner cancelled task",
+            OWNER_RELEASE_ID,
+            order=1,
+        )
+        queued = _owner_task(
+            run,
+            OWNER_QUEUED_ID,
+            "Owner waiting task",
+            OWNER_RELEASE_ID,
+            order=2,
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner action release", [current, queued]
+        )
+        run.bridge.targets["current"] = OWNER_TASK_ID
+        run.bridge.targets["queued"] = OWNER_QUEUED_ID
+        run.bridge.targets["release"] = OWNER_RELEASE_ID
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 60.0)
+        first = _start_say(
+            run.home, run.project_id, OWNER_CANCEL_REQUEST, run.repo
+        )
+        first_waiting = _client_waiting(first)
+        second = _start_say(
+            run.home, run.project_id, STOP_REQUEST, run.repo
+        )
+        second_waiting = _client_waiting(second)
+        run.bridge.release.set()
+        first_result = _say_result(first, timeout=120.0)
+        second_result = _say_result(second, timeout=120.0)
+        code, daemon_log = run.wait_daemon(process)
+        first_data = dict(first_result.get("data") or {})
+        second_data = dict(second_result.get("data") or {})
+        first_answer = str(first_data.get("text") or "")
+        second_answer = str(second_data.get("text") or "")
+        task_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        queued_after = _owner_task_after(run.layout, OWNER_QUEUED_ID)
+        release_after = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+        actions = _owner_transcript(run.layout, OWNER_TASK_ID)
+        step_index = daemon_log.find(
+            "an owner message was taken up at a step boundary"
+        )
+        resume_index = daemon_log.find(
+            "background work resumes from the step it reached"
+        )
+        facts = {
+            "both messages reached the running daemon": (
+                started
+                and first_waiting
+                and second_waiting
+                and first_result["exit"] == 0
+                and second_result["exit"] == 0
+                and first_result["json_ok"]
+                and second_result["json_ok"]
+                and first_data.get("ok") is True
+                and second_data.get("ok") is True
+            ),
+            "the running task is cancelled and not worked further": (
+                str(task_after.get("status") or "") == "cancelled"
+                and "cancelled" in first_answer.lower()
+                and not (run.repo / "owner_feature.py").exists()
+                and not actions
+            ),
+            "the release is stopped and no further task starts": (
+                str(release_after.get("status") or "") == "stopped"
+                and "stopped" in second_answer.lower()
+                and str(queued_after.get("status") or "") == "pending"
+            ),
+            "the daemon took both actions at the step boundary and resumed": (
+                step_index >= 0
+                and resume_index > step_index
+                and daemon_log.count(
+                    "an owner message was taken up at a step boundary"
+                )
+                >= 2
+                and run.bridge.roles.count("coding") == 1
+                and code == 0
+            ),
+        }
+        _fact(
+            checks,
+            "while a task runs, the owner's requests to cancel the task and "
+            "stop the release are each carried out through the chat agent at "
+            "the step boundary and neither is dropped",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; task {task_after.get('status')}; release "
+            f"{release_after.get('status')}; queued "
+            f"{queued_after.get('status')}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "task_status": str(task_after.get("status") or ""),
+            "queued_status": str(queued_after.get("status") or ""),
+            "release_status": str(release_after.get("status") or ""),
+            "coding_calls": run.bridge.roles.count("coding"),
+            "step_boundaries": daemon_log.count(
+                "an owner message was taken up at a step boundary"
+            ),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
 # ----------------------------------------- daemon command surface scenario
 
 
@@ -5191,6 +6777,13 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "version_timing_at_start": scenario_version_timing_at_start,
     "confined_replan": scenario_confined_replan,
     "daemon_command_surface": scenario_daemon_command_surface,
+    "owner_message_step_boundary": scenario_owner_message_step_boundary,
+    "owner_message_other_agent": scenario_owner_message_other_agent,
+    "owner_message_task_respec": scenario_owner_message_task_respec,
+    "owner_message_confined_replan": scenario_owner_message_confined_replan,
+    "owner_message_roadmap_request": scenario_owner_message_roadmap_request,
+    "owner_message_new_request": scenario_owner_message_new_request,
+    "owner_message_work_actions": scenario_owner_message_work_actions,
 }
 SCENARIOS: tuple[str, ...] = (
     RELEASE_LIFECYCLE_SCENARIO,

@@ -152,21 +152,19 @@ advances without a person present.
 **Dormancy.** A project with nothing left to do is not picked up again until
 new work arrives for it.
 
-**A message during a running cycle.** A message the owner sends while the engine
-is working on the project is kept the moment it arrives, with its text, its
-sender, its project and its arrival moment, and it is taken up when the next
-working cycle begins — not at the end of the release, not when the current task
-finishes and not when some other work is accepted. The cycle that was running
-when it arrived finishes with the same outcome it reaches without the message,
-and the steps, verification result, record and changes it already produced stay
-in force and are neither rolled back nor repeated. The kept messages are taken
-up in the order the owner sent them, each exactly once, so a message that was
-already taken up is never acted on again and never produces a second action.
-The take-up happens after the running cycle's result is recorded, and the action
-the message asks for is decided against that recorded result. After the take-up
-the release keeps the work it still holds and continues with it. A message sent
-while nothing is working on the project is handled at once, and interrupting
-running work stays a separate, deliberate owner action.
+**A message during running work.** A message the owner sends while the engine
+is working on the project is handled inside the daemon's own loop after the
+single step of agent work in progress completes — one model call or one action
+an agent performs — for every agent role, not only the coding agent and never
+after a whole task or iteration. Background work is suspended while the chat
+agent handles the message, and then resumes from the step it reached: the task
+is neither abandoned, failed, cancelled nor restarted, and no completed step is
+lost, repeated or rolled back. Messages that arrive while an earlier one is
+being handled are taken up one at a time in the order the owner sent them, none
+lost and none merged. The relation between the message and the running work is
+visible to the owner: the message is taken up at a step boundary, handled while
+work is suspended, and the work is then resumed. A message sent while nothing is
+working on the project is handled at once.
 
 **Pausing.** The engine can be paused and resumed. While it is paused it starts
 no new work; a resume lets new work start again.
@@ -314,27 +312,36 @@ nothing and the answer asks the owner to name or choose the item. The roadmap
 changes only on an explicit owner instruction; no agent adds, removes, changes
 or moves a roadmap item on its own initiative.
 
-**Acting on running work from chat.** While a release runs, an owner message
-that asks to cancel a task, to change what a task must do, to replan the release
-with an added requirement or to stop the release is carried out at the next
-iteration of the engine's main loop; the iteration already running is not
-interrupted. A cancelled task is no longer taken for work, keeps what it already
-produced for the release, and stays visible in the release as cancelled,
-distinct from a failed, paused or completed task; the release continues with its
-other tasks. Changing a task's requirements replaces the requirements that
-govern it and shows the new ones; the task is then worked and judged against
-them, and a paused task stays paused. Replanning keeps completed tasks
-completed, records every task it replaced, and continues the release by the new
-order without a further owner instruction. Stopping a release lets the running
-iteration finish with its result kept and starts no further task of that
-release; it stays stopped until the owner resumes it, and the work state reports
-the task it stopped at. The answer to every such request states the action
-taken, the task or release it affected, whether the chat agent carried it out or
-handed it to the agent that owns it, and the work as it stands after the action.
-A message asking for none of these leaves the work unchanged and the answer says
-that no action was taken; a request that cannot be carried out is reported as
-not carried out with its reason and leaves the work unchanged. When one message
-asks for several of these, each is carried out and each appears in the answer.
+**Acting on running work from chat.** While a release has work in progress, an
+owner message is decided by the chat agent inside the daemon at the step
+boundary, which performs the action directly or hands control to the role that
+owns it. A request to cancel a task, to change what a task must do, to add or
+correct the owner's requirements, to replan the release with an added
+requirement, to update later roadmap items or to stop the release is carried out
+and never silently dropped. A cancelled task is no longer taken for work, keeps
+what it already produced for the release, and stays visible in the release as
+cancelled, distinct from a failed, paused or completed task; the release
+continues with its other tasks. Changing a task's requirements replaces the
+requirements that govern it and shows the new ones; a current task continues
+from the step it reached afterwards, and a queued task stays queued while the
+current task resumes; a paused task stays paused. A change to the current
+release replans that release confined to it: no sizing runs, the roadmap, the
+product description, the sizing of other requests and other releases stay
+untouched, and the added requirements enter that release's plan. Replanning
+keeps completed tasks completed, records every task it replaced, and continues
+the release by the new order without a further owner instruction. A new request
+unrelated to the active release is recorded on the roadmap while a release has
+work in progress and is not started; when no release is active, a new request
+is handed immediately to sizing and planning instead of being recorded on the
+roadmap. Stopping a release lets the running work finish with its result kept
+and starts no further task of that release; it stays stopped until the owner
+resumes it. The answer to every such request states the action taken, the task
+or release it affected, whether the chat agent carried it out or handed it to
+the agent that owns it, and the work as it stands after the action. A message
+asking for none of these leaves the work unchanged and the answer says that no
+action was taken; a request that cannot be carried out is reported as not
+carried out with its reason and leaves the work unchanged. When one message asks
+for several of these, each is carried out and each appears in the answer.
 
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
@@ -361,11 +368,16 @@ confirm each of the following from the text above:
   holds it is handed to the controlling agent and stays unaudited until the task
   is resumed or the release is stopped;
 - the owner can cancel a task, correct its requirements, replan the release
-  around an added requirement and stop a release from chat; each takes effect at
-  the next iteration without interrupting the running one, the answer states
-  what was done and by whom, cancelled work stays visible with what it produced,
-  a replan keeps completed tasks and records every replaced one, and a stopped
-  release stays stopped until the owner resumes it;
+  around an added requirement and stop a release from chat; each is carried out
+  inside the daemon after the single step in progress while work is suspended
+  and the task then resumes from the step it reached, a current task continues
+  after its requirements change while a queued task stays queued, a release
+  change replans only that release, an unrelated request is recorded on the
+  roadmap while a release has work in progress and sized and planned at once
+  when no release is active, the answer states what was done and by whom,
+  cancelled work stays visible with what it produced, a replan keeps completed
+  tasks and records every replaced one, and a stopped release stays stopped
+  until the owner resumes it;
 - held paid work states its reason, the time the window closes and how to
   override the policy;
 - a failed task is retried on a schedule of increasing waits, the time of the
@@ -421,13 +433,14 @@ confirm each of the following from the text above:
   never reporting a later roadmap release as missing, both work from the
   roadmap as it stands when the run starts, and a request that was never split
   is planned and audited as the whole recorded request;
-- a message that arrives while the engine is working on the project is kept with
-  its text, sender, project and arrival moment, the running cycle reaches the
-  same outcome with the work it already did neither rolled back nor repeated,
-  the message is taken up at the next cycle boundary in arrival order and
-  exactly once against the recorded result, the release continues with its
-  remaining work afterwards, and a message sent while nothing is working is
-  handled at once.
+- a message that arrives while the engine is working on the project is taken up
+  inside the daemon after the single step in progress for every agent role,
+  work is suspended while the chat agent handles it and then resumes from the
+  step it reached with nothing lost or repeated, messages that arrive meanwhile
+  are taken up one at a time in arrival order with none lost or merged, the
+  owner sees the step-boundary take-up and the resumption, the interrupted task
+  is neither abandoned nor restarted, and a message sent while nothing is
+  working is handled at once.
 
 ## 3. Model communication
 

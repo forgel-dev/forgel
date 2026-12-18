@@ -22,14 +22,21 @@
 # checks and their independent reviews with the release still running after the
 # second, the live answers about the running work and the process, the
 # owner's requests to cancel a task, change its requirements, move a roadmap item,
-# replan and stop the release, and a message kept while an iteration runs and taken
-# at the next one. The same gate declares named scenarios for next-release selection
+# replan and stop the release, and a message written while a task is worked being
+# taken up by the daemon after the single step in progress and the task resuming
+# from the step it reached. The same gate declares named scenarios for next-release selection
 # with no candidate, a single candidate and several candidates, the owner's selection
 # criteria in order, roadmap activation reaching the planner, version timing at the
 # start of active work, a confined replan of an active release whose added
 # requirement enters the new plan while the product description, roadmap, other
 # requests' sizing and other releases stay unchanged, and repeatable state-reset
-# isolation between them. It also declares the scenario that drives the installed
+# isolation between them. It also declares owner-message scenarios on the real
+# daemon with the real forwarded client: step-level uptake for the coding agent and
+# for another agent, ordered messages, requirement rewrites for the current and a
+# queued task, a confined replan, an unrelated request recorded on the roadmap while
+# a release runs, a new request sized and planned immediately with no release active,
+# and cancelling a task and stopping a release while work runs, each with a
+# deterministic outcome and fresh state. It also declares the scenario that drives the installed
 # engine from a real interactive terminal session and runs the delivered client
 # installation against it, proving that commands are answered by one running
 # daemon, lifecycle reporting and stopping stay direct, the client installation
@@ -54,6 +61,6 @@ e2e:
 e2e_scenarios:
   - "env PYTHONPATH=src python tests/e2e/run_control_e2e.py :: control_extraction,acceptance_e2e"
   - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
-  - "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface"
+  - "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions"
 env:
   PYTHONPATH: src

@@ -133,10 +133,11 @@ one:
    each other;
 3. the release worked by the runtime in a process of its own while the session
    stays open;
-4. a message the owner writes while that iteration runs: the session keeps it
-   whole, the iteration finishes with its own recorded result and its cycle ends
-   by itself, the whole message is still waiting afterwards and the next
-   iteration takes it up before the release goes on;
+4. a message the owner writes while the task is worked: the daemon takes it up
+   after the single step in progress while the task is still running, answers it
+   from the live work state, reports the step boundary and the resumption, and
+   the task then continues from the step it reached to its own recorded result
+   without a step lost or repeated;
 5. each of the three planned tasks followed to the end of its life: the task
    completing through its own checks and its independent review, the tasks
    taken in the order the release's own queue decides and none of them chosen,
@@ -202,6 +203,24 @@ or the set in another order:
   requirement, no volume sizing runs, and the product description, the
   roadmap, the sizing of other requests and every other release and its tasks
   stay unchanged;
+- `owner_message_step_boundary` — with the real daemon working on a task, two
+  owner messages are taken up in order after the single step in progress while
+  the task still runs, answered from the roadmap, release, task and control
+  flow, and the task then resumes from the step it reached to completion;
+- `owner_message_other_agent` — the same step-level interruption holds for the
+  requirements writer, whose interrupted work is kept and continues;
+- `owner_message_task_respec` — requests to change the current and a queued
+  task's requirements rewrite both, keep the queued task queued and let the
+  current task continue;
+- `owner_message_confined_replan` — changing the running release replans that
+  release confined to it while work is suspended, leaving the roadmap, product
+  description, other releases and sizing untouched;
+- `owner_message_roadmap_request` — a new unrelated request during an active
+  release is recorded on the roadmap while the task resumes and completes;
+- `owner_message_new_request` — with no release active, a new request is handed
+  immediately to sizing and planning instead of being recorded on the roadmap;
+- `owner_message_work_actions` — cancelling the running task and stopping the
+  release while work runs are each carried out at the step boundary;
 - `daemon_command_surface` — the installed engine is driven from a real
   interactive terminal session: the first command sent with no daemon running
   starts one daemon and completes through it, a later command is answered by
@@ -221,9 +240,11 @@ Each named scenario starts from its own fresh, short-lived project state and
 discards it afterwards, so running it alone, repeatedly or in another order
 gives the same outcome, and the reset stays proportionate by preparing only a
 small temporary project. The run executes the named scenarios again in the
-opposite order and requires every outcome to match. The previously declared
-release-lifecycle steps and their assertions remain in force and unchanged; no
-scenario was removed from the declared set.
+opposite order and requires every outcome to match. The release-lifecycle
+message step now asserts the step-level uptake and resumption instead of the
+superseded iteration-boundary rule, while the other release-lifecycle steps and
+their assertions remain in force; no scenario was removed from the declared
+set.
 
 ## Client terminal gate
 
