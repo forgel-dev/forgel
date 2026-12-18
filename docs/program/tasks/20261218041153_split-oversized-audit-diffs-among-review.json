@@ -1,0 +1,36 @@
+{
+  "id": "20261218041153_split-oversized-audit-diffs-among-review",
+  "title": "Split oversized audit diffs among reviewer subagents and re-verify findings",
+  "spec": "docs/program/specs/20261218041153_split-oversized-audit-diffs-among-review.md",
+  "summary": "The release auditor measures the diff against the model's context limit and audits it directly in a paged window when it fits; otherwise it splits the diff into chunks with stated scopes, hands each chunk to a reviewer subagent with the same task and rules limited to that chunk (chunks may overlap, no once-only rule), aggregates the subagents' findings and re-verifies each concrete finding against the full diff through paged context before returning the audit result, treating subagent output as evidence and not a verdict, while preserving the existing audit prompt rules and audit result format.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
+  "plan_goal": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+  "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T04:11:53+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T04:11:53+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py",
+    "plan_note": "the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py"
+  }
+}
