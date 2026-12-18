@@ -1,0 +1,503 @@
+{
+  "id": "20261218041153_require-recorded-owner-answers-for-reque",
+  "title": "Require recorded owner answers for request ambiguities",
+  "spec": "docs/program/specs/20261218041153_require-recorded-owner-answers-for-reque.md",
+  "summary": "Every ambiguity in the owner's request is resolved through a question to the owner and its recorded answer instead of a planner assumption: a planner question is recorded in the question store, pauses the plan and continues from the recorded owner answer rather than ending in an error; all recorded questions and answers reach the planning gate and the release audit, plan notes cite the recorded owner answer for each ambiguity, and both the planning gate and the release audit verify each ambiguity against the recorded store and the conversation.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The planner asks the owner and pauses instead of failing",
+      "requirements": [
+        0,
+        1,
+        3
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Planning resumes from the owner's recorded answer",
+      "requirements": [
+        2
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Recorded questions and answers reach the planning gate and the release audit",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Plan notes trace each resolved ambiguity to the owner's answer",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "The planning gate rejects ambiguities closed by assumption",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The release audit verifies ambiguities against the owner's conversation",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    },
+    {
+      "title": "Unanswered ambiguities are reported as unresolved",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_questions.PlannerQuestionTest",
+    "tests.test_questions.QuestionTest",
+    "tests.test_planner.PlannerTest.test_the_release_gate_sees_every_recorded_question_and_answer",
+    "tests.test_planner.PlannerTest.test_the_release_gate_rejects_an_ambiguity_closed_by_assumption",
+    "tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan",
+    "tests.test_release_train.ReleaseTrainTest.test_the_audit_prompt_compares_with_the_owner_statement",
+    "tests.test_release_train.ReleaseTrainTest.test_the_audit_context_contains_every_recorded_question_and_answer",
+    "tests.test_release_train.ReleaseTrainTest.test_ambiguity_and_invented_owner_decision_findings_block_the_audit",
+    "-q"
+  ],
+  "assumptions": [],
+  "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
+  "plan_goal": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+  "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Configured model completion service used by the planner, the planning gate and the release audit",
+      "interface": "Send text-completion requests for the planner, planning-gate and release-audit roles through the project's configured model interface; in local tests and scripted scenario runs, use the project's token-free scripted model mode (`make scenario-test`) so the roles' declared responses are returned deterministically without a live service.",
+      "docs": "AGENTS.md — Guardrails, Scenario replays; AGENTS.md — Layout (`environment.yaml`, `tests/`).",
+      "mode": "direct",
+      "evidence": "AGENTS.md Guardrails states: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" This declares a local scripted interface exercising the configured model roles without a live service.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T04:11:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T04:26:15+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T04:37:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T04:11:53+00:00",
+  "started_at": "2026-12-18T04:26:15+00:00",
+  "finished_at": "2026-12-18T04:37:41+00:00",
+  "result": {
+    "summary": "Implemented recorded owner answers for request ambiguities. Planner ambiguity questions are now recorded in the question store as planner questions, pause the planning attempt without creating a plan, and resume from the owner's recorded answer (including declined questions later answered), with plan notes citing the recorded question and owner's answer and a guard against re-asking answered questions. Added a shared rendering of every recorded question with its answer or unanswered/declined state, supplied it to the planner, planning gate and release audit contexts, and updated the gate and audit rules to verify every ambiguity and owner-attributed decision against recorded answers and the owner's real conversation, reporting unresolved ambiguities and blocking findings across all ambiguities found. Updated callers to treat paused planning as a non-error outcome rather than a failure.",
+    "plan_note": "task Split oversized audit diffs among reviewer subagents and re-verify findings: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py; the release requirements review found defects: task 2 [completeness]: Task 2 is a blocked stub: requirements, acceptance, goals, scope, user decisions and end-to-end scope are all empty ('Requirements: - none', 'Acceptance: - none', 'Scope: - none', 'Constraints: - Blocked on a product decision'). The milestone requirement to split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff is therefore delivered by no task and verified by no acceptance criterion or test. The specification must be written and cover D-078: measure the diff against the model context limit, page the audit directly when it fits, split with stated chunk scopes when it does not, hand each chunk to a reviewer subagent with the same task and rules limited to that chunk (chunks may overlap, no once-only rule), treat subagent output as evidence and not a verdict, aggregate findings and re-verify each concrete finding against the full diff, and preserve the existing audit prompt rules and audit result format.; task 2 [open_question]: The block is misattributed to an owner decision: the task states 'Outcome: The owner decides this task's scope before it can be implemented', 'Constraints: Blocked on a product decision' and 'Risks: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400'. The recorded decision D-078 already settles the expected behaviour in full for this task (measure the diff against the model context limit, split among reviewer subagents with the chunk scope stated in each subagent's prompt, overlapping chunks allowed, aggregate and re-verify each concrete finding against the full diff, subagent output as evidence not a verdict, audit prompt rules and result format preserved), so no product question remains for the owner to answer; the block is a requirements-writer model failure, not a missing owner decision. Correct the task by writing its specification from D-078 instead of asking the owner to define the scope.; task -1 [coverage]: One third of the milestone is uncovered: the required outcome 'Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff' has no delivering task, no acceptance criterion and no evidence, because the only task for it (task 2) carries an empty specification.",
+    "files_changed": [
+      "src/forgel/chat.py",
+      "src/forgel/cli.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/planner.py",
+      "src/forgel/questions.py",
+      "src/forgel/release_train.py",
+      "src/forgel/runtime_ops.py",
+      "src/forgel/specs.py",
+      "tests/test_confined_replan.py",
+      "tests/test_planner.py",
+      "tests/test_questions.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "cd9e2c6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "fae1663"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "36f7b6c"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "Ambiguity. A plan decision",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "b2843fd"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "b2843fd"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_specs",
+          "tests.test_planner",
+          "tests.test_confined_replan",
+          "tests.test_release_train",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_planner.PlannerTest",
+          "tests.test_confined_replan.ConfinedReplanTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_prompt_compares_with_the_owner_statement",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_context_contains_every_recorded_question_and_answer",
+          "tests.test_release_train.ReleaseTrainTest.test_ambiguity_and_invented_owner_decision_findings_block_the_audit",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_ops",
+          "tests.test_client",
+          "tests.test_console",
+          "tests.test_telegram",
+          "tests.test_chat_runtime",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_specs",
+          "tests.test_planner",
+          "tests.test_confined_replan",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_specs",
+          "tests.test_planner",
+          "tests.test_confined_replan",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_prompt_compares_with_the_owner_statement",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_context_contains_every_recorded_question_and_answer",
+          "tests.test_release_train.ReleaseTrainTest.test_ambiguity_and_invented_owner_decision_findings_block_the_audit",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_sees_the_owner_statement",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_sees_the_coverage_matrix",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_the_release_gate_sees_every_recorded_question_and_answer",
+          "tests.test_planner.PlannerTest.test_the_release_gate_rejects_an_ambiguity_closed_by_assumption",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_planner.PlannerTest.test_the_release_gate_sees_every_recorded_question_and_answer",
+          "tests.test_planner.PlannerTest.test_the_release_gate_rejects_an_ambiguity_closed_by_assumption",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/questions.py",
+          "src/forgel/specs.py",
+          "src/forgel/release_train.py",
+          "src/forgel/chat.py",
+          "src/forgel/cli.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_questions.QuestionTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_questions.QuestionTest",
+          "tests.test_planner.PlannerTest.test_the_release_gate_sees_every_recorded_question_and_answer",
+          "tests.test_planner.PlannerTest.test_the_release_gate_rejects_an_ambiguity_closed_by_assumption",
+          "tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_prompt_compares_with_the_owner_statement",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_context_contains_every_recorded_question_and_answer",
+          "tests.test_release_train.ReleaseTrainTest.test_ambiguity_and_invented_owner_decision_findings_block_the_audit",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.PlannerQuestionTest",
+          "tests.test_questions.QuestionTest",
+          "tests.test_planner.PlannerTest.test_the_release_gate_sees_every_recorded_question_and_answer",
+          "tests.test_planner.PlannerTest.test_the_release_gate_rejects_an_ambiguity_closed_by_assumption",
+          "tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_prompt_compares_with_the_owner_statement",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_context_contains_every_recorded_question_and_answer",
+          "tests.test_release_train.ReleaseTrainTest.test_ambiguity_and_invented_owner_decision_findings_block_the_audit",
+          "-q"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "----------------------------------------------------------------------\nRan 26 tests in 3.165s\n\nOK\n",
+    "assumptions": [
+      "A paused planning attempt is represented by a PlanResult with paused=True and paused_reason, carrying the recorded question entries and no plan artifacts or tasks.",
+      "Planning resumes when the planner runs again for the same request after the owner's recorded answer; no new owner instruction is required, and no auto-trigger was added to the answer command.",
+      "Declined planner questions keep planning paused until the owner answers them, and a declined question may be answered later to resume planning.",
+      "The planning gate and release audit remain model-driven; recorded questions and answers are supplied as context and the role rules require reporting all unresolved ambiguities and unattributed owner decisions as defects/blocking findings."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 99,
+      "estimated_input_tokens": 16985312,
+      "provider_input_tokens": 20470100,
+      "provider_output_tokens": 74930,
+      "cache_hit_tokens": 20251520,
+      "cache_miss_tokens": 218580,
+      "estimated_tokens": 227705,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "cd9e2c64044286f45ab8228d920945b05ab772ac",
+      "head": "168928d51cfba399d61f4786d8ef418da5cdf9d7",
+      "commit": "168928d51cfba399d61f4786d8ef418da5cdf9d7",
+      "commits": [
+        "168928d51cfba399d61f4786d8ef418da5cdf9d7"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218041153_require-recorded-owner-answers-for-reque.md"
+  }
+}
