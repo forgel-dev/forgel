@@ -6,7 +6,7 @@
 - Release train: `20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.12.0
 
 ## Tasks
 
