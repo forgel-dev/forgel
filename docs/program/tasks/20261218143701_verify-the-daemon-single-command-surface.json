@@ -1,0 +1,96 @@
+{
+  "id": "20261218143701_verify-the-daemon-single-command-surface",
+  "title": "Verify the daemon single command surface in a real end-to-end run",
+  "spec": "docs/program/specs/20261218143701_verify-the-daemon-single-command-surface.md",
+  "summary": "A declared real end-to-end scenario exercises the installed engine from a real terminal session: commands are answered by a running daemon (one is started when none runs), daemon status and stop behave as direct lifecycle operations, and machine-readable results keep their documented shape. For each operation the scenario compares the outcome obtained through the running daemon with the documented or recorded outcome of the previous direct path — the parity baseline produced by the forwarding change — and not with a live directly processed execution, which no longer exists in this release. The scenario has a deterministic, reliably verifiable outcome, resets state between scenarios, and fails on regression; the task declares that one new or changed scenario by name and no other scenario of the declared end-to-end commands, and records it in the declared end-to-end set with its justification.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Real terminal run of the delivered command surface and delivered client installation",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Parity with the documented baseline",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Deterministic, isolated and declared scenario",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218141512_both-installers-create-their-own-isolate",
+  "plan_goal": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "daemon_command_surface"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T14:37:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T15:06:36+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-18T15:32:04+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T14:37:01+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-18T15:32:04+00:00"
+  }
+}

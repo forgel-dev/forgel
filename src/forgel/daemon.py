@@ -2231,10 +2231,19 @@ def ensure_daemon(
         # The engine was started as ``python -m forgel``; the module entry is
         # the only way to start it again with the same package.
         prefix = [sys.executable, "-m", "forgel"]
-    else:
+    elif launcher.name.lower() in {
+        "forgel",
+        "forgel.exe",
+        "forgel-launcher.py",
+    } or _is_engine_launcher(str(launcher)):
         if not launcher.is_absolute():
             launcher = (Path.cwd() / launcher).resolve()
         prefix = [sys.executable, str(launcher)]
+    else:
+        # Started from a library call or an unrelated launcher (a test runner,
+        # an interactive interpreter): the module entry uses the same
+        # installed package or source tree.
+        prefix = [sys.executable, "-m", "forgel"]
     argv = [*prefix, "daemon", "--home", str(settings.home)]
     with log_path.open("ab") as handle:
         child = subprocess.Popen(
@@ -2299,16 +2308,27 @@ def run_daemon(
         # supervisor) never stops the daemon on the operator's interrupt.
         previous[signal.SIGINT] = signal.getsignal(signal.SIGINT)
         signal.signal(signal.SIGINT, stop_on_signal)
+    from .forwarding import DaemonRequestServer
+
+    server: DaemonRequestServer | None = None
     try:
+        try:
+            server = DaemonRequestServer(settings.home, log)
+        except OSError as exc:  # noqa: BLE001 - background work still runs
+            log(f"[daemon] could not listen for commands: {exc}")
         while True:
             if lost.is_set():
                 log("[daemon] the lock was taken over; stopping")
                 return cycles
+            if server is not None:
+                server.serve_pending()
             if is_paused(settings.home):
                 processed = []
                 log("[daemon] paused")
             else:
                 processed = run_once(settings, ledger, log, client)
+            if server is not None:
+                server.serve_pending()
             cycles += 1
             if once or (max_cycles is not None and cycles >= max_cycles):
                 return cycles
@@ -2318,11 +2338,22 @@ def run_daemon(
                 if retry_wait is not None:
                     wait = retry_wait
                 log(f"[daemon] idle; next poll in {wait:g}s")
-            time.sleep(wait)
+            if server is None:
+                time.sleep(wait)
+            else:
+                deadline = time.monotonic() + wait
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    if server.wait(remaining):
+                        break
     except _DaemonStopped:
         log("[daemon] stopped")
         return cycles
     finally:
+        if server is not None:
+            server.close()
         for signum, handler in previous.items():
             signal.signal(signum, handler)
         release_daemon(ledger, lease)

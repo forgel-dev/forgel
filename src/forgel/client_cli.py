@@ -22,6 +22,7 @@ import os
 import stat
 import sys
 import threading
+from pathlib import Path
 from typing import Any
 
 from . import language
@@ -1473,6 +1474,36 @@ def _daemon_lifecycle_conflict(args: Any) -> int:
     return 1
 
 
+def _worker_engine(pid: int) -> str:
+    """The engine copy the running background worker executes from."""
+
+    if pid <= 0:
+        return ""
+    try:
+        from .daemon import _process_tokens
+
+        tokens = _process_tokens(pid)
+    except Exception:  # noqa: BLE001 - identity is reported when it is known
+        tokens = []
+    for token in tokens:
+        path = Path(str(token))
+        if path.name.lower() == "forgel-launcher.py":
+            parent = path.parent
+            if (parent / "src" / "forgel").is_dir() or (
+                parent / "pyproject.toml"
+            ).is_file():
+                return str(parent)
+    try:
+        import forgel
+
+        package = Path(forgel.__file__).resolve().parents[1]
+    except Exception:  # noqa: BLE001 - an unknown copy stays unnamed
+        return ""
+    if package.name == "src" and (package.parent / "pyproject.toml").is_file():
+        return str(package.parent)
+    return str(package)
+
+
 def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
     try:
         info = daemon_status(settings, ledger)
@@ -1491,6 +1522,7 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
                     pid=0,
                     host="",
                     version="",
+                    engine="",
                 )
             )
         return 1
@@ -1498,6 +1530,9 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
     version = str(info.get("version") or "")
     pid = int(info.get("pid") or 0)
     host = str(info.get("host") or "")
+    engine = str(info.get("engine") or "")
+    if running and not engine:
+        engine = _worker_engine(pid)
     if running:
         key = (
             "client_daemon_status_running"
@@ -1518,6 +1553,7 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
             pid=pid,
             host=host,
             version=version,
+            engine=engine,
         ),
     )
     return 0

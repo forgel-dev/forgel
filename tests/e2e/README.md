@@ -201,7 +201,21 @@ or the set in another order:
   studio with an added requirement: the release's new plan contains that added
   requirement, no volume sizing runs, and the product description, the
   roadmap, the sizing of other requests and every other release and its tasks
-  stay unchanged.
+  stay unchanged;
+- `daemon_command_surface` — the installed engine is driven from a real
+  interactive terminal session: the first command sent with no daemon running
+  starts one daemon and completes through it, a later command is answered by
+  that same daemon without starting another, reporting and stopping stay
+  direct lifecycle operations that never start a daemon and end only the
+  engine's own daemon, and a failing command keeps its documented baseline
+  outcome while leaving the daemon running and usable. The run then executes
+  the delivered Forgel Code installation against that real installed engine,
+  whose worker handling reports the daemon worker state, stops the engine's own
+  worker and starts a worker without meeting an unsupported operation, and
+  compares every exercised outcome and what program callers receive with the
+  documented baseline of the previous direct handling path. The scenario fails
+  on a regression, a substitute engine or daemon, or missing terminal
+  capability.
 
 Each named scenario starts from its own fresh, short-lived project state and
 discards it afterwards, so running it alone, repeatedly or in another order

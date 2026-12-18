@@ -7,6 +7,9 @@ only from the ledger (``forgel cost``), the engine's own identity report
 ``forgel.cli``. Keeping the split here means a reporting path never has to
 start a model session or load settings, and the client parser never changes the
 legacy commands.
+
+Every other operation is handed to the engine daemon and carried out inside its
+single main loop; this process only relays the outcome or the failure.
 """
 
 from __future__ import annotations
@@ -17,6 +20,16 @@ from typing import Sequence
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
+    from . import forwarding
+
+    if forwarding.should_forward(arguments):
+        return forwarding.forward(arguments)
+    return execute(arguments)
+
+
+def execute(arguments: Sequence[str]) -> int:
+    """Carry out one operation in this process; used by the daemon loop."""
+
     from .model import ModelUnavailable
 
     try:

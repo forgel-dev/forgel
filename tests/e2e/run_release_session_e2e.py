@@ -31,12 +31,15 @@ leaves the session's result red.
 
 from __future__ import annotations
 
+import codecs
 import json
 import os
 import pty
 import queue
+import shlex
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -4130,6 +4133,1048 @@ def scenario_confined_replan() -> dict[str, Any]:
     return _result(checks, signature, run.reset_seconds)
 
 
+# ----------------------------------------- daemon command surface scenario
+
+
+DAEMON_COMMAND_SCENARIO = "daemon_command_surface"
+DAEMON_SURFACE_SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+DAEMON_SURFACE_BLOCK_SECONDS = 2.0
+
+
+def _daemon_surface_environment(
+    user_home: Path, bin_dir: Path | None = None
+) -> dict[str, str]:
+    values = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("FORGEL_", "GITHUB_"))
+        and key not in {"PYTHONPATH", "DISPLAY", "TERM", "VIRTUAL_ENV"}
+    }
+    parts: list[str] = []
+    if bin_dir is not None:
+        parts.append(str(bin_dir))
+    parts.append(str(Path(sys.executable).parent))
+    parts.append(DAEMON_SURFACE_SYSTEM_PATH)
+    values.update(
+        {
+            "HOME": str(user_home),
+            "PATH": os.pathsep.join(parts),
+            "SHELL": "/bin/sh",
+            "LC_ALL": "C",
+            "LANG": "C",
+            "PYTHONIOENCODING": "utf-8",
+        }
+    )
+    return values
+
+
+def _daemon_surface_client_root() -> Path:
+    raw = os.environ.get("FORGEL_REPO_CODE", "").strip()
+    root = Path(raw).expanduser() if raw else ROOT.parent / "code"
+    root = root.resolve()
+    if not (root / "forgel_code").is_dir() or not (
+        root / "install.sh"
+    ).is_file():
+        raise AssertionError(
+            "the delivered Forgel Code installation is not available; set "
+            f"FORGEL_REPO_CODE or place it at {ROOT.parent / 'code'}"
+        )
+    return root
+
+
+def _surface_same_path(left: str, right: str) -> bool:
+    if not left or not right:
+        return False
+    try:
+        return (
+            Path(left).expanduser().resolve()
+            == Path(right).expanduser().resolve()
+        )
+    except (OSError, RuntimeError):
+        return str(left) == str(right)
+
+
+def _surface_ps_rows() -> list[tuple[int, str, str]]:
+    completed = subprocess.run(
+        ["ps", "-A", "-o", "pid=", "-o", "stat=", "-o", "args="],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise AssertionError(
+            "the running processes could not be inspected: "
+            + (completed.stderr.strip() or "ps failed")
+        )
+    rows: list[tuple[int, str, str]] = []
+    for line in completed.stdout.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 2 or not parts[0].isdigit():
+            continue
+        args = parts[2] if len(parts) > 2 else ""
+        rows.append((int(parts[0]), parts[1], args))
+    return rows
+
+
+def _surface_process_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    for row_pid, stat, _args in _surface_ps_rows():
+        if row_pid == pid:
+            return not stat.startswith("Z")
+    return False
+
+
+def _surface_daemon_pids(installed_root: Path, user_home: Path) -> list[int]:
+    root = str(installed_root)
+    home = str(user_home)
+    pids: list[int] = []
+    for pid, _stat, args in _surface_ps_rows():
+        tokens = args.split()
+        if "daemon" not in tokens:
+            continue
+        if any(
+            token in {"--status", "--stop", "--ensure"} for token in tokens
+        ):
+            continue
+        if root in args or home in args:
+            pids.append(pid)
+    return pids
+
+
+class TerminalShell:
+    """A real interactive shell session on a pseudo-terminal."""
+
+    READY = "__FORGEL_E2E_SHELL_READY__"
+
+    def __init__(
+        self, environment: dict[str, str], cwd: Path, name: str
+    ) -> None:
+        self.name = name
+        self.cwd = Path(cwd)
+        self.master, slave = pty.openpty()
+        self.terminal = os.ttyname(slave)
+        self.attached = os.isatty(slave)
+        shell_env = dict(environment)
+        shell_env["PS1"] = ""
+        self.process = subprocess.Popen(
+            ["/bin/sh", "-i"],
+            cwd=str(self.cwd),
+            env=shell_env,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            start_new_session=True,
+        )
+        os.close(slave)
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self._text = ""
+        self._eof = False
+        self._condition = threading.Condition()
+        self._seq = 0
+        self._reader = threading.Thread(
+            target=self._read, name=f"forgel-shell-{name}", daemon=True
+        )
+        self._reader.start()
+        self._prepare()
+
+    def _read(self) -> None:
+        while True:
+            try:
+                chunk = os.read(self.master, 4096)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                with self._condition:
+                    self._eof = True
+                    self._condition.notify_all()
+                return
+            text = self._decoder.decode(chunk)
+            with self._condition:
+                self._text += text
+                self._condition.notify_all()
+
+    def _send(self, text: str) -> None:
+        payload = text.encode("utf-8")
+        while payload:
+            payload = payload[os.write(self.master, payload) :]
+
+    def _wait_ready(self, timeout: float) -> None:
+        deadline = time.monotonic() + timeout
+        with self._condition:
+            while self.READY not in self._text:
+                if self._eof:
+                    raise AssertionError(
+                        f"the interactive shell {self.name!r} ended before "
+                        "it became ready"
+                    )
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise AssertionError(
+                        f"the interactive shell {self.name!r} did not become "
+                        f"ready within {timeout:g}s"
+                    )
+                self._condition.wait(min(remaining, 0.1))
+
+    def _prepare(self) -> None:
+        self._send(
+            "stty -echo 2>/dev/null || true; "
+            f"printf '{self.READY}\\n'\n"
+        )
+        self._wait_ready(30)
+
+    def _start_line(self, command: str) -> dict[str, Any]:
+        self._seq += 1
+        stem = f"{self.name}-{self._seq}"
+        out_path = self.cwd / f"{stem}.out"
+        err_path = self.cwd / f"{stem}.err"
+        code_path = self.cwd / f"{stem}.code"
+        self._send(
+            f"{command} > {shlex.quote(str(out_path))} "
+            f"2> {shlex.quote(str(err_path))}; "
+            f"printf '%s' \"$?\" > {shlex.quote(str(code_path))}\n"
+        )
+        return {
+            "out": out_path,
+            "err": err_path,
+            "code": code_path,
+            "started": time.monotonic(),
+            "result": None,
+        }
+
+    def probe(self, script: str, timeout: float = 60) -> str:
+        handle = self._start_line(f"{{ {script}; }}")
+        return str(self.wait(handle, timeout)["stdout"])
+
+    def start_argv(
+        self, argv: list[str], timeout: float = 120
+    ) -> dict[str, Any]:
+        return self._start_line(
+            shlex.join([str(item) for item in argv])
+        )
+
+    def _result_for(
+        self, handle: dict[str, Any], code: int
+    ) -> dict[str, Any]:
+        out_path: Path = handle["out"]
+        err_path: Path = handle["err"]
+        stdout = (
+            out_path.read_text(encoding="utf-8", errors="replace")
+            if out_path.is_file()
+            else ""
+        )
+        stderr = (
+            err_path.read_text(encoding="utf-8", errors="replace")
+            if err_path.is_file()
+            else ""
+        )
+        result = {
+            "exit": int(code),
+            "stdout": stdout,
+            "stderr": stderr,
+            "elapsed": time.monotonic() - float(handle["started"]),
+        }
+        handle["result"] = result
+        return result
+
+    def _finished(
+        self, handle: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        if handle.get("result") is not None:
+            return handle["result"]
+        path: Path = handle["code"]
+        if not path.is_file():
+            return None
+        try:
+            code = int(path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return None
+        return self._result_for(handle, code)
+
+    def _shell_ended(self, handle: dict[str, Any]) -> None:
+        if self.process.poll() is not None:
+            raise AssertionError(
+                f"the interactive shell {self.name!r} ended while running "
+                f"{handle['code'].name}"
+            )
+
+    def wait_finished(self, handle: dict[str, Any], seconds: float) -> bool:
+        deadline = time.monotonic() + seconds
+        while True:
+            if self._finished(handle) is not None:
+                return True
+            self._shell_ended(handle)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            time.sleep(min(remaining, 0.05))
+
+    def wait(
+        self, handle: dict[str, Any], timeout: float | None = None
+    ) -> dict[str, Any]:
+        if handle.get("result") is not None:
+            return dict(handle["result"])
+        budget = 120.0 if timeout is None else float(timeout)
+        deadline = time.monotonic() + budget
+        while True:
+            done = self._finished(handle)
+            if done is not None:
+                return dict(done)
+            self._shell_ended(handle)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise AssertionError(
+                    f"the interactive shell {self.name!r} did not finish "
+                    f"{handle['code'].name} within {budget:g}s"
+                )
+            time.sleep(min(remaining, 0.05))
+
+    def run_argv(
+        self, argv: list[str], timeout: float = 120
+    ) -> dict[str, Any]:
+        return self.wait(self.start_argv(argv, timeout), timeout)
+
+    def close(self) -> None:
+        try:
+            self._send("exit\n")
+        except OSError:
+            pass
+        try:
+            self.process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            try:
+                self.process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                pass
+        try:
+            os.close(self.master)
+        except OSError:
+            pass
+        self._reader.join(timeout=2)
+
+
+def _surface_outcome(result: dict[str, Any]) -> dict[str, Any]:
+    stdout = str(result.get("stdout") or "")
+    stderr = str(result.get("stderr") or "")
+    lines = [line for line in stdout.splitlines() if line.strip()]
+    data: dict[str, Any] = {}
+    json_ok = False
+    if len(lines) == 1:
+        try:
+            parsed = json.loads(lines[0])
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict):
+            data = parsed
+            json_ok = True
+    return {
+        "exit": int(result.get("exit", -1)),
+        "json_ok": json_ok,
+        "data": data,
+        "stdout": stdout,
+        "stderr": stderr,
+    }
+
+
+class DaemonCommandSurfaceRun:
+    """One fresh, isolated installed engine and client installation."""
+
+    def __init__(self, name: str) -> None:
+        self.client_root = _daemon_surface_client_root()
+        started = time.monotonic()
+        self.name = name
+        self.root = Path(
+            tempfile.mkdtemp(prefix=f"forgel-daemon-surface-{name}-")
+        )
+        self.user_home = self.root / "home"
+        self.user_home.mkdir()
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.installed_bin = self.user_home / ".local" / "bin" / "forgel"
+        self.installed_root = (
+            self.user_home / ".local" / "share" / "forgel" / "versions"
+        )
+        self.installed_version = ""
+        self.installed_engine = ""
+        self.shells: list[TerminalShell] = []
+        self.decoy: subprocess.Popen | None = None
+        self.reset_seconds = time.monotonic() - started
+
+    def environment(self, with_installed: bool = True) -> dict[str, str]:
+        return _daemon_surface_environment(
+            self.user_home,
+            self.installed_bin.parent if with_installed else None,
+        )
+
+    def install_engine(self) -> None:
+        environment = _daemon_surface_environment(self.user_home)
+        environment.update(
+            {
+                "FORGEL_SOURCE": str(ROOT),
+                "FORGEL_REF": "latest",
+                "FORGEL_PYTHON": sys.executable,
+            }
+        )
+        completed = subprocess.run(
+            ["/bin/sh", str(ROOT / "install.sh")],
+            cwd=str(ROOT),
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+        if completed.returncode != 0:
+            raise AssertionError(
+                "the installed engine could not be installed: "
+                + tail(completed.stdout + completed.stderr, 1200)
+            )
+        lines = [
+            line.strip()
+            for line in completed.stdout.splitlines()
+            if line.strip()
+        ]
+        if len(lines) != 1:
+            raise AssertionError(
+                "the engine installer did not report exactly one installed "
+                "version: " + tail(completed.stdout, 400)
+            )
+        self.installed_version = lines[0]
+        if not self.installed_bin.is_file():
+            raise AssertionError(
+                "the installed engine entry point is missing at "
+                f"{self.installed_bin}"
+            )
+        copies = (
+            sorted(
+                path
+                for path in self.installed_root.iterdir()
+                if path.is_dir()
+            )
+            if self.installed_root.is_dir()
+            else []
+        )
+        if len(copies) != 1:
+            raise AssertionError(
+                "the installed engine copy is not unique under "
+                f"{self.installed_root}: {copies}"
+            )
+        self.installed_engine = str(copies[0])
+
+    def open_shell(self, name: str) -> TerminalShell:
+        shell = TerminalShell(self.environment(), self.work, name)
+        self.shells.append(shell)
+        return shell
+
+    def run_engine(
+        self, shell: TerminalShell, arguments: list[str], timeout: float = 120
+    ) -> dict[str, Any]:
+        return shell.run_argv(["forgel", *arguments], timeout)
+
+    def install_client(self) -> subprocess.CompletedProcess[str]:
+        environment = self.environment()
+        environment.update(
+            {
+                "FORGEL_CODE_SOURCE": str(self.client_root),
+                "FORGEL_ENGINE_SOURCE": str(ROOT),
+            }
+        )
+        return subprocess.run(
+            ["/bin/sh", str(self.client_root / "install.sh")],
+            cwd=str(self.work),
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+
+    def daemon_pids(self) -> list[int]:
+        return _surface_daemon_pids(self.installed_root, self.user_home)
+
+    def spawn_decoy(self) -> None:
+        self.decoy = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(300)"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def close(self) -> None:
+        started = time.monotonic()
+        for shell in self.shells:
+            try:
+                shell.close()
+            except Exception:  # noqa: BLE001 - cleanup never masks a result
+                pass
+        self.shells = []
+        if self.decoy is not None:
+            if _surface_process_alive(self.decoy.pid):
+                try:
+                    self.decoy.terminate()
+                except OSError:
+                    pass
+                try:
+                    self.decoy.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    self.decoy.kill()
+                    try:
+                        self.decoy.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
+            self.decoy = None
+        if self.installed_root.is_dir():
+            for pid in _surface_daemon_pids(
+                self.installed_root, self.user_home
+            ):
+                try:
+                    os.kill(pid, signal.SIGCONT)
+                except OSError:
+                    pass
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if not _surface_daemon_pids(
+                    self.installed_root, self.user_home
+                ):
+                    break
+                time.sleep(0.1)
+            for pid in _surface_daemon_pids(
+                self.installed_root, self.user_home
+            ):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.reset_seconds += time.monotonic() - started
+
+
+def daemon_command_facts(observed: dict[str, Any]) -> dict[str, bool]:
+    """Each guarded behaviour the daemon command surface scenario judges."""
+
+    version = str(observed.get("installed_version") or "")
+    engine = str(observed.get("installed_engine") or "")
+    hostname = str(observed.get("hostname") or "")
+    first_pid = int(observed.get("first_pid") or 0)
+    ensure_pid = int(observed.get("ensure_pid") or 0)
+    client_old_pid = int(observed.get("client_old_pid") or 0)
+    client_new_pid = int(observed.get("client_new_pid") or 0)
+
+    def outcome_matches(
+        name: str,
+        expected: dict[str, Any],
+        *,
+        exit_code: int = 0,
+        stderr: str = "",
+    ) -> bool:
+        item = observed.get(name) or {}
+        if int(item.get("exit", -1)) != exit_code:
+            return False
+        if not bool(item.get("json_ok")):
+            return False
+        data = item.get("data") or {}
+        if set(data.keys()) != set(expected.keys()):
+            return False
+        for key, value in expected.items():
+            if key == "engine" and value == "__ENGINE__":
+                if not _surface_same_path(str(data.get(key) or ""), engine):
+                    return False
+            elif data.get(key) != value:
+                return False
+        actual_stderr = str(item.get("stderr") or "")
+        if stderr == "":
+            return actual_stderr == ""
+        return actual_stderr.strip() == stderr.strip()
+
+    projects = {
+        "ok": True,
+        "kind": "projects",
+        "text": "no projects",
+        "error": "",
+        "session": "local",
+        "projects": [],
+    }
+    active = {
+        "ok": True,
+        "kind": "active",
+        "text": "No project is active.",
+        "error": "",
+        "project": None,
+    }
+    session = {
+        "ok": True,
+        "kind": "session",
+        "text": "Session local has no project selected.",
+        "error": "",
+        "session": "local",
+        "project": None,
+        "questions": [],
+    }
+    version_expected = {
+        "ok": True,
+        "kind": "version",
+        "text": version,
+        "error": "",
+        "version": version,
+    }
+    stopped = {
+        "ok": True,
+        "kind": "daemon",
+        "text": "No daemon is running.",
+        "error": "",
+        "operation": "status",
+        "running": False,
+        "pid": 0,
+        "host": "",
+        "version": "",
+        "engine": "",
+    }
+    nothing_stop = {
+        "ok": True,
+        "kind": "daemon",
+        "text": "No daemon is running; nothing was stopped.",
+        "error": "",
+        "operation": "stop",
+        "running": False,
+        "stopped": False,
+        "pid": 0,
+        "host": "",
+        "version": "",
+    }
+    failure_expected = {
+        "ok": False,
+        "kind": "status",
+        "text": "",
+        "error": "unknown project 'missing'",
+    }
+
+    def running_status_matches(name: str, pid: int) -> bool:
+        expected = {
+            "ok": True,
+            "kind": "daemon",
+            "text": f"Daemon is running (pid {pid}, engine {version}).",
+            "error": "",
+            "operation": "status",
+            "running": True,
+            "pid": pid,
+            "host": hostname,
+            "version": version,
+            "engine": "__ENGINE__",
+        }
+        return pid > 0 and outcome_matches(name, expected)
+
+    def stop_matches(name: str, pid: int) -> bool:
+        expected = {
+            "ok": True,
+            "kind": "daemon",
+            "text": f"Daemon stopped (pid {pid}).",
+            "error": "",
+            "operation": "stop",
+            "running": False,
+            "stopped": True,
+            "pid": pid,
+            "host": hostname,
+            "version": version,
+        }
+        return pid > 0 and outcome_matches(name, expected)
+
+    def ensure_running_matches(name: str, pid: int) -> bool:
+        expected = {
+            "ok": True,
+            "kind": "daemon",
+            "text": f"Daemon is already running (pid {pid}).",
+            "error": "",
+            "running": True,
+            "started": False,
+            "pid": pid,
+            "log": "",
+        }
+        return pid > 0 and outcome_matches(name, expected)
+
+    def ensure_started_matches(name: str, pid: int) -> bool:
+        item = observed.get(name) or {}
+        if int(item.get("exit", -1)) != 0 or not bool(item.get("json_ok")):
+            return False
+        if str(item.get("stderr") or "") != "":
+            return False
+        data = item.get("data") or {}
+        expected = {
+            "ok",
+            "kind",
+            "text",
+            "error",
+            "running",
+            "started",
+            "pid",
+            "log",
+        }
+        if set(data.keys()) != expected:
+            return False
+        return (
+            pid > 0
+            and data.get("ok") is True
+            and data.get("kind") == "daemon"
+            and data.get("text") == f"Daemon started (pid {pid})."
+            and data.get("error") == ""
+            and data.get("running") is True
+            and data.get("started") is True
+            and data.get("pid") == pid
+            and str(data.get("log") or "").endswith("daemon.log")
+        )
+
+    install = observed.get("client_install") or {}
+    install_stdout = str(install.get("stdout") or "")
+    install_stderr = str(install.get("stderr") or "")
+    install_ok = (
+        int(install.get("returncode", -1)) == 0
+        and f"Engine: forgel {version} kept" in install_stdout
+        and f"Worker: running worker replaced on engine {version}."
+        in install_stdout
+        and "Forgel Code is installed." in install_stdout
+        and "unknown" not in (install_stdout + install_stderr).lower()
+    )
+    client_bin = observed.get("client_bin_version") or {}
+    client_bin_ok = int(client_bin.get("exit", -1)) == 0 and bool(
+        str(client_bin.get("stdout") or "").strip()
+    )
+
+    facts: dict[str, bool] = {}
+    facts[
+        "the installed engine runs the commands from a real interactive "
+        "terminal session"
+    ] = (
+        bool(observed.get("terminal_ok"))
+        and _surface_same_path(
+            str(observed.get("forgel_path") or ""),
+            str(observed.get("installed_bin") or ""),
+        )
+        and bool(engine)
+        and not _surface_same_path(
+            engine, str(observed.get("source_root") or "")
+        )
+        and outcome_matches("version", version_expected)
+    )
+    facts[
+        "reporting with no daemon runs directly and starts no daemon"
+    ] = (
+        outcome_matches("status_before", stopped)
+        and int(observed.get("daemons_before", -1)) == 0
+    )
+    facts[
+        "the first command with no daemon starts exactly one daemon and "
+        "completes through it"
+    ] = (
+        first_pid > 0
+        and outcome_matches("first", projects)
+        and int(observed.get("daemons_after_first", -1)) == 1
+        and running_status_matches("status_after_first", first_pid)
+    )
+    facts[
+        "a later command is answered by the same daemon without starting "
+        "another"
+    ] = (
+        outcome_matches("second", active)
+        and running_status_matches("status_after_second", first_pid)
+        and ensure_running_matches("ensure_while_running", first_pid)
+        and int(observed.get("daemons_after_second", -1)) == 1
+    )
+    facts[
+        "a failing command keeps its baseline outcome and leaves the daemon "
+        "running and usable"
+    ] = (
+        outcome_matches(
+            "failure",
+            failure_expected,
+            exit_code=1,
+            stderr="error: unknown project 'missing'",
+        )
+        and outcome_matches("recovery", session)
+        and running_status_matches("status_after_recovery", first_pid)
+        and int(observed.get("daemons_after_recovery", -1)) == 1
+    )
+    facts[
+        "the command surface waits for the running daemon instead of "
+        "completing outside it"
+    ] = (
+        not bool(observed.get("frozen_finished_while_stopped"))
+        and outcome_matches("frozen", projects)
+        and running_status_matches("status_after_frozen", first_pid)
+    )
+    facts[
+        "the delivered client installation reports the worker state, stops "
+        "the engine's own worker and starts a worker"
+    ] = (
+        install_ok
+        and client_bin_ok
+        and client_old_pid > 0
+        and client_new_pid > 0
+        and client_old_pid != client_new_pid
+        and not bool(observed.get("client_old_alive"))
+        and bool(observed.get("client_new_alive"))
+        and running_status_matches("status_after_client", client_new_pid)
+        and int(observed.get("daemons_after_client", -1)) == 1
+    )
+    facts[
+        "reporting and stopping stay direct lifecycle operations and stop "
+        "only the engine's own daemon"
+    ] = (
+        bool(observed.get("decoy_alive_before_stop"))
+        and stop_matches("stop", client_new_pid)
+        and bool(observed.get("decoy_alive_after_stop"))
+        and outcome_matches("status_after_stop", stopped)
+        and outcome_matches("stop_again", nothing_stop)
+        and int(observed.get("daemons_after_stop", -1)) == 0
+    )
+    facts[
+        "starting yields one daemon and stopping it leaves no daemon running"
+    ] = (
+        ensure_started_matches("ensure", ensure_pid)
+        and ensure_running_matches("ensure_again", ensure_pid)
+        and running_status_matches("status_after_ensure", ensure_pid)
+        and int(observed.get("daemons_after_ensure", -1)) == 1
+        and bool(observed.get("decoy_alive_after_ensure"))
+        and stop_matches("final_stop", ensure_pid)
+        and bool(observed.get("decoy_alive_final"))
+        and outcome_matches("status_after_final_stop", stopped)
+        and int(observed.get("daemons_final", -1)) == 0
+    )
+    return facts
+
+
+def _daemon_command_detail(observed: dict[str, Any]) -> str:
+    facts = daemon_command_facts(observed)
+    missing = [key for key, ok in facts.items() if not ok]
+    install = observed.get("client_install") or {}
+    worker_line = ""
+    for line in str(install.get("stdout") or "").splitlines():
+        if line.strip().startswith("Worker:"):
+            worker_line = line.strip()
+            break
+    counts = "/".join(
+        str(observed.get(name))
+        for name in (
+            "daemons_before",
+            "daemons_after_first",
+            "daemons_after_second",
+            "daemons_after_recovery",
+            "daemons_after_client",
+            "daemons_after_stop",
+            "daemons_after_ensure",
+            "daemons_final",
+        )
+    )
+    return (
+        f"terminal: {bool(observed.get('terminal_ok'))}; installed engine "
+        f"{observed.get('installed_version') or 'unknown'} at "
+        f"{observed.get('installed_engine') or 'missing'}; daemon counts "
+        f"{counts}; daemon pids {observed.get('first_pid')}/"
+        f"{observed.get('ensure_pid')}; client installation exit "
+        f"{install.get('returncode')!r} with "
+        f"{worker_line or 'no worker report'}; "
+        + (
+            "every checked fact holds"
+            if not missing
+            else "not holding: " + "; ".join(missing)
+        )
+    )
+
+
+def scenario_daemon_command_surface() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = DaemonCommandSurfaceRun(DAEMON_COMMAND_SCENARIO)
+    observed: dict[str, Any] = {}
+    signature: dict[str, Any] = {}
+    try:
+        run.install_engine()
+        observed.update(
+            {
+                "installed_bin": str(run.installed_bin),
+                "installed_version": run.installed_version,
+                "installed_engine": run.installed_engine,
+                "source_root": str(ROOT),
+                "hostname": socket.gethostname(),
+            }
+        )
+        owner = run.open_shell("owner")
+        terminal_probe = owner.probe(
+            "if [ -t 0 ]; then printf 'terminal=yes %s\\n' "
+            "\"$(tty 2>/dev/null || true)\"; else echo terminal=no; fi"
+        )
+        observed["terminal_ok"] = (
+            "terminal=yes" in terminal_probe
+            and owner.terminal in terminal_probe
+        )
+        which = owner.run_argv(["sh", "-c", "command -v forgel"])
+        observed["forgel_path"] = str(which.get("stdout") or "").strip()
+
+        version_raw = run.run_engine(owner, ["version", "--json"])
+        observed["version"] = _surface_outcome(version_raw)
+        version_elapsed = float(version_raw.get("elapsed") or 0.0)
+
+        observed["status_before"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["daemons_before"] = len(run.daemon_pids())
+
+        observed["first"] = _surface_outcome(
+            run.run_engine(owner, ["projects", "--json"])
+        )
+        observed["status_after_first"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        first_pid = int(
+            (observed["status_after_first"].get("data") or {}).get("pid")
+            or 0
+        )
+        observed["first_pid"] = first_pid
+        observed["daemons_after_first"] = len(run.daemon_pids())
+
+        observed["second"] = _surface_outcome(
+            run.run_engine(owner, ["active", "--json"])
+        )
+        observed["status_after_second"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["daemons_after_second"] = len(run.daemon_pids())
+        observed["ensure_while_running"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--ensure", "--json"])
+        )
+
+        observed["failure"] = _surface_outcome(
+            run.run_engine(owner, ["status", "missing", "--json"])
+        )
+        observed["recovery"] = _surface_outcome(
+            run.run_engine(owner, ["session", "--json"])
+        )
+        observed["status_after_recovery"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["daemons_after_recovery"] = len(run.daemon_pids())
+
+        waiter = run.open_shell("waiter")
+        block_wait = max(
+            DAEMON_SURFACE_BLOCK_SECONDS, 4.0 * version_elapsed
+        )
+        os.kill(first_pid, signal.SIGSTOP)
+        try:
+            handle = waiter.start_argv(
+                ["forgel", "projects", "--json"], timeout=120
+            )
+            early = waiter.wait_finished(handle, block_wait)
+        finally:
+            os.kill(first_pid, signal.SIGCONT)
+        observed["frozen_finished_while_stopped"] = early
+        observed["frozen"] = _surface_outcome(waiter.wait(handle, timeout=120))
+        observed["status_after_frozen"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+
+        client_process = run.install_client()
+        observed["client_install"] = {
+            "returncode": client_process.returncode,
+            "stdout": client_process.stdout,
+            "stderr": client_process.stderr,
+        }
+        observed["status_after_client"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        client_new_pid = int(
+            (observed["status_after_client"].get("data") or {}).get("pid")
+            or 0
+        )
+        observed["client_old_pid"] = first_pid
+        observed["client_new_pid"] = client_new_pid
+        observed["client_old_alive"] = _surface_process_alive(first_pid)
+        observed["client_new_alive"] = _surface_process_alive(client_new_pid)
+        observed["daemons_after_client"] = len(run.daemon_pids())
+        client_version = owner.run_argv(["forgel-code", "--version"])
+        observed["client_bin_version"] = {
+            "exit": client_version["exit"],
+            "stdout": client_version["stdout"],
+            "stderr": client_version["stderr"],
+        }
+
+        run.spawn_decoy()
+        decoy_pid = run.decoy.pid if run.decoy is not None else 0
+        observed["decoy_alive_before_stop"] = _surface_process_alive(decoy_pid)
+        observed["stop"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--stop", "--json"])
+        )
+        observed["decoy_alive_after_stop"] = _surface_process_alive(decoy_pid)
+        observed["status_after_stop"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["stop_again"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--stop", "--json"])
+        )
+        observed["daemons_after_stop"] = len(run.daemon_pids())
+
+        observed["ensure"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--ensure", "--json"])
+        )
+        observed["ensure_pid"] = int(
+            (observed["ensure"].get("data") or {}).get("pid") or 0
+        )
+        observed["ensure_again"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--ensure", "--json"])
+        )
+        observed["status_after_ensure"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["daemons_after_ensure"] = len(run.daemon_pids())
+        observed["decoy_alive_after_ensure"] = _surface_process_alive(decoy_pid)
+
+        observed["final_stop"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--stop", "--json"])
+        )
+        observed["decoy_alive_final"] = _surface_process_alive(decoy_pid)
+        observed["status_after_final_stop"] = _surface_outcome(
+            run.run_engine(owner, ["daemon", "--status", "--json"])
+        )
+        observed["daemons_final"] = len(run.daemon_pids())
+
+        facts = daemon_command_facts(observed)
+        _fact(
+            checks,
+            "the installed engine and the delivered client installation keep "
+            "the daemon command surface behaviour in a real terminal run",
+            all(facts.values()),
+            _daemon_command_detail(observed),
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "client_returncode": int(
+                (observed.get("client_install") or {}).get("returncode", -1)
+            ),
+            "daemon_counts": [
+                int(observed.get(name) or 0)
+                for name in (
+                    "daemons_before",
+                    "daemons_after_first",
+                    "daemons_after_second",
+                    "daemons_after_recovery",
+                    "daemons_after_client",
+                    "daemons_after_stop",
+                    "daemons_after_ensure",
+                    "daemons_final",
+                )
+            ],
+            "terminal_ok": bool(observed.get("terminal_ok")),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
 SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "selection_none": scenario_selection_none,
     "selection_single_planned": scenario_selection_single_planned,
@@ -4145,6 +5190,7 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "roadmap_activation": scenario_roadmap_activation,
     "version_timing_at_start": scenario_version_timing_at_start,
     "confined_replan": scenario_confined_replan,
+    "daemon_command_surface": scenario_daemon_command_surface,
 }
 SCENARIOS: tuple[str, ...] = (
     RELEASE_LIFECYCLE_SCENARIO,

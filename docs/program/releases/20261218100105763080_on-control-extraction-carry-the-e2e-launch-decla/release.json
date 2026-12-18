@@ -180,5 +180,6 @@
   },
   "next_at": "",
   "error_retries": 0,
-  "versions_finalized": true
+  "versions_finalized": true,
+  "provider_retry_at": "2026-12-18T15:07:35+00:00"
 }

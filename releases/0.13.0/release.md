@@ -6,7 +6,7 @@
 - Release train: `20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.13.0
 
 ## Tasks
 
