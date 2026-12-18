@@ -89,7 +89,7 @@ class KeptMessageTest(unittest.TestCase):
         out = io.StringIO()
         with patch.dict(os.environ, self.env, clear=False):
             with redirect_stdout(out):
-                code = entry.main([*argv, "--home", str(self.home)])
+                code = entry.execute([*argv, "--home", str(self.home)])
         return code, out.getvalue()
 
     def _say(self, text: str) -> tuple[int, dict]:

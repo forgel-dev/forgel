@@ -1247,7 +1247,7 @@ class ConsoleTest(unittest.TestCase):
     def _cli(self, *argv: str) -> tuple[int, str]:
         out = io.StringIO()
         with redirect_stdout(out):
-            code = entry.main([*argv, "--home", str(self.home)])
+            code = entry.execute([*argv, "--home", str(self.home)])
         return int(code), out.getvalue()
 
     def test_a_script_gets_the_same_result_while_the_console_is_open(

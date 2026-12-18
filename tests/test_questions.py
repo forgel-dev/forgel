@@ -1224,7 +1224,7 @@ class ClientQuestionCommandTest(ProjectCase):
         out = io.StringIO()
         with patch.dict(os.environ, self.env, clear=False):
             with redirect_stdout(out):
-                code = entry.main(
+                code = entry.execute(
                     [*argv, "--project", self.project_id,
                      "--home", str(self.settings.home)]
                 )

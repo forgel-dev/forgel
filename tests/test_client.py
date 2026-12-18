@@ -78,7 +78,7 @@ class ClientCommandsTest(unittest.TestCase):
         out = io.StringIO()
         with patch.dict(os.environ, self.env, clear=False):
             with redirect_stdout(out):
-                code = entry.main([*argv, "--home", str(self.home)])
+                code = entry.execute([*argv, "--home", str(self.home)])
         return code, out.getvalue()
 
     def _call(self, *argv: str) -> tuple[int, dict, str]:
@@ -949,7 +949,7 @@ class ClientCommandsTest(unittest.TestCase):
         with patch.dict(os.environ, self.env, clear=False):
             with patch("sys.stdin", io.StringIO("")):
                 with redirect_stdout(out):
-                    code = entry.main(
+                    code = entry.execute(
                         [
                             "say",
                             "--project",

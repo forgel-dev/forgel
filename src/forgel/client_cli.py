@@ -1661,13 +1661,16 @@ def daemon(settings: Settings, ledger: Ledger, args: Any) -> int:
             ),
         )
         return 0 if running else 1
+    daemon_stream = sys.stderr
     cycles = run_daemon(
         settings,
         ledger,
         interval=args.interval,
         once=args.once,
         max_cycles=args.max_cycles,
-        log=_log,
+        log=lambda message: print(
+            message, file=daemon_stream, flush=True
+        ),
     )
     emit(
         args,

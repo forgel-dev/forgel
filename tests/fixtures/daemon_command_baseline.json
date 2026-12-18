@@ -1,0 +1,742 @@
+{
+  "comparison": "Every probe's forwarded outcome (exit status, stdout, stderr) is compared field by field with the direct-processing outcome recorded here and must be equal.",
+  "description": "Recorded outcome of the previous direct processing path for every engine operation, before the invoking side stopped carrying operations out itself.",
+  "method": "Each probe was carried out directly by the engine process (entry.execute, the body of the previous direct entry path) in a fresh fixture home; home, work, repository, project ids and timestamps are normalized to placeholders.",
+  "operation_coverage": {
+    "active": [
+      "active-human",
+      "active-json"
+    ],
+    "adopt": [
+      "adopt-failure"
+    ],
+    "answer": [
+      "answer-failure-human",
+      "answer-failure-json"
+    ],
+    "approve": [
+      "approve-missing-project"
+    ],
+    "chat": [
+      "chat-missing-project"
+    ],
+    "complexity": [
+      "complexity-missing-project"
+    ],
+    "config": [
+      "config-missing-project",
+      "config-project"
+    ],
+    "context": [
+      "context-missing-project",
+      "context-project"
+    ],
+    "control": [
+      "control-missing-project"
+    ],
+    "cost": [
+      "cost-failure"
+    ],
+    "daemon": [
+      "daemon-status-human",
+      "daemon-status-json",
+      "daemon-stop-human",
+      "daemon-stop-json"
+    ],
+    "deploy": [
+      "deploy-failure"
+    ],
+    "doctor": [
+      "doctor"
+    ],
+    "e2e": [
+      "e2e-missing-project"
+    ],
+    "github": [
+      "github-missing-project"
+    ],
+    "history": [
+      "history-human",
+      "history-json"
+    ],
+    "init": [
+      "init-failure",
+      "init-success"
+    ],
+    "list": [
+      "list-project"
+    ],
+    "live": [
+      "live-missing-human",
+      "live-missing-json"
+    ],
+    "pause": [
+      "pause-human",
+      "pause-json"
+    ],
+    "plan": [
+      "plan-failure-json",
+      "plan-status-human",
+      "plan-status-json"
+    ],
+    "project-for": [
+      "project-for-human",
+      "project-for-json"
+    ],
+    "projects": [
+      "projects-human",
+      "projects-json"
+    ],
+    "proposals": [
+      "proposals-missing-project",
+      "proposals-project"
+    ],
+    "propose": [
+      "propose-missing-project"
+    ],
+    "questions": [
+      "questions-failure-json",
+      "questions-human",
+      "questions-json"
+    ],
+    "reconcile": [
+      "reconcile-missing-project"
+    ],
+    "reject": [
+      "reject-missing-project"
+    ],
+    "release": [
+      "release-missing-project"
+    ],
+    "repo": [
+      "repo-list-project",
+      "repo-missing-project"
+    ],
+    "resume": [
+      "resume-human",
+      "resume-json"
+    ],
+    "run": [
+      "run-missing-project"
+    ],
+    "say": [
+      "say-failure-human",
+      "say-failure-json"
+    ],
+    "scenario": [
+      "scenario-empty"
+    ],
+    "secret": [
+      "secret-list"
+    ],
+    "serve": [
+      "serve-missing-project"
+    ],
+    "session": [
+      "session-human",
+      "session-json"
+    ],
+    "setup": [
+      "setup"
+    ],
+    "status": [
+      "status-failure-human",
+      "status-failure-json",
+      "status-human",
+      "status-json"
+    ],
+    "sync": [
+      "sync-missing-project"
+    ],
+    "task": [
+      "task-failure-human",
+      "task-failure-json",
+      "task-list-project"
+    ],
+    "tasks": [
+      "tasks-failure-json",
+      "tasks-human",
+      "tasks-json"
+    ],
+    "telegram": [
+      "telegram-missing-config"
+    ],
+    "use": [
+      "use-failure-human",
+      "use-failure-json",
+      "use-success-human",
+      "use-success-json"
+    ],
+    "version": [
+      "version-human",
+      "version-json"
+    ]
+  },
+  "operations": [
+    "active",
+    "adopt",
+    "answer",
+    "approve",
+    "chat",
+    "complexity",
+    "config",
+    "context",
+    "control",
+    "cost",
+    "daemon",
+    "deploy",
+    "doctor",
+    "e2e",
+    "github",
+    "history",
+    "init",
+    "list",
+    "live",
+    "pause",
+    "plan",
+    "project-for",
+    "projects",
+    "proposals",
+    "propose",
+    "questions",
+    "reconcile",
+    "reject",
+    "release",
+    "repo",
+    "resume",
+    "run",
+    "say",
+    "scenario",
+    "secret",
+    "serve",
+    "session",
+    "setup",
+    "status",
+    "sync",
+    "task",
+    "tasks",
+    "telegram",
+    "use",
+    "version"
+  ],
+  "outcome_comparison": {
+    "active": "forwarded outcome equals this direct-processing baseline",
+    "adopt": "forwarded outcome equals this direct-processing baseline",
+    "answer": "forwarded outcome equals this direct-processing baseline",
+    "approve": "forwarded outcome equals this direct-processing baseline",
+    "chat": "forwarded outcome equals this direct-processing baseline",
+    "complexity": "forwarded outcome equals this direct-processing baseline",
+    "config": "forwarded outcome equals this direct-processing baseline",
+    "context": "forwarded outcome equals this direct-processing baseline",
+    "control": "forwarded outcome equals this direct-processing baseline",
+    "cost": "forwarded outcome equals this direct-processing baseline",
+    "daemon": "forwarded outcome equals this direct-processing baseline",
+    "deploy": "forwarded outcome equals this direct-processing baseline",
+    "doctor": "forwarded outcome equals this direct-processing baseline",
+    "e2e": "forwarded outcome equals this direct-processing baseline",
+    "github": "forwarded outcome equals this direct-processing baseline",
+    "history": "forwarded outcome equals this direct-processing baseline",
+    "init": "forwarded outcome equals this direct-processing baseline",
+    "list": "forwarded outcome equals this direct-processing baseline",
+    "live": "forwarded outcome equals this direct-processing baseline",
+    "pause": "forwarded outcome equals this direct-processing baseline",
+    "plan": "forwarded outcome equals this direct-processing baseline",
+    "project-for": "forwarded outcome equals this direct-processing baseline",
+    "projects": "forwarded outcome equals this direct-processing baseline",
+    "proposals": "forwarded outcome equals this direct-processing baseline",
+    "propose": "forwarded outcome equals this direct-processing baseline",
+    "questions": "forwarded outcome equals this direct-processing baseline",
+    "reconcile": "forwarded outcome equals this direct-processing baseline",
+    "reject": "forwarded outcome equals this direct-processing baseline",
+    "release": "forwarded outcome equals this direct-processing baseline",
+    "repo": "forwarded outcome equals this direct-processing baseline",
+    "resume": "forwarded outcome equals this direct-processing baseline",
+    "run": "forwarded outcome equals this direct-processing baseline",
+    "say": "forwarded outcome equals this direct-processing baseline",
+    "scenario": "forwarded outcome equals this direct-processing baseline",
+    "secret": "forwarded outcome equals this direct-processing baseline",
+    "serve": "forwarded outcome equals this direct-processing baseline",
+    "session": "forwarded outcome equals this direct-processing baseline",
+    "setup": "forwarded outcome equals this direct-processing baseline",
+    "status": "forwarded outcome equals this direct-processing baseline",
+    "sync": "forwarded outcome equals this direct-processing baseline",
+    "task": "forwarded outcome equals this direct-processing baseline",
+    "tasks": "forwarded outcome equals this direct-processing baseline",
+    "telegram": "forwarded outcome equals this direct-processing baseline",
+    "use": "forwarded outcome equals this direct-processing baseline",
+    "version": "forwarded outcome equals this direct-processing baseline"
+  },
+  "probe_operations": {
+    "active-human": "active",
+    "active-json": "active",
+    "adopt-failure": "adopt",
+    "answer-failure-human": "answer",
+    "answer-failure-json": "answer",
+    "approve-missing-project": "approve",
+    "chat-missing-project": "chat",
+    "complexity-missing-project": "complexity",
+    "config-missing-project": "config",
+    "config-project": "config",
+    "context-missing-project": "context",
+    "context-project": "context",
+    "control-missing-project": "control",
+    "cost-failure": "cost",
+    "daemon-status-human": "daemon",
+    "daemon-status-json": "daemon",
+    "daemon-stop-human": "daemon",
+    "daemon-stop-json": "daemon",
+    "deploy-failure": "deploy",
+    "doctor": "doctor",
+    "e2e-missing-project": "e2e",
+    "github-missing-project": "github",
+    "history-human": "history",
+    "history-json": "history",
+    "init-failure": "init",
+    "init-success": "init",
+    "list-project": "list",
+    "live-missing-human": "live",
+    "live-missing-json": "live",
+    "pause-human": "pause",
+    "pause-json": "pause",
+    "plan-failure-json": "plan",
+    "plan-status-human": "plan",
+    "plan-status-json": "plan",
+    "project-for-human": "project-for",
+    "project-for-json": "project-for",
+    "projects-human": "projects",
+    "projects-json": "projects",
+    "proposals-missing-project": "proposals",
+    "proposals-project": "proposals",
+    "propose-missing-project": "propose",
+    "questions-failure-json": "questions",
+    "questions-human": "questions",
+    "questions-json": "questions",
+    "reconcile-missing-project": "reconcile",
+    "reject-missing-project": "reject",
+    "release-missing-project": "release",
+    "repo-list-project": "repo",
+    "repo-missing-project": "repo",
+    "resume-human": "resume",
+    "resume-json": "resume",
+    "run-missing-project": "run",
+    "say-failure-human": "say",
+    "say-failure-json": "say",
+    "scenario-empty": "scenario",
+    "secret-list": "secret",
+    "serve-missing-project": "serve",
+    "session-human": "session",
+    "session-json": "session",
+    "setup": "setup",
+    "status-failure-human": "status",
+    "status-failure-json": "status",
+    "status-human": "status",
+    "status-json": "status",
+    "sync-missing-project": "sync",
+    "task-failure-human": "task",
+    "task-failure-json": "task",
+    "task-list-project": "task",
+    "tasks-failure-json": "tasks",
+    "tasks-human": "tasks",
+    "tasks-json": "tasks",
+    "telegram-missing-config": "telegram",
+    "use-failure-human": "use",
+    "use-failure-json": "use",
+    "use-success-human": "use",
+    "use-success-json": "use",
+    "version-human": "version",
+    "version-json": "version"
+  },
+  "probes": {
+    "active-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No project is active.\n"
+    },
+    "active-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"active\", \"text\": \"No project is active.\", \"error\": \"\", \"project\": null}\n"
+    },
+    "adopt-failure": {
+      "exit": 1,
+      "stderr": "error: remove credentials from the URL and use the secret store\n",
+      "stdout": ""
+    },
+    "answer-failure-human": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "answer-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"answer\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "approve-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "chat-missing-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "error: unknown project 'missing-project'\n"
+    },
+    "complexity-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "config-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "config-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "no forgel.toml; defaults apply\n"
+    },
+    "context-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "context-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "no context files\n"
+    },
+    "control-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "cost-failure": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "daemon-status-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No daemon is running.\n"
+    },
+    "daemon-status-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"daemon\", \"text\": \"No daemon is running.\", \"error\": \"\", \"operation\": \"status\", \"running\": false, \"pid\": 0, \"host\": \"\", \"version\": \"\", \"engine\": \"\"}\n"
+    },
+    "daemon-stop-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No daemon is running; nothing was stopped.\n"
+    },
+    "daemon-stop-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"daemon\", \"text\": \"No daemon is running; nothing was stopped.\", \"error\": \"\", \"operation\": \"stop\", \"running\": false, \"stopped\": false, \"pid\": 0, \"host\": \"\", \"version\": \"\"}\n"
+    },
+    "deploy-failure": {
+      "exit": 1,
+      "stderr": "error: missing-deploy.env does not exist; create it with `forgel deploy init`\n",
+      "stdout": ""
+    },
+    "doctor": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": "home: <home>\nOK   home writable          <home>\nOK   registry               <repo>/registry/recipes.json\nOK   jurisdictions          <repo>/jurisdiction\nOK   templates              <repo>/src/forgel/templates\nOK   ledger                 <home>/ledger.sqlite3 (1 projects)\nOK   control                paused\nOK   context window         1000000\nOK   tokenizer              heuristic (3 chars/token)\nOK   task pipeline          qa={qa}, review={review}, accept={accept}\nOK   model schedule         always; off-peak now\nOK   sandbox                local (single-tenant)\nWARN telegram               TELEGRAM_BOT_TOKEN is required (env or /secret)\nWARN model                  not configured; free text disabled\nWARN github auth            no API token (GitHub App, PAT or GitHub CLI session); git uses SSH or the host HTTPS session\nWARN git                    not found\nWARN docker                 not found\nWARN node                   not found\nWARN npm                    not found\nRESULT: ISSUES (telegram, model, github auth, git, docker, node, npm)\n"
+    },
+    "e2e-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "github-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "history-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "History of session local: 0 turn(s) in no project.\n"
+    },
+    "history-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"history\", \"text\": \"History of session local: 0 turn(s) in no project.\", \"error\": \"\", \"session\": \"local\", \"project\": null, \"history\": []}\n"
+    },
+    "init-failure": {
+      "exit": 2,
+      "stderr": "error: name must be 1-64 characters of letters, digits, spaces, hyphens or underscores\n",
+      "stdout": ""
+    },
+    "init-success": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "probe-<id>\n"
+    },
+    "list-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "id                                   name                     gen checkpoint     created\n<project>                        demo                       1 none           <time>\n"
+    },
+    "live-missing-human": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"live\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "live-missing-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"live\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "pause-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Daemon paused.\n"
+    },
+    "pause-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"control\", \"text\": \"Daemon paused.\", \"error\": \"\", \"paused\": true}\n"
+    },
+    "plan-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"plan\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "plan-status-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "no plans\n"
+    },
+    "plan-status-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"plan\", \"text\": \"no plans\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}, \"plan\": {\"plan_id\": \"\", \"goal\": \"\", \"status\": \"none\", \"counts\": {}, \"tasks\": []}}\n"
+    },
+    "project-for-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No project owns the folder <work>.\n"
+    },
+    "project-for-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"project_for\", \"text\": \"No project owns the folder <work>.\", \"error\": \"\", \"folder\": \"<work>\", \"project\": null}\n"
+    },
+    "projects-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Projects: 1\n  <project>  demo\n    gen 1  queued\n"
+    },
+    "projects-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"projects\", \"text\": \"Projects: 1\\n  <project>  demo\\n    gen 1  queued\", \"error\": \"\", \"session\": \"local\", \"projects\": [{\"id\": \"<project>\", \"name\": \"demo\", \"generation\": 1, \"state\": \"queued\", \"selected\": false}]}\n"
+    },
+    "proposals-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "proposals-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "no proposals\n"
+    },
+    "propose-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "questions-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"questions\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "questions-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No decision is waiting for you.\n"
+    },
+    "questions-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"questions\", \"text\": \"No decision is waiting for you.\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}, \"questions\": []}\n"
+    },
+    "reconcile-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "reject-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "release-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "repo-list-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "api          backend          local    <home>/projects/<project>/repos/api  depends_on=none\nweb          frontend         local    <home>/projects/<project>/repos/web  depends_on=api\ninfra        infrastructure   local    <home>/projects/<project>/repos/infra  depends_on=none\ne2e          acceptance       local    <home>/projects/<project>/repos/e2e  depends_on=api, web\n"
+    },
+    "repo-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "resume-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Daemon resumed.\n"
+    },
+    "resume-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"control\", \"text\": \"Daemon resumed for project demo.\", \"error\": \"\", \"paused\": false, \"session\": \"local\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}}\n"
+    },
+    "run-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "say-failure-human": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "say-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"say\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "scenario-empty": {
+      "exit": 2,
+      "stderr": "error: a scenario needs at least one message\n",
+      "stdout": ""
+    },
+    "secret-list": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "telegram.bot_token         missing\nmodel.api_key              missing\ngithub.token               missing\ngithub.app_id              missing\ngithub.app_private_key     missing\ngithub.app_private_key_path missing\ngithub.installation_id     missing\n"
+    },
+    "serve-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "session-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Session local has no project selected.\n"
+    },
+    "session-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"session\", \"text\": \"Session local has no project selected.\", \"error\": \"\", \"session\": \"local\", \"project\": null, \"questions\": []}\n"
+    },
+    "setup": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Created <work>/setup/.env.local\nFill FORGEL_MODEL_API_KEY (and GitHub credentials if you publish), then run a `forgel` operation or use Forgel Code.\n`forgel doctor` shows anything still missing.\n"
+    },
+    "status-failure-human": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "status-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"status\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "status-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "project:    <project>\nname:       demo\nrecipe:     none\nworkspace:  <home>/projects/<project>\ngeneration: 1\ncheckpoint: none\nstate:      queued\nstaging:    none\nproduction: none\nproposals:  0\n\n seq  gen  stage          status     artifacts\n"
+    },
+    "status-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"status\", \"text\": \"<project>: queued (generation 1, checkpoint none)\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\", \"layout\": \"container\", \"recipe\": null, \"generation\": 1, \"checkpoint\": \"none\", \"state\": \"queued\", \"task\": null, \"tasks\": [], \"staging\": null, \"approvals\": {\"staging\": null, \"production\": null}, \"reconciliation\": \"none\", \"proposals\": 0, \"events\": []}, \"release\": null}\n"
+    },
+    "sync-missing-project": {
+      "exit": 1,
+      "stderr": "error: unknown project missing-project\n",
+      "stdout": ""
+    },
+    "task-failure-human": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "task-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"task\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "task-list-project": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "no tasks\n"
+    },
+    "tasks-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"tasks\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "tasks-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No tasks. A product request sent as a plain message is planned and queues its tasks.\n"
+    },
+    "tasks-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"tasks\", \"text\": \"No tasks. A product request sent as a plain message is planned and queues its tasks.\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}, \"tasks\": []}\n"
+    },
+    "telegram-missing-config": {
+      "exit": 1,
+      "stderr": "error: TELEGRAM_BOT_TOKEN is required (env or /secret)\n",
+      "stdout": ""
+    },
+    "use-failure-human": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": ""
+    },
+    "use-failure-json": {
+      "exit": 1,
+      "stderr": "error: unknown project 'missing-project'\n",
+      "stdout": "{\"ok\": false, \"kind\": \"use\", \"text\": \"\", \"error\": \"unknown project 'missing-project'\"}\n"
+    },
+    "use-success-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "Selected demo (<project>) for session local.\n"
+    },
+    "use-success-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"use\", \"text\": \"Selected demo (<project>) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}}\n"
+    },
+    "version-human": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"version\", \"text\": \"<version>\", \"error\": \"\", \"version\": \"<version>\"}\n"
+    },
+    "version-json": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "{\"ok\": true, \"kind\": \"version\", \"text\": \"<version>\", \"error\": \"\", \"version\": \"<version>\"}\n"
+    }
+  },
+  "task": "20261218143701_process-every-engine-command-inside-the-"
+}

@@ -23,16 +23,16 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from typing import Any, Callable, Iterator, Sequence, TextIO
+from typing import Any, Callable, Iterator, Sequence
 
 from .i18n import t as _t
 from .language import detect as detect_language
 
 # Operations that stay direct in the invoking process. The daemon's own
 # lifecycle operations control the loop; version and cost are pure reports that
-# must work before anything is set up and never write; chat, telegram, serve and
-# live are long-lived interactive surface sessions rather than one-shot
-# operations.
+# must work before anything is set up and never start a worker; chat, telegram,
+# serve and live are long-lived interactive surface sessions rather than
+# one-shot operations the loop can serve between iterations.
 DIRECT_COMMANDS = frozenset(
     {"daemon", "version", "cost", "chat", "telegram", "serve", "live"}
 )
@@ -58,6 +58,7 @@ _KINDS = {
 }
 
 CONNECT_SECONDS = 10.0
+REQUEST_SECONDS = 30.0
 
 
 def socket_path(home: Path | str) -> Path:
@@ -161,15 +162,18 @@ class _SocketInput(io.TextIOBase):
     def __init__(
         self,
         reader: FrameReader,
+        sender: _Sender,
         isatty: bool,
         present: bool = True,
     ) -> None:
         super().__init__()
         self._reader = reader
+        self._sender = sender
         self._isatty = bool(isatty)
         self._present = bool(present)
         self._buffer = ""
         self._eof = False
+        self._asked = False
 
     @property
     def encoding(self) -> str:  # type: ignore[override]
@@ -187,6 +191,9 @@ class _SocketInput(io.TextIOBase):
     def _pull(self) -> None:
         if self._eof:
             return
+        if not self._asked:
+            self._asked = True
+            self._sender.send({"type": "need_stdin"})
         while True:
             frame = _read_frame(self._reader)
             if frame is None:
@@ -289,7 +296,7 @@ class DaemonRequestServer:
                 return
             try:
                 connection.setblocking(True)
-                connection.settimeout(60.0)
+                connection.settimeout(REQUEST_SECONDS)
                 self._handle(connection)
             except OSError:
                 pass
@@ -326,6 +333,7 @@ class DaemonRequestServer:
                 }
             )
             return
+        connection.settimeout(None)
         cwd = str(request.get("cwd") or os.getcwd())
         environment = request.get("env")
         if not isinstance(environment, dict):
@@ -340,36 +348,48 @@ class DaemonRequestServer:
         system_exit = False
         failure = ""
         try:
-            os.chdir(cwd)
-            if environment is not None:
-                os.environ.clear()
-                os.environ.update(
-                    {
-                        str(key): str(value)
-                        for key, value in environment.items()
-                    }
-                )
-            sys.stdin = _SocketInput(reader, isatty, present) if present else None
-            sys.stdout = _SocketOutput(sender, "stdout")
-            sys.stderr = _SocketOutput(sender, "stderr")
-            from . import entry
-
             try:
-                code = int(entry.execute(arguments))
-            except SystemExit as exc:
-                system_exit = True
-                value = exc.code
-                if value is None:
-                    code = 0
-                elif isinstance(value, int):
-                    code = int(value)
-                else:
-                    sys.stderr.write(str(value) + "\n")
+                os.chdir(cwd)
+                if environment is not None:
+                    os.environ.clear()
+                    os.environ.update(
+                        {
+                            str(key): str(value)
+                            for key, value in environment.items()
+                        }
+                    )
+                sys.stdin = (
+                    _SocketInput(reader, sender, isatty, present)
+                    if present
+                    else None
+                )
+                sys.stdout = _SocketOutput(sender, "stdout")
+                sys.stderr = _SocketOutput(sender, "stderr")
+                from . import entry
+
+                try:
+                    code = int(entry.execute(arguments))
+                except SystemExit as exc:
+                    system_exit = True
+                    value = exc.code
+                    if value is None:
+                        code = 0
+                    elif isinstance(value, int):
+                        code = int(value)
+                    else:
+                        sys.stderr.write(str(value) + "\n")
+                        code = 1
+                except Exception as exc:  # noqa: BLE001 - keep the daemon up
+                    failure = f"{type(exc).__name__}: {exc}"
+                    sys.stderr.write(traceback.format_exc())
                     code = 1
-            except Exception as exc:  # noqa: BLE001 - keep the daemon up
+            except Exception as exc:  # noqa: BLE001 - report, keep the daemon
                 failure = f"{type(exc).__name__}: {exc}"
-                sys.stderr.write(traceback.format_exc())
                 code = 1
+                try:
+                    sys.stderr.write(failure + "\n")
+                except OSError:
+                    pass
         finally:
             try:
                 os.chdir(old_cwd)
@@ -429,12 +449,21 @@ def _explicit_home(argv: Sequence[str]) -> str | None:
 
 
 def _prepare_environment(arguments: Sequence[str]) -> None:
-    """Load the local .env files exactly as a direct operation would."""
+    """Load the local .env files so the daemon home matches the invocation.
 
-    from .local_env import load_local_env
+    The operation itself loads the same files inside the daemon, so a
+    malformed file is reported by the operation on the daemon side with its
+    documented failure; the invoking side only needs whatever the files say
+    about which daemon serves this invocation.
+    """
 
-    load_local_env(Path.cwd(), None)
-    load_local_env(None, _home_path(_explicit_home(arguments)))
+    from .local_env import LocalEnvError, load_local_env
+
+    try:
+        load_local_env(Path.cwd(), None)
+        load_local_env(None, _home_path(_explicit_home(arguments)))
+    except LocalEnvError:
+        return
 
 
 def _parse_ok(arguments: Sequence[str]) -> bool:
@@ -488,7 +517,7 @@ def _failure_envelope(arguments: Sequence[str], message: str) -> None:
     data = {
         "ok": False,
         "kind": kind,
-        "text": message,
+        "text": "",
         "error": message,
     }
     print(json.dumps(data, ensure_ascii=False))
@@ -557,21 +586,22 @@ def _connect_or_start(
             ) from exc
         if not info.get("running"):
             log_path = str(info.get("log") or "")
-            detail = (
-                f"; see {log_path}" if log_path else ""
-            )
+            detail = f"; see {log_path}" if log_path else ""
             raise DaemonUnavailable(
                 "the daemon could not be started" + detail
             )
     finally:
         ledger.close()
     budget = float(
-        os.environ.get("FORGEL_DAEMON_CONNECT", CONNECT_SECONDS) or CONNECT_SECONDS
+        os.environ.get("FORGEL_DAEMON_CONNECT", CONNECT_SECONDS)
+        or CONNECT_SECONDS
     )
     connection = _wait_connect(path, max(0.1, budget))
     if connection is None:
+        log_path = str(info.get("log") or "")
+        detail = f"; see {log_path}" if log_path else ""
         raise DaemonUnavailable(
-            f"the daemon did not accept requests on {path}"
+            f"the daemon did not accept requests on {path}" + detail
         )
     return connection, path
 
@@ -579,17 +609,7 @@ def _connect_or_start(
 def forward(arguments: Sequence[str]) -> int:
     """Hand one operation to the daemon and relay its outcome unchanged."""
 
-    from .local_env import LocalEnvError
-
-    try:
-        _prepare_environment(arguments)
-    except LocalEnvError:
-        # The direct path prints the local environment failure as it always
-        # did; there is no operation to forward.
-        from . import entry
-
-        return entry.execute(arguments)
-
+    _prepare_environment(arguments)
     try:
         connection, _path = _connect_or_start(arguments)
     except DaemonUnavailable as exc:
@@ -604,6 +624,8 @@ def forward(arguments: Sequence[str]) -> int:
     sender = _Sender(connection)
     reader = FrameReader(connection)
     stdin_thread: threading.Thread | None = None
+    out_stream = sys.stdout
+    err_stream = sys.stderr
     try:
         stdin_present = sys.stdin is not None
         try:
@@ -620,14 +642,6 @@ def forward(arguments: Sequence[str]) -> int:
                 "stdin_present": stdin_present,
             }
         )
-        if stdin_present:
-            stdin_thread = threading.Thread(
-                target=_forward_stdin,
-                args=(sender,),
-                name="forgel-stdin",
-                daemon=True,
-            )
-            stdin_thread.start()
         while True:
             frame = _read_frame(reader)
             if frame is None:
@@ -638,12 +652,24 @@ def forward(arguments: Sequence[str]) -> int:
                 )
                 return 1
             kind = frame.get("type")
+            if kind == "need_stdin":
+                if stdin_present and stdin_thread is None:
+                    stdin_thread = threading.Thread(
+                        target=_forward_stdin,
+                        args=(sender,),
+                        name="forgel-stdin",
+                        daemon=True,
+                    )
+                    stdin_thread.start()
+                elif not stdin_present:
+                    sender.send({"type": "stdin_eof"})
+                continue
             if kind == "output":
                 data = str(frame.get("data") or "")
                 if frame.get("stream") == "stderr":
-                    sys.stderr.write(data)
+                    err_stream.write(data)
                 else:
-                    sys.stdout.write(data)
+                    out_stream.write(data)
                 continue
             if kind == "done":
                 code = int(frame.get("code") or 0)

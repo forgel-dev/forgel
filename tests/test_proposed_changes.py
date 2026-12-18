@@ -702,7 +702,7 @@ class ScriptedCommandTest(_Base):
         }
         with patch.dict(os.environ, environment, clear=False):
             with redirect_stdout(out):
-                code = entry.main(
+                code = entry.execute(
                     [
                         "say",
                         "--project",
@@ -851,7 +851,7 @@ class ScriptedProposalDecisionTest(_Base):
         with patch.dict(os.environ, environment, clear=False):
             with patch("sys.stdin", io.StringIO(answer)):
                 with redirect_stdout(out):
-                    code = entry.main(
+                    code = entry.execute(
                         [
                             "say",
                             "--project",
@@ -924,7 +924,7 @@ class ScriptedProposalDecisionTest(_Base):
             with open(os.devnull, encoding="utf-8") as no_input:
                 with patch("sys.stdin", no_input):
                     with redirect_stdout(out):
-                        code = entry.main(
+                        code = entry.execute(
                             [
                                 "say",
                                 "--project",

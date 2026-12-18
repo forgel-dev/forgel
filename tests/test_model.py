@@ -198,7 +198,7 @@ class ModelDeadlineTest(unittest.TestCase):
                 "the model is unavailable: no answer came for 60 minute(s)"
             ),
         ), contextlib.redirect_stderr(stderr):
-            code = entry.main(["status", "p"])
+            code = entry.execute(["status", "p"])
         self.assertEqual(code, 1)
         self.assertIn("the model is unavailable", stderr.getvalue())
         self.assertIn("the run is stopped", stderr.getvalue())

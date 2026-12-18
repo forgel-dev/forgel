@@ -2226,6 +2226,7 @@ def ensure_daemon(
         }
     log_path = Path(settings.home) / "daemon.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    home_root = Path(settings.home).expanduser().resolve()
     launcher = Path(str(sys.argv[0] if sys.argv else "forgel"))
     if launcher.name == "__main__.py" and launcher.parent.name == "forgel":
         # The engine was started as ``python -m forgel``; the module entry is
@@ -2244,10 +2245,11 @@ def ensure_daemon(
         # an interactive interpreter): the module entry uses the same
         # installed package or source tree.
         prefix = [sys.executable, "-m", "forgel"]
-    argv = [*prefix, "daemon", "--home", str(settings.home)]
+    argv = [*prefix, "daemon", "--home", str(home_root)]
     with log_path.open("ab") as handle:
         child = subprocess.Popen(
             argv,
+            cwd=str(home_root),
             stdin=subprocess.DEVNULL,
             stdout=handle,
             stderr=subprocess.STDOUT,
@@ -2291,27 +2293,37 @@ def run_daemon(
 ) -> int:
     """Run the control-plane loop. Returns the number of cycles executed."""
 
+    if log is print:
+        daemon_stream = sys.stdout
+
+        def stable_log(message: str) -> None:
+            try:
+                print(message, file=daemon_stream, flush=True)
+            except (OSError, ValueError):
+                pass
+
+        log = stable_log
     lease = acquire_daemon(ledger, log)
     if lease is None:
         return 0
     pid, _host, _stop, lost, _thread = lease
     cycles = 0
     previous: dict[int, Any] = {}
-    if threading.current_thread() is threading.main_thread():
-
-        def stop_on_signal(_signum: int, _frame: Any) -> None:
-            raise _DaemonStopped()
-
-        previous[signal.SIGTERM] = signal.getsignal(signal.SIGTERM)
-        signal.signal(signal.SIGTERM, stop_on_signal)
-        # An inherited ignored disposition (a background launch or a
-        # supervisor) never stops the daemon on the operator's interrupt.
-        previous[signal.SIGINT] = signal.getsignal(signal.SIGINT)
-        signal.signal(signal.SIGINT, stop_on_signal)
-    from .forwarding import DaemonRequestServer
-
-    server: DaemonRequestServer | None = None
+    server: Any = None
     try:
+        if threading.current_thread() is threading.main_thread():
+
+            def stop_on_signal(_signum: int, _frame: Any) -> None:
+                raise _DaemonStopped()
+
+            previous[signal.SIGTERM] = signal.getsignal(signal.SIGTERM)
+            signal.signal(signal.SIGTERM, stop_on_signal)
+            # An inherited ignored disposition (a background launch or a
+            # supervisor) never stops the daemon on the operator's interrupt.
+            previous[signal.SIGINT] = signal.getsignal(signal.SIGINT)
+            signal.signal(signal.SIGINT, stop_on_signal)
+        from .forwarding import DaemonRequestServer
+
         try:
             server = DaemonRequestServer(settings.home, log)
         except OSError as exc:  # noqa: BLE001 - background work still runs
