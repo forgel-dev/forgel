@@ -71,7 +71,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,15 @@
     {
       "status": "running",
       "at": "2026-12-18T10:59:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T11:04:44+00:00"
     }
   ],
   "created_at": "2026-12-18T10:26:32+00:00",
   "started_at": "2026-12-18T10:43:40+00:00",
-  "finished_at": "2026-12-18T10:59:19+00:00",
+  "finished_at": "2026-12-18T11:04:44+00:00",
   "result": {
     "summary": "Implemented layout-aware reading and execution of the end-to-end launch declaration. For control-separated projects, the engine now reads the declaration solely from the acceptance repository, fails with explicit guidance when it is missing, unreadable, has no e2e commands or names no installed engine version, and verifies that the named engine version is the one available to the run instead of falling back to working-repository sources. Combined-layout projects keep their existing declaration source. Task QA, the legacy verification stage, the requirements writer context and the release-level e2e run all use this rule; task checks keep the working contract's environment while e2e checks use the acceptance declaration and its workdir, and the declaration is never modified. Added the declared real-run scenario `acceptance_e2e` to the control-extraction e2e unit alongside `control_extraction`, with named scenario selection, fresh per-scenario state, deterministic checks for declaration source, acceptance-repository execution, engine-version enforcement and declaration immutability, plus declared both scenarios in environment.yaml. Added unit tests for declaration sourcing, fail-fast paths, engine target verification, per-scope QA environments, declaration immutability and scenario selection. Verified the declared control-extraction command in both scenario orders (all PASS).",
     "plan_note": "the release review correction returned no respec changes",
@@ -557,6 +561,15 @@
         "tag": "v0.13.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
