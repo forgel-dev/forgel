@@ -118,7 +118,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -143,14 +143,24 @@
     {
       "status": "pending",
       "at": "2026-12-18T20:24:33+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T20:24:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T20:41:47+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-18T20:24:41+00:00",
+  "finished_at": "2026-12-18T20:41:47+00:00",
   "result": {
-    "summary": "Implemented owner-message handling inside the daemon main loop at single-step boundaries.\n\nWhat changed:\n- Added a daemon-level step checkpoint (preemption module) that drains owner messages arriving over the daemon socket or the pending queue while background work is suspended, handles them one at a time in arrival order through the chat agent, and then resumes the same work stack from the step it reached. It announces take-up and resumption through daemon logs and the activity journal.\n- Wrapped daemon model clients so every model reasoning step of every role offers a checkpoint, marked the watched model client as checkpoint-aware, and added checkpoints around single actions in coding, native-tool, and repository-action loops.\n- Refactored the daemon request server to hand owner `say` requests to the step checkpoint while preserving other forwarded operations for the loop boundary; all message handling now occurs inside the daemon and the command surface no longer queues or routes owner messages itself.\n- Updated the coding agent and task QA/review recording so a task cancelled at an interruption boundary stays cancelled instead of being overwritten by a later failed/done verdict.\n- Added active-release routing for new requests: while an active release is running, a new unrelated request is recorded on the roadmap without touching the release, product description, or other releases; with no active release, the existing immediate sizing/planning path runs.\n- Added real-daemon socket tests covering step interruption, non-coding agent interruption, continuation without repeated steps, queued and current task requirement changes, cancellation during work, roadmap recording during an active release, and ordered handling of multiple messages.\n\nTesting:\n- Added `tests/test_owner_message_interruption.py` and updated conflicting pending-message tests whose premise was the removed command-surface queue.\n- Ran the targeted tests and related daemon/model/agent/review/planner/client modules; all passed.; task review failed",
+    "summary": "Added and wired real end-to-end verification for step-level owner-message handling on the running daemon, and updated the superseded release-session check.\n\nChanges in this attempt:\n- Added real-daemon, real-forwarded-client e2e scenarios to `tests/e2e/run_release_session_e2e.py`: `owner_message_step_boundary` (ordered messages taken up after one held coding step, answered from live state, task resumes without a repeated step), `owner_message_other_agent` (requirements writer yields after its step), `owner_message_task_respec` (current and queued requirements rewritten, current continues, queued stays queued), `owner_message_confined_replan`, `owner_message_roadmap_request`, `owner_message_new_request` (no active release -> sizing/planning), and `owner_message_work_actions` (cancel task and stop release at the step boundary).\n- Replaced the superseded iteration-boundary check in `release_lifecycle` with a step-level check: a real client `say` message reaches the running daemon while the first coding model step is held, is answered while the task is still running, the daemon log records the step boundary and resumption, the message is not deferred to a later iteration, and the task resumes and completes with its single step intact.\n- Registered all new scenarios in `environment.yaml` (declared `e2e_scenarios` set and description) and updated `tests/e2e/README.md` and `docs/engine-behaviour.md` to describe the step-level behaviour.\n- Fixed `chat._plan` so a new request is recorded on the roadmap only while a release still has work in progress; with a stopped release, a new request goes to sizing and planning instead.\n\nVerification run:\n- `python3 -m unittest tests.test_owner_message_interruption tests.test_pending_messages` (21 tests, pass)\n- Related unit modules: `tests.test_confined_replan_gate`, `tests.test_e2e`, `tests.test_live`, `tests.test_client`, `tests.test_agent`, `tests.test_agent_native`, `tests.test_roadmap_edits` (247 tests, pass)\n- `FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions` (all scenarios, replay equality and reset checks pass)\n- `FORGEL_E2E_SCENARIOS=release_lifecycle` (all release-session steps pass with the new step-level check)",
     "files_changed": [
+      "docs/engine-behaviour.md",
+      "environment.yaml",
       "src/forgel/chat.py",
       "src/forgel/client_cli.py",
       "src/forgel/coding_agent.py",
@@ -162,6 +172,8 @@
       "src/forgel/task_qa.py",
       "src/forgel/task_review.py",
       "src/forgel/watchdog.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
       "tests/test_owner_message_interruption.py",
       "tests/test_pending_messages.py"
     ],
@@ -377,27 +389,182 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_task_respec,owner_message_confined_replan,owner_message_work_actions",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_confined_replan",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_confined_replan",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=release_lifecycle",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=release_lifecycle",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages",
+          "tests.test_confined_replan_gate",
+          "tests.test_e2e",
+          "tests.test_live",
+          "tests.test_client",
+          "tests.test_agent",
+          "tests.test_agent_native",
+          "tests.test_roadmap_edits"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 8.837s\n\nOK\n",
+    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 7.002s\n\nOK\n",
     "assumptions": [
-      "A single step is one model call or one action performed by an agent, matching the specification's assumption.",
-      "A new request's roadmap title comes from the plan action title when provided, otherwise from a name derived from the request text; its functionality is the request text.",
-      "The specification's End-to-end Scope is empty, so verification was added as real-daemon socket integration tests rather than a new declared e2e command.",
-      "Existing pending-message files remain supported and are taken up at step boundaries or cycle boundaries as before."
+      "The real client surface for the new real-daemon scenarios is the engine's forwarded `forgel say --json` command, the existing client-facing free-text path, with scripted model answers through the file bridge as in the other declared scenarios.",
+      "The no-active-release scenario keeps the daemon paused so no background cycle races the observation while the real daemon still serves the forwarded message."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 110,
-      "estimated_input_tokens": 23795005,
-      "provider_input_tokens": 29557353,
-      "provider_output_tokens": 120180,
-      "cache_hit_tokens": 29263616,
-      "cache_miss_tokens": 293737,
-      "estimated_tokens": 316742,
+      "model_calls": 205,
+      "estimated_input_tokens": 43504511,
+      "provider_input_tokens": 53942330,
+      "provider_output_tokens": 224117,
+      "cache_hit_tokens": 53381760,
+      "cache_miss_tokens": 560570,
+      "estimated_tokens": 288983,
       "state": ""
     },
     "test_removals": [
@@ -415,11 +582,12 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "0ef9c1cda1b11b87752373c2680505ce6fdd58d5",
-      "head": "b06e193c7c79188c88a031cb27c3fdb0ae5c352e",
-      "commit": "b06e193c7c79188c88a031cb27c3fdb0ae5c352e",
+      "base": "c91cf17a50685f5bcf756c77b3128d0312a4d1c2",
+      "head": "cf63e586a6f557d0165c6313f2932a568380a7e7",
+      "commit": "cf63e586a6f557d0165c6313f2932a568380a7e7",
       "commits": [
-        "b06e193c7c79188c88a031cb27c3fdb0ae5c352e"
+        "b06e193c7c79188c88a031cb27c3fdb0ae5c352e",
+        "cf63e586a6f557d0165c6313f2932a568380a7e7"
       ]
     },
     "report": "docs/program/agent/20261218191549_handle-owner-messages-inside-the-daemon-.md",
@@ -551,7 +719,8 @@
       "kind": "review",
       "message": "The specification contradicts itself about end-to-end verification and therefore gave the coder no declared end-to-end check to implement. AC-15 (and FR-15 / work package 5) require that \"on the real running product, with the owner sending messages while a task is being worked on, the step-level interruption and each routing outcome above are observed deterministically, and the behaviour fails the declared end-to-end check when it regresses\", yet the specification's \"End-to-end Scope\" section is empty (\"—\") and the task declares no end-to-end scenario (environment.yaml lists no scenario for step-level owner-message interruption). The coder recorded this as an assumption and delivered only unit-level evidence (tests/test_owner_message_interruption.py driving the daemon loop with a scripted model), so the review failed on AC-15 with no way to satisfy it as specified. In addition, the existing declared scenario tests/e2e/run_release_session_e2e.py still asserts the behaviour this task supersedes: its header says a message is \"kept by the session and taken at the next iteration after that iteration completes\", and its checks (e.g. \"the message waited whole for the next iteration\", \"the next iteration took the whole message up\") encode the old iteration-boundary rule, so the declared end-to-end set neither demonstrates nor guards the new step-level behaviour. The specification must therefore state a real end-to-end scope for this task: the declared end-to-end scenario(s) to be added to the project's declared end-to-end set, exercised on the real running product (real daemon, real client surface, scripted model behaviour as the other declared scenarios use), with deterministic outcomes and state reset between scenarios, observing that an owner message sent while a task is worked on is taken up after the single step in progress (not after the whole task), that the work resumes from the step it reached, and each routing outcome (question answered, task requirement rewrite, confined release replan, unrelated request recorded on the roadmap or handed to sizing when no release is active); the existing superseded session scenario must be updated or replaced so the declared set states and checks the new step-level behaviour and fails when it regresses. The rest of the specification (FR-1..FR-14, AC-1..AC-14, the scope boundaries and non-goals) stays as it is.",
       "retryable": false
-    }
+    },
+    "failure": {}
   },
   "request": ""
 }
