@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -114,13 +114,21 @@
     {
       "status": "done",
       "at": "2026-12-18T00:20:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T00:20:04+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-18T00:20:49+00:00"
     }
   ],
   "created_at": "2026-12-17T23:48:27+00:00",
   "started_at": "2026-12-18T00:19:01+00:00",
   "finished_at": "2026-12-18T00:20:04+00:00",
   "result": {
-    "summary": "Recording a plan for an existing release now updates that release in place instead of replacing it, preserving its identity and accumulated state. The replanned release keeps its creation record, attached repositories, carried completed tasks with their results and earlier superseded-task bookkeeping, records the new plan and the owner's added requirements, clears the prior audit outcome for the new change set, and leaves every surrounding release's recorded files and the release list unchanged. Added unit tests covering the full replan path, preserved release state, replaced/abandoned plan tasks excluded from the active plan, audit reset, and an observable surrounding-release comparison that fails on any change and passes when surrounding releases are untouched.",
+    "summary": "Recording a plan for an existing release now updates that release in place instead of replacing it, preserving its identity and accumulated state. The replanned release keeps its creation record, attached repositories, carried completed tasks with their results and earlier superseded-task bookkeeping, records the new plan and the owner's added requirements, clears the prior audit outcome for the new change set, and leaves every surrounding release's recorded files and the release list unchanged. Added unit tests covering the full replan path, preserved release state, replaced/abandoned plan tasks excluded from the active plan, audit reset, and an observable surrounding-release comparison that fails on any change and passes when surrounding releases are untouched.; task review failed",
     "files_changed": [
       "src/forgel/release_train.py",
       "src/forgel/runtime_ops.py",
@@ -264,7 +272,11 @@
         "98c6182e17e2c7315bfc6c82d18b0d95411c46b8"
       ]
     },
-    "failure": {},
+    "failure": {
+      "kind": "review",
+      "message": "The functional part of the change is correct and well tested: plan_release now updates an existing release record in place (identity, created_at, attached repositories and superseded-task bookkeeping preserved, audit outcome reset, new plan/tasks/scope recorded), _release_replan merges superseded and carried task ids instead of overwriting them, and tests/test_confined_replan.py compares recorded content of surrounding release directories and asserts the preserved state, with QA and the task test command passing. However, the attributed change also carries a second set of edits to prompt prose in planner.py, specs.py, runtime_model.py and product.py that the task's specification neither asks for nor permits, and one of them directly contradicts the recorded non-goal 'Changing how a plan's tasks are generated ... or how the planner decides them'. The planner and release-requirements-gate prompt text also encodes the one observed case of this release's own plan split ('the planner, a runtime operation, a release record, documentation and tests'; 'separate tasks for the planner, the record, the runtime call and its tests'), which AGENTS.md Prompt Rules 1-3 and 7 forbid and require to be rejected in review, and the sizing prompt adds a fabricated runtime cost claim ('a fixed cost of several hours').",
+      "retryable": false
+    },
     "report": "docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.md",
     "qa": {
       "status": "pass",
@@ -297,6 +309,93 @@
     },
     "resume_count": 1,
     "resumed_at": "2026-12-18T00:19:00+00:00",
-    "last_summary": "Recording a plan for an existing release now updates that release in place instead of replacing it. The release keeps its identity, creation record, attached repositories and the rest of its accumulated state; its new plan, request, scope and active task list are recorded, carried completed tasks keep their results, superseded-task bookkeeping is preserved and extended, and the audit outcome is cleared for the new change set. Other releases' recorded files and the release list stay unchanged.\n\nAdded unit tests that perform a full confined replan and compare the recorded content of the surrounding releases before and after, verify the replanned release keeps its repositories, completed task results and earlier superseded bookkeeping, verify replaced-plan and abandoned-plan tasks are absent from the active plan, verify the previous audit outcome is cleared and the plan is presented as awaiting audit, and verify the surrounding-state comparison detects changed and added releases."
+    "last_summary": "Recording a plan for an existing release now updates that release in place instead of replacing it. The release keeps its identity, creation record, attached repositories and the rest of its accumulated state; its new plan, request, scope and active task list are recorded, carried completed tasks keep their results, superseded-task bookkeeping is preserved and extended, and the audit outcome is cleared for the new change set. Other releases' recorded files and the release list stay unchanged.\n\nAdded unit tests that perform a full confined replan and compare the recorded content of the surrounding releases before and after, verify the replanned release keeps its repositories, completed task results and earlier superseded bookkeeping, verify replaced-plan and abandoned-plan tasks are absent from the active plan, verify the previous audit outcome is cleared and the plan is presented as awaiting audit, and verify the surrounding-state comparison detects changed and added releases.",
+    "review": {
+      "status": "pass",
+      "summary": "The task's own change (commit 242620e) makes release-plan recording update an existing release record in place instead of writing a fresh entry: identity, creation time, attached repositories, prior scope and the carried/superseded bookkeeping survive, the audit block is reset so the new plan is presented as awaiting audit, and the replan bookkeeping merge is now cumulative and duplicate-free. The added tests compare the recorded on-disk content of every surrounding release before and after a replan and assert the preserved release state. Commit 98c6182 is an owner-authored external commit touching planner, product, specs and runtime-model prompt wording about sizing and decomposition; it is unrelated to this specification and is not part of this task's own contribution. No tests were removed and QA reports the repository and environment gates passing.",
+      "requirements": [
+        {
+          "requirement": "AC-1: After a replan of one release, listing releases yields the same count and the same release identities as before, with the replanned release present exactly once.",
+          "verdict": "pass",
+          "note": "The in-place branch of plan_release reuses the existing record id instead of creating a new one, so list_releases returns the same set; the new test asserts the id list is identical before and after and that the replanned id appears exactly once."
+        },
+        {
+          "requirement": "AC-2: A release that had repositories attached before the replan still shows exactly those repositories after it.",
+          "verdict": "pass",
+          "note": "The existing 'repos' mapping is carried over unchanged (only setdefault is applied, never rebuilt); the test asserts the stored repos mapping after the replan equals the mapping attached before it."
+        },
+        {
+          "requirement": "AC-3: A release replanned while it had completed tasks carried into the new plan still lists those tasks as completed with their recorded results.",
+          "verdict": "pass",
+          "note": "carried_tasks is merged rather than overwritten and carried tasks are re-appended to the active task order; the test asserts the carried task is still 'done' with its recorded result summary and is moved onto the new plan_id."
+        },
+        {
+          "requirement": "AC-4: A release that had tasks superseded by an earlier plan still records those tasks as superseded after the replan, together with any tasks the new plan supersedes.",
+          "verdict": "pass",
+          "note": "_release_replan now seeds the list from the already recorded superseded_tasks and appends the newly superseded ids with de-duplication, preserving earlier entries."
+        },
+        {
+          "requirement": "AC-5: The requirements the owner added during the replan are present in the replanned release's new plan.",
+          "verdict": "pass",
+          "note": "The job keeps the full replanned record (the added requirement reaches request and release scope) and the test asserts the added requirement text appears both in the release request and in the release scope functionality alongside the original scope."
+        },
+        {
+          "requirement": "AC-6: The active plan shown for the release is the new plan, and tasks of the replaced plan that the new plan neither carries nor supersedes are not listed in it.",
+          "verdict": "pass",
+          "note": "plan_id is replaced and the active task list is rebuilt from the new plan's tasks plus the carried completed tasks; the test asserts the stored plan_id differs from the old one and that the abandoned plan's task is not in the active plan."
+        },
+        {
+          "requirement": "AC-7: A release replanned after an audit showed no audit outcome for the new plan and is presented as awaiting audit of its new change set.",
+          "verdict": "pass",
+          "note": "The audit block is reset to zero rounds with empty verdict, summary, report and task ids and status is set to planned; the test asserts the cleared fields and that the rendered plan shows the audit as not run."
+        },
+        {
+          "requirement": "AC-8: A release replanned after being audited or published is never shown as audited or published for the new plan unless a new audit of the new change set ran and passed.",
+          "verdict": "pass",
+          "note": "A previously recorded passing audit (rounds, verdict, summary, report and findings) is fully discarded by the in-place rewrite and the release is re-marked planned, so the new plan carries no inherited audit verdict; the test asserts verdict/summary/report are empty and leftover findings are gone, and the publication path is never invoked by the replan itself."
+        },
+        {
+          "requirement": "AC-9: Comparing every other release's stored state before and after the replan shows identical content; any difference fails the comparison.",
+          "verdict": "pass",
+          "note": "The test snapshots the recorded file content of every release directory other than the replanned one and asserts strict equality after the operation, plus equality of the parsed other release; a plain equality assertion fails on any difference."
+        },
+        {
+          "requirement": "AC-10: No release other than the replanned one is created, removed or renumbered by the replan.",
+          "verdict": "pass",
+          "note": "Only the addressed release file is written, and the test asserts the ordered release id list is unchanged and that the surrounding release directories are byte-identical afterwards."
+        },
+        {
+          "requirement": "AC-11: The observable comparison fails when any content of another release's stored state differs after a replan and passes when the surrounding releases are unchanged.",
+          "verdict": "pass",
+          "note": "The comparison is a direct equality assertion over recorded on-disk content keyed by release directory and relative file path, so any content change is a failure; with the confined update the surrounding releases are unchanged and the comparison passes."
+        },
+        {
+          "requirement": "AC-12: The observable verification shows the replanned release keeps its attached repositories, carried completed tasks and superseded-task bookkeeping, and that the release identity and the release set are unchanged, so a replan cannot be mistaken for a new release.",
+          "verdict": "pass",
+          "note": "The added test asserts in one flow the unchanged release list and id, the preserved creation time and attached repositories, the still-done carried task with its result, the retained superseded-task record, and the reset audit state, so a replaced or newly created entry would fail the check."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.review.md"
+    },
+    "feedback": [
+      "src/forgel/planner.py: unrequested change to the planner prompt's task-decomposition rule (contradicts the spec's non-goal 'Changing how a plan's tasks are generated ... or how the planner decides them') and its wording encodes this release's observed plan split ('the planner, the record, the runtime call and its tests'), which AGENTS.md Prompt Rules 1-3 and 7 forbid and require to be rejected in review.",
+      "src/forgel/specs.py: unrequested change to the release requirements gate prompt with the same observed-case enumeration ('spans the planner, a runtime operation, a release record, documentation and tests'; 'separate planner, record, runtime and test tasks'), violating the Prompt Rules.",
+      "src/forgel/runtime_model.py: unrequested change to the code-owned runtime model text restating the planner's decomposition rule; the task's requirements do not ask for any change to the process model or its description.",
+      "src/forgel/product.py: unrequested rewrite of the product agent's sizing prompt, including the fabricated runtime cost claim 'a fixed cost of several hours of continuous planning, implementation, verification, review and audit'; outside this task's requirements and a concrete runtime detail in prompt prose."
+    ],
+    "prerelease": {
+      "version": "0.11.0-alpha.2",
+      "tag": "v0.11.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.11.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
