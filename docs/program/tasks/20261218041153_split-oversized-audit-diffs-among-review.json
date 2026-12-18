@@ -8,7 +8,16 @@
   "work_packages": [],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_train.ReleaseTrainTest.test_an_oversized_audit_diff_is_split_among_review_subagents",
+    "tests.test_release_train.ReleaseTrainTest.test_the_audit_audits_directly_when_the_diff_fits",
+    "tests.test_release_train.ReleaseTrainTest.test_an_oversized_single_file_diff_splits_into_stated_chunks",
+    "tests.test_release_train.ReleaseTrainTest.test_split_line_chunks_may_overlap_one_boundary_line",
+    "tests.test_release_train.ReleaseTrainTest.test_the_audit_delegates_a_chunk_and_rechecks_its_findings"
+  ],
   "assumptions": [],
   "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
   "plan_goal": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
@@ -19,18 +28,184 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-18T04:11:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T04:38:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T04:44:45+00:00"
     }
   ],
   "created_at": "2026-12-18T04:11:53+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-18T04:38:40+00:00",
+  "finished_at": "2026-12-18T04:44:45+00:00",
   "result": {
-    "summary": "plan note: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py",
-    "plan_note": "the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py"
+    "summary": "Implemented D-078 for the release audit: the runtime now measures the full diff against the resolved model context limit, keeps the direct paged-context audit when the diff fits, and otherwise splits the diff into chunks with stated scopes (per-file groups or line ranges, with one-line overlap allowed and no once-only restriction). Each chunk is handed to a reviewer subagent using the existing AUDIT_PROMPT rules limited to that chunk, its findings are aggregated as evidence in the auditor's context, and the auditor remains responsible for re-verifying each concrete finding against the full paged diff before returning the unchanged audit result format. Existing manual review_chunk delegation and all audit prompt rules are preserved.",
+    "plan_note": "the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py",
+    "files_changed": [
+      "src/forgel/release_train.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "review_chunk",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "7fff8fc"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel.release_train import AUDIT_PROMPT; from forgel.tokens import count_tokens; print(len(AUDIT_PROMPT), count_tokens(AUDIT_PROMPT), count_tokens(AUDIT_PROMPT, 'gpt-4o'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_train.ReleaseTrainTest.test_an_oversized_audit_diff_is_split_among_review_subagents",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_audits_directly_when_the_diff_fits",
+          "tests.test_release_train.ReleaseTrainTest.test_an_oversized_single_file_diff_splits_into_stated_chunks",
+          "tests.test_release_train.ReleaseTrainTest.test_split_line_chunks_may_overlap_one_boundary_line",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_delegates_a_chunk_and_rechecks_its_findings"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_an_oversized_audit_diff_is_split_among_review_subagents",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_audits_directly_when_the_diff_fits",
+          "tests.test_release_train.ReleaseTrainTest.test_an_oversized_single_file_diff_splits_into_stated_chunks",
+          "tests.test_release_train.ReleaseTrainTest.test_split_line_chunks_may_overlap_one_boundary_line",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_delegates_a_chunk_and_rechecks_its_findings"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....\n----------------------------------------------------------------------\nRan 5 tests in 4.304s\n\nOK\n",
+    "assumptions": [
+      "The task specification was an empty blocked stub caused by a requirements-writer model failure; the implementation follows binding decision D-078 and the recorded plan summary.",
+      "The diff is considered fitting when its token count plus the audit prompt fits within the usable context budget derived from the project model config or runtime settings context window.",
+      "Reviewer subagent output is passed to the auditor as evidence with chunk scopes, and the auditor returns the final verdict and findings in the existing audit JSON format."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 34,
+      "estimated_input_tokens": 2289843,
+      "provider_input_tokens": 2861459,
+      "provider_output_tokens": 38795,
+      "cache_hit_tokens": 2786944,
+      "cache_miss_tokens": 74515,
+      "estimated_tokens": 87812,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "4ecab3336017fb0bca22a910d633dbc47f7d8dbd",
+      "head": "c541dc763d98359312bdafa470f0d92801fa5ee8",
+      "commit": "c541dc763d98359312bdafa470f0d92801fa5ee8",
+      "commits": [
+        "c541dc763d98359312bdafa470f0d92801fa5ee8"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218041153_split-oversized-audit-diffs-among-review.md"
   }
 }
