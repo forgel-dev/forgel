@@ -53,7 +53,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_command_surface_gate"
+  ],
   "assumptions": [],
   "plan_id": "20261218141512_both-installers-create-their-own-isolate",
   "plan_goal": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
@@ -71,7 +76,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -84,13 +89,117 @@
     {
       "status": "pending",
       "at": "2026-12-18T15:32:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T16:21:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T16:23:24+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-18T16:21:49+00:00",
+  "finished_at": "2026-12-18T16:23:24+00:00",
   "result": {
     "resume_count": 1,
-    "resumed_at": "2026-12-18T15:32:04+00:00"
+    "resumed_at": "2026-12-18T15:32:04+00:00",
+    "summary": "Added the named real end-to-end scenario `daemon_command_surface` and the engine change it depends on, proving the daemon-owned command surface and the delivered client installation in a real terminal run.\n\nWhat changed:\n- `src/forgel/client_cli.py`: the daemon status answer now names the engine copy the running worker executes from (`engine` field and text), falling back to the running worker's launcher path when the status record does not carry it, and reports an empty engine when no worker runs. This is the capability the delivered client installation already relies on (daemon status/stop with the worker's engine copy).\n- `tests/e2e/run_release_session_e2e.py`: added the `daemon_command_surface` scenario. It installs the engine into a fresh isolated home, drives it from a real interactive terminal session on a pseudo-terminal, and runs the delivered client installation (`install.sh` from the sibling client repository) against that real installed engine:\n  - reporting with no daemon stays a direct lifecycle operation and starts no daemon;\n  - the first command through the command surface starts exactly one daemon and completes through it;\n  - a later command is served by that same daemon, no second daemon starts;\n  - a failing command keeps its baseline failure outcome and leaves the daemon running and usable;\n  - the command surface waits for the running daemon instead of completing outside it;\n  - the delivered client installation reports the worker state, stops the engine's own worker and starts a worker without hitting an unsupported operation;\n  - starting yields one daemon, stopping ends only the engine's own daemon and leaves none running.\n  The scenario records every exercised outcome against the documented/recorded baseline, fails on regression (facts are asserted, substitute engine/daemon, missing terminal, extra daemons, wrong worker report, diverging outcomes all fail), creates and removes its own fresh state, and yields the same facts when repeated in another order.\n- `tests/test_daemon_command_surface_gate.py`: new unit tests for the scenario declaration (named in `environment.yaml`, justification present, no separate declared run added) and for every guarded fact including regression cases (missing terminal, substitute engine, second daemon, status starting a daemon, stop ending an unrelated process, wrong engine copy, diverging failure outcome, client installation failing or leaving the old worker alive, wrong-shaped worker report) plus the worker-engine answer helper.\n- `environment.yaml`: declared `daemon_command_surface` in `e2e_scenarios` and described the guard in the contract comment.\n- `tests/e2e/README.md`: documented the new scenario and the behaviour it guards.\n\nVerification:\n- `python3 -m unittest tests.test_daemon_command_surface_gate tests.test_confined_replan_gate tests.test_daemon_lifecycle tests.test_e2e tests.test_e2e_layout tests.test_e2e_policy` — 124 tests, OK.\n- `python3 -m unittest tests.test_client` — 41 tests, OK (run after stopping leftover temp-home daemons from earlier debugging sessions).\n- `FORGEL_E2E_SCENARIOS=daemon_command_surface PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` — passed, including the repeated-order run and the state-reset check; the installed engine and the delivered client installation produced identical facts in both runs.\n\nAssumptions:\n- The delivered client installation is the sibling `code` repository (`FORGEL_REPO_CODE` or `../code`), as the environment contract already mounts it.\n- The e2e scenario was run locally outside the task test command, as the rules require; the task test command covers the added unit tests.",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/client_cli.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_daemon_command_surface_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess; out=subprocess.run(['ps','-A','-o','pid=,args='],capture_output=True,text=True).stdout.splitlines(); rows=[l for l in out if 'forgel-launcher.py daemon' in l or ('forgel' in l and 'daemon' in l)]; print(len(rows)); [print(r) for r in rows]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,signal,time,os\nout=subprocess.run(['ps','-A','-o','pid=,args='],capture_output=True,text=True).stdout.splitlines()\nkilled=[]\nfor line in out:\n    line=line.strip()\n    if not line: continue\n    pid,_,args=line.partition(' ')\n    if 'forgel' not in args or ' daemon ' not in args: continue\n    if '/var/folders/' not in args and '/private/var/folders/' not in args: continue\n    try:\n        os.kill(int(pid), signal.SIGTERM); killed.append(int(pid))\n    except OSError as e:\n        print('err', pid, e)\nprint('killed', len(killed))\ntime.sleep(2)\nout2=subprocess.run(['ps','-A','-o','pid=,args='],capture_output=True,text=True).stdout.splitlines()\nleft=[l for l in out2 if 'forgel' in l and ' daemon ' in l and '/var/folders/' in l]\nprint('left', len(left))\nfor l in left[:20]: print(l.strip())"
+        ],
+        "exit_code": -15
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,signal,time,os\nout=subprocess.run(['ps','-A','-o','pid=,args='],capture_output=True,text=True).stdout.splitlines()\nkilled=[]\nfor line in out:\n    parts=line.strip().split(None,1)\n    if len(parts)<2 or not parts[0].isdigit(): continue\n    pid=int(parts[0]); tokens=parts[1].split()\n    if not ('daemon' in tokens and '--home' in tokens): continue\n    if not ('forgel-launcher.py' in ' '.join(tokens) or '-m' in tokens): continue\n    idx=tokens.index('--home')\n    home=tokens[idx+1] if idx+1<len(tokens) else ''\n    if not (home.startswith('/private/var/folders/') or home.startswith('/var/folders/')): continue\n    try:\n        os.kill(pid, signal.SIGTERM); killed.append(pid)\n    except OSError as e: print('err', pid, e)\nprint('killed', len(killed))\ntime.sleep(2)\nout2=subprocess.run(['ps','-A','-o','pid=,args='],capture_output=True,text=True).stdout.splitlines()\nleft=0\nfor line in out2:\n    tokens=line.split()\n    if 'daemon' in tokens and '--home' in tokens and 'forgel-launcher.py' in line and '/var/folders/' in line:\n        left+=1\nprint('left', left)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_confined_replan_gate",
+          "tests.test_daemon_lifecycle",
+          "tests.test_e2e",
+          "tests.test_e2e_layout",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_command_surface_gate"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..............................\n----------------------------------------------------------------------\nRan 30 tests in 0.048s\n\nOK\n",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 10,
+      "estimated_input_tokens": 575594,
+      "provider_input_tokens": 643152,
+      "provider_output_tokens": 6923,
+      "cache_hit_tokens": 597376,
+      "cache_miss_tokens": 45776,
+      "estimated_tokens": 66318,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "e020931cb19ec9a649bef135a59bc8265544ff0a",
+      "head": "e020931cb19ec9a649bef135a59bc8265544ff0a",
+      "commit": "e020931cb19ec9a649bef135a59bc8265544ff0a",
+      "commits": [
+        "e020931cb19ec9a649bef135a59bc8265544ff0a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218143701_verify-the-daemon-single-command-surface.md"
   }
 }
