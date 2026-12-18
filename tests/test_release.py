@@ -14,6 +14,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
+from forgel.providers.github_api import GithubAPIError
 from forgel.release import ReleaseError, release_project
 from forgel.secrets import set_secret
 
@@ -59,6 +60,11 @@ class FakeReleaseAPI:
         }
 
 
+class RejectingReleaseAPI(FakeReleaseAPI):
+    def release_for_tag(self, full_name: str, tag: str) -> None:
+        raise GithubAPIError(403, "Resource not accessible by integration")
+
+
 def _no_api_credentials():
     return (
         patch.dict(
@@ -69,6 +75,21 @@ def _no_api_credentials():
                 "GH_TOKEN": "",
             },
         ),
+        patch(
+            "forgel.providers.github_auth.GithubAuth.session_token",
+            return_value="",
+        ),
+    )
+
+
+def _absent_api_credentials():
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"FORGEL_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"}
+    }
+    return (
+        patch.dict(os.environ, env, clear=True),
         patch(
             "forgel.providers.github_auth.GithubAuth.session_token",
             return_value="",
@@ -181,6 +202,65 @@ class ReleaseTest(unittest.TestCase):
         manifest = layout.artifact("docs/program/releases/v2.0.0.json")
         data = json.loads(manifest.read_text(encoding="utf-8"))
         self.assertIn("releases/tag", json.dumps(data))
+
+    def test_a_github_release_without_a_credential_fails_clearly(self) -> None:
+        project, _layout, _repo = self._project(
+            url="https://github.com/owner/repo.git"
+        )
+        env_patch, session_patch = _no_api_credentials()
+        with env_patch, session_patch:
+            result = release_project(
+                self.settings,
+                self.ledger,
+                project,
+                version="4.0.0",
+                log=lambda _m: None,
+            )
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.repos[0].release_url, "")
+        detail = result.repos[0].detail
+        self.assertIn("missing or not configured", detail)
+        self.assertIn("FORGEL_GITHUB_TOKEN", detail)
+        self.assertNotIn("v4.0.0", _run(self.remote, "tag", "--list").stdout)
+
+    def test_a_github_release_with_an_absent_credential_fails_clearly(
+        self,
+    ) -> None:
+        project, _layout, _repo = self._project(
+            url="https://github.com/owner/repo.git"
+        )
+        env_patch, session_patch = _absent_api_credentials()
+        with env_patch, session_patch:
+            result = release_project(
+                self.settings,
+                self.ledger,
+                project,
+                version="4.0.0",
+                log=lambda _m: None,
+            )
+        self.assertEqual(result.status, "failed")
+        detail = result.repos[0].detail
+        self.assertIn("missing or not configured", detail)
+        self.assertIn("FORGEL_GITHUB_TOKEN", detail)
+
+    def test_a_rejected_credential_keeps_its_own_explanation(self) -> None:
+        project, _layout, _repo = self._project(
+            url="https://github.com/owner/repo.git"
+        )
+        set_secret(self.home, "github.token", "ghp_test")
+        result = release_project(
+            self.settings,
+            self.ledger,
+            project,
+            version="5.0.0",
+            api=RejectingReleaseAPI(),
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "tagged")
+        detail = result.repos[0].detail
+        self.assertIn("Resource not accessible by integration", detail)
+        self.assertNotIn("missing or not configured", detail)
+        self.assertNotIn("FORGEL_GITHUB_TOKEN", detail)
 
     def test_a_dirty_repository_cannot_be_released(self) -> None:
         project, _layout, repo = self._project()

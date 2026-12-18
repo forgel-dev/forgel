@@ -587,8 +587,9 @@ source falls back to the next available one:
 
 The GitHub API (pull requests, checks, merging, repository creation) needs an
 API token from modes 1–2. Without one, `github publish` still pushes the
-branch and reports `pushed` with no pull request; `github merge` explains
-that an API token is required. A failed App call (for example a DNS failure)
+branch and reports `pushed` with no pull request; `github merge` fails with an
+explanation that the GitHub access credential is missing and names it. A
+failed App call (for example a DNS failure)
 falls back to a PAT or session, and an unreachable API after a push falls
 back to the push-only result. URL parsing and the API live in the provider;
 git transport lives in the core.
@@ -672,8 +673,11 @@ registry; a project can add its own manifest layout there and select it by id.
 The explicit command remains for a manual release outside the request flow.
 It tags every code repository at a committed SHA and, when an API token is
 available (GitHub App, PAT or `gh` session), creates the provider release
-object — a GitHub release with notes. Without a token the tag is still
-created and pushed; the result says `tagged` and names the fallback.
+object — a GitHub release with notes. When no GitHub access credential is
+configured, publishing a GitHub-hosted release — from this command or from
+the release train — fails with an explanation that the credential is missing
+and names it, and no tag is created for that repository. A repository without
+a GitHub remote still creates and pushes its tag.
 
 ```bash
 forgel release <project> --version 1.2.0 [--notes "..."] [--repo api] [--draft] [--generate-notes]

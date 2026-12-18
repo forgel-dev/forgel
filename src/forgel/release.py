@@ -23,7 +23,11 @@ from .program_manifest import entries as manifest_entries
 from .providers import ProviderError, get_provider
 from .providers.github import GithubProvider
 from .providers.github_api import GithubAPIError
-from .providers.github_auth import GithubAuth, GithubAuthError
+from .providers.github_auth import (
+    GithubAuth,
+    GithubAuthError,
+    GithubCredentialMissingError,
+)
 
 
 class ReleaseError(RuntimeError):
@@ -133,8 +137,12 @@ def release_project(
 
     auth: Any | None = None
     auth_detail = ""
+    auth_missing = False
     try:
         auth = GithubAuth(settings.home).resolve("auto")
+    except GithubCredentialMissingError as exc:
+        auth_detail = str(exc)
+        auth_missing = True
     except GithubAuthError as exc:
         auth_detail = str(exc)
     body = _release_notes(
@@ -146,6 +154,24 @@ def release_project(
         detail = ""
         pushed = False
         release_url = ""
+        remote_url = entry.get("url") or git_ops.origin_url(repo)
+        provider = get_provider(remote_url or "")
+        if (
+            auth_missing
+            and remote_url
+            and isinstance(provider, GithubProvider)
+        ):
+            results.append(
+                RepoRelease(
+                    repo_id=entry_id,
+                    sha=sha,
+                    tag=tag,
+                    pushed=False,
+                    release_url="",
+                    detail=auth_detail,
+                )
+            )
+            continue
         existing = git_ops.tag_sha(repo, tag)
         if existing and existing != sha:
             detail = (
@@ -182,7 +208,6 @@ def release_project(
                     )
                 )
                 continue
-        remote_url = entry.get("url") or git_ops.origin_url(repo)
         if remote_url:
             try:
                 git_ops.push_tag(
@@ -195,7 +220,6 @@ def release_project(
                 detail = f"tag created; push failed: {exc}"
         else:
             detail = "tag created; the repository has no remote"
-        provider = get_provider(remote_url or "")
         if isinstance(provider, GithubProvider) and remote_url:
             full_name = provider.parse(remote_url).slug
             if auth is None:

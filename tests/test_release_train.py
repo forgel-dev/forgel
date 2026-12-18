@@ -26,6 +26,8 @@ from forgel.model import (
 from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
 from forgel.providers.github import GithubProvider
+from forgel.providers.github_api import GithubAPIError
+from forgel.providers.github_auth import GithubCredentialMissingError
 from forgel.release_train import (
     AUDIT_PROMPT,
     INITIAL_VERSION,
@@ -157,12 +159,25 @@ class FakeGithub(GithubProvider):
         }
 
 
+class RejectingGithub(FakeGithub):
+    def release(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        raise GithubAPIError(403, "Resource not accessible by integration")
+
+
 class FakeAuth:
     def __init__(self, home: Path) -> None:
         self.home = home
 
     def resolve(self, mode: str = "auto"):  # noqa: ANN201
         return SimpleNamespace(token="ghp_test")
+
+
+class MissingAuth:
+    def __init__(self, home: Path) -> None:
+        self.home = home
+
+    def resolve(self, mode: str = "auto"):  # noqa: ANN201
+        raise GithubCredentialMissingError()
 
 
 class ReleaseTrainTest(unittest.TestCase):
@@ -1064,6 +1079,50 @@ class ReleaseTrainTest(unittest.TestCase):
             stored["repos"]["web"]["release"],
             "https://github.com/owner/repo/releases/tag/v1.9.0",
         )
+
+    def test_a_github_release_without_a_credential_fails_clearly(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        self._audited(release)
+        with patch(
+            "forgel.release_train.get_provider", return_value=FakeGithub()
+        ), patch("forgel.release_train.GithubAuth", MissingAuth):
+            stored = finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertEqual(stored["status"], "failed")
+        self.assertEqual(stored["repos"]["web"]["status"], "failed")
+        detail = stored["repos"]["web"]["detail"]
+        self.assertIn("missing or not configured", detail)
+        self.assertIn("FORGEL_GITHUB_TOKEN", detail)
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_a_rejected_credential_keeps_its_own_explanation(self) -> None:
+        release, _task = self._release()
+        self._audited(release)
+        with patch(
+            "forgel.release_train.get_provider",
+            return_value=RejectingGithub(),
+        ), patch("forgel.release_train.GithubAuth", FakeAuth):
+            stored = finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertEqual(stored["status"], "tagged")
+        detail = stored["repos"]["web"]["detail"]
+        self.assertIn("Resource not accessible by integration", detail)
+        self.assertNotIn("missing or not configured", detail)
+        self.assertNotIn("FORGEL_GITHUB_TOKEN", detail)
 
     def test_the_daemon_publishes_a_ready_release(self) -> None:
         release, _task = self._release()

@@ -65,7 +65,11 @@ from .presets import (
 from .providers import ProviderError, get_provider
 from .providers.github import GithubProvider
 from .providers.github_api import GithubAPIError
-from .providers.github_auth import GithubAuth, GithubAuthError
+from .providers.github_auth import (
+    GithubAuth,
+    GithubAuthError,
+    GithubCredentialMissingError,
+)
 
 RELEASES_DIR = "docs/program/releases"
 REPO_RELEASES_DIR = "releases"
@@ -3564,15 +3568,23 @@ def _push_repo(settings: Settings, path: Path) -> dict[str, str]:
             "detail": f"cannot determine the branch: {exc}",
         }
     token: str | None = None
+    missing = ""
     if git_ops.is_https(remote):
         try:
             token = GithubAuth(settings.home).resolve("auto").token
+        except GithubCredentialMissingError as exc:
+            token = None
+            if isinstance(get_provider(remote), GithubProvider):
+                missing = str(exc)
         except GithubAuthError:
             token = None
     try:
         git_ops.push(path, branch, token)
     except git_ops.GitOperationError as exc:
-        return {"status": "failed", "detail": str(exc)}
+        detail = str(exc)
+        if missing:
+            detail = f"{missing}; push failed: {detail}"
+        return {"status": "failed", "detail": detail}
     return {"status": "pushed", "branch": branch, "detail": ""}
 
 
@@ -3603,6 +3615,8 @@ def _provider_release(
         return "", str(exc)
     try:
         auth = GithubAuth(settings.home).resolve("auto")
+    except GithubCredentialMissingError as exc:
+        return "", str(exc)
     except GithubAuthError as exc:
         return "", f"no API token for a GitHub release: {exc}"
     try:
@@ -3741,6 +3755,15 @@ def _finalize_repo(
             {"status": "failed", "detail": "repository has no git history"}
         )
         return result
+    remote = str(entry.get("url") or "").strip() or git_ops.origin_url(repo)
+    if remote and isinstance(get_provider(remote), GithubProvider):
+        try:
+            GithubAuth(settings.home).resolve("auto")
+        except GithubCredentialMissingError as exc:
+            result.update({"status": "failed", "detail": str(exc)})
+            return result
+        except GithubAuthError:
+            pass
     base_version, source = discover_base(repo)
     try:
         preset_list = load_presets(settings.registry_path)

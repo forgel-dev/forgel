@@ -47,6 +47,24 @@ class GithubAuthError(RuntimeError):
     """GitHub credentials are missing or invalid."""
 
 
+MISSING_CREDENTIAL_DETAIL = (
+    "the GitHub access credential is missing or not configured: no GitHub "
+    "token in FORGEL_GITHUB_TOKEN, GITHUB_TOKEN or GH_TOKEN (or the "
+    "github.token secret), no GitHub App credentials and no GitHub CLI "
+    "session; set FORGEL_GITHUB_TOKEN or log in with `gh auth login`"
+)
+
+
+class GithubCredentialMissingError(GithubAuthError):
+    """No GitHub access credential is configured at all."""
+
+    def __init__(self, context: str = "") -> None:
+        message = MISSING_CREDENTIAL_DETAIL
+        if context:
+            message = f"{context}: {message}"
+        super().__init__(message)
+
+
 @dataclass(frozen=True)
 class AuthToken:
     token: str
@@ -158,26 +176,33 @@ class GithubAuth:
         else:
             sources = ("app", "pat", "session")
         errors: list[str] = []
+        configured = False
         for source in sources:
             try:
                 if source == "app":
                     if not self.app_ready():
                         errors.append("GitHub App is not configured")
                         continue
+                    configured = True
                     return self._app_token()
                 if source == "pat":
                     token = self.pat()
                     if not token:
                         errors.append("no PAT")
                         continue
+                    configured = True
                     return AuthToken(token=token, kind="pat")
                 token = self.session_token()
                 if not token:
                     errors.append("no GitHub CLI session")
                     continue
+                configured = True
                 return AuthToken(token=token, kind="session")
             except GithubAuthError as exc:
+                configured = True
                 errors.append(str(exc))
+        if not configured:
+            raise GithubCredentialMissingError()
         raise GithubAuthError(
             "no usable GitHub credentials; " + "; ".join(errors)
         )

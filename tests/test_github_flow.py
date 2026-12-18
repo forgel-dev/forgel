@@ -92,6 +92,23 @@ class DownAPI(FakeAPI):
         raise GithubAPIError(0, "nodename nor servname provided")
 
 
+class RejectingAPI(FakeAPI):
+    def merge_pull(self, full_name: str, number: int) -> dict:
+        raise GithubAPIError(403, "Resource not accessible by integration")
+
+
+def _absent_api_credentials():
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"FORGEL_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"}
+    }
+    return (
+        patch.dict(os.environ, env, clear=True),
+        patch.object(GithubAuth, "session_token", return_value=""),
+    )
+
+
 def _no_api_credentials():
     return (
         patch.dict(
@@ -280,6 +297,68 @@ class GithubFlowTest(unittest.TestCase):
                     full_name_override="owner/repo",
                 )
         self.assertIn("needs an API token", str(ctx.exception))
+        self.assertIn("missing or not configured", str(ctx.exception))
+        self.assertIn("FORGEL_GITHUB_TOKEN", str(ctx.exception))
+
+    def test_merge_with_an_absent_credential_is_explained(self) -> None:
+        project, _repo, _api = self._setup()
+        env_patch, session_patch = _absent_api_credentials()
+        with env_patch, session_patch:
+            with self.assertRaises(GithubFlowError) as ctx:
+                merge_pr(
+                    self.settings,
+                    self.ledger,
+                    project,
+                    number=7,
+                    full_name_override="owner/repo",
+                )
+        message = str(ctx.exception)
+        self.assertIn("missing or not configured", message)
+        self.assertIn("FORGEL_GITHUB_TOKEN", message)
+
+    def test_merge_with_an_unprovided_credential_is_explained(self) -> None:
+        project, _repo, _api = self._setup()
+        with self.assertRaises(GithubFlowError) as ctx:
+            merge_pr(
+                self.settings,
+                self.ledger,
+                project,
+                number=7,
+                api=FakeAPI(),
+                auth=AuthToken("", "pat"),
+                full_name_override="owner/repo",
+            )
+        message = str(ctx.exception)
+        self.assertIn("missing or not configured", message)
+        self.assertIn("FORGEL_GITHUB_TOKEN", message)
+
+    def test_merge_failure_with_a_credential_keeps_its_explanation(
+        self,
+    ) -> None:
+        project, _repo, _api = self._setup()
+        api = RejectingAPI()
+        api.pull = {
+            "number": 9,
+            "html_url": "https://github.com/owner/repo/pull/9",
+            "head": {"sha": "deadbeef", "ref": "feature"},
+            "draft": False,
+            "merged": False,
+        }
+        with self.assertRaises(GithubAPIError) as ctx:
+            merge_pr(
+                self.settings,
+                self.ledger,
+                project,
+                number=9,
+                api=api,
+                auth=AuthToken("token", "pat"),
+                full_name_override="owner/repo",
+                wait=False,
+            )
+        message = str(ctx.exception)
+        self.assertIn("Resource not accessible by integration", message)
+        self.assertNotIn("missing or not configured", message)
+        self.assertNotIn("FORGEL_GITHUB_TOKEN", message)
 
     def test_human_merge_leaves_the_pr_open(self) -> None:
         project, _repo, api = self._setup()

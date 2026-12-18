@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -115,6 +116,34 @@ class ProviderTest(unittest.TestCase):
             self.assertIn("AUTHORIZATION: basic", env["GIT_CONFIG_VALUE_0"])
             self.assertNotIn("ghp_test", remote.url)
             self.assertNotIn("ghp_test", _args[0])
+
+    def test_a_release_without_a_credential_is_explained(self) -> None:
+        from forgel.providers.github_auth import (
+            GithubAuth,
+            GithubCredentialMissingError,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with patch.dict(
+                os.environ,
+                {
+                    "FORGEL_GITHUB_TOKEN": "",
+                    "GITHUB_TOKEN": "",
+                    "GH_TOKEN": "",
+                },
+            ), patch.object(
+                GithubAuth, "session_token", return_value=""
+            ):
+                with self.assertRaises(
+                    GithubCredentialMissingError
+                ) as ctx:
+                    GithubProvider().release(
+                        home, "owner/repo", "v1.0.0", "deadbeef"
+                    )
+        message = str(ctx.exception)
+        self.assertIn("missing or not configured", message)
+        self.assertIn("FORGEL_GITHUB_TOKEN", message)
 
     def test_whitespace_urls_are_rejected(self) -> None:
         with self.assertRaises(ProviderError):

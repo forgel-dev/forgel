@@ -5,7 +5,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel.providers.github_auth import GithubAuth, GithubAuthError
+from forgel.providers.github_auth import (
+    GithubAuth,
+    GithubAuthError,
+    GithubCredentialMissingError,
+)
 from forgel.secrets import set_secret
 
 
@@ -32,6 +36,28 @@ class GithubAuthTest(unittest.TestCase):
             auth.resolve("pat")
         with self.assertRaises(GithubAuthError):
             auth.resolve("github_app")
+
+    def test_missing_credentials_are_reported_as_missing(self) -> None:
+        auth = GithubAuth(self.home, environ={})
+        with self.assertRaises(GithubCredentialMissingError) as ctx:
+            auth.resolve("auto")
+        message = str(ctx.exception)
+        self.assertIn("missing or not configured", message)
+        self.assertIn("FORGEL_GITHUB_TOKEN", message)
+
+    def test_a_configured_but_broken_app_is_not_a_missing_credential(
+        self,
+    ) -> None:
+        set_secret(self.home, "github.app_id", "123")
+        set_secret(
+            self.home,
+            "github.app_private_key_path",
+            str(self.home / "missing.pem"),
+        )
+        auth = GithubAuth(self.home, environ={})
+        with self.assertRaises(GithubAuthError) as ctx:
+            auth.resolve("auto")
+        self.assertNotIsInstance(ctx.exception, GithubCredentialMissingError)
 
     def test_deploy_key_has_no_api_token(self) -> None:
         auth = GithubAuth(self.home, environ={})

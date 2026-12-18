@@ -35,6 +35,7 @@ from .providers.github_auth import (
     AuthToken,
     GithubAuth,
     GithubAuthError,
+    GithubCredentialMissingError,
 )
 
 
@@ -160,6 +161,8 @@ def _client(
     if auth is None:
         auth_client = GithubAuth(settings.home)
         auth = auth_client.resolve(git_config.auth)
+    if not auth.token:
+        raise GithubCredentialMissingError()
     api_base = (
         auth_client.api_base
         if auth_client is not None
@@ -537,10 +540,14 @@ def merge_pr(
         client, _auth_token, _api_base, _git_token = _client(
             settings, git_config, auth, api
         )
+    except GithubCredentialMissingError as exc:
+        raise GithubFlowError(
+            f"merging a pull request needs an API token: {exc}"
+        ) from exc
     except GithubAuthError as exc:
         raise GithubFlowError(
             "merging a pull request needs an API token (GitHub App, PAT "
-            "or GitHub CLI session); a push-only publish leaves the "
+            f"or GitHub CLI session): {exc}; a push-only publish leaves the "
             "branch without a pull request"
         ) from exc
     base = base_branch or git_config.base_branch
