@@ -169,8 +169,8 @@ checked before anything live is replaced.
 When a daemon of this user's engine home is running at installation time, the
 installation restarts that daemon on the newly installed version as part of the
 installation and reports the restart. The previous daemon process no longer
-serves the engine afterwards, and only one daemon serves the project. The
-owner does not stop, start or reconfigure the daemon.
+serves the engine afterwards, and only one daemon serves the project.
+Replacing the daemon needs no stop, start or reconfiguration by the owner.
 
 Repeating an installation of the same version while a daemon runs restarts it
 on that installed version and leaves one working daemon. An installation with

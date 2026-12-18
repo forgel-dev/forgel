@@ -105,13 +105,26 @@ After adoption, describe a change or ask what is happening as the free text of
 - `.env.local` is the local setup (model, GitHub, task pipeline, peak hours,
   sandbox). SSH and other deployment settings live only in `.env.deploy` and
   are not needed locally; see `docs/deploy.md`.
-- One runtime works a queue at a time. The daemon holds a lock row in the
-  ledger and renews it every five minutes; a lock whose heartbeat is ten
-  minutes old, or whose process is gone on this host, is taken over. A second
-  daemon refuses to start while a live lock exists, and the local console
-  operation takes the same lease. `forgel daemon --ensure` starts a background
-  daemon when none is running and reports the pid; Forgel Code asks for it
-  before a request that changes work.
+- One runtime works a queue at a time. The daemon holds the queue's lease and
+  renews it while it runs; a lease left by a departed or silent holder is
+  taken over. A second daemon refuses to start while a live one holds the
+  lease, and the local console operation takes the same lease.
+- Every engine operation invoked from the command line other than the daemon
+  lifecycle operations is executed inside the running daemon; the command line
+  only forwards the invocation and relays the daemon's outcome unchanged — its
+  reply, or its failure with the reason. A failed operation is reported as a
+  failure with its reason, never as a silent or partial success. A forwarded
+  command that arrives while no daemon is running starts one first and
+  completes through it, so a caller needs no separate start step and sees the
+  same observable outcome whether or not a daemon was already running.
+- Starting the daemon, stopping it and reporting on it are direct operations,
+  not forwarded into the daemon, because they control the daemon rather than
+  being served by it. `forgel daemon` runs the daemon in the foreground;
+  `forgel daemon --ensure` starts a background daemon only when none is
+  running and reports its pid. `forgel daemon --status` reports whether a
+  daemon is running and which installed engine copy it runs from, and
+  `forgel daemon --stop` ends the daemon the engine identifies as its own so
+  one daemon serves the project afterwards.
 - After each command the daemon runs until it reaches a real stop: a task in
   review, a stalled or finished milestone, or a scheduled retry (it waits
   through the backoff; Ctrl-C returns to the prompt). Review is the last stage,
@@ -145,7 +158,7 @@ forgel projects [--json]
 forgel session [<id>] [--session <key>] [--json]
 forgel use <id> [--session <key>] [--json]
 forgel history [--session <key>] [--limit N] [--json]
-forgel daemon [--once|--loop] [--interval S] [--max-cycles N] [--ensure] [--json]
+forgel daemon [--once|--loop] [--interval S] [--max-cycles N] [--ensure|--status|--stop] [--json]
 forgel pause [--json]
 forgel resume [--json]
 ```
@@ -238,15 +251,19 @@ PYTHONPATH=src python3 -m forgel list --home .forgel-demo
 The project lives in `.forgel-demo/`; the daemon runs it through the pipeline
 to the staging gate.
 
-For continuous work without a prompt, run the daemon in another terminal:
+For continuous work without a prompt, any forwarded command starts a daemon
+when none is running. To start one directly, run it in another terminal:
 
 ```bash
 PYTHONPATH=src python3 -m forgel daemon --home .forgel-demo
 ```
 
-`--ensure` starts the same daemon in the background only when no live one
-holds the lock, so scripts and clients can ask for it safely; the lock and its
-heartbeat keep two daemons from working the same queue.
+`forgel daemon --ensure` starts the same daemon in the background only when no
+live one serves the home, so scripts and clients can ask for it safely; only
+one daemon works a queue at a time. `forgel daemon --status` reports whether a
+daemon is running and which installed engine copy it runs from, and
+`forgel daemon --stop` ends the daemon the engine identifies as its own so one
+daemon serves the project afterwards.
 
 The pipeline parks at the staging approval gate; nothing reaches `done`
 without a human decision:
@@ -799,8 +816,8 @@ docker compose --profile telegram up -d --build telegram
 ```
 
 The bot and the ledger share the `/data` volume, so state survives restarts.
-The daemon runs from the image; stopping the process is a deployment action,
-not a chat command.
+The daemon runs from the image; the deployed service is managed through the
+deployment rather than the chat interface.
 
 ## Configuration
 

@@ -28,7 +28,9 @@ open, and the acceptance by which the delivery of each is judged:
    are shown and decided, how the session continues after it is reopened, and
    how a model failure leaves it open — for the session the delivered
    environment is used through, and for the engine's own console session;
-7. what the parameterized command surface returns to a script while a session is
+7. where operations invoked from the parameterized command surface run, what a
+   caller receives back, how the daemon lifecycle operations behave, and what
+   the parameterized command surface returns to a script while a session is
    open, whether that session is the one the delivered environment is used
    through or the engine's own console;
 8. how an agent that needs a decision puts a structured question to the owner,
@@ -961,6 +963,23 @@ the following:
 
 ### Required behaviour
 
+**Where a command runs.** Every engine operation invoked from the command line
+other than the daemon lifecycle operations is executed inside the running
+daemon; the command line only forwards the invocation and relays the daemon's
+outcome. A caller receives that outcome unchanged — the daemon's reply, or its
+failure with the reason — and a failed operation is reported as a failure with
+its reason, not as a silent or partial success. A forwarded command that
+arrives while no daemon is running starts one first and completes through it,
+so a caller needs no separate start step and sees the same observable outcome
+whether or not a daemon was already running.
+
+**Daemon lifecycle operations.** Starting the daemon, stopping it and reporting
+on it are direct operations, not forwarded into the daemon, because they
+control the daemon rather than being served by it. Reporting answers whether a
+daemon is running and which installed engine copy it runs from. Stopping ends
+the daemon the engine identifies as its own, so one daemon serves the project
+afterwards.
+
 **The same result.** The parameterized command surface used by scripts keeps its
 documented behaviour while a session is open — whether that session is the one
 the delivered environment is used through or the engine's own console session. A
@@ -982,6 +1001,16 @@ Delivery of this area is judged by reading this area together with the checks
 named in the [behaviour delivery audit](engine-behaviour-audit.md), and is
 accepted when a reader can confirm each of the following:
 
+- operations other than the daemon lifecycle operations are executed inside the
+  running daemon, the command line only forwards the invocation and relays its
+  outcome, and a failed operation is reported as a failure with its reason;
+- a forwarded command that arrives while no daemon is running starts one and
+  completes through it, so a caller sees the same observable outcome whether or
+  not a daemon was already running;
+- starting, stopping and reporting on the daemon are direct operations because
+  they control the daemon rather than being served by it, reporting answers
+  whether it runs and which installed engine copy it runs from, and stopping
+  ends the engine's own daemon so one daemon serves the project afterwards;
 - a script's invocation returns the same outcome and the same reported content
   for its project while a session is open as it does with no session open,
   whichever of the two sessions is open;
@@ -1154,6 +1183,8 @@ request's file changes are proposed, decided and applied, how a session
 delivers an answer, takes input during a run, shows its actions and changes,
 survives interruption and reopening, and stays open on a model failure, how a
 waiting agent question reaches an idle session and when its answer is handed to
-the agent that asked, and what the parameterized command surface returns to a
-script while a session is open.
+the agent that asked, where an operation invoked from the command line runs,
+what a caller receives back and what happens when no daemon is running, and
+what the parameterized command surface returns to a script while a session is
+open.
 No alternative is deferred to a later decision.
