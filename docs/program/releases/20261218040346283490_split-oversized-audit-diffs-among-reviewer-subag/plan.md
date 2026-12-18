@@ -21,12 +21,13 @@ Split oversized audit diffs among reviewer subagents with stated chunk scopes, a
 
 ## Tasks
 
-- `20261218041153_deliver-complete-failure-contexts-withou` — Deliver complete failure contexts without tail truncation (main, pending)
-- `20261218041153_require-recorded-owner-answers-for-reque` — Require recorded owner answers for request ambiguities (main, pending)
-- `20261218041153_split-oversized-audit-diffs-among-review` — Split oversized audit diffs among reviewer subagents and re-verify findings (main, pending)
+- `20261218041153_deliver-complete-failure-contexts-withou` — Deliver complete failure contexts without tail truncation (main, done)
+- `20261218041153_require-recorded-owner-answers-for-reque` — Require recorded owner answers for request ambiguities (main, done)
+- `20261218041153_split-oversized-audit-diffs-among-review` — Split oversized audit diffs among reviewer subagents and re-verify findings (main, done)
+- `20261218053703_oversized-audit-change-sets-split-among-` — Oversized audit change sets split among scoped reviewer subagents and their findings re-verified (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag/audit.md`
