@@ -695,6 +695,42 @@
       "decision": "All other commands that currently go through the command-line interface must also live in one thread inside the daemon: all direct processing happens inside the daemon's main loop, and the command interface only forwards the call to it.",
       "source": "Owner's current message, item 3",
       "supersedes": ""
+    },
+    {
+      "id": "D-110",
+      "decision": "The built-in Telegram bot in the engine is legacy and must be removed; it will be replaced by a new bot living in its own separate repository.",
+      "source": "Current message, item 1 and the closing note.",
+      "supersedes": ""
+    },
+    {
+      "id": "D-111",
+      "decision": "A separate documented daemon API layer is created from the current client-engine interaction implementation, covering operations, results, errors, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning.",
+      "source": "Current message, item 2.",
+      "supersedes": ""
+    },
+    {
+      "id": "D-112",
+      "decision": "The daemon's own life cycle (start, stop, status) stays a direct command-line operation; all client operations work through the daemon API.",
+      "source": "Current message, item 2.",
+      "supersedes": ""
+    },
+    {
+      "id": "D-113",
+      "decision": "An SDK for the daemon API is delivered in a separate new repository of the project.",
+      "source": "Current message, item 3.",
+      "supersedes": ""
+    },
+    {
+      "id": "D-114",
+      "decision": "Forgel Code is rewritten to use the SDK instead of calling the command line directly and parsing output, keeping its current behaviour: messages, reply streaming, questions and answers, interruption, project handling and all other client capabilities; it stays in its existing repository.",
+      "source": "Current message, item 4.",
+      "supersedes": ""
+    },
+    {
+      "id": "D-115",
+      "decision": "A new Telegram bot is delivered in a separate new repository of the project: a simple Python process started explicitly, polling the Telegram API and talking to the daemon through the SDK, forwarding user messages and commands and streaming the reply back to Telegram; the old built-in bot is removed.",
+      "source": "Current message, item 5.",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -736,5 +772,5 @@
       }
     ]
   },
-  "request_digest": "c69da32eee7b2b2269caf048d8804b92ea05196675b875ba3877938db2b12ec5"
+  "request_digest": "5599e8f3526e49c8fce8a3e8de3a981373328e292f74675f429f2039136582eb"
 }
