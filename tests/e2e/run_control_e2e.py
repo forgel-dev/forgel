@@ -18,8 +18,11 @@ The gate fails on the first assertion that does not hold.
 
 from __future__ import annotations
 
+import contextlib
+import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,6 +69,41 @@ ACCEPTANCE_SCRIPT = (
     "    raise SystemExit(3)\n"
     "print('ACCEPTANCE_E2E ' + os.environ.get('FORGEL_E2E_SCENARIOS', ''))\n"
 )
+
+
+@contextlib.contextmanager
+def installed_engine(version: str | None):
+    """Report ``version`` as the installed engine distribution while active.
+
+    The declared end-to-end entries are checked against the installed engine
+    version their declaration names. An isolated distribution metadata entry
+    represents that installation so the run never depends on the host or on
+    engine sources of a working repository.
+    """
+
+    if version is None:
+        yield
+        return
+    directory = Path(
+        tempfile.mkdtemp(prefix="forgel-installed-engine-")
+    )
+    dist_info = directory / f"forgel-{version}.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\n"
+        "Name: forgel\n"
+        f"Version: {version}\n",
+        encoding="utf-8",
+    )
+    sys.path.insert(0, str(directory))
+    importlib.invalidate_caches()
+    try:
+        yield
+    finally:
+        if str(directory) in sys.path:
+            sys.path.remove(str(directory))
+        importlib.invalidate_caches()
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 class ScenarioSelectionError(ValueError):
@@ -437,15 +475,16 @@ def run_control_extraction(
                 json.dumps(FINALIZER),
             ]
         )
-        plan = plan_project(
-            settings, ledger, project, "Add a greeting.", client=client,
-            log=lambda _m: None,
-        )
-        checks.append(("the plan is recorded", len(plan.tasks) == 1, ""))
-        run_once(settings, ledger, log=lambda _m: None, client=client)
-        task_id = str(plan.tasks[0]["task_id"])
-        stored = get_task(layout, task_id) or {}
-        result = dict(stored.get("result") or {})
+        with installed_engine(engine_version.engine_version()):
+            plan = plan_project(
+                settings, ledger, project, "Add a greeting.", client=client,
+                log=lambda _m: None,
+            )
+            checks.append(("the plan is recorded", len(plan.tasks) == 1, ""))
+            run_once(settings, ledger, log=lambda _m: None, client=client)
+            task_id = str(plan.tasks[0]["task_id"])
+            stored = get_task(layout, task_id) or {}
+            result = dict(stored.get("result") or {})
         checks.append(
             ("the task is accepted", stored.get("status") == "done", str(stored.get("status")))
         )
@@ -470,7 +509,8 @@ def run_control_extraction(
              "v0.1.0\n" not in "\n" + git(code, "tag", "--list").stdout,
              "")
         )
-        run_once(settings, ledger, log=lambda _m: None, client=client)
+        with installed_engine(engine_version.engine_version()):
+            run_once(settings, ledger, log=lambda _m: None, client=client)
         checks.append(
             ("the release is published",
              "v0.1.0" in git(code, "tag", "--list").stdout, "")
@@ -572,6 +612,8 @@ def make_minimal_acceptance_project(
 ) -> tuple[Path, Path]:
     main = root / "main"
     (main / ".forgel").mkdir(parents=True)
+    control = root / "program"
+    control.mkdir()
     acceptance = root / "acceptance"
     acceptance.mkdir()
     (main / ".forgel" / "project.json").write_text(
@@ -581,6 +623,7 @@ def make_minimal_acceptance_project(
                 "name": "mini",
                 "layout": "linked",
                 "mode": "brownfield",
+                "control": str(control),
                 "repos": [
                     {
                         "id": "main",
@@ -745,35 +788,36 @@ def run_acceptance_e2e(
             status="done",
             result={"files_changed": ["main.py"], "summary": "kept"},
         )
-        qa = run_task_qa(
-            settings, ledger, project, task, log=lambda _m: None
-        )
-        e2e_checks = [
-            item for item in qa.checks if item.get("scope") == "e2e"
-        ]
-        checks.append(
-            (
-                "the task e2e check runs the declared scenario from the "
-                "acceptance repository",
-                qa.status == "pass"
-                and bool(e2e_checks)
-                and acceptance_path is not None
-                and e2e_checks[0]["repo"] == "e2e"
-                and Path(
-                    str(e2e_checks[0].get("workdir") or "")
-                ).resolve()
-                == acceptance_path.resolve()
-                and "FORGEL_E2E_SCENARIOS=second"
-                in str(e2e_checks[0]["command"])
-                and "ACCEPTANCE_E2E second" in qa.output
-                and "unit ok" in qa.output,
-                f"status={qa.status} checks={e2e_checks} "
-                f"output={qa.output[-300:]!r}",
+        with installed_engine(target):
+            qa = run_task_qa(
+                settings, ledger, project, task, log=lambda _m: None
             )
-        )
-        e2e_text, failures = _run_program_e2e(
-            layout, ScriptedModelClient([]), lambda _m: None
-        )
+            e2e_checks = [
+                item for item in qa.checks if item.get("scope") == "e2e"
+            ]
+            checks.append(
+                (
+                    "the task e2e check runs the declared scenario from the "
+                    "acceptance repository",
+                    qa.status == "pass"
+                    and bool(e2e_checks)
+                    and acceptance_path is not None
+                    and e2e_checks[0]["repo"] == "e2e"
+                    and Path(
+                        str(e2e_checks[0].get("workdir") or "")
+                    ).resolve()
+                    == acceptance_path.resolve()
+                    and "FORGEL_E2E_SCENARIOS=second"
+                    in str(e2e_checks[0]["command"])
+                    and "ACCEPTANCE_E2E second" in qa.output
+                    and "unit ok" in qa.output,
+                    f"status={qa.status} checks={e2e_checks} "
+                    f"output={qa.output[-300:]!r}",
+                )
+            )
+            e2e_text, failures = _run_program_e2e(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
         checks.append(
             (
                 "the release-level e2e run exercises the acceptance "
@@ -794,6 +838,25 @@ def run_acceptance_e2e(
                 "",
             )
         )
+        matching_main, _matching = make_minimal_acceptance_project(
+            tmp / "matching", version=target
+        )
+        with installed_engine(target):
+            matching_text, matching_failures = _run_program_e2e(
+                ProjectLayout.detect(matching_main),
+                ScriptedModelClient([]),
+                lambda _m: None,
+            )
+        checks.append(
+            (
+                "the declared version succeeds when that installed engine "
+                "version is installed",
+                not matching_failures
+                and "exit 0" in matching_text
+                and "ACCEPTANCE_E2E" in matching_text,
+                matching_text[-300:],
+            )
+        )
         unavailable_main, _unavailable = make_minimal_acceptance_project(
             tmp / "unavailable", version="0.0.0-unavailable"
         )
@@ -810,6 +873,25 @@ def run_acceptance_e2e(
                 and "0.0.0-unavailable" in unavailable_text
                 and "unavailable" in unavailable_text,
                 unavailable_text[-300:],
+            )
+        )
+        wrong_main, _wrong = make_minimal_acceptance_project(
+            tmp / "wrong-engine", version=target
+        )
+        with installed_engine("9.9.9"):
+            wrong_text, wrong_failures = _run_program_e2e(
+                ProjectLayout.detect(wrong_main),
+                ScriptedModelClient([]),
+                lambda _m: None,
+            )
+        checks.append(
+            (
+                "a different installed engine version fails the declared run",
+                bool(wrong_failures)
+                and "9.9.9" in wrong_text
+                and "unavailable" in wrong_text
+                and "ACCEPTANCE_E2E" not in wrong_text,
+                wrong_text[-300:],
             )
         )
         missing_main, _missing = make_minimal_acceptance_project(

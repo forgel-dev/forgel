@@ -14,6 +14,7 @@ from forgel.config import Settings
 from forgel.environment import (
     Environment,
     EnvironmentError,
+    declared_acceptance,
     declared_engine_version,
     load_e2e_environment,
     load_environment,
@@ -699,23 +700,40 @@ class E2ELayoutTest(unittest.TestCase):
         )
         self.assertEqual(declared_engine_version(environment), "1.0.0")
         with mock.patch(
-            "forgel.engine_version.resolved_version", return_value="1.0.0"
+            "forgel.engine_version.installed_version",
+            return_value="1.0.0",
         ):
             self.assertEqual(
                 verify_installed_engine(environment), "1.0.0"
             )
         with mock.patch(
-            "forgel.engine_version.resolved_version", return_value="2.0.0"
+            "forgel.engine_version.installed_version",
+            return_value="1.0.0a1",
+        ):
+            alphabetic = Environment(
+                setup=("python -m pip install forgel==1.0.0-alpha.1",),
+                e2e=("python check.py",),
+            )
+            self.assertEqual(
+                verify_installed_engine(alphabetic), "1.0.0-alpha.1"
+            )
+        with mock.patch(
+            "forgel.engine_version.installed_version",
+            return_value="2.0.0",
         ):
             with self.assertRaises(EnvironmentError) as ctx:
                 verify_installed_engine(environment)
         self.assertIn("1.0.0", str(ctx.exception))
         self.assertIn("unavailable", str(ctx.exception))
+        # Working-repository sources alone never satisfy the declaration.
         with mock.patch(
-            "forgel.engine_version.resolved_version", return_value=""
+            "forgel.engine_version.installed_version", return_value=""
+        ), mock.patch(
+            "forgel.engine_version.resolved_version", return_value="1.0.0"
         ):
-            with self.assertRaises(EnvironmentError):
+            with self.assertRaises(EnvironmentError) as ctx:
                 verify_installed_engine(environment)
+        self.assertIn("installed engine version: none", str(ctx.exception))
         with self.assertRaises(EnvironmentError):
             verify_installed_engine(
                 Environment(e2e=("python check.py",))
@@ -773,42 +791,56 @@ class E2ELayoutTest(unittest.TestCase):
             status="done",
             result={"files_changed": ["main.py"], "summary": "kept"},
         )
-        result = run_task_qa(
-            self.settings,
-            self.ledger,
-            project,
-            task,
-            log=lambda _m: None,
-        )
-        self.assertEqual(result.status, "pass", result.output)
-        e2e_checks = [
-            item for item in result.checks if item.get("scope") == "e2e"
-        ]
-        self.assertEqual(len(e2e_checks), 1)
-        self.assertEqual(e2e_checks[0]["repo"], "e2e")
-        self.assertEqual(
-            Path(str(e2e_checks[0]["workdir"])).resolve(),
-            acceptance.resolve(),
-        )
-        self.assertIn(
-            "FORGEL_E2E_SCENARIOS=second",
-            str(e2e_checks[0]["command"]),
-        )
-        self.assertIn("ACCEPTANCE second", result.output)
-        self.assertIn("PYTHONPATH=src", result.output)
-        self.assertEqual(
-            (acceptance / "environment.yaml").read_bytes(), before
-        )
-        text, failures = _run_program_e2e(
-            layout, ScriptedModelClient([]), lambda _m: None
-        )
-        self.assertEqual(failures, [])
-        self.assertIn("ACCEPTANCE", text)
-        self.assertIn("exit 0", text)
-        self.assertIn(str(acceptance.resolve()), text)
-        self.assertEqual(
-            (acceptance / "environment.yaml").read_bytes(), before
-        )
+        with mock.patch(
+            "forgel.engine_version.installed_version",
+            return_value=engine_version.engine_version(),
+        ):
+            result = run_task_qa(
+                self.settings,
+                self.ledger,
+                project,
+                task,
+                log=lambda _m: None,
+            )
+            self.assertEqual(result.status, "pass", result.output)
+            e2e_checks = [
+                item for item in result.checks if item.get("scope") == "e2e"
+            ]
+            self.assertEqual(len(e2e_checks), 1)
+            self.assertEqual(e2e_checks[0]["repo"], "e2e")
+            self.assertEqual(
+                Path(str(e2e_checks[0]["workdir"])).resolve(),
+                acceptance.resolve(),
+            )
+            self.assertIn(
+                "FORGEL_E2E_SCENARIOS=second",
+                str(e2e_checks[0]["command"]),
+            )
+            self.assertIn("ACCEPTANCE second", result.output)
+            self.assertIn("PYTHONPATH=src", result.output)
+            self.assertEqual(
+                (acceptance / "environment.yaml").read_bytes(), before
+            )
+            text, failures = _run_program_e2e(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
+            self.assertEqual(failures, [])
+            self.assertIn("ACCEPTANCE", text)
+            self.assertIn("exit 0", text)
+            self.assertIn(str(acceptance.resolve()), text)
+            self.assertEqual(
+                (acceptance / "environment.yaml").read_bytes(), before
+            )
+        with mock.patch(
+            "forgel.engine_version.installed_version",
+            return_value="0.0.0-other",
+        ):
+            text, failures = _run_program_e2e(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
+            self.assertTrue(failures)
+            self.assertIn("unavailable", text)
+            self.assertNotIn("ACCEPTANCE", text)
 
     def test_a_container_project_reads_its_contract_without_a_declaration(
         self,
@@ -830,11 +862,102 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertFalse(
             (layout.repo_path("e2e") / "environment.yaml").exists()
         )
+        self.assertEqual(declared_acceptance(layout), "")
         declaration = load_e2e_environment(layout)
         self.assertIsNotNone(declaration)
         assert declaration is not None
         self.assertEqual(declaration.repo, "e2e")
         self.assertEqual(list(declaration.e2e), ["python check.py"])
+
+    def test_a_container_acceptance_declaration_is_used_and_verified(
+        self,
+    ) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "container-acceptance",
+            "A minimal web app.",
+        )
+        root = self.settings.projects_dir / project_id
+        layout = ProjectLayout.detect(root)
+        acceptance = layout.repo_path("e2e")
+        write_text(
+            layout.control / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "repo: e2e\n"
+            "e2e:\n  - python wrong.py\n",
+        )
+        (acceptance / "e2e").mkdir(parents=True, exist_ok=True)
+        write_text(
+            acceptance / "e2e" / "check.py",
+            "import os\n"
+            "from pathlib import Path\n"
+            "root = Path(__file__).resolve().parents[1]\n"
+            "if Path.cwd().resolve() != root:\n"
+            "    raise SystemExit(3)\n"
+            "print('ACCEPTANCE ' + os.environ.get("
+            "'FORGEL_E2E_SCENARIOS', ''))\n",
+        )
+        write_text(
+            acceptance / "environment.yaml",
+            self._acceptance_declaration(),
+        )
+        self.assertEqual(declared_acceptance(layout), "e2e")
+        declaration = load_e2e_environment(layout)
+        self.assertIsNotNone(declaration)
+        assert declaration is not None
+        self.assertEqual(declaration.repo, "e2e")
+        self.assertEqual(list(declaration.e2e), ["python e2e/check.py"])
+        self.assertEqual(
+            declaration.scenarios("python e2e/check.py"),
+            ("first", "second"),
+        )
+        with mock.patch(
+            "forgel.engine_version.installed_version",
+            return_value=engine_version.engine_version(),
+        ):
+            text, failures = _run_program_e2e(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
+        self.assertEqual(failures, [])
+        self.assertIn("ACCEPTANCE", text)
+        self.assertIn(str(acceptance), text)
+        with mock.patch(
+            "forgel.engine_version.installed_version",
+            return_value="0.0.0-other",
+        ):
+            text, failures = _run_program_e2e(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
+        self.assertTrue(failures)
+        self.assertIn("unavailable", text)
+        self.assertNotIn("ACCEPTANCE", text)
+
+    def test_a_non_extracted_project_keeps_its_contract_without_declaration(
+        self,
+    ) -> None:
+        _project, layout = self._linked(
+            [
+                {"id": "main", "path": ".", "role": "application"},
+                {
+                    "id": "e2e",
+                    "path": "../acceptance",
+                    "role": "acceptance",
+                },
+            ]
+        )
+        (self.home / "acceptance").mkdir()
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "repo: main\n"
+            "e2e:\n  - python own.py\n",
+        )
+        self.assertEqual(declared_acceptance(layout), "")
+        declaration = load_e2e_environment(layout)
+        self.assertIsNotNone(declaration)
+        assert declaration is not None
+        self.assertEqual(list(declaration.e2e), ["python own.py"])
 
     def test_the_control_extraction_unit_declares_both_scenarios(
         self,

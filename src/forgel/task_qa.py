@@ -36,7 +36,7 @@ from .environment import (
     EnvironmentError,
     command_argv,
     command_env,
-    declared_acceptance,
+    declared_engine_version,
     load_e2e_environment,
     load_environment,
     mount_env_name,
@@ -796,9 +796,10 @@ def _run_task_qa(
     other_checks = [
         item for item in executable if item.get("scope") != "e2e"
     ]
-    if e2e_checks and declared_acceptance(layout) and e2e_provider is not None:
+    if e2e_checks and e2e_provider is not None:
         try:
-            verify_installed_engine(e2e_provider)
+            if declared_engine_version(e2e_provider):
+                verify_installed_engine(e2e_provider)
         except EnvironmentError as exc:
             detail = f"environment e2e: {exc}"
             return _record(

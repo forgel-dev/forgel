@@ -2391,14 +2391,17 @@ def _run_program_e2e(
     from . import task_qa, watchdog
     from .environment import (
         EnvironmentError,
-        declared_acceptance,
+        declared_engine_version,
         load_e2e_environment,
         verify_installed_engine,
     )
 
     try:
         environment = load_e2e_environment(layout)
-        if declared_acceptance(layout) and environment is not None:
+        if (
+            environment is not None
+            and declared_engine_version(environment)
+        ):
             verify_installed_engine(environment)
     except EnvironmentError as exc:
         message = "The declared end-to-end verification is unusable: " + str(exc)

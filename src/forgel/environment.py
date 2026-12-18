@@ -681,19 +681,41 @@ def acceptance_repository(layout: ProjectLayout) -> str:
     return repo_id
 
 
-def declared_acceptance(layout: ProjectLayout) -> str:
-    """The acceptance repository whose launch declaration the project must use.
+def _control_extracted(layout: ProjectLayout) -> bool:
+    """Whether the project's control was extracted into another repository.
 
-    A linked project's end-to-end scenarios live in the repository that owns
-    them, so its separate acceptance repository carries their launch
-    declaration and a missing one fails. A container project keeps the
-    declaration in its project contract unless its acceptance repository
-    already states one.
+    Control extraction moves the control state out of a linked project's
+    working repository; a container project starts with its control separate
+    and a combined project keeps it in its working repository.
     """
 
-    if not layout.is_linked:
+    return (
+        layout.is_linked
+        and layout.control.resolve() != layout.root.resolve()
+    )
+
+
+def declared_acceptance(layout: ProjectLayout) -> str:
+    """The acceptance repository whose launch declaration the project uses.
+
+    A declaration held in the acceptance repository is the source whenever it
+    exists, regardless of the project's layout. When control was extracted,
+    the declaration was expected to move with the scenarios, so the
+    acceptance repository is named even while its declaration is missing or
+    unreadable and verification fails instead of falling back. A project
+    whose control was never extracted and whose acceptance repository states
+    no declaration keeps using its project environment contract.
+    """
+
+    acceptance_id = acceptance_repository(layout)
+    if not acceptance_id:
         return ""
-    return acceptance_repository(layout)
+    declaration = layout.repo_path(acceptance_id) / FILENAME
+    if declaration.is_file():
+        return acceptance_id
+    if _control_extracted(layout):
+        return acceptance_id
+    return ""
 
 
 def declared_engine_version(environment: Environment) -> str:
@@ -722,10 +744,10 @@ def declared_engine_version(environment: Environment) -> str:
 def verify_installed_engine(environment: Environment) -> str:
     """Check that the installed engine version named by the declaration runs.
 
-    A separated acceptance repository's launch declaration names the engine
-    version its scenarios run against. Verification fails when that version is
-    unavailable instead of falling back to engine sources of a working
-    repository. Returns the verified version.
+    The launch declaration names the engine version its scenarios run against.
+    Verification checks the installed distribution metadata for that version
+    and fails when it is unavailable instead of accepting engine sources of a
+    working repository. Returns the verified version.
     """
 
     target = declared_engine_version(environment)
@@ -735,13 +757,19 @@ def verify_installed_engine(environment: Environment) -> str:
             "provide a setup step that installs it: "
             "python -m pip install forgel==<version>"
         )
-    from . import engine_version
+    from . import engine_version, versions
 
-    available = engine_version.resolved_version()
-    if not available or available != target:
+    available = engine_version.installed_version()
+    same = bool(available) and (
+        versions.compare(available, target) == 0
+        if versions.parse(available) is not None
+        and versions.parse(target) is not None
+        else available == target
+    )
+    if not same:
         raise EnvironmentError(
             f"the declared installed engine version {target} is unavailable "
-            f"(this engine is {available or 'unknown'}); install "
+            f"(installed engine version: {available or 'none'}); install "
             f"forgel=={target}; verification does not fall back to engine "
             "sources of a working repository"
         )
@@ -754,10 +782,13 @@ def load_e2e_environment(layout: ProjectLayout) -> Environment | None:
     When the e2e scenarios live in their own acceptance repository, that
     repository carries their launch declaration: the e2e commands, the named
     scenarios, the requirements those commands state and the installed engine
-    version they target. The declaration is read solely from there; a missing
-    or unreadable declaration fails and states what must be provided instead
-    of falling back to another repository. Without a separate acceptance
-    repository the project contract stays the only source.
+    version they target. The declaration is read solely from there whenever it
+    exists; an unreadable one fails. When control was extracted and the
+    declaration is missing, verification fails and states what must be
+    provided instead of falling back to another repository. Without a separate
+    acceptance repository, or for a project whose control was never extracted
+    and whose acceptance repository states no declaration, the project contract
+    stays the source as before.
     """
 
     acceptance_id = acceptance_repository(layout)
