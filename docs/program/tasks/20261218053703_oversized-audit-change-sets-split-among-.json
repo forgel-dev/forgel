@@ -90,7 +90,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -107,11 +107,15 @@
     {
       "status": "running",
       "at": "2026-12-18T05:49:47+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T05:55:36+00:00"
     }
   ],
   "created_at": "2026-12-18T05:37:03+00:00",
   "started_at": "2026-12-18T05:37:03+00:00",
-  "finished_at": "2026-12-18T05:49:47+00:00",
+  "finished_at": "2026-12-18T05:55:36+00:00",
   "result": {
     "summary": "Adjusted the release audit's chunking path to the specification's fit measure and re-verification requirements. The fit decision now treats a change set occupying one third of the audit model's context capacity or less as fitting, treats it as oversized beyond one half, and in between fits only when the audit instructions, release record, unit and end-to-end results and answer room still fit in the remaining capacity. Chunk sizes are capped at one third of the capacity so an oversized change set is split into several chunks, the repository diff preamble is kept in the first chunk so no part of the change set is unexamined, and all chunk reviewer findings are aggregated into one set that the auditor is explicitly told to re-verify in parts against the full change set, omitting unsupported findings and keeping supported ones confirmed against the full change set. The single-pass audit, audit rules and audit result shape are unchanged. Added tests for the one-third/half fit boundaries, audit integration with the rest of the audit material, multi-chunk coverage, overlapping chunk aggregation and re-verification against the full change set; the release train test module passes (115 tests).",
     "files_changed": [
@@ -293,6 +297,15 @@
         "tag": "v0.12.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
