@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -87,11 +87,15 @@
     {
       "status": "running",
       "at": "2026-12-18T19:29:37+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T19:40:07+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T19:15:50+00:00",
-  "finished_at": "2026-12-18T19:29:37+00:00",
+  "finished_at": "2026-12-18T19:40:07+00:00",
   "result": {
     "summary": "Merge and release-publish attempts now fail with a clear missing-credential explanation when no GitHub access credential is configured, instead of surfacing a raw host or git error or reporting a silent `tagged` outcome.\n\nImplementation:\n- `GithubAuth.resolve` now distinguishes a completely absent credential (no App, no token, no `gh` session) from a configured source that failed (broken App key, rejected credential, unreachable service), raising a dedicated `GithubCredentialMissingError` carrying an explanation that names the missing credential (`FORGEL_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, the `github.token` secret, GitHub App credentials, GitHub CLI session). Other auth failures keep their existing message.\n- `github_flow.merge_pr` reports the clear missing-credential explanation (naming the credential) for absent, empty or unprovided tokens, and the client builder rejects an empty supplied token. Credential-present merge failures still raise their own `GithubAPIError`.\n- `release.release_project` and `release_train._finalize_repo` fail a GitHub-hosted repository with the clear missing-credential explanation before creating or pushing any tag when no credential is configured; non-GitHub/local remotes keep their existing `tagged` behavior, and credential-present API failures keep their own explanation (`tagged` with the API detail).\n- `release_train._push_repo` and `_provider_release` prefix the missing-credential explanation ahead of any raw push/host error so the raw error is only supplementary diagnostic detail.\n- README updated to describe the new merge and release publish behavior.\n\nTests added (no existing test removed, skipped or weakened): classification of missing vs configured-but-broken credentials; merge without credentials (empty and absent env) names the credential; merge with a credential keeps its 403 explanation; release publish without credentials (empty and absent env) fails naming the credential and creates no tag; release publish with a configured token keeps its 403 explanation; release train finalize without credentials fails clearly naming the credential; release train with a rejected credential keeps its own explanation; the GitHub provider's release call without a credential raises the clear missing-credential error. All changed test modules and the release-train, adopt, repo-create, console, GitHub API, provider tests and the lint compile step pass.",
     "files_changed": [
@@ -354,6 +358,15 @@
         "tag": "v0.14.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
