@@ -1,0 +1,136 @@
+{
+  "id": "20261218191549_handle-owner-messages-inside-the-daemon-",
+  "title": "Handle owner messages inside the daemon main loop",
+  "spec": "docs/program/specs/20261218191549_handle-owner-messages-inside-the-daemon-.md",
+  "summary": "A user message sent while the daemon is working is handled inside the daemon's own main loop: the agent currently working finishes only the single step it is in (one model call or one tool call, for every agent and not only the coding agent), background work is suspended, and the chat agent handles the message before background work resumes. The chat agent answers a question directly, rewrites a task's requirements (a queued task stays queued while the current task resumes, a current task continues afterwards), replans the current release for a change that belongs to it (confined to that release), records a new unrelated request on the roadmap while an active release has work in progress, or hands it immediately to sizing and planning when no release is active. The interrupted task is not abandoned or restarted by the interruption.",
+  "requirements": [
+    "An owner message arriving while the daemon is working is taken up inside the daemon's own loop: the work in progress finishes only the single step it is executing — one act of model reasoning or one action it performs — background work is then suspended, the chat agent handles the message, and background work resumes afterwards.",
+    "Step-level preemption applies to every agent the daemon runs, not only the coding agent.",
+    "Work suspended by an owner message is neither abandoned nor restarted: it continues from the step it had reached, with no completed step lost and no step executed twice.",
+    "All handling of owner messages lives inside the daemon; the command surface only passes an owner message on to the daemon and performs no handling or routing of its own.",
+    "The chat agent decides what action a message requires and either performs it directly or hands control to the role that owns that action.",
+    "A message that is a question is answered directly by the chat agent from the current roadmap, the active release and its stage, the current task and its stage, and how control moves through the process, while background work is suspended; work then resumes.",
+    "A message asking to change a task's requirements rewrites those requirements: a queued task stays queued while the current task resumes, and the current task continues after its own requirements are rewritten.",
+    "Any other owner-requested action made while work runs — adding or removing functionality, cancelling or changing a specific task, adding to or correcting the owner's own requirements, stopping work on a release, or changing plans for later releases — is carried out by the role that owns it and is never silently dropped.",
+    "A message asking to change the active release produces a replan confined to that release: the roadmap, the product description, other requests' sizing and other releases stay untouched, and the added requirements enter that release's plan.",
+    "A new request unrelated to the active release is recorded on the roadmap while an active release has work in progress.",
+    "When no release is active, a new request is handed immediately to sizing and planning.",
+    "After the chat agent finishes handling a message, suspended work resumes and continues in its previous order to completion; completed work is never lost and no step runs twice.",
+    "Only one owner message is handled at a time; messages arriving while one is being handled are taken up in the order received and none is lost or merged.",
+    "At every point of the interruption the state of the task, the release, the roadmap and the remaining queue is consistent, so no partially applied change appears as finished work.",
+    "The relation between an owner message and the work in progress is visible while it happens: the owner sees that the message was taken up at a step boundary and that the work was then resumed."
+  ],
+  "acceptance": [
+    "With the daemon working on a task, a message sent mid-work is taken up after the currently executing single step completes, not after the whole task finishes, and the task then continues.",
+    "The same interruption behaviour holds for agents other than the coding agent.",
+    "After the interruption the task continues from the step it had reached; it is neither abandoned nor restarted.",
+    "An owner message is only passed on by the command surface; all handling and routing happens inside the daemon.",
+    "A question sent during active work is answered by the chat agent while work is suspended, and the work then resumes.",
+    "A request to change a queued task's requirements rewrites that task, leaves it queued, and resumes the current task's work.",
+    "A request to change the current task's requirements rewrites them, and the task then continues.",
+    "A request made during work to add or remove functionality, cancel or change a task, correct the owner's own requirements or stop work on a release is carried out by the role that owns it and is not dropped.",
+    "A request to change the current release results in a replan confined to that release; the roadmap, the product description and other releases remain untouched, and the new requirements enter that release's plan.",
+    "A new unrelated request made during an active release is recorded on the roadmap.",
+    "A new request made with no release active is handed immediately to sizing and planning.",
+    "After the reply the suspended work resumes and continues to completion in its previous order; no completed step is lost and no step is repeated.",
+    "Messages arriving while one message is being handled are taken up in the order received, none lost and none merged.",
+    "At the interruption point the state of task, release, roadmap and queue is consistent; no partially applied change appears as finished work.",
+    "On the real running product, with the owner sending messages while a task is being worked on, the step-level interruption and each routing outcome above are observed deterministically, and the behaviour fails the declared end-to-end check when it regresses."
+  ],
+  "work_packages": [
+    {
+      "title": "Step-level preemption inside the daemon",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Chat-agent routing: questions, requirement changes and other owner actions",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Release-scoped consequences: confined replan, roadmap recording, immediate start",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Continuity, ordering and state consistency across an interruption",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Observable behaviour of an interrupted run on the real product",
+      "requirements": [
+        14
+      ],
+      "acceptance": [
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T19:15:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T20:02:01+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T19:15:49+00:00",
+  "started_at": "2026-12-18T20:02:01+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
