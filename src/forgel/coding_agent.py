@@ -1251,7 +1251,7 @@ class CodingAgent:
                 "summary": summary,
                 "files_changed": attributed_files,
                 "commands": commands,
-                "test_output": _cap(test_output, 6000),
+                "test_output": test_output,
                 "assumptions": assumptions,
                 "context": context_stats,
                 "test_removals": list(merged_removals.values()),

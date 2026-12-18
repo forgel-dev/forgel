@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from forgel import entry
 from forgel.agent import ProjectAgent, load_history
-from forgel.artifacts import write_json
+from forgel.artifacts import write_json, write_text
 from forgel.config import Settings
 from forgel.console import (
     _drain,
@@ -441,6 +441,96 @@ class ConsoleTest(unittest.TestCase):
         )
         self.assertEqual(
             observation["files_changed"], ["README.md"]
+        )
+
+    def test_a_long_failure_context_reaches_the_explainer_whole(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Long failure", "A brief."
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Fix the long failure",
+            ["Update the code"],
+            ["The code works"],
+            repo_id="main",
+            test_command=[],
+        )
+        qa_output = (
+            "QA-OUTPUT-" + "Q" * 12_000 + "-QA-TAIL-MARKER"
+        )
+        qa_report = (
+            "# Task QA\n\n## Output\n\n```\n" + qa_output + "\n```\n"
+        )
+        qa_ref = f"docs/program/agent/{task['id']}.qa.md"
+        write_text(layout.artifact(qa_ref), qa_report)
+        test_output = (
+            "TEST-OUTPUT-" + "T" * 12_000 + "-TEST-TAIL-MARKER"
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "summary": "task QA failed",
+                "failure": {
+                    "kind": "check",
+                    "message": "task QA failed",
+                },
+                "qa": {"status": "fail", "report": qa_ref},
+                "test_output": test_output,
+            },
+        )
+        stored = get_task(layout, task["id"])
+        assert stored is not None
+        observation = _task_observation(stored, layout)
+        self.assertEqual(observation["qa"]["report"], qa_report)
+        self.assertIn("QA-TAIL-MARKER", observation["qa"]["report"])
+        self.assertEqual(observation["final_test_output"], test_output)
+        self.assertIn(
+            "TEST-TAIL-MARKER", observation["final_test_output"]
+        )
+
+    def test_an_ordinary_failure_context_is_unchanged(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Ordinary failure", "A brief."
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Fix the ordinary failure",
+            ["Update the code"],
+            ["The code works"],
+            repo_id="main",
+            test_command=[],
+        )
+        qa_report = "# Task QA\n\n## Output\n\n```\nshort output\n```\n"
+        qa_ref = f"docs/program/agent/{task['id']}.qa.md"
+        write_text(layout.artifact(qa_ref), qa_report)
+        update_task(
+            layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "summary": "task QA failed",
+                "failure": {
+                    "kind": "check",
+                    "message": "task QA failed",
+                },
+                "qa": {"status": "fail", "report": qa_ref},
+                "test_output": "short failed test output",
+            },
+        )
+        stored = get_task(layout, task["id"])
+        assert stored is not None
+        observation = _task_observation(stored, layout)
+        self.assertEqual(observation["qa"]["report"], qa_report)
+        self.assertEqual(
+            observation["final_test_output"], "short failed test output"
         )
 
     def test_outcome_explanation_uses_the_model_and_the_request(self) -> None:

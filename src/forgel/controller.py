@@ -817,11 +817,11 @@ def _transcript_tail(
             f"step {data.get('step')}: {data.get('action')} "
             f"{data.get('target')}\n"
             + (
-                f"why: {str(data.get('reason') or '')[:400]}\n"
+                f"why: {str(data.get('reason') or '')}\n"
                 if data.get("reason")
                 else ""
             )
-            + str(data.get("observation") or "")[:1_500]
+            + str(data.get("observation") or "")
         )
     return "\n\n".join(entries)
 
@@ -870,13 +870,13 @@ def _task_items(
         )
     if details:
         for report_suffix, key, title in (
-            ("", "agent_report", "the agent's report"),
+            (".md", "agent_report", "the agent's report"),
             (".qa.md", "qa_report", "the QA report"),
             (".review.md", "review_report", "the review report"),
         ):
             text = _read(
                 layout.artifact(
-                    f"docs/program/agent/{task_id}{report_suffix}.md"
+                    f"docs/program/agent/{task_id}{report_suffix}"
                 )
             )
             if text:

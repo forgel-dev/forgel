@@ -111,13 +111,6 @@ def _cap_text(value: object, limit: int) -> str:
     return text[:limit].rstrip() + "…"
 
 
-def _tail_text(value: object, limit: int) -> str:
-    text = str(value or "").strip()
-    if len(text) <= limit:
-        return text
-    return "…" + text[-limit:].lstrip()
-
-
 def _recent_conversation(
     layout: ProjectLayout, session: str = "", limit: int = 20
 ) -> list[dict]:
@@ -137,7 +130,7 @@ def _recent_conversation(
 def _report_text(
     layout: ProjectLayout,
     ref: object,
-    limit: int = 5000,
+    limit: int | None = 5000,
     tail: bool = False,
 ) -> str:
     text_ref = str(ref or "").strip()
@@ -147,7 +140,7 @@ def _report_text(
         text = layout.artifact(text_ref).read_text(encoding="utf-8")
     except OSError:
         return ""
-    if len(text) <= limit:
+    if limit is None or len(text) <= limit:
         return text
     return ("…" + text[-limit:]) if tail else (text[:limit] + "…")
 
@@ -203,9 +196,9 @@ def _task_observation(task: dict, layout: ProjectLayout) -> dict:
             }
             for item in (result.get("commands") or [])
         ][-12:],
-        "final_test_output": _tail_text(
-            result.get("test_output"), 3000
-        ),
+        "final_test_output": str(
+            result.get("test_output") or ""
+        ).strip(),
         "qa": {
             "status": qa.get("status"),
             "review_required": qa.get("review_required"),
@@ -225,7 +218,7 @@ def _task_observation(task: dict, layout: ProjectLayout) -> dict:
                 for item in (qa.get("checks") or [])
             ][:12],
             "report": _report_text(
-                layout, qa.get("report"), limit=8000, tail=True
+                layout, qa.get("report"), limit=None, tail=True
             ),
         },
         "review": {
@@ -566,10 +559,10 @@ def _release_observation(
                     "task": (release.get("last_error") or {}).get(
                         "task"
                     ),
-                    "message": _cap_text(
-                        (release.get("last_error") or {}).get("message"),
-                        2_000,
-                    ),
+                    "message": str(
+                        (release.get("last_error") or {}).get("message")
+                        or ""
+                    ).strip(),
                     "retries": (release.get("last_error") or {}).get(
                         "retries"
                     ),

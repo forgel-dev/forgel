@@ -1063,6 +1063,25 @@ class RuntimeOpsTest(unittest.TestCase):
         ]
         self.assertIn("task_respec", stages)
 
+    def test_task_respec_passes_a_long_issue_whole(self) -> None:
+        task = self._task(status="done")
+        client = ScriptedModelClient([json.dumps(RESTART_SPEC)])
+        changes = (
+            "RESPEC-ISSUE-" + "R" * 12_000 + "-RESPEC-TAIL-MARKER"
+        )
+        with patch("forgel.runtime_ops._run_task"):
+            run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "task_respec",
+                {"task_id": task["id"], "changes": changes},
+                client=client,
+            )
+        prompt = client.requests[0][-1].content
+        self.assertIn(changes, prompt)
+        self.assertIn("RESPEC-TAIL-MARKER", prompt)
+
     def test_task_respec_resolves_a_task_by_title_or_description(self) -> None:
         task = create_task(
             self.layout,

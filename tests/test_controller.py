@@ -13,6 +13,7 @@ from forgel.controller import (
     RELEASE_ACTIONS,
     TASK_ACTIONS,
     ControllerError,
+    _window,
     decide,
     release_action,
     task_action,
@@ -379,6 +380,96 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("PAGE-TWO-MARKER", after)
         self.assertIn("PAGE-THREE-MARKER", after)
         self.assertNotIn("previous context page was released", after)
+
+    def test_a_failure_context_carries_all_three_long_texts_whole(
+        self,
+    ) -> None:
+        from forgel.tasks import create_task, update_task
+
+        task = create_task(
+            self.layout,
+            "Long failure",
+            ["Do the work"],
+            ["The work is done"],
+            repo_id="main",
+        )
+        respec_issue = (
+            "RESPEC-ISSUE-" + "R" * 12_000 + "-RESPEC-TAIL-MARKER"
+        )
+        test_output = (
+            "TEST-OUTPUT-" + "T" * 12_000 + "-TEST-TAIL-MARKER"
+        )
+        qa_output = (
+            "QA-OUTPUT-" + "Q" * 12_000 + "-QA-TAIL-MARKER"
+        )
+        qa_ref = f"docs/program/agent/{task['id']}.qa.md"
+        write_text(self.layout.artifact(qa_ref), qa_output)
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "summary": "task failed",
+                "failure": {
+                    "kind": "spec",
+                    "message": respec_issue,
+                },
+                "test_output": test_output,
+                "qa": {"status": "fail", "report": qa_ref},
+            },
+        )
+        transcript = (
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        write_text(
+            self.layout.artifact(transcript),
+            json.dumps(
+                {
+                    "step": 1,
+                    "action": "run",
+                    "target": "tests",
+                    "reason": "R" * 600,
+                    "observation": test_output,
+                }
+            )
+            + "\n",
+        )
+        window = _window(
+            self.layout,
+            self.project,
+            self.ledger,
+            "task_failure",
+            {
+                "task": {"id": task["id"]},
+                "failure": {
+                    "kind": "spec",
+                    "message": respec_issue,
+                },
+                "result": {
+                    "test_output": test_output,
+                    "qa": {"status": "fail", "report": qa_ref},
+                },
+            },
+        )
+        def item_text(key: str) -> str:
+            parts: list[str] = []
+            page = 1
+            while True:
+                try:
+                    block = window.read(key, page)
+                except ValueError:
+                    break
+                parts.append(block.split("\n", 1)[1])
+                page += 1
+            return "".join(parts)
+
+        self.assertIn(respec_issue, item_text("failure"))
+        self.assertIn(respec_issue, item_text("situation"))
+        self.assertIn(test_output, item_text("situation"))
+        self.assertIn(test_output, item_text("task"))
+        self.assertIn(qa_output, item_text("qa_report"))
+        self.assertIn(test_output, item_text("transcript"))
+        self.assertIn("R" * 600, item_text("transcript"))
 
     def test_a_stopped_release_carries_every_task_spec(self) -> None:
         from forgel.tasks import update_task

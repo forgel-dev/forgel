@@ -483,7 +483,7 @@ def _record(
                 str(failing.get("output") or "").split()
             )
             if evidence:
-                detail += ": " + evidence[:1200]
+                detail += ": " + evidence
         else:
             skipped = next(
                 (
@@ -500,7 +500,7 @@ def _record(
                 detail = (
                     f"{skipped.get('criterion') or 'environment e2e'} "
                     "[e2e]"
-                    + (": " + evidence[:1200] if evidence else "")
+                    + (": " + evidence if evidence else "")
                 )
             else:
                 detail = f"exit {exit_code}"

@@ -566,6 +566,44 @@ class TaskQATest(unittest.TestCase):
         self.assertIn("command:", feedback)
         self.assertIn("cwd:", feedback)
 
+    def test_a_long_failing_qa_output_reaches_the_failure_context_whole(
+        self,
+    ) -> None:
+        body = (
+            "QA-OUTPUT-"
+            + "Q" * 12_000
+            + "-QA-TAIL-MARKER"
+        )
+        task = self._task(
+            [
+                "python",
+                "-c",
+                "import sys; print('" + body + "'); sys.exit(1)",
+            ]
+        )
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "fail")
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        failure = stored["result"]["failure"]
+        self.assertIn(body, failure["message"])
+        failing = next(
+            item
+            for item in stored["result"]["qa"]["checks"]
+            if item["verdict"] == "fail"
+        )
+        self.assertIn(body, failing["output"])
+        from forgel.daemon import _feedback_from
+
+        feedback = "\n".join(_feedback_from(stored["result"]))
+        self.assertIn(body, feedback)
+
     def test_a_failing_task_test_fails_the_task(self) -> None:
         task = self._task(
             ["python", "-c", "import sys; sys.exit(5)"]
