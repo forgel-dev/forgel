@@ -681,6 +681,21 @@ def acceptance_repository(layout: ProjectLayout) -> str:
     return repo_id
 
 
+def declared_acceptance(layout: ProjectLayout) -> str:
+    """The acceptance repository whose launch declaration the project must use.
+
+    A linked project's end-to-end scenarios live in the repository that owns
+    them, so its separate acceptance repository carries their launch
+    declaration and a missing one fails. A container project keeps the
+    declaration in its project contract unless its acceptance repository
+    already states one.
+    """
+
+    if not layout.is_linked:
+        return ""
+    return acceptance_repository(layout)
+
+
 def declared_engine_version(environment: Environment) -> str:
     """The installed engine version the declaration prepares, or ``""``."""
 
@@ -754,6 +769,8 @@ def load_e2e_environment(layout: ProjectLayout) -> Environment | None:
         return load_environment(layout)
     e2e_path = layout.repo_path(acceptance_id) / FILENAME
     if not e2e_path.is_file():
+        if not declared_acceptance(layout):
+            return load_environment(layout)
         raise EnvironmentError(
             f"the acceptance repository {acceptance_id!r} has no readable "
             f"e2e launch declaration ({e2e_path} is missing); provide "

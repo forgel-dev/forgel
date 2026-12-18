@@ -31,8 +31,8 @@ from .config import Settings
 from .environment import (
     Environment,
     EnvironmentError,
-    acceptance_repository,
     command_argv,
+    declared_acceptance,
     load_e2e_environment,
     verify_installed_engine,
 )
@@ -1109,7 +1109,7 @@ See `docs/program/jurisdiction/requirements.md` and
     def stage_qa(self, project: dict[str, Any]) -> list[str]:
         try:
             environment = load_e2e_environment(self._layout(project))
-            if acceptance_repository(self._layout(project)) and environment is not None:
+            if declared_acceptance(self._layout(project)) and environment is not None:
                 verify_installed_engine(environment)
         except EnvironmentError as exc:
             raise StageError(f"environment contract: {exc}") from exc

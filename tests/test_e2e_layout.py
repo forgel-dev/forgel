@@ -23,6 +23,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.program_manifest import entries
+from forgel.projects import create_project
 from forgel.release_train import _run_program_e2e
 from forgel.task_qa import run_task_qa
 from forgel.tasks import create_task, update_task
@@ -808,6 +809,32 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertEqual(
             (acceptance / "environment.yaml").read_bytes(), before
         )
+
+    def test_a_container_project_reads_its_contract_without_a_declaration(
+        self,
+    ) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "container-demo",
+            "A minimal web app.",
+        )
+        root = self.settings.projects_dir / project_id
+        layout = ProjectLayout.detect(root)
+        write_text(
+            layout.control / "environment.yaml",
+            "image: python:3.12-slim\n"
+            "repo: e2e\n"
+            "e2e:\n  - python check.py\n",
+        )
+        self.assertFalse(
+            (layout.repo_path("e2e") / "environment.yaml").exists()
+        )
+        declaration = load_e2e_environment(layout)
+        self.assertIsNotNone(declaration)
+        assert declaration is not None
+        self.assertEqual(declaration.repo, "e2e")
+        self.assertEqual(list(declaration.e2e), ["python check.py"])
 
     def test_the_control_extraction_unit_declares_both_scenarios(
         self,
