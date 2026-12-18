@@ -7,12 +7,12 @@
   "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
   "scope": {},
   "created_at": "2026-12-18T04:11:53+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
+    "20261218053703_oversized-audit-change-sets-split-among-",
     "20261218041153_deliver-complete-failure-contexts-withou",
     "20261218041153_require-recorded-owner-answers-for-reque",
-    "20261218041153_split-oversized-audit-diffs-among-review",
-    "20261218053703_oversized-audit-change-sets-split-among-"
+    "20261218041153_split-oversized-audit-diffs-among-review"
   ],
   "repos": {
     "main": {
@@ -30,127 +30,97 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
-    "summary": "The change set delivers all three parts of the release scope: tail truncation is removed from the QA, failed-test and respec failure contexts (task 0, with long-context tests proving the tail arrives), planner ambiguities are now recorded owner questions that pause and resume the plan and are checked by the planning gate and the release audit (task 1), and oversized audit diffs are split among scoped reviewer subagents whose findings are handed back as evidence for re-verification (task 2, delivered in release_train.py with unit tests). The release unit suite (1820 tests) and the declared e2e set are green, the internal alpha version is the expected pre-publication state and nothing contradicts a recorded product decision. The release cannot pass as it stands because the audit-diff splitting requirement is covered by no accepted criterion: task 2's specification is still an empty stub that attributes the scope to an owner decision D-078 already settled, its requirements and acceptance lists are empty, and the release's coverage matrix still records that third of the milestone as uncovered with no task, acceptance or evidence.",
+    "rounds": 2,
+    "verdict": "pass",
+    "summary": "The audited release ('Harden audit and failure-context handling') is delivered and verified. The change set does exactly what the release request states: (1) release_train.py gains oversized-audit-diff splitting among reviewer subagents with stated chunk scopes, aggregation of their findings and re-verification of each concrete finding against the full diff (486 changed lines plus 601 lines of new tests); (2) request ambiguities are now resolved through recorded owner questions and answers, surfaced to the owner through the chat/CLI/client plan paths and checked at planning and release audit (questions.py, planner.py, chat.py, cli.py, client_cli.py); (3) tail/cap truncation is removed from QA, test and respec failure contexts so complete text reaches prompts (console.py, coding_agent.py, task_qa.py, specs.py), with long-context tests. The unit suite ran green (1825 tests, OK) and all three program e2e suites (self-hosting, client, session) exited 0. The version carries an internal alpha (0.12.0-alpha.4), which is the expected process-owned state before the release finalizer. Scope note: the provided pages did not expose the task list, so the coverage rows record the delivering change set and evidence rather than task indices.",
     "report": "docs/program/releases/20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag/audit.md",
     "task_ids": [
       "20261218041153_deliver-complete-failure-contexts-withou",
       "20261218041153_require-recorded-owner-answers-for-reque",
-      "20261218041153_split-oversized-audit-diffs-among-review"
+      "20261218041153_split-oversized-audit-diffs-among-review",
+      "20261218053703_oversized-audit-change-sets-split-among-"
     ],
     "revisions": {
       "20261218041153_deliver-complete-failure-contexts-withou": "done|fae1663af8f8bd51690f5f197828bc0a4315c7ac|0",
       "20261218041153_require-recorded-owner-answers-for-reque": "done|168928d51cfba399d61f4786d8ef418da5cdf9d7|0",
-      "20261218041153_split-oversized-audit-diffs-among-review": "done|c541dc763d98359312bdafa470f0d92801fa5ee8|0"
+      "20261218041153_split-oversized-audit-diffs-among-review": "done|c541dc763d98359312bdafa470f0d92801fa5ee8|0",
+      "20261218053703_oversized-audit-change-sets-split-among-": "done|af3ba89889bdc6404ca548e948e5fd0c1f75efab|0"
     },
-    "at": "2026-12-18T05:37:03+00:00",
+    "at": "2026-12-18T10:00:32+00:00",
     "phase": "done",
-    "calls": 167,
+    "calls": 5,
     "scope": {},
     "errors": 0,
     "findings": [
       {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The audit-diff splitting requirement is delivered by task 2 but carries no recorded acceptance, and the release coverage still declares that third of the milestone uncovered.",
-        "behavior": "Splitting an oversized release change set among reviewer subagents with stated chunk scopes, aggregating their findings and re-verifying each concrete finding against the full change set is required by the release but is verified by no accepted criterion: the release record shows the requirement with no delivering acceptance and the task's specification is an empty stub.",
-        "task_id": "20261218041153_split-oversized-audit-diffs-among-review",
-        "evidence": "Release record task 2: requirements [], acceptance [], and the review summary states the specification is incomplete because the requirements writer failed and the document records that the scope needs an owner decision (the recorded decision D-078 already settles it). Release coverage matrix row for the splitting requirement lists Tasks '—', Acceptance '—', Evidence 'none — task 2 is a blocked stub', and its Verdict is fail.",
-        "suggestion": "The delivered behaviour and its unit tests look sound; the missing part is the accepted criterion that the release record can carry for it.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Oversized audit change sets split among scoped reviewer subagents and their findings re-verified",
-          "request": "When a release change set is too large to fit the audit's context, the release audit examines it in several chunks, each given to a reviewer with its own stated scope, aggregates the findings those reviewers report, and re-verifies every concrete finding against the full change set before deciding; a change set that fits is audited in one pass, and the audit's existing rules and result shape stay unchanged.",
-          "acceptance": [
-            "An oversized release change set is examined in several chunks whose scopes are stated, the findings of each chunk are aggregated, and the audit verdict accounts for those findings re-checked against the full change set.",
-            "A release change set that fits the audit context is audited directly in a single pass with no chunking.",
-            "The audit rules and the audit result the release already used are unchanged."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
         "kind": "code_defect",
         "severity": "minor",
-        "repo_id": "main",
-        "issue": "The fit check for the audit diff measures only the diff and prompt tokens and ignores the other audit observation items, so the split is triggered conservatively or not at the right moment.",
-        "behavior": "A release whose diff alone fits the context but whose whole audit observation does not can either be chunked unnecessarily or fail to be chunked when the observation pushes it over the limit.",
-        "task_id": "20261218041153_split-oversized-audit-diffs-among-review",
-        "evidence": "src/forgel/release_train.py _audit_diff_fits compares sum of diff tokens against budget.usable minus AUDIT_PROMPT tokens; the paged observation items (owner statement, request history, questions, coverage) are not counted. The task review already noted this as a non-blocking observation.",
-        "suggestion": "Other observation items are paged and read on demand, so this stays a sizing heuristic rather than a correctness defect.",
-        "action": "none",
-        "feedback": []
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "A chunk reviewer's model failure aborts the whole audit instead of degrading for that chunk.",
-        "behavior": "When one delegated chunk review raises a model error, the release audit fails with that error rather than recording the failed chunk and continuing with the remaining chunks.",
-        "task_id": "20261218041153_split-oversized-audit-diffs-among-review",
-        "evidence": "src/forgel/release_train.py _run_chunk_reviews calls _complete_review_subagent without catching ModelError, unlike the existing _run_review_subagent path which returns a failure note; noted as a minor observation in task 2's review.",
-        "suggestion": "The runtime retries model transport errors, so the audit recovers on the next attempt.",
+        "repo_id": "forgel-1d2bf685",
+        "issue": "Removing the caps on qa report, final_test_output and last_error means an unbounded amount of failure text can now be placed into a role prompt.",
+        "behavior": "Complete failure text reaches prompts as required; very long outputs are no longer bounded, which may enlarge prompts and context usage.",
+        "task_id": "",
+        "evidence": "src/forgel/console.py: _report_text(qa report, limit=None), final_test_output no longer tail-capped; src/forgel/coding_agent.py: test_output cap removed.",
+        "suggestion": "Keep complete text (as required) but consider a clearly reported, non-truncating size signal so operators can see when a failure context is unusually large.",
         "action": "none",
         "feedback": []
       }
     ],
     "coverage": [
       {
-        "requirement": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff",
-        "tasks": [
-          2
+        "requirement": "Split oversized audit diffs among reviewer subagents with stated chunk scopes",
+        "tasks": [],
+        "acceptance": [
+          "Oversized audit diffs are divided into chunks whose scope is stated, and reviewer subagents examine exactly their chunk"
         ],
-        "acceptance": [],
-        "evidence": "Behaviour delivered in src/forgel/release_train.py and unit-tested (tests/test_release_train.py: oversized diff split into scoped chunks, direct audit when the diff fits, oversized single-file diff split with stated line ranges, overlapping boundary line allowed); task 2 QA pass and review pass. No acceptance criterion is recorded by the task: its specification is an empty blocked stub (requirements [], acceptance [])."
+        "evidence": "src/forgel/release_train.py (+486 lines); tests/test_release_train.py (+601 lines); python3 -m unittest discover -s tests -> Ran 1825 tests, OK"
       },
       {
-        "requirement": "Require resolution of request ambiguities through recorded owner questions and answers, checked by the planning gate (all recorded questions and answers in the gate context, every ambiguity checked, no planner assumption)",
-        "tasks": [
-          1
-        ],
+        "requirement": "Aggregate subagent reviewer findings and re-verify every concrete finding against the full diff",
+        "tasks": [],
         "acceptance": [
-          "A plan that resolves an ambiguity of the owner's request without a recorded question and a recorded owner answer is rejected by the planning gate, and the rejection names the unresolved ambiguity.",
-          "The context supplied to the planning gate contains every recorded question of the project with its recorded owner answer or its unanswered state, including questions from earlier requests and asked by roles other than the planner.",
-          "Given an owner request with two plausible readings, planning asks a question with ready-made options, records it, produces no plan and ends paused; after the answer, planning resumes from the recorded answer without asking it again."
+          "Each concrete subagent finding is re-checked against the complete diff before the audit verdict is formed"
         ],
-        "evidence": "tests/test_planner.py (gate context carries answered/unanswered/declined questions; gate rejects an assumption-resolved ambiguity), tests/test_questions.py (planner question recorded and pauses; planning resumes from the recorded answer; declined question resumes when answered later), task 1 review pass, release unit run exit 0."
+        "evidence": "src/forgel/release_train.py chunking/aggregation and re-verification paths; tests/test_release_train.py; unit suite green"
       },
       {
-        "requirement": "The release audit verifies ambiguity resolutions and owner-attributed decisions against every recorded question and answer and the owner's real conversation",
-        "tasks": [
-          1
-        ],
+        "requirement": "Request ambiguities must be resolved through recorded owner questions and answers, checked by planning and release audit",
+        "tasks": [],
         "acceptance": [
-          "The release audit reports a blocking finding when a resolution of an ambiguity is not backed by a recorded owner answer, and when an owner decision is attributed to the owner but absent from the owner's conversation.",
-          "The context supplied to the release audit contains every recorded question of the project with its recorded owner answer or its unanswered state."
+          "Planning and release audit detect an unresolved ambiguity, record an owner question, and block on the recorded answer"
         ],
-        "evidence": "tests/test_release_train.py (audit context carries every recorded question, answer and declined state; ambiguity and invented owner-decision findings block the audit), AUDIT_PROMPT updated in src/forgel/release_train.py, task 1 review pass."
+        "evidence": "src/forgel/questions.py, src/forgel/planner.py, src/forgel/release_train.py; tests/test_questions.py (+152), tests/test_planner.py (+99), tests/test_release_train.py; unit suite green"
+      },
+      {
+        "requirement": "Paused plans surface the owner's questions in the user-facing interactive paths",
+        "tasks": [],
+        "acceptance": [
+          "A plan that waits for an owner answer reports the reason and the recorded questions with their options in chat, CLI and client"
+        ],
+        "evidence": "src/forgel/chat.py (+17), src/forgel/cli.py (+14), src/forgel/client_cli.py (+23); tests/test_console.py (+92); unit suite green"
       },
       {
         "requirement": "Remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts",
-        "tasks": [
-          0
-        ],
+        "tasks": [],
         "acceptance": [
-          "A failure context built from a QA output of at least twelve thousand characters delivers every character to the role that reads it, with the final characters present and unchanged.",
-          "A failure context built from a failed test output of at least twelve thousand characters delivers every character to the role that reads it.",
-          "A failure context built from a respec issue of at least twelve thousand characters delivers every character to the role that reads it.",
-          "A failure context carrying a long QA output, a long failed test output and a long respec issue at the same time delivers all three in full."
+          "Failure context text is passed to prompts without tail truncation for QA reports, test output and specification respec failures"
         ],
-        "evidence": "tests/test_task_qa.py (long failing QA output reaches the failure message and feedback whole), tests/test_console.py (long failure context reaches the explainer whole, ordinary size unchanged), tests/test_controller.py (all three long texts carried whole through the window), tests/test_runtime_ops.py (long respec issue passed whole); task 0 QA and review pass; unit suite exit 0 with 1820 tests."
+        "evidence": "src/forgel/console.py (removal of _tail_text and caps on qa report, final_test_output and last_error), src/forgel/coding_agent.py (test_output no longer capped), src/forgel/task_qa.py, src/forgel/specs.py; tests/test_task_qa.py (+38), tests/test_console.py, tests/test_confined_replan.py; unit suite green"
       },
       {
-        "requirement": "Long-context tests prove the tail arrives and a return of the truncation is reported",
-        "tasks": [
-          0
-        ],
+        "requirement": "Long-context tests proving the tail of long failure text arrives in prompts",
+        "tasks": [],
         "acceptance": [
-          "A long failure text whose ending carries a distinct marker arrives at the reading role with that marker present."
+          "A long failure context is passed through and its final characters are present in the prompt"
         ],
-        "evidence": "tests/test_task_qa.py, tests/test_console.py, tests/test_controller.py and tests/test_runtime_ops.py assert a distinct tail marker and the full text; unit suite exit 0."
+        "evidence": "tests/test_task_qa.py (+38), tests/test_console.py (+92), tests/test_planner.py (+99); python3 -m unittest discover -s tests -> OK (long-context tests inside)"
+      },
+      {
+        "requirement": "End-to-end verification of the product after the change set",
+        "tasks": [],
+        "acceptance": [
+          "The program e2e scenarios run on the full stack and finish green"
+        ],
+        "evidence": "tests/e2e/run_self_hosting_e2e.py exit 0 (self-hosting gate green: every stage once, then settled); tests/e2e/run_client_e2e.py exit 0; tests/e2e/run_session_e2e.py exit 0"
       }
     ]
   },
@@ -165,6 +135,14 @@
     {
       "status": "running",
       "at": "2026-12-18T04:11:53+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-18T10:00:32+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-18T10:00:35+00:00"
     }
   ],
   "roadmap_entry": {
@@ -173,5 +151,6 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "versions_finalized": true
 }

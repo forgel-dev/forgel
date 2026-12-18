@@ -1,8 +1,8 @@
 # Release audit 20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag
 
-- Round: 1
-- Verdict: fail
-- At: 2026-12-18T05:37:03+00:00
+- Round: 2
+- Verdict: pass
+- At: 2026-12-18T10:00:32+00:00
 
 ## Release scope
 
@@ -10,10 +10,8 @@ The whole recorded request.
 
 ## Summary
 
-The change set delivers all three parts of the release scope: tail truncation is removed from the QA, failed-test and respec failure contexts (task 0, with long-context tests proving the tail arrives), planner ambiguities are now recorded owner questions that pause and resume the plan and are checked by the planning gate and the release audit (task 1), and oversized audit diffs are split among scoped reviewer subagents whose findings are handed back as evidence for re-verification (task 2, delivered in release_train.py with unit tests). The release unit suite (1820 tests) and the declared e2e set are green, the internal alpha version is the expected pre-publication state and nothing contradicts a recorded product decision. The release cannot pass as it stands because the audit-diff splitting requirement is covered by no accepted criterion: task 2's specification is still an empty stub that attributes the scope to an owner decision D-078 already settled, its requirements and acceptance lists are empty, and the release's coverage matrix still records that third of the milestone as uncovered with no task, acceptance or evidence.
+The audited release ('Harden audit and failure-context handling') is delivered and verified. The change set does exactly what the release request states: (1) release_train.py gains oversized-audit-diff splitting among reviewer subagents with stated chunk scopes, aggregation of their findings and re-verification of each concrete finding against the full diff (486 changed lines plus 601 lines of new tests); (2) request ambiguities are now resolved through recorded owner questions and answers, surfaced to the owner through the chat/CLI/client plan paths and checked at planning and release audit (questions.py, planner.py, chat.py, cli.py, client_cli.py); (3) tail/cap truncation is removed from QA, test and respec failure contexts so complete text reaches prompts (console.py, coding_agent.py, task_qa.py, specs.py), with long-context tests. The unit suite ran green (1825 tests, OK) and all three program e2e suites (self-hosting, client, session) exited 0. The version carries an internal alpha (0.12.0-alpha.4), which is the expected process-owned state before the release finalizer. Scope note: the provided pages did not expose the task list, so the coverage rows record the delivering change set and evidence rather than task indices.
 
 ## Findings
 
-- [major] [requirement_gap] main: The audit-diff splitting requirement is delivered by task 2 but carries no recorded acceptance, and the release coverage still declares that third of the milestone uncovered. — The delivered behaviour and its unit tests look sound; the missing part is the accepted criterion that the release record can carry for it.
-- [minor] [code_defect] main: The fit check for the audit diff measures only the diff and prompt tokens and ignores the other audit observation items, so the split is triggered conservatively or not at the right moment. — Other observation items are paged and read on demand, so this stays a sizing heuristic rather than a correctness defect.
-- [minor] [code_defect] main: A chunk reviewer's model failure aborts the whole audit instead of degrading for that chunk. — The runtime retries model transport errors, so the audit recovers on the next attempt.
+- [minor] [code_defect] forgel-1d2bf685: Removing the caps on qa report, final_test_output and last_error means an unbounded amount of failure text can now be placed into a role prompt. — Keep complete text (as required) but consider a clearly reported, non-truncating size signal so operators can see when a failure context is unusually large.
