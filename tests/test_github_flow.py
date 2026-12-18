@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -97,30 +98,62 @@ class RejectingAPI(FakeAPI):
         raise GithubAPIError(403, "Resource not accessible by integration")
 
 
-def _absent_api_credentials():
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in {"FORGEL_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"}
-    }
-    return (
-        patch.dict(os.environ, env, clear=True),
-        patch.object(GithubAuth, "session_token", return_value=""),
+GITHUB_CREDENTIAL_ENV = (
+    "FORGEL_GITHUB_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "FORGEL_GITHUB_APP_ID",
+    "GITHUB_APP_ID",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY_PATH",
+    "FORGEL_GITHUB_INSTALLATION_ID",
+    "FORGEL_GITHUB_API_BASE",
+)
+
+
+def _unexpected_github_request(*_args, **_kwargs):
+    raise AssertionError(
+        "the test reached the GitHub API without a credential"
     )
 
 
-def _no_api_credentials():
-    return (
-        patch.dict(
+@contextmanager
+def _without_github_credentials(absent: bool = False):
+    """Remove every GitHub credential source the engine consults."""
+
+    if absent:
+        env_patch = patch.dict(
             os.environ,
             {
-                "FORGEL_GITHUB_TOKEN": "",
-                "GITHUB_TOKEN": "",
-                "GH_TOKEN": "",
+                key: value
+                for key, value in os.environ.items()
+                if key not in GITHUB_CREDENTIAL_ENV
             },
-        ),
-        patch.object(GithubAuth, "session_token", return_value=""),
-    )
+            clear=True,
+        )
+    else:
+        env_patch = patch.dict(
+            os.environ,
+            {key: "" for key in GITHUB_CREDENTIAL_ENV},
+        )
+    with ExitStack() as stack:
+        stack.enter_context(env_patch)
+        stack.enter_context(
+            patch.object(GithubAuth, "pat", return_value="")
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "app_ready", return_value=False)
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "session_token", return_value="")
+        )
+        stack.enter_context(
+            patch(
+                "urllib.request.urlopen",
+                side_effect=_unexpected_github_request,
+            )
+        )
+        yield
 
 
 class GithubFlowTest(unittest.TestCase):
@@ -258,8 +291,7 @@ class GithubFlowTest(unittest.TestCase):
 
     def test_publish_without_api_credentials_pushes_only(self) -> None:
         project, _repo, _api = self._setup()
-        env_patch, session_patch = _no_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials():
             result = publish(
                 self.settings,
                 self.ledger,
@@ -286,8 +318,7 @@ class GithubFlowTest(unittest.TestCase):
 
     def test_merge_without_api_credentials_is_explained(self) -> None:
         project, _repo, _api = self._setup()
-        env_patch, session_patch = _no_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials():
             with self.assertRaises(GithubFlowError) as ctx:
                 merge_pr(
                     self.settings,
@@ -302,8 +333,7 @@ class GithubFlowTest(unittest.TestCase):
 
     def test_merge_with_an_absent_credential_is_explained(self) -> None:
         project, _repo, _api = self._setup()
-        env_patch, session_patch = _absent_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials(absent=True):
             with self.assertRaises(GithubFlowError) as ctx:
                 merge_pr(
                     self.settings,

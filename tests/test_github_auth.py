@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +12,25 @@ from forgel.providers.github_auth import (
     GithubCredentialMissingError,
 )
 from forgel.secrets import set_secret
+
+
+def _unexpected_github_request(*_args, **_kwargs):
+    raise AssertionError(
+        "the test reached the GitHub API without a credential"
+    )
+
+
+@contextmanager
+def _isolated_auth(home: Path, environ: dict[str, str] | None = None):
+    """A GithubAuth with no environment or GitHub CLI credential source."""
+
+    with patch.object(
+        GithubAuth, "session_token", return_value=""
+    ), patch(
+        "urllib.request.urlopen",
+        side_effect=_unexpected_github_request,
+    ):
+        yield GithubAuth(home, environ={} if environ is None else environ)
 
 
 class GithubAuthTest(unittest.TestCase):
@@ -28,19 +48,19 @@ class GithubAuthTest(unittest.TestCase):
         self.assertIn("PAT configured", auth.status())
 
     def test_missing_credentials(self) -> None:
-        auth = GithubAuth(self.home, environ={})
-        self.assertIn("no API token", auth.status())
-        with self.assertRaises(GithubAuthError):
-            auth.resolve("auto")
-        with self.assertRaises(GithubAuthError):
-            auth.resolve("pat")
-        with self.assertRaises(GithubAuthError):
-            auth.resolve("github_app")
+        with _isolated_auth(self.home) as auth:
+            self.assertIn("no API token", auth.status())
+            with self.assertRaises(GithubAuthError):
+                auth.resolve("auto")
+            with self.assertRaises(GithubAuthError):
+                auth.resolve("pat")
+            with self.assertRaises(GithubAuthError):
+                auth.resolve("github_app")
 
     def test_missing_credentials_are_reported_as_missing(self) -> None:
-        auth = GithubAuth(self.home, environ={})
-        with self.assertRaises(GithubCredentialMissingError) as ctx:
-            auth.resolve("auto")
+        with _isolated_auth(self.home) as auth:
+            with self.assertRaises(GithubCredentialMissingError) as ctx:
+                auth.resolve("auto")
         message = str(ctx.exception)
         self.assertIn("missing or not configured", message)
         self.assertIn("FORGEL_GITHUB_TOKEN", message)
@@ -54,9 +74,9 @@ class GithubAuthTest(unittest.TestCase):
             "github.app_private_key_path",
             str(self.home / "missing.pem"),
         )
-        auth = GithubAuth(self.home, environ={})
-        with self.assertRaises(GithubAuthError) as ctx:
-            auth.resolve("auto")
+        with _isolated_auth(self.home) as auth:
+            with self.assertRaises(GithubAuthError) as ctx:
+                auth.resolve("auto")
         self.assertNotIsInstance(ctx.exception, GithubCredentialMissingError)
 
     def test_deploy_key_has_no_api_token(self) -> None:
@@ -71,10 +91,10 @@ class GithubAuthTest(unittest.TestCase):
         set_secret(
             self.home, "github.app_private_key_path", str(key_path)
         )
-        auth = GithubAuth(self.home, environ={})
-        self.assertTrue(auth.app_ready())
-        with self.assertRaises(GithubAuthError):
-            auth.resolve("github_app")
+        with _isolated_auth(self.home) as auth:
+            self.assertTrue(auth.app_ready())
+            with self.assertRaises(GithubAuthError):
+                auth.resolve("github_app")
 
     def test_bad_key_path_is_reported_in_status(self) -> None:
         set_secret(self.home, "github.app_id", "123")

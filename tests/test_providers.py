@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +15,53 @@ from forgel.providers import (
     get_provider,
 )
 from forgel.secrets import set_secret
+
+
+GITHUB_CREDENTIAL_ENV = (
+    "FORGEL_GITHUB_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "FORGEL_GITHUB_APP_ID",
+    "GITHUB_APP_ID",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY_PATH",
+    "FORGEL_GITHUB_INSTALLATION_ID",
+    "FORGEL_GITHUB_API_BASE",
+)
+
+
+def _unexpected_github_request(*_args, **_kwargs):
+    raise AssertionError(
+        "the test reached the GitHub API without a credential"
+    )
+
+
+@contextmanager
+def _without_github_credentials():
+    """Remove every GitHub credential source the engine consults."""
+
+    from forgel.providers.github_auth import GithubAuth
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch.dict(os.environ, {key: "" for key in GITHUB_CREDENTIAL_ENV})
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "pat", return_value="")
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "app_ready", return_value=False)
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "session_token", return_value="")
+        )
+        stack.enter_context(
+            patch(
+                "urllib.request.urlopen",
+                side_effect=_unexpected_github_request,
+            )
+        )
+        yield
 
 
 def _make_repo(path: Path) -> Path:
@@ -119,22 +167,12 @@ class ProviderTest(unittest.TestCase):
 
     def test_a_release_without_a_credential_is_explained(self) -> None:
         from forgel.providers.github_auth import (
-            GithubAuth,
             GithubCredentialMissingError,
         )
 
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            with patch.dict(
-                os.environ,
-                {
-                    "FORGEL_GITHUB_TOKEN": "",
-                    "GITHUB_TOKEN": "",
-                    "GH_TOKEN": "",
-                },
-            ), patch.object(
-                GithubAuth, "session_token", return_value=""
-            ):
+            with _without_github_credentials():
                 with self.assertRaises(
                     GithubCredentialMissingError
                 ) as ctx:

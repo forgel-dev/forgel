@@ -1085,9 +1085,17 @@ class ReleaseTrainTest(unittest.TestCase):
     ) -> None:
         release, _task = self._release()
         self._audited(release)
+
+        def unexpected_request(*_args, **_kwargs):
+            raise AssertionError(
+                "the test reached the GitHub API without a credential"
+            )
+
         with patch(
             "forgel.release_train.get_provider", return_value=FakeGithub()
-        ), patch("forgel.release_train.GithubAuth", MissingAuth):
+        ), patch("forgel.release_train.GithubAuth", MissingAuth), patch(
+            "urllib.request.urlopen", side_effect=unexpected_request
+        ):
             stored = finalize_release(
                 self.settings,
                 self.layout,

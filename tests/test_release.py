@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
 from forgel.providers.github_api import GithubAPIError
+from forgel.providers.github_auth import GithubAuth
 from forgel.release import ReleaseError, release_project
 from forgel.secrets import set_secret
 
@@ -65,36 +67,88 @@ class RejectingReleaseAPI(FakeReleaseAPI):
         raise GithubAPIError(403, "Resource not accessible by integration")
 
 
-def _no_api_credentials():
-    return (
-        patch.dict(
+GITHUB_CREDENTIAL_ENV = (
+    "FORGEL_GITHUB_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "FORGEL_GITHUB_APP_ID",
+    "GITHUB_APP_ID",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY",
+    "FORGEL_GITHUB_APP_PRIVATE_KEY_PATH",
+    "FORGEL_GITHUB_INSTALLATION_ID",
+    "FORGEL_GITHUB_API_BASE",
+)
+
+
+def _unexpected_github_request(*_args, **_kwargs):
+    raise AssertionError(
+        "the test reached the GitHub API without a credential"
+    )
+
+
+@contextmanager
+def _without_github_credentials(absent: bool = False):
+    """Remove every GitHub credential source the engine consults."""
+
+    if absent:
+        env_patch = patch.dict(
             os.environ,
             {
-                "FORGEL_GITHUB_TOKEN": "",
-                "GITHUB_TOKEN": "",
-                "GH_TOKEN": "",
+                key: value
+                for key, value in os.environ.items()
+                if key not in GITHUB_CREDENTIAL_ENV
             },
-        ),
-        patch(
-            "forgel.providers.github_auth.GithubAuth.session_token",
-            return_value="",
-        ),
-    )
+            clear=True,
+        )
+    else:
+        env_patch = patch.dict(
+            os.environ,
+            {key: "" for key in GITHUB_CREDENTIAL_ENV},
+        )
+    with ExitStack() as stack:
+        stack.enter_context(env_patch)
+        stack.enter_context(
+            patch.object(GithubAuth, "pat", return_value="")
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "app_ready", return_value=False)
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "session_token", return_value="")
+        )
+        stack.enter_context(
+            patch(
+                "urllib.request.urlopen",
+                side_effect=_unexpected_github_request,
+            )
+        )
+        yield
 
 
-def _absent_api_credentials():
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in {"FORGEL_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"}
-    }
-    return (
-        patch.dict(os.environ, env, clear=True),
-        patch(
-            "forgel.providers.github_auth.GithubAuth.session_token",
-            return_value="",
-        ),
-    )
+@contextmanager
+def _with_stored_github_token(home: Path):
+    """Make the stored secret the only GitHub credential that can answer."""
+
+    set_secret(home, "github.token", "ghp_test")
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch.dict(
+                os.environ, {key: "" for key in GITHUB_CREDENTIAL_ENV}
+            )
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "app_ready", return_value=False)
+        )
+        stack.enter_context(
+            patch.object(GithubAuth, "session_token", return_value="")
+        )
+        stack.enter_context(
+            patch(
+                "urllib.request.urlopen",
+                side_effect=_unexpected_github_request,
+            )
+        )
+        yield
 
 
 class ReleaseTest(unittest.TestCase):
@@ -159,8 +213,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_a_release_tags_and_pushes_without_an_api_token(self) -> None:
         project, layout, _repo = self._project()
-        env_patch, session_patch = _no_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials():
             result = release_project(
                 self.settings,
                 self.ledger,
@@ -182,17 +235,17 @@ class ReleaseTest(unittest.TestCase):
         project, layout, _repo = self._project(
             url="https://github.com/owner/repo.git"
         )
-        set_secret(self.home, "github.token", "ghp_test")
         api = FakeReleaseAPI()
-        result = release_project(
-            self.settings,
-            self.ledger,
-            project,
-            version="2.0.0",
-            notes="A release",
-            api=api,
-            log=lambda _m: None,
-        )
+        with _with_stored_github_token(self.home):
+            result = release_project(
+                self.settings,
+                self.ledger,
+                project,
+                version="2.0.0",
+                notes="A release",
+                api=api,
+                log=lambda _m: None,
+            )
         self.assertEqual(result.status, "released")
         self.assertEqual(result.repos[0].release_url,
                          "https://github.com/owner/repo/releases/tag/v2.0.0")
@@ -207,8 +260,7 @@ class ReleaseTest(unittest.TestCase):
         project, _layout, _repo = self._project(
             url="https://github.com/owner/repo.git"
         )
-        env_patch, session_patch = _no_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials():
             result = release_project(
                 self.settings,
                 self.ledger,
@@ -229,8 +281,7 @@ class ReleaseTest(unittest.TestCase):
         project, _layout, _repo = self._project(
             url="https://github.com/owner/repo.git"
         )
-        env_patch, session_patch = _absent_api_credentials()
-        with env_patch, session_patch:
+        with _without_github_credentials(absent=True):
             result = release_project(
                 self.settings,
                 self.ledger,
@@ -247,15 +298,15 @@ class ReleaseTest(unittest.TestCase):
         project, _layout, _repo = self._project(
             url="https://github.com/owner/repo.git"
         )
-        set_secret(self.home, "github.token", "ghp_test")
-        result = release_project(
-            self.settings,
-            self.ledger,
-            project,
-            version="5.0.0",
-            api=RejectingReleaseAPI(),
-            log=lambda _m: None,
-        )
+        with _with_stored_github_token(self.home):
+            result = release_project(
+                self.settings,
+                self.ledger,
+                project,
+                version="5.0.0",
+                api=RejectingReleaseAPI(),
+                log=lambda _m: None,
+            )
         self.assertEqual(result.status, "tagged")
         detail = result.repos[0].detail
         self.assertIn("Resource not accessible by integration", detail)
