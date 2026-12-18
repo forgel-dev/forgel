@@ -1,0 +1,496 @@
+{
+  "id": "20261218102632_carry-the-end-to-end-launch-declaration-",
+  "title": "Carry the end-to-end launch declaration into the acceptance repository",
+  "spec": "docs/program/specs/20261218102632_carry-the-end-to-end-launch-declaration-.md",
+  "summary": "This task owns the sole place the end-to-end launch declaration is written. When a project's end-to-end scenarios live in their own acceptance repository — both when that location is created and when the control layer is separated out — the declaration that launches them is written there: the declared end-to-end commands, the named scenarios each command exposes, the stated requirements, and the setup that installs the engine as an installed version rather than from the working repository's sources. The project's own settings left in the working repository declare no end-to-end commands afterwards, so there is exactly one place that launches the scenarios and nothing is left behind in a repository the acceptance repository does not contain. Nothing else in those settings is removed or narrowed: their other declarations and gates stay intact, and only the end-to-end runs stop being declared in the working repository. End-to-end scope: the declared end-to-end command that extracts project control, only the scenario(s) that assert this declaration and change with it; no other declared command and no other named scenario is named.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Launch declaration in the acceptance repository",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Working repository settings after the move",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Combined layout keeps its declaration",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e_layout",
+    "tests.test_environment",
+    "tests.test_e2e"
+  ],
+  "assumptions": [],
+  "plan_id": "20261218100338_on-control-extraction-carry-the-e2e-laun",
+  "plan_goal": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
+  "release_id": "20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T10:26:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T10:26:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T10:42:11+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T10:26:32+00:00",
+  "started_at": "2026-12-18T10:26:33+00:00",
+  "finished_at": "2026-12-18T10:42:11+00:00",
+  "result": {
+    "summary": "The end-to-end launch declaration now travels with the scenarios into the acceptance repository on both paths, and the working repository stops declaring end-to-end runs while keeping every other declaration.\n\nWhat changed:\n- `src/forgel/e2e_layout.py`: added `write_launch_declaration`, which builds the acceptance repository's `environment.yaml` — the declared e2e commands (the working repository's `PYTHONPATH` env assignment removed), the named scenarios re-keyed to those commands, the `e2e_requires` the commands state, `repo: e2e`, and a `setup` that installs the engine as an installed version (`python -m pip install forgel==<running engine version>`) — commits it in the acceptance repository, and clears `e2e`/`e2e_scenarios`/`e2e_requires` from the working repository's contract, leaving its image/build, setup, services, ports, health, mounts and env intact. It is idempotent: when the acceptance declaration already declares e2e runs it is kept as written, and a repeated preparation leaves exactly one declaration with nothing in the working repository. `ensure_e2e_location` now writes the declaration when it creates the acceptance repository for the first time and repairs an existing one; the combined layout is untouched.\n- `src/forgel/adopt.py`: control extraction uses the shared writer instead of its inline block, and commits the changed working repository contract along with the moved folder.\n- `src/forgel/environment.py`: `render_environment` now emits `e2e_scenarios`, so a rendered declaration keeps the named scenarios each command exposes.\n- `src/forgel/planner.py`: the planner reads the project's end-to-end declaration through the existing `load_e2e_environment` (acceptance repository when one exists, working contract otherwise), so a separated project whose working contract no longer declares e2e runs is not reported as missing its required program e2e.\n- `tests/e2e/run_control_e2e.py`: the declared control-extraction run now also checks the acceptance repository's declaration (commands, named scenarios, engine-installing preparation without the working repository's source path), the emptied working repository settings with its own declarations intact, the absence of QA stage logic in the acceptance repository, and that preparing the project again keeps the single declaration. Its fixture declares a named scenario set and a working-repository source path so the move is exercised.\n- Tests: `tests/test_e2e_layout.py` gained cases for a newly created acceptance repository, repeated preparation, the complete declaration on extraction, and the combined layout keeping its declaration; `tests/test_environment.py` covers rendering round-trip of named scenarios and requirements.\n- `docs/engine-behaviour.md`: states where the launch declaration lives and that the working repository stops declaring end-to-end runs.\n\nVerification: the new and affected unit tests pass (`python3 -m unittest tests.test_e2e_layout tests.test_environment tests.test_e2e`; also ran `tests.test_adopt`, `tests.test_planner`, `tests.test_integration`, `tests.test_task_qa`, `tests.test_release_train`, `tests.test_controller`, `tests.test_daemon`, `tests.test_container`, `tests.test_activity_stream`, `tests.test_task_review`, `tests.test_task_review_own_change`). The declared control-extraction run `env PYTHONPATH=src python tests/e2e/run_control_e2e.py` was run locally as verification of the scenario and is green, including the new declaration checks.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/adopt.py",
+      "src/forgel/e2e_layout.py",
+      "src/forgel/environment.py",
+      "src/forgel/planner.py",
+      "tests/e2e/run_control_e2e.py",
+      "tests/test_e2e_layout.py",
+      "tests/test_environment.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "tests/test_e2e_layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "1e950d8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "tag",
+          "--contains",
+          "1e950d8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261218102632_carry-the-end-to-end-launch-declaration-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-c",
+          "6000",
+          "docs/program/agent/20261218102632_carry-the-end-to-end-launch-declaration-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-c",
+          "8000",
+          "docs/program/agent/20261218102632_carry-the-end-to-end-launch-declaration-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "tests.test_adopt",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_integration",
+          "tests.test_task_qa",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "docs/program/program.yaml",
+          ".forgelpaths"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/e2e_layout.py",
+          "src/forgel/adopt.py",
+          "src/forgel/environment.py",
+          "src/forgel/planner.py",
+          "tests/test_e2e_layout.py",
+          "tests/test_environment.py",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_controller",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_container",
+          "tests.test_activity_stream",
+          "tests.test_task_review",
+          "tests.test_task_review_own_change"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_e2e_layout",
+          "tests.test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/e2e_layout.py",
+          "src/forgel/adopt.py",
+          "src/forgel/planner.py",
+          "src/forgel/environment.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "tests.test_e2e",
+          "tests.test_adopt",
+          "tests.test_planner",
+          "tests.test_integration",
+          "tests.test_task_qa"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_layout",
+          "tests.test_environment",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................\n----------------------------------------------------------------------\nRan 92 tests in 13.144s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "assumptions": [
+      "The acceptance repository's declaration carries the launch fields only: `repo: e2e`, the image or build the working contract declares (the contract format requires one of them), the engine-installing setup, the e2e commands without the working repository's PYTHONPATH assignment, the named scenarios and the e2e requirements, plus non-PYTHONPATH env values. Product-stack declarations (services, ports, health, mounts, the working setup) stay in the working repository as required, so the acceptance declaration does not point at files the acceptance repository does not contain.",
+      "The installed engine version in the preparation is the running engine's declared/released version, which already exists; no new distribution mechanics were introduced.",
+      "The planner reads the project's end-to-end declaration via the existing `load_e2e_environment` (acceptance repository when present, working contract otherwise) so the program-e2e requirement still finds the declared commands after the working repository stops declaring runs; the QA stage's own reading and running from the acceptance repository remains the separate task.",
+      "When the acceptance declaration already declares e2e runs, repeated preparation keeps it as written and only clears any e2e declarations left in the working repository."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 123,
+      "estimated_input_tokens": 12241055,
+      "provider_input_tokens": 17305882,
+      "provider_output_tokens": 80267,
+      "cache_hit_tokens": 17169920,
+      "cache_miss_tokens": 135962,
+      "estimated_tokens": 144164,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "371859c3a377a38b63c219c207deb11fb34db8f1",
+      "head": "55412061d13919ad579b6d5e72fd3407341789e1",
+      "commit": "55412061d13919ad579b6d5e72fd3407341789e1",
+      "commits": [
+        "55412061d13919ad579b6d5e72fd3407341789e1"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218102632_carry-the-end-to-end-launch-declaration-.md"
+  }
+}
