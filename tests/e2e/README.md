@@ -175,8 +175,9 @@ ends the release with the second task — is reported as that failure, naming th
 behaviour that is missing, and no step of the three is ever reported as skipped.
 
 The same run also declares named scenarios for next-release selection, roadmap
-entry activation and version timing, listed in `e2e_scenarios` in
-`environment.yaml` so a task can run one scenario or the set in another order:
+entry activation, version timing and a confined replan of an active release,
+listed in `e2e_scenarios` in `environment.yaml` so a task can run one scenario
+or the set in another order:
 
 - `release_lifecycle` — the release lifecycle steps above;
 - `selection_none` — with no release active and no candidate, no release is
@@ -195,7 +196,12 @@ entry activation and version timing, listed in `e2e_scenarios` in
   shapes the plan;
 - `version_timing_at_start` — the planned version is derived from the actual
   latest version at the moment active work begins, not from the planning-time
-  record.
+  record;
+- `confined_replan` — the owner replans an active release through the real
+  studio with an added requirement: the release's new plan contains that added
+  requirement, no volume sizing runs, and the product description, the
+  roadmap, the sizing of other requests and every other release and its tasks
+  stay unchanged.
 
 Each named scenario starts from its own fresh, short-lived project state and
 discards it afterwards, so running it alone, repeatedly or in another order

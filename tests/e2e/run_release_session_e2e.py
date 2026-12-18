@@ -100,6 +100,59 @@ REPLAN_REQUEST = (
     "top of the palette."
 )
 STOP_REQUEST = "Stop this release; I want to decide how to continue later."
+CONFINED_REPLAN_REQUEST = (
+    "Replan this release with one more requirement: show the ten most recent "
+    "commands above the palette list."
+)
+CONFINED_REPLAN_ADDED = (
+    "show the ten most recent commands above the palette list"
+)
+CONFINED_REPLAN_OLD_TITLE = "Add the command palette"
+CONFINED_REPLAN_OLD_REQUEST = (
+    "Add a command palette that lists and runs every command."
+)
+CONFINED_REPLAN_PLAN_ADDED_TITLE = "Show the recent commands in the palette"
+CONFINED_REPLAN_SIZING = {
+    "sizing": {
+        "kind": "several_releases",
+        "releases": [
+            {
+                "title": "Replanned palette first",
+                "functionality": CONFINED_REPLAN_ADDED,
+            },
+            {
+                "title": "Replanned palette later",
+                "functionality": "A later release sized during the replan.",
+            },
+        ],
+    },
+    "reason": "The replan sized the owner's added requirement.",
+}
+CONFINED_REFRESHED_REQUEST = {
+    "title": "The command palette with the recent commands",
+    "summary": CONFINED_REPLAN_REQUEST,
+    "product_intent": (
+        "Keep the release's own scope and the owner's added requirement."
+    ),
+    "user_experience": (
+        "The palette shows the ten most recent commands above its list."
+    ),
+    "goals": [
+        "The palette lists and runs every command.",
+        CONFINED_REPLAN_ADDED,
+    ],
+    "non_goals": [],
+    "requirements": [
+        "The palette lists and runs every command.",
+        CONFINED_REPLAN_ADDED,
+    ],
+    "acceptance": [CONFINED_REPLAN_ADDED],
+    "constraints": [],
+    "assumptions": [],
+    "user_decisions": [],
+    "risks": [],
+    "open_questions": [],
+}
 
 
 FIRST_RELEASE = {
@@ -3479,6 +3532,604 @@ def scenario_version_timing_at_start() -> dict[str, Any]:
     return _result(checks, signature, run.reset_seconds)
 
 
+def _confined_plan_response(prompt: str) -> str:
+    tasks = [
+        {
+            "title": CONFINED_REPLAN_OLD_TITLE,
+            "summary": "List and run every command from one palette.",
+            "repo_id": "main",
+            "depends_on": [],
+        }
+    ]
+    if CONFINED_REPLAN_ADDED in prompt:
+        tasks.append(
+            {
+                "title": CONFINED_REPLAN_PLAN_ADDED_TITLE,
+                "summary": (
+                    "Deliver the added requirement to "
+                    + CONFINED_REPLAN_ADDED
+                    + "."
+                ),
+                "repo_id": "main",
+                "depends_on": [],
+            }
+        )
+    return _json(
+        {
+            "notes": (
+                "The active release keeps its scope and the owner's added "
+                "requirement is covered when the replan carries it."
+            ),
+            "repositories": [],
+            "tasks": tasks,
+        }
+    )
+
+
+def _confined_spec_response(prompt: str) -> str:
+    body = _section(prompt, "Task intent:\n", "\n\nUser decision log:")
+    try:
+        intent = json.loads(body) if body else {}
+    except json.JSONDecodeError:
+        intent = {}
+    if not isinstance(intent, dict):
+        intent = {}
+    title = str(intent.get("title") or "the task")
+    statement = str(intent.get("summary") or "") or title
+    return _json(_spec(title, statement))
+
+
+def _confined_product_change(prompt: str) -> str:
+    current = _section(
+        prompt,
+        "Current product description:\n",
+        "\n\nLatest owner request:",
+    )
+    try:
+        data = json.loads(current)
+    except (TypeError, json.JSONDecodeError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data["goal"] = (
+        str(data.get("goal") or "The local tool.").strip()
+        + " Refreshed during the replan."
+    )
+    data["question"] = None
+    data["reason"] = "The replan refreshed the product description."
+    return _json(data)
+
+
+class ConfinedReplanBridge(threading.Thread):
+    """Answer the model roles of the confined replan scenario through the bridge."""
+
+    def __init__(
+        self, directory: Path, layout: Callable[[], ProjectLayout]
+    ) -> None:
+        super().__init__(daemon=True)
+        self.directory = directory
+        self.layout = layout
+        self.sizing_prompts: list[str] = []
+        self.product_prompts: list[str] = []
+        self.planner_prompts: list[str] = []
+        self.spec_prompts: list[str] = []
+        self.gate_prompts: list[str] = []
+        self.unhandled: list[str] = []
+        self.failures: list[str] = []
+        self._stop = threading.Event()
+        self._answered: set[str] = set()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        while not self._stop.is_set():
+            for path in sorted(self.directory.glob("*.request.json")):
+                name = path.name[: -len(".request.json")]
+                if name in self._answered:
+                    continue
+                try:
+                    request = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                self._answered.add(name)
+                threading.Thread(
+                    target=self._guard, args=(name, request), daemon=True
+                ).start()
+            time.sleep(0.01)
+
+    def _guard(self, name: str, request: dict[str, Any]) -> None:
+        try:
+            self._reply(name, request)
+        except Exception:  # noqa: BLE001 - reported with the result
+            self.failures.append(traceback.format_exc(limit=3))
+
+    def _reply(self, name: str, request: dict[str, Any]) -> None:
+        messages = request.get("messages") or []
+        system = str(messages[0].get("content", "")) if messages else ""
+        prompt = str(messages[-1].get("content", "")) if messages else ""
+        answer = self._answer(system, prompt)
+        if answer is None:
+            self.unhandled.append(system[:120])
+            self._write(
+                name,
+                _json({"error": "no answer for this model role"}),
+                suffix=".error.json",
+            )
+            return
+        self._write(name, _json({"content": answer}))
+
+    def _answer(self, system: str, prompt: str) -> str | None:
+        if CLASSIFY_MARKER in system:
+            text = _section(prompt, OWNER_MESSAGE)
+            kind = (
+                "product_request"
+                if text == CONFINED_REPLAN_REQUEST
+                else "question"
+            )
+            return _json({"kind": kind, "reason": "the owner's message"})
+        if AGENT_MARKER in system:
+            text = _section(prompt, NEW_MESSAGE)
+            if text == CONFINED_REPLAN_REQUEST:
+                return _json(
+                    {
+                        "kind": "action",
+                        "action": "release_replan",
+                        "action_args": {"changes": CONFINED_REPLAN_ADDED},
+                    }
+                )
+            return _json({"kind": "answer", "reply": ""})
+        if NARRATE_MARKER in system:
+            return _narration(prompt)
+        if REQUEST_MARKER in system:
+            return _json(CONFINED_REFRESHED_REQUEST)
+        if PRODUCT_MARKER in system:
+            self.product_prompts.append(prompt)
+            return _confined_product_change(prompt)
+        if SIZING_MARKER in system:
+            self.sizing_prompts.append(prompt)
+            return _json(CONFINED_REPLAN_SIZING)
+        if SPEC_MARKER in system:
+            self.spec_prompts.append(prompt)
+            return _confined_spec_response(prompt)
+        if GATE_MARKER in system:
+            self.gate_prompts.append(prompt)
+            return _json(RELEASE_REVIEW)
+        if PLANNER_MARKER in system:
+            self.planner_prompts.append(prompt)
+            return _confined_plan_response(prompt)
+        return None
+
+    def _write(
+        self, name: str, text: str, suffix: str = ".response.json"
+    ) -> None:
+        path = self.directory / f"{name}{suffix}"
+        temporary = self.directory / f"{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+def _confined_snapshot(
+    layout: ProjectLayout, target_id: str
+) -> dict[str, Any]:
+    """Everything outside the replanned release that a replan must leave."""
+    product_state = product_layer.load(layout)
+
+    def text(path: Path) -> str:
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    releases: dict[str, dict[str, str]] = {}
+    root = layout.artifact(RELEASES_DIR)
+    if root.is_dir():
+        for directory in sorted(root.iterdir()):
+            if not directory.is_dir() or directory.name == target_id:
+                continue
+            files: dict[str, str] = {}
+            for path in sorted(directory.rglob("*")):
+                if path.is_file():
+                    files[path.relative_to(directory).as_posix()] = text(path)
+            releases[directory.name] = files
+    request_dir = layout.artifact("docs/program/requests")
+    requests: dict[str, str] = {}
+    if request_dir.is_dir():
+        for path in sorted(request_dir.glob("*.md")):
+            requests[path.name] = text(path)
+    tasks_outside = {
+        str(task.get("id") or ""): task
+        for task in recorded(layout)["tasks"]
+        if str(task.get("release_id") or "") != target_id
+    }
+    return {
+        "description": {
+            "goal": product_state.get("goal") or "",
+            "stacks": product_state.get("stacks") or [],
+            "repositories": product_state.get("repositories") or [],
+            "decisions": product_state.get("decisions") or [],
+            "decisions_doc": text(
+                layout.artifact(product_layer.DECISIONS_FILE)
+            ),
+        },
+        "roadmap": product_state.get("roadmap") or {"milestones": []},
+        "sizing": product_state.get("sizing") or {},
+        "releases": releases,
+        "tasks": tasks_outside,
+        "requests": requests,
+    }
+
+
+def confined_replan_facts(
+    before: dict[str, Any],
+    after: dict[str, Any],
+    *,
+    added: str,
+    release: dict[str, Any],
+    plan_text: str,
+    task_texts: list[str],
+    sizing_prompts: int,
+    outcome_completed: bool,
+    answer: str,
+) -> dict[str, bool]:
+    """The facts the confined replan real-run scenario fails on."""
+    before_requests = dict(before.get("requests") or {})
+    after_requests = dict(after.get("requests") or {})
+    requests_unchanged = all(
+        after_requests.get(name) == text
+        for name, text in before_requests.items()
+    )
+    added_in_tasks = bool(added) and any(
+        added in text for text in task_texts
+    )
+    return {
+        "the owner's replan was carried out and stated": bool(
+            outcome_completed and "replanned" in answer.lower()
+        ),
+        "the added requirement is in the new plan": bool(
+            added
+            and str(release.get("plan_id") or "")
+            and added in plan_text
+            and added_in_tasks
+        ),
+        "no volume sizing step ran": sizing_prompts == 0,
+        "the product description is unchanged": (
+            before.get("description") == after.get("description")
+        ),
+        "the roadmap is unchanged": (
+            before.get("roadmap") == after.get("roadmap")
+        ),
+        "the sizing of other requests is unchanged": (
+            before.get("sizing") == after.get("sizing")
+            and requests_unchanged
+        ),
+        "every other release and its tasks are unchanged": (
+            before.get("releases") == after.get("releases")
+            and before.get("tasks") == after.get("tasks")
+        ),
+    }
+
+
+def _confined_new_plan_texts(
+    layout: ProjectLayout, release: dict[str, Any]
+) -> tuple[str, list[str]]:
+    release_id = str(release.get("id") or "")
+    plan_id = str(release.get("plan_id") or "")
+    plan_text = ""
+    if plan_id:
+        path = layout.artifact(f"docs/program/plans/{plan_id}.md")
+        if path.is_file():
+            plan_text = path.read_text(encoding="utf-8")
+    task_texts: list[str] = []
+    for task in recorded(layout)["tasks"]:
+        if str(task.get("release_id") or "") != release_id:
+            continue
+        if str(task.get("status") or "") == "cancelled":
+            continue
+        pieces = [
+            str(task.get("title") or ""),
+            str(task.get("summary") or ""),
+        ]
+        spec_ref = str(task.get("spec") or "")
+        if spec_ref:
+            path = layout.artifact(spec_ref)
+            if path.is_file():
+                pieces.append(path.read_text(encoding="utf-8"))
+        task_texts.append("\n".join(pieces))
+    return plan_text, task_texts
+
+
+class ConfinedReplanRun:
+    """One confined replan scenario's fresh, short-lived project state."""
+
+    def __init__(self, name: str) -> None:
+        started = time.monotonic()
+        self.name = name
+        self.home = Path(
+            tempfile.mkdtemp(prefix=f"forgel-confined-replan-{name}-")
+        )
+        self.fixture_root = self.home / "fixture"
+        _fixture(self.fixture_root)
+        self.settings = _selection_settings(self.home)
+        self.ledger = Ledger(self.settings.db_path)
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(self.fixture_root),
+            brief="A small local tool for the confined replan scenario.",
+            name="tool",
+        )
+        project = self.ledger.get_project(adopted.project_id)
+        if project is None:
+            raise AssertionError("the project is missing from the ledger")
+        self.project = project
+        self.project_id = str(adopted.project_id)
+        self.layout = ProjectLayout.detect(project["workspace"])
+        self.bridge = ConfinedReplanBridge(self.home / "bridge", lambda: self.layout)
+        self.bridge.start()
+        self.session: Session | None = None
+        self.reset_seconds = time.monotonic() - started
+
+    def open_session(self) -> Session:
+        self.session = Session(self.home, self.project_id)
+        return self.session
+
+    def close(self) -> None:
+        started = time.monotonic()
+        if self.session is not None:
+            self.session.close()
+            self.session = None
+        self.bridge.stop()
+        self.bridge.join(timeout=1.0)
+        self.ledger.close()
+        shutil.rmtree(self.home, ignore_errors=True)
+        self.reset_seconds += time.monotonic() - started
+
+
+def _confined_product_state(layout: ProjectLayout) -> None:
+    product_layer.save(
+        layout,
+        {
+            "goal": "A small local tool with a command palette.",
+            "stacks": [{"name": "Python", "parts": ["tool"]}],
+            "repositories": [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "function": "The local tool.",
+                }
+            ],
+            "decisions": [
+                {
+                    "id": "D-001",
+                    "decision": "Keep the work local to one release.",
+                    "source": "owner message",
+                    "supersedes": "",
+                }
+            ],
+            "roadmap": {
+                "milestones": [
+                    {
+                        "title": "Add the plugin marketplace",
+                        "status": product_layer.RECORDED_RELEASE,
+                        "release": "",
+                        "functionality": (
+                            "A marketplace that finds and installs plugins."
+                        ),
+                        "request_digest": "other-request-digest",
+                    },
+                    {
+                        "title": "Add the sync service",
+                        "status": product_layer.RECORDED_RELEASE,
+                        "release": "",
+                        "functionality": (
+                            "A sync service that keeps settings in step."
+                        ),
+                        "request_digest": "other-request-digest",
+                    },
+                ]
+            },
+            "sizing": {
+                "kind": "several_releases",
+                "request_digest": "other-request-digest",
+                "releases": [
+                    {
+                        "title": CONFINED_REPLAN_OLD_TITLE,
+                        "functionality": (
+                            "A palette that lists and runs every command."
+                        ),
+                    },
+                    {
+                        "title": "Add the plugin marketplace",
+                        "functionality": (
+                            "A marketplace that finds and installs plugins."
+                        ),
+                    },
+                    {
+                        "title": "Add the sync service",
+                        "functionality": (
+                            "A sync service that keeps settings in step."
+                        ),
+                    },
+                ],
+            },
+            "request_digest": "other-request-digest",
+        },
+    )
+    other = layout.artifact(
+        "docs/program/requests/20260101000000_other_request.md"
+    )
+    other.parent.mkdir(parents=True, exist_ok=True)
+    other.write_text(
+        "# Other request\n\n- Keep this stored requirement unchanged.\n",
+        encoding="utf-8",
+    )
+
+
+def _confined_other_release(
+    run: ConfinedReplanRun,
+    release_id: str,
+    title: str,
+    status: str,
+) -> None:
+    task = tasks.create_task(
+        run.layout,
+        f"{title} work",
+        [f"Deliver: {title}."],
+        [f"{title} is delivered."],
+        repo_id="main",
+        release_id=release_id,
+        release_class="minor",
+        task_id=f"{release_id}_task",
+        summary=f"Deliver: {title}.",
+    )
+    release = release_train.plan_release(
+        run.layout,
+        run.project,
+        release_id,
+        title=title,
+        request=f"Deliver: {title}.",
+        release_class="minor",
+        task_items=[task],
+        ledger=run.ledger,
+        settings=run.settings,
+    )
+    release["status"] = status
+    release_train.save_release(run.layout, release)
+
+
+def _confined_active_release(
+    run: ConfinedReplanRun, release_id: str
+) -> None:
+    old = tasks.create_task(
+        run.layout,
+        CONFINED_REPLAN_OLD_TITLE,
+        ["List and run every command from one palette."],
+        ["The palette lists and runs every command."],
+        repo_id="main",
+        release_id=release_id,
+        release_class="minor",
+        task_id=f"{release_id}_old",
+        summary="The original palette work.",
+    )
+    tasks.update_task(run.layout, str(old["id"]), status="running")
+    stored = tasks.get_task(run.layout, str(old["id"])) or old
+    release = release_train.plan_release(
+        run.layout,
+        run.project,
+        release_id,
+        title=CONFINED_REPLAN_OLD_TITLE,
+        request=CONFINED_REPLAN_OLD_REQUEST,
+        release_class="minor",
+        task_items=[stored],
+        ledger=run.ledger,
+        settings=run.settings,
+        scope={
+            "release": {
+                "title": CONFINED_REPLAN_OLD_TITLE,
+                "functionality": (
+                    "A palette that lists and runs every command."
+                ),
+                "position": 1,
+                "count": 3,
+            },
+            "later": [
+                {
+                    "title": "Add the plugin marketplace",
+                    "functionality": (
+                        "A marketplace that finds and installs plugins."
+                    ),
+                },
+                {
+                    "title": "Add the sync service",
+                    "functionality": "A sync service that keeps settings in step.",
+                },
+            ],
+        },
+    )
+    release = release_train.load_release(run.layout, release_id) or release
+    release["status"] = "running"
+    release_train.save_release(run.layout, release)
+
+
+def scenario_confined_replan() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = ConfinedReplanRun("confined_replan")
+    target_id = "20260103000000_active_release"
+    try:
+        _confined_product_state(run.layout)
+        _confined_other_release(
+            run,
+            "20260101000000_other_release",
+            "Other release",
+            "released",
+        )
+        _confined_other_release(
+            run,
+            "20260102000000_later_release",
+            "Later release",
+            "planned",
+        )
+        _confined_active_release(run, target_id)
+        before = _confined_snapshot(run.layout, target_id)
+        session = run.open_session()
+        _request, said, outcome = session.answer(CONFINED_REPLAN_REQUEST)
+        after = _confined_snapshot(run.layout, target_id)
+        release = release_train.load_release(run.layout, target_id) or {}
+        plan_text, task_texts = _confined_new_plan_texts(
+            run.layout, release
+        )
+        facts = confined_replan_facts(
+            before,
+            after,
+            added=CONFINED_REPLAN_ADDED,
+            release=release,
+            plan_text=plan_text,
+            task_texts=task_texts,
+            sizing_prompts=len(run.bridge.sizing_prompts),
+            outcome_completed=str(outcome.get("outcome") or "")
+            == "completed",
+            answer=said,
+        )
+        _fact(
+            checks,
+            "the owner's replan of an active release through the real studio "
+            "session puts the added requirement in the new plan while no "
+            "sizing runs and the product, roadmap, other requests' sizing "
+            "and other releases stay unchanged",
+            all(facts.values()),
+            f"the session answered with {outcome.get('outcome') or 'none'} "
+            f"and release {target_id} is "
+            f"{release.get('status') or 'missing'}; "
+            + (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + (
+                f"; unhandled model roles: {run.bridge.unhandled[-2:]}"
+                if run.bridge.unhandled
+                else ""
+            )
+            + (
+                f"; bridge failures: {run.bridge.failures[-1]}"
+                if run.bridge.failures
+                else ""
+            ),
+        )
+        signature = {
+            "outcome": str(outcome.get("outcome") or ""),
+            "answer_replanned": "replanned" in said.lower(),
+            "release_id": str(release.get("id") or ""),
+            "release_status": str(release.get("status") or ""),
+            "plan_recorded": bool(str(release.get("plan_id") or "")),
+            "sizing_prompts": len(run.bridge.sizing_prompts),
+            "facts": {key: bool(value) for key, value in facts.items()},
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
 SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "selection_none": scenario_selection_none,
     "selection_single_planned": scenario_selection_single_planned,
@@ -3493,6 +4144,7 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "selection_criterion_importance": scenario_selection_criterion_importance,
     "roadmap_activation": scenario_roadmap_activation,
     "version_timing_at_start": scenario_version_timing_at_start,
+    "confined_replan": scenario_confined_replan,
 }
 SCENARIOS: tuple[str, ...] = (
     RELEASE_LIFECYCLE_SCENARIO,

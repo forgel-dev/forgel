@@ -26,7 +26,10 @@
 # at the next one. The same gate declares named scenarios for next-release selection
 # with no candidate, a single candidate and several candidates, the owner's selection
 # criteria in order, roadmap activation reaching the planner, version timing at the
-# start of active work, and repeatable state-reset isolation between them. The sixth
+# start of active work, a confined replan of an active release whose added
+# requirement enters the new plan while the product description, roadmap, other
+# requests' sizing and other releases stay unchanged, and repeatable state-reset
+# isolation between them. The sixth
 # installs the client of the same repository and drives
 # it on a real interactive terminal with a working clipboard, judging what the
 # terminal shows and copies at every step, including the owner's decisions to
@@ -43,6 +46,6 @@ e2e:
   - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py"
 e2e_scenarios:
   - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
-  - "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start"
+  - "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan"
 env:
   PYTHONPATH: src
