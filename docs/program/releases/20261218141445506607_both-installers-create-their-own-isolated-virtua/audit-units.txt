@@ -1,0 +1,1471 @@
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+..................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
+.error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_qtnv3f5/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_qtnv3f5/model-script.json does not exist
+.........[spec] task 1/1: writing
+[plan] client-01a02ad1: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+.................error: task 20261218165750_broken-change is not complete (failed); its state is unchanged
+.error: task 20261218165750_add-a-health-endpoint needs --notes with the reason it is sent back
+.......................................................................................................................................................................................................................................................................................................................................[agent] 20261218165816_inspect-and-finish: context handoff to session 2 (~9510/3072 tokens)
+[agent] 20261218165824_record-the-handoff: context handoff to session 2 (~5748/3072 tokens)
+[agent] 20261218165824_record-the-handoff: context handoff to session 3 (~10005/3072 tokens)
+...........................................................................................................................................................................................................................................................................................................................................................................E...E.........................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkpzfjvf6/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkpzfjvf6/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpb0f0dplm/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpb0f0dplm/private'
+.....................................[spec] task 1/1: writing
+[plan] proposals-f1909fed: 1 task(s) recorded and queued
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+ERROR: test_merge_without_api_credentials_is_explained (test_github_flow.GithubFlowTest.test_merge_without_api_credentials_is_explained)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
+    with self._opener(
+         ~~~~~~~~~~~~^
+        request, timeout=self.timeout
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ) as response:
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
+    response = meth(req, response)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
+    result = func(*args)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 404: Not Found
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_github_flow.py", line 275, in test_merge_without_api_credentials_is_explained
+    merge_pr(
+    ~~~~~~~~^
+        self.settings,
+        ^^^^^^^^^^^^^^
+    ...<3 lines>...
+        full_name_override="owner/repo",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 558, in merge_pr
+    pr = client.get_pull(full_name, number)
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 181, in get_pull
+    return self.request("GET", f"/repos/{full_name}/pulls/{number}")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
+    raise GithubAPIError(exc.code, message) from exc
+forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
+
+======================================================================
+ERROR: test_publish_without_api_credentials_pushes_only (test_github_flow.GithubFlowTest.test_publish_without_api_credentials_pushes_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
+    with self._opener(
+         ~~~~~~~~~~~~^
+        request, timeout=self.timeout
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ) as response:
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
+    response = meth(req, response)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
+    result = func(*args)
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 404: Not Found
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 421, in publish
+    pr = client.find_open_pull(
+        full_name, head=f"{owner}:{working}", base=base
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 173, in find_open_pull
+    result = self.request(
+        "GET", f"/repos/{full_name}/pulls?{query}"
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
+    raise GithubAPIError(exc.code, message) from exc
+forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_github_flow.py", line 246, in test_publish_without_api_credentials_pushes_only
+    result = publish(
+        self.settings,
+    ...<2 lines>...
+        full_name_override="owner/repo",
+    )
+  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 452, in publish
+    raise GithubFlowError(str(exc)) from exc
+forgel.github_flow.GithubFlowError: GitHub API 404: Not Found
+
+----------------------------------------------------------------------
+Ran 1901 tests in 805.374s
+
+FAILED (errors=2)
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] awaiting staging approval (pending)
+
+$ python3 -m unittest discover -s tests
+exit 1
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/code
+.......................................................................................................................................................................................F..................................................................................EEFE.E...EEEE....E..EEEEEEEEE.....E................................F..F..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+ERROR: test_shell_that_ignores_the_stop_is_still_bounded (test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded)
+A shell that ignores an ordinary stop is forcefully stopped in time.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1186, in test_shell_that_ignores_the_stop_is_still_bounded
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_successful_check_leaves_no_temporary_entry (test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1212, in test_successful_check_leaves_no_temporary_entry
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_shell_that_outlives_the_limit_never_reports_success (test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success)
+A late shell that prints a success report fails at the bound.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1099, in test_shell_that_outlives_the_limit_never_reports_success
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_install_succeeds_with_a_failing_timeout_first_on_path (test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path)
+A missing ``timeout`` cannot break the install: it is never called.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1299, in test_install_succeeds_with_a_failing_timeout_first_on_path
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_install_rerun_then_uninstall_preserves_profile (test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile)
+Two installs and an uninstall keep every unrelated profile line.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1363, in test_install_rerun_then_uninstall_preserves_profile
+    first = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_profile_with_a_final_newline_is_byte_stable (test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1352, in test_profile_with_a_final_newline_is_byte_stable
+    self.install_twice_and_uninstall(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        b"export EDITOR=vi\nexport PAGER=less\n"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1314, in install_twice_and_uninstall
+    first = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_profile_without_a_final_newline_is_byte_stable (test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1357, in test_profile_without_a_final_newline_is_byte_stable
+    self.install_twice_and_uninstall(b"export EDITOR=vi\nexport PAGER=less")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1314, in install_twice_and_uninstall
+    first = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_repeated_install_does_not_accumulate_blank_lines (test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1407, in test_repeated_install_does_not_accumulate_blank_lines
+    first = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_uninstall_removes_the_block_of_an_override_that_installed (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1768, in test_uninstall_removes_the_block_of_an_override_that_installed
+    installed = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_bash_creates_a_bash_profile_when_none_exists (test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 903, in test_bash_creates_a_bash_profile_when_none_exists
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_bash_uses_an_existing_bash_profile (test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 882, in test_bash_uses_an_existing_bash_profile
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_unknown_shell_writes_profile_and_warns (test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns)
+A POSIX shell outside zsh and bash gets ~/.profile plus a warning.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 922, in test_unknown_shell_writes_profile_and_warns
+    result = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_unset_shell_puts_the_block_in_zshrc (test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc)
+Without $SHELL at all the account login shell still decides.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 845, in test_unset_shell_puts_the_block_in_zshrc
+    result = _run([interpreter, str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['/bin/dash', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_zsh_without_shell_puts_the_block_in_zshrc (test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 815, in test_zsh_without_shell_puts_the_block_in_zshrc
+    result = _run([interpreter, str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_failed_verification_reports_file_block_shell_and_path (test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 596, in test_failed_verification_reports_file_block_shell_and_path
+    result = _run(["sh", str(INSTALL_SH)], self.base, env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_guard_keeps_one_entry_when_several_profiles_are_sourced (test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced)
+Sourcing each profile that carries the block adds the entry once.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 689, in test_guard_keeps_one_entry_when_several_profiles_are_sourced
+    result = self.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 501, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_install_creates_the_launcher_in_the_bin_directory (test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 547, in test_install_creates_the_launcher_in_the_bin_directory
+    result = self.plain_install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 487, in plain_install
+    result = installation.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 449, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_install_exits_zero_and_prints_the_version (test_install.InstallerTest.test_install_exits_zero_and_prints_the_version)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 538, in test_install_exits_zero_and_prints_the_version
+    result = self.plain_install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 487, in plain_install
+    result = installation.install()
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 449, in install
+    return _run(["sh", str(INSTALL_SH), *args], self.base, self.env)
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 240, in _run
+    return subprocess.run(
+           ~~~~~~~~~~~~~~^
+        [str(arg) for arg in argv],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        timeout=TIMEOUT,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds
+
+======================================================================
+ERROR: test_piped_install_reads_the_script_from_stdin (test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin)
+The documented ``curl ... | sh`` shape, with the script on stdin.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 724, in test_piped_install_reads_the_script_from_stdin
+    result = subprocess.run(
+        ["sh"],
+    ...<5 lines>...
+        timeout=TIMEOUT,
+    )
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2126, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1266, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['sh']' timed out after 60 seconds
+
+======================================================================
+FAIL: test_the_checks_reach_the_same_outcomes_in_another_order_and_again (test_harness_isolation.SlashSuiteIsolationTest.test_the_checks_reach_the_same_outcomes_in_another_order_and_again)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_harness_isolation.py", line 202, in test_the_checks_reach_the_same_outcomes_in_another_order_and_again
+    self.assert_normal_outcomes(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        reversed_run, len(own), "in an order of their own"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_harness_isolation.py", line 118, in assert_normal_outcomes
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        ["%s: %s" % (case.id(), report) for case, report in result.failures],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        [],
+        ^^^
+        "the checks did not keep their outcomes %s" % where,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: Lists differ: ['tests.test_slash.OrdinaryInputTest.test_[829 chars]]\n'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text: Traceback (most recent call last):\n  File "/Users/okalistratov/Documents/sites/code/tests/test_slash.py", line 582, in test_enter_still_sends_ordinary_and_multi_line_text\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        [entry for entry in self.forwarded() if entry[:1] == ["say"]],\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        [["say", "--text", "a plain message", "--json"]],\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nAssertionError: Lists differ: [] != [[\'say\', \'--text\', \'a plain message\', \'--json\']]\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n[\'say\', \'--text\', \'a plain message\', \'--json\']\n\n- []\n+ [[\'say\', \'--text\', \'a plain message\', \'--json\']]\n'
+
+Diff is 980 characters long. Set self.maxDiff to None to see it. : the checks did not keep their outcomes in an order of their own
+
+======================================================================
+FAIL: test_a_decision_that_never_arrives_is_not_a_success (test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success)
+The absence of ``timed-out`` is not proof that the bound did not elapse.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1138, in test_a_decision_that_never_arrives_is_not_a_success
+    self.assertLess(
+    ~~~~~~~~~~~~~~~^
+        elapsed, 30, "the wait for the watchdog's decision was not bounded"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 43.689548461930826 not less than 30 : the wait for the watchdog's decision was not bounded
+
+======================================================================
+FAIL: test_a_session_leaving_no_usable_record_still_stops_what_it_started (test_install_bounded_stop.BoundedStopTest.test_a_session_leaving_no_usable_record_still_stops_what_it_started)
+A record the step cannot write never prevents the stop or the answer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_bounded_stop.py", line 345, in test_a_session_leaving_no_usable_record_still_stops_what_it_started
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        result.returncode,
+        ^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        % (result.stdout, result.stderr),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 1 != 0 : install.sh failed a session whose own record could not be written:
+Installing Forgel Code from /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-source-vqszu_6q/source
+Processing /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-source-vqszu_6q/source
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: forgel-code
+  Building wheel for forgel-code (pyproject.toml): started
+  Building wheel for forgel-code (pyproject.toml): finished with status 'done'
+  Created wheel for forgel-code: filename=forgel_code-0.12.0-py3-none-any.whl size=155196 sha256=c9237a18e5d61425b62dcbc1c0c63df9f479e3a1f6fc575157b419109d157c38
+  Stored in directory: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/tmp/pip-ephem-wheel-cache-xl3lxx36/wheels/e2/75/d7/22bfc57a275106eb56c27c14d33fee73b2c126c331410c50c2
+Successfully built forgel-code
+Installing collected packages: forgel-code
+Successfully installed forgel-code-0.12.0
+forgel-code 0.12.0
+minimum supported engine version: 0.1.0
+Client files placed in /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/prefix
+Launcher placed at /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin/forgel-code
+
+install.sh: the fresh login shell did not put forgel-code on PATH
+install.sh: the fresh login shell did not answer; the check was stopped after 3s and a stopped check is a failure
+install.sh: configuration change: the PATH block below was added to /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/home/.bash_profile
+install.sh: login shell: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/stubs/bash
+install.sh: profile file: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/home/.bash_profile
+install.sh: the client was placed in: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/prefix
+install.sh: launcher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin/forgel-code
+install.sh: PATH block written:
+# >>> forgel-code >>>
+case ":$PATH:" in
+    *":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin:"*) ;;
+    *) PATH="/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin:$PATH" ;;
+esac
+export PATH
+# <<< forgel-code <<<
+install.sh: the fresh login shell resolved forgel-code to: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin/forgel-code
+install.sh: PATH in the fresh shell: /usr/bin:/bin
+install.sh: forgel-code resolves to: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/bin/forgel-code
+install.sh: next step: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-gqxu19r_/home/.bash_profile when it starts a login session, then open a new terminal and run 'forgel-code'; if it still does not resolve, run 'install.sh --uninstall' and install again.
+
+
+======================================================================
+FAIL: test_an_unsuccessful_answer_leaves_nothing_the_step_started_running (test_install_bounded_stop.BoundedStopTest.test_an_unsuccessful_answer_leaves_nothing_the_step_started_running)
+The session's own failure is kept and its processes are still stopped.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_bounded_stop.py", line 374, in test_an_unsuccessful_answer_leaves_nothing_the_step_started_running
+    self.assertIn("the fresh login shell exited with status 3", result.stderr)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'the fresh login shell exited with status 3' not found in 'install.sh: the fresh login shell did not put forgel-code on PATH\ninstall.sh: the fresh login shell did not answer; the check was stopped after 3s and a stopped check is a failure\ninstall.sh: configuration change: the PATH block below was added to /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/home/.bash_profile\ninstall.sh: login shell: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/stubs/bash\ninstall.sh: profile file: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/home/.bash_profile\ninstall.sh: the client was placed in: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/prefix\ninstall.sh: launcher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/bin/forgel-code\ninstall.sh: PATH block written:\n# >>> forgel-code >>>\ncase ":$PATH:" in\n    *":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/bin:"*) ;;\n    *) PATH="/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/bin:$PATH" ;;\nesac\nexport PATH\n# <<< forgel-code <<<\ninstall.sh: the fresh login shell did not find forgel-code on its PATH\ninstall.sh: PATH in the fresh shell: <empty>\ninstall.sh: forgel-code resolves to: <not found>\ninstall.sh: next step: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tqpsn_4d/home/.bash_profile when it starts a login session, then open a new terminal and run \'forgel-code\'; if it still does not resolve, run \'install.sh --uninstall\' and install again.\n'
+
+----------------------------------------------------------------------
+Ran 1135 tests in 5016.040s
+
+FAILED (failures=4, errors=19)

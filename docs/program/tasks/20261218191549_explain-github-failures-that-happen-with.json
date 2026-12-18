@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -82,6 +82,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-18T19:29:37+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-18T19:29:37+00:00"
     }
   ],
@@ -280,7 +284,77 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261218191549_explain-github-failures-that-happen-with.md"
+    "report": "docs/program/agent/20261218191549_explain-github-failures-that-happen-with.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261218191549_explain-github-failures-that-happen-with.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_github_auth tests.test_github_flow tests.test_release tests.test_providers tests.test_release_train",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_github_auth tests.test_github_flow tests.test_release tests.test_providers tests.test_release_train",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change introduces a dedicated GithubCredentialMissingError with an owner-facing explanation that names the GitHub access credential, distinguishes absent/unprovided credentials from configured-but-failing ones, and routes it through the merge flow, the explicit release command and the release train so both merging and publishing fail with the clear explanation instead of a raw service/git error. Credential-present paths keep their existing behaviour and explanations, and the new tests cover absent, unprovided, configured-but-broken and credential-present rejection cases. The unit suite and the declared task test command are green (QA pass), no test was removed or skipped, and the README was updated to describe the new behaviour. One small inaccuracy remains in the module docstring of src/forgel/release.py, which still states that without an API token the tag is created and pushed; it is stale but not a behavioural defect.",
+      "requirements": [
+        {
+          "requirement": "FR-1: With no hosting credential configured, merging or publishing a release through the engine fails with a clear owner-facing explanation that the credential is missing/unconfigured and names it, not relying on the raw service error alone.",
+          "verdict": "pass",
+          "note": "MISSING_CREDENTIAL_DETAIL names the token variables, the secret, the App credentials and the CLI session; merge_pr and release_project raise/produce this text instead of the raw push or API error. Credential-present push failures still append the raw detail as supplementary information only."
+        },
+        {
+          "requirement": "FR-2: The missing-credential outcome applies to both merging and publishing, for absent as well as unprovided credential configuration, with no silent success and no unrelated failure.",
+          "verdict": "pass",
+          "note": "merge_pr catches GithubCredentialMissingError from both GithubAuth.resolve and an empty supplied AuthToken (test_merge_with_an_absent_credential_is_explained, test_merge_with_an_unprovided_credential_is_explained); release_project records the missing-credential detail and skips tag creation for GitHub remotes; release train _finalize_repo/_push_repo/_provider_release surface the same explanation with failed status."
+        },
+        {
+          "requirement": "FR-3: With a credential configured, successful merge and publish behaviour and the explanations of credential-present failures are unchanged and are not misreported as a missing credential.",
+          "verdict": "pass",
+          "note": "The resolve loop only raises the missing-credential error when no source was configured; a configured source that fails (e.g. unreadable App key) still raises the ordinary GithubAuthError (test_a_configured_but_broken_app_is_not_a_missing_credential), and credential-present API rejections keep their own error (test_merge_failure_with_a_credential_keeps_its_explanation, RejectingReleaseAPI)."
+        },
+        {
+          "requirement": "FR-4: The engine's complete unit suite finishes green and no existing test is removed, skipped or weakened.",
+          "verdict": "pass",
+          "note": "QA reports the local and environment.yaml gate pass and the task test command exits 0; the attributed commit contains no test removals and existing assertions (e.g. 'needs an API token') are extended rather than relaxed."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261218191549_explain-github-failures-that-happen-with.review.md"
+    },
+    "prerelease": {
+      "version": "0.14.0-alpha.5",
+      "tag": "v0.14.0-alpha.5",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.14.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
