@@ -1,0 +1,104 @@
+{
+  "id": "20261218053703_oversized-audit-change-sets-split-among-",
+  "title": "Oversized audit change sets split among scoped reviewer subagents and their findings re-verified",
+  "spec": "docs/program/specs/20261218053703_oversized-audit-change-sets-split-among-.md",
+  "summary": "When a release change set is too large to fit the audit's context, the release audit examines it in several chunks, each given to a reviewer with its own stated scope, aggregates the findings those reviewers report, and re-verifies every concrete finding against the full change set before deciding; a change set that fits is audited in one pass, and the audit's existing rules and result shape stay unchanged.",
+  "requirements": [
+    "The release audit measures the change set it is asked to review against the context capacity of the model it uses. The change set fits when it occupies about one third of that capacity or less, or up to one half when the remaining half covers everything else the audit needs — the release record, the audit instructions, the unit and end-to-end results and room for the answer. A change set beyond that is oversized.",
+    "For an oversized change set the audit decides by itself how to divide it into several chunks; each chunk has a stated scope, and that division and each chunk's scope are conveyed to the reviewer that receives the chunk. No rule requires a part of the change set to appear in exactly one chunk, so chunks may overlap where the same area of the code matters in different product paths.",
+    "Each chunk is examined by a reviewer subagent that receives the same audit task and the same audit rules as the audit itself, limited to that chunk. A chunk reviewer reports findings for its chunk; it does not return a final audit verdict.",
+    "The audit aggregates the findings reported for all chunks and then re-verifies every concrete finding against the full change set, read in parts, before it produces the audit result. A chunk reviewer's output is evidence to be checked and is never an accepted verdict.",
+    "A finding reaches the audit result only when the full change set supports it: a finding the full change set does not support is not reported as a finding of the audit result, and a supported finding is reported with the statement confirmed against the full change set.",
+    "A change set inside the fit measure is audited in one pass over the whole change set by the audit itself, with no chunking and no chunk reviewer, so that its audit result is the same as before this change.",
+    "The audit rules applied in chunk review and in re-verification are the existing audit rules unchanged — no rule is dropped, weakened or added for the chunked path — and the audit result keeps the shape the release already consumes: the same verdicts, the same severities and the same fields."
+  ],
+  "acceptance": [
+    "When a release's change set exceeds the fit measure of the audit's model, the change set is examined in several chunks, each chunk's scope is stated to the reviewer that received it, and no part of the change set is left unexamined.",
+    "A change set occupying about one third of the audit model's context capacity or less is treated as fitting; one occupying between one third and one half is treated as fitting when the remaining half covers the rest of the audit's material and as oversized when it does not; one clearly beyond one half is treated as oversized.",
+    "A division whose chunks overlap is accepted, the findings of all chunk reviewers are aggregated into one set, and no part of the change set is required to be covered exactly once.",
+    "Before the audit result is produced, every concrete finding from chunk reviewers is re-verified against the full change set; a finding the full change set does not support is absent from the audit result, and a supported finding is present with evidence drawn from the full change set.",
+    "A change set within the fit measure is audited in one pass with no chunks and no chunk reviewer, and the audit result for the same inputs is the one the audit produced before this change.",
+    "Reviewed: the audit rules and the audit result shape are unchanged — the same rules govern chunk review and re-verification, and the result keeps the same verdicts, severities and fields the release already consumed."
+  ],
+  "work_packages": [
+    {
+      "title": "Deciding whether the change set fits the audit context",
+      "requirements": [
+        0
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Chunked review with stated scopes, overlap allowed, findings aggregated",
+      "requirements": [
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Re-verification of every concrete finding against the full change set",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Fitting change set audited in one pass; audit rules and result shape unchanged",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Harden audit and failure-context handling",
+  "release_id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Large language model service (the configured audit model)",
+      "interface": "The release audit should depend on a single text-in/text-out model call seam: the audit composes the instructions and the relevant change-set part(s) into a prompt and receives raw model text, which the audit parses as a verdict, findings, or a request for further parts. Unit tests inject a deterministic queued-response callable/object instead of the configured real model; an optional context_limit lets tests express the model capacity that triggers chunking.",
+      "docs": "AGENTS.md (Project Rules; Guardrails); FORGEL.md (Release Rules)",
+      "mode": "stub",
+      "evidence": "AGENTS.md, Project Rules: 'The orchestrator is deterministic; the LLM works only inside a step.' AGENTS.md, Guardrails: 'Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.' AGENTS.md, Guardrails: 'Do not start external services or cloud resources in tests.' These rules prove the real LLM is external and must not be called by deterministic unit tests, while the model interaction is isolated to a step and can be replaced by a scripted token-free double.",
+      "stub": "from collections import deque\nfrom typing import Deque, Iterable, List, Optional\n\n\nclass ScriptedAuditModel:\n    \"\"\"Deterministic stand-in for the configured audit model.\n\n    Responses are raw model texts returned in call order. Tests queue the\n    exact strings needed to exercise verdicts, findings, or requests for\n    further change-set parts. No external service is contacted.\n    \"\"\"\n\n    def __init__(self, responses: Iterable[str], context_limit: Optional[int] = None) -> None:\n        self._responses: Deque[str] = deque(responses)\n        self._calls: List[str] = []\n        self.context_limit = context_limit\n\n    @property\n    def calls(self) -> List[str]:\n        return list(self._calls)\n\n    def complete(self, prompt: str) -> str:\n        self._calls.append(prompt)\n        if not self._responses:\n            raise AssertionError(\n                \"scripted audit model received an unexpected call; \"\n                \"queue another response for this prompt\"\n            )\n        return self._responses.popleft()\n\n    def __call__(self, prompt: str) -> str:\n        return self.complete(prompt)"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T05:37:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T05:37:03+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T05:37:03+00:00",
+  "started_at": "2026-12-18T05:37:03+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
