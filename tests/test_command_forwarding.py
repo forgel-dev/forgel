@@ -1,8 +1,10 @@
 """The daemon single command surface: forwarding, lifecycle and parity.
 
-Non-lifecycle operations invoked from the command line are handed to the
-engine daemon and carried out inside its main loop; the invoking process only
-relays the daemon's outcome. Daemon start, stop and status stay direct. The
+Operations invoked from the command line outside the exempt categories are
+handed to the engine daemon and carried out inside its main loop; the invoking
+process only relays the daemon's outcome. Daemon lifecycle control, version
+and identity reporting, read-only reporting and long-lived interactive or
+server surfaces stay direct. The
 recorded baseline in ``tests/fixtures/daemon_command_baseline.json`` holds the
 outcome each operation produced when it was processed directly, before the
 invoking side stopped carrying operations out itself; every probe's forwarded
@@ -11,6 +13,7 @@ outcome is compared with it field by field.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -45,7 +48,8 @@ BASELINE_PATH = (
 )
 ENVELOPE_KEYS = {"ok", "kind", "text", "error"}
 
-# Operations that control the daemon process itself and stay direct.
+# Operations that stay direct: daemon lifecycle control, the version report,
+# the read-only cost report and the long-lived interactive or server surfaces.
 DIRECT_OPERATIONS = frozenset(
     {"daemon", "version", "cost", "chat", "telegram", "serve", "live"}
 )
@@ -372,6 +376,19 @@ def _execute_direct(
                 finally:
                     os.chdir(old_cwd)
     return code, out.getvalue(), err.getvalue()
+
+
+def _tree_state(root: Path) -> dict[str, str]:
+    state: dict[str, str] = {}
+    if not root.exists():
+        return state
+    for path in sorted(root.rglob("*")):
+        relative = str(path.relative_to(root))
+        if path.is_dir():
+            state[relative + "/"] = ""
+        elif path.is_file():
+            state[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return state
 
 
 def _stop_daemon(home: Path, userhome: Path) -> None:
@@ -956,6 +973,162 @@ class ForwardingEntryTest(unittest.TestCase):
         payload = json.loads(completed.stdout.strip())
         self.assertTrue(payload["ok"], payload)
         self.assertEqual(self._status(home, userhome)["pid"], pid)
+
+    def test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine(
+        self,
+    ) -> None:
+        home, work, userhome = _fixture(self.root / "relative-path")
+        self.addCleanup(_stop_daemon, home, userhome)
+        relative = os.path.relpath(SRC_ROOT, work.resolve())
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "forgel",
+                "projects",
+                "--json",
+                "--home",
+                str(home),
+            ],
+            cwd=str(work),
+            env={
+                **_base_env(home, userhome),
+                "PYTHONPATH": relative,
+            },
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        payload = json.loads(completed.stdout.strip())
+        self.assertTrue(payload["ok"], payload)
+        self.assertTrue(self._status(home, userhome)["running"])
+
+    def test_the_version_report_stays_direct_and_leaves_no_daemon(self) -> None:
+        empty_home = self.root / "version-home"
+        work = self.root / "version-work"
+        userhome = self.root / "version-userhome"
+        for path in (empty_home, work, userhome):
+            path.mkdir(parents=True, exist_ok=True)
+        baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+        before = _tree_state(empty_home)
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "forgel",
+                "version",
+                "--json",
+                "--home",
+                str(empty_home),
+            ],
+            cwd=str(work),
+            env=_base_env(empty_home, userhome),
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(
+            {
+                "exit": completed.returncode,
+                "stdout": _normalize(
+                    completed.stdout, self.root, empty_home, work, ""
+                ),
+                "stderr": _normalize(
+                    completed.stderr, self.root, empty_home, work, ""
+                ),
+            },
+            baseline["probes"]["version-json"],
+        )
+        self.assertEqual(_tree_state(empty_home), before)
+        self.assertEqual(before, {})
+        self.assertFalse(forwarding.socket_path(empty_home).exists())
+        self.assertFalse((empty_home / "daemon.log").exists())
+
+    def test_the_read_only_report_stays_direct_and_leaves_state_unchanged(
+        self,
+    ) -> None:
+        home, work, userhome = _fixture(self.root / "read-only")
+        self.addCleanup(_stop_daemon, home, userhome)
+        project = _project_id(home)
+        before_home = _tree_state(home)
+        before_work = _tree_state(work)
+        completed = self._cli(
+            home, userhome, ["cost", project, "--home", str(home)]
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("Cost report for", completed.stdout)
+        self.assertEqual(completed.stderr, "")
+        self.assertEqual(_tree_state(home), before_home)
+        self.assertEqual(_tree_state(work), before_work)
+        self.assertFalse(forwarding.socket_path(home).exists())
+        self.assertFalse((home / "daemon.log").exists())
+        ledger = Ledger(home / "ledger.sqlite3")
+        try:
+            self.assertIsNone(ledger.daemon_lock_owner())
+        finally:
+            ledger.close()
+
+    def test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen(
+        self,
+    ) -> None:
+        home, work, userhome = _fixture(self.root / "frozen-exempt")
+        self.addCleanup(_stop_daemon, home, userhome)
+        ensured = self._cli(
+            home,
+            userhome,
+            ["daemon", "--ensure", "--json", "--home", str(home)],
+        )
+        self.assertEqual(ensured.returncode, 0, ensured.stderr)
+        pid = int(json.loads(ensured.stdout)["pid"])
+        project = _project_id(home)
+        env = {
+            **_base_env(home, userhome),
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+        runs = (
+            (["version", "--json", "--home", str(home)], ""),
+            (["cost", project, "--home", str(home)], ""),
+            (["live", "--home", str(home)], ""),
+            (["serve", "missing-project", "--home", str(home)], ""),
+            (["telegram", "--home", str(home)], ""),
+        )
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            for argv, stdin in runs:
+                completed = subprocess.run(
+                    [sys.executable, "-m", "forgel", *argv],
+                    cwd=str(work),
+                    env=env,
+                    input=stdin,
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                if argv[0] == "version":
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertTrue(
+                        json.loads(completed.stdout.strip())["ok"]
+                    )
+                elif argv[0] == "cost":
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertIn("Cost report for", completed.stdout)
+                elif argv[0] == "live":
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    events = [
+                        json.loads(line)
+                        for line in completed.stdout.splitlines()
+                        if line.strip()
+                    ]
+                    self.assertTrue(events, completed.stdout)
+                else:
+                    self.assertNotEqual(completed.returncode, 0, argv)
+        finally:
+            os.kill(pid, signal.SIGCONT)
 
     def test_lifecycle_commands_with_no_daemon_start_nothing(self) -> None:
         home, work, userhome = _fixture(self.root / "lifecycle")

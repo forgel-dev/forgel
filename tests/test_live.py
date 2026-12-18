@@ -1503,7 +1503,9 @@ class ScriptSurfaceTest(_Base):
             try:
                 with patch.dict(os.environ, self.env, clear=False):
                     with redirect_stdout(out):
-                        result["code"] = entry.main(
+                        # Carry out the operation on the daemon-side path so
+                        # this session test starts no background daemon.
+                        result["code"] = entry.execute(
                             [*argv, "--home", str(self.home)]
                         )
             except BaseException as exc:  # noqa: BLE001 - reported below

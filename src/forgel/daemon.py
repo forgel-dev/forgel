@@ -2203,6 +2203,43 @@ def release_daemon(
         pass
 
 
+def _daemon_spawn_environment() -> dict[str, str]:
+    """The caller's environment with relative paths pinned to its directory.
+
+    The daemon runs in its own home so a malformed local file in the caller's
+    directory cannot stop it from starting; relative path entries that named
+    this engine copy or its files must keep pointing where the caller saw them.
+    """
+
+    environment = dict(os.environ)
+    try:
+        root = Path.cwd()
+    except OSError:
+        return environment
+    raw_pythonpath = environment.get("PYTHONPATH")
+    if raw_pythonpath:
+        entries: list[str] = []
+        for item in raw_pythonpath.split(os.pathsep):
+            path = Path(item or ".")
+            if not path.is_absolute():
+                path = (root / path).resolve()
+            entries.append(str(path))
+        environment["PYTHONPATH"] = os.pathsep.join(entries)
+    for name in (
+        "FORGEL_HOME",
+        "FORGEL_REGISTRY",
+        "FORGEL_JURISDICTIONS",
+        "FORGEL_SANDBOX_PROJECTS_ROOT",
+    ):
+        raw = environment.get(name, "").strip()
+        if not raw:
+            continue
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            environment[name] = str((root / path).resolve())
+    return environment
+
+
 def ensure_daemon(
     settings: Settings,
     ledger: Ledger,
@@ -2246,10 +2283,12 @@ def ensure_daemon(
         # installed package or source tree.
         prefix = [sys.executable, "-m", "forgel"]
     argv = [*prefix, "daemon", "--home", str(home_root)]
+    environment = _daemon_spawn_environment()
     with log_path.open("ab") as handle:
         child = subprocess.Popen(
             argv,
             cwd=str(home_root),
+            env=environment,
             stdin=subprocess.DEVNULL,
             stdout=handle,
             stderr=subprocess.STDOUT,

@@ -51,9 +51,13 @@ class Ledger:
         self.path = Path(path)
         self.read_only = read_only
         if read_only:
-            self._conn = sqlite3.connect(
-                f"file:{self.path}?mode=ro", uri=True, timeout=30
-            )
+            # A clean ledger has no pending write-ahead log, so opening it
+            # immutably keeps a report from creating SQLite's shared-memory
+            # and log files beside it. A ledger with a log still reads it.
+            uri = f"file:{self.path}?mode=ro"
+            if not Path(str(self.path) + "-wal").exists():
+                uri += "&immutable=1"
+            self._conn = sqlite3.connect(uri, uri=True, timeout=30)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA query_only=ON")
             return
