@@ -1,0 +1,78 @@
+{
+  "id": "20261218143701_document-the-daemon-command-surface-and-",
+  "title": "Document the daemon command surface and lifecycle operations",
+  "spec": "docs/program/specs/20261218143701_document-the-daemon-command-surface-and-.md",
+  "summary": "Public engine documentation states the contract: commands are processed by the daemon's main loop, the command-line interface forwards calls and relays results, daemon start, stop and status are direct lifecycle operations, and a forwarded command starts a daemon when none is running. The text describes behavior and stable contracts only, never volatile internals. Text-only change verified by review, with no test or guard that reads a documentation file.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Commands executed inside the daemon",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Daemon lifecycle operations stay direct",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Documentation quality and reader completeness",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Documentation text only",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218141512_both-installers-create-their-own-isolate",
+  "plan_goal": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T14:37:01+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T14:37:01+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
