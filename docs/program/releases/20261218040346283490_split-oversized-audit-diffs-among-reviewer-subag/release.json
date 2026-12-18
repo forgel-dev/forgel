@@ -1,0 +1,47 @@
+{
+  "id": "20261218040346283490_split-oversized-audit-diffs-among-reviewer-subag",
+  "project": "forgel-1d2bf685",
+  "title": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+  "request": "Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff; require resolution of request ambiguities through recorded owner questions and answers checked by planning and release audit; and remove tail truncation from QA, test and respec failure contexts so complete text reaches prompts, with long-context tests proving the tail arrives.",
+  "release_class": "minor",
+  "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
+  "scope": {},
+  "created_at": "2026-12-18T04:11:53+00:00",
+  "status": "planned",
+  "tasks": [
+    "20261218041153_deliver-complete-failure-contexts-withou",
+    "20261218041153_require-recorded-owner-answers-for-reque",
+    "20261218041153_split-oversized-audit-diffs-among-review"
+  ],
+  "repos": {
+    "main": {
+      "base_sha": "859cf979e72bcbdcaa13d651fdfd297515f7b207",
+      "base_version": "0.11.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    }
+  },
+  "audit": {
+    "rounds": 0,
+    "verdict": "",
+    "summary": "",
+    "report": "",
+    "task_ids": []
+  },
+  "control_push": {},
+  "finalized_at": "",
+  "detail": "",
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-18T04:11:53+00:00"
+    }
+  ]
+}
