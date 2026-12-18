@@ -118,7 +118,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -139,11 +139,15 @@
     {
       "status": "failed",
       "at": "2026-12-18T20:23:10+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-18T20:24:33+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
-  "started_at": "2026-12-18T20:02:01+00:00",
-  "finished_at": "2026-12-18T20:20:49+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented owner-message handling inside the daemon main loop at single-step boundaries.\n\nWhat changed:\n- Added a daemon-level step checkpoint (preemption module) that drains owner messages arriving over the daemon socket or the pending queue while background work is suspended, handles them one at a time in arrival order through the chat agent, and then resumes the same work stack from the step it reached. It announces take-up and resumption through daemon logs and the activity journal.\n- Wrapped daemon model clients so every model reasoning step of every role offers a checkpoint, marked the watched model client as checkpoint-aware, and added checkpoints around single actions in coding, native-tool, and repository-action loops.\n- Refactored the daemon request server to hand owner `say` requests to the step checkpoint while preserving other forwarded operations for the loop boundary; all message handling now occurs inside the daemon and the command surface no longer queues or routes owner messages itself.\n- Updated the coding agent and task QA/review recording so a task cancelled at an interruption boundary stays cancelled instead of being overwritten by a later failed/done verdict.\n- Added active-release routing for new requests: while an active release is running, a new unrelated request is recorded on the roadmap without touching the release, product description, or other releases; with no active release, the existing immediate sizing/planning path runs.\n- Added real-daemon socket tests covering step interruption, non-coding agent interruption, continuation without repeated steps, queued and current task requirement changes, cancellation during work, roadmap recording during an active release, and ordered handling of multiple messages.\n\nTesting:\n- Added `tests/test_owner_message_interruption.py` and updated conflicting pending-message tests whose premise was the removed command-surface queue.\n- Ran the targeted tests and related daemon/model/agent/review/planner/client modules; all passed.; task review failed",
     "files_changed": [
@@ -418,11 +422,6 @@
         "b06e193c7c79188c88a031cb27c3fdb0ae5c352e"
       ]
     },
-    "failure": {
-      "kind": "review",
-      "message": "The change implements step-level preemption inside the daemon (new preemption module with a checkpoint taken between model calls and tool actions, a wrapped model client, and a controller that drains owner messages at the step boundary before the suspended work continues on the same stack), moves message handling fully into the daemon (the client side no longer parks a message on a running cycle), and adds chat-agent routing for roadmap recording while a release is active. The unit-level evidence is solid: tests/test_owner_message_interruption.py drives the real daemon loop with a scripted model and asserts interruption at a step boundary, resumption without repeating or losing a step, ordering of several messages, and cancellation mid-attempt. However, the specification's acceptance criterion AC-15 explicitly requires the behaviour to be demonstrated on the real running product with each routing outcome observed deterministically and to fail the declared end-to-end check on regression. No end-to-end file is part of this change, environment.yaml declares no scenario for step-level owner-message interruption, and the existing declared session scenario still describes a message 'kept by the session and taken at the next iteration after that iteration completes' — the behaviour this task supersedes. That is a missing real end-to-end verification of the task's core behaviour, which the process rules treat as a blocking failure, not a pass.",
-      "retryable": false
-    },
     "report": "docs/program/agent/20261218191549_handle-owner-messages-inside-the-daemon-.md",
     "qa": {
       "status": "pass",
@@ -544,8 +543,15 @@
       "report": "docs/program/agent/20261218191549_handle-owner-messages-inside-the-daemon-.review.md"
     },
     "feedback": [
-      "AC-15 is not met: the task adds no real end-to-end verification of step-level owner-message interruption on the running product, and the declared end-to-end scenario still describes the superseded 'kept until the next iteration' behaviour. A skipped or absent end-to-end check for the task's core observable behaviour is never a pass."
-    ]
+      "The specification was rewritten after an invalid check: The specification contradicts itself about end-to-end verification and therefore gave the coder no declared end-to-end check to implement. AC-15 (and FR-15 / work package 5) require that \"on the real running product, with the owner sending messages while a task is being worked on, the step-level interruption and each routing outcome above are observed deterministically, and the behaviour fails the declared end-to-end check when it regresses\", yet the specification's \"End-to-end Scope\" section is empty (\"—\") and the task declares no end-to-end scenario (environment.yaml lists no scenario for step-level owner-message interruption). The coder recorded this as an assumption and delivered only unit-level evidence (tests/test_owner_message_interruption.py driving the daemon loop with a scripted model), so the review failed on AC-15 with no way to satisfy it as specified. In addition, the existing declared scenario tests/e2e/run_release_session_e2e.py still asserts the behaviour this task supersedes: its header says a message is \"kept by the session and taken at the next iteration after that iteration completes\", and its checks (e.g. \"the message waited whole for the next iteration\", \"the next iteration took the whole message up\") encode the old iteration-boundary rule, so the declared end-to-end set neither demonstrates nor guards the new step-level behaviour. The specification must therefore state a real end-to-end scope for this task: the declared end-to-end scenario(s) to be added to the project's declared end-to-end set, exercised on the real running product (real daemon, real client surface, scripted model behaviour as the other declared scenarios use), with deterministic outcomes and state reset between scenarios, observing that an owner message sent while a task is worked on is taken up after the single step in progress (not after the whole task), that the work resumes from the step it reached, and each routing outcome (question answered, task requirement rewrite, confined release replan, unrelated request recorded on the roadmap or handed to sizing when no release is active); the existing superseded session scenario must be updated or replaced so the declared set states and checks the new step-level behaviour and fails when it regresses. The rest of the specification (FR-1..FR-14, AC-1..AC-14, the scope boundaries and non-goals) stays as it is.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
+    ],
+    "spec_rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The specification contradicts itself about end-to-end verification and therefore gave the coder no declared end-to-end check to implement. AC-15 (and FR-15 / work package 5) require that \"on the real running product, with the owner sending messages while a task is being worked on, the step-level interruption and each routing outcome above are observed deterministically, and the behaviour fails the declared end-to-end check when it regresses\", yet the specification's \"End-to-end Scope\" section is empty (\"—\") and the task declares no end-to-end scenario (environment.yaml lists no scenario for step-level owner-message interruption). The coder recorded this as an assumption and delivered only unit-level evidence (tests/test_owner_message_interruption.py driving the daemon loop with a scripted model), so the review failed on AC-15 with no way to satisfy it as specified. In addition, the existing declared scenario tests/e2e/run_release_session_e2e.py still asserts the behaviour this task supersedes: its header says a message is \"kept by the session and taken at the next iteration after that iteration completes\", and its checks (e.g. \"the message waited whole for the next iteration\", \"the next iteration took the whole message up\") encode the old iteration-boundary rule, so the declared end-to-end set neither demonstrates nor guards the new step-level behaviour. The specification must therefore state a real end-to-end scope for this task: the declared end-to-end scenario(s) to be added to the project's declared end-to-end set, exercised on the real running product (real daemon, real client surface, scripted model behaviour as the other declared scenarios use), with deterministic outcomes and state reset between scenarios, observing that an owner message sent while a task is worked on is taken up after the single step in progress (not after the whole task), that the work resumes from the step it reached, and each routing outcome (question answered, task requirement rewrite, confined release replan, unrelated request recorded on the roadmap or handed to sizing when no release is active); the existing superseded session scenario must be updated or replaced so the declared set states and checks the new step-level behaviour and fails when it regresses. The rest of the specification (FR-1..FR-14, AC-1..AC-14, the scope boundaries and non-goals) stays as it is.",
+      "retryable": false
+    }
   },
   "request": ""
 }
