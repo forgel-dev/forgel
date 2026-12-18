@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -158,11 +158,15 @@
     {
       "status": "running",
       "at": "2026-12-18T16:44:12+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T16:46:33+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
   "started_at": "2026-12-18T16:27:17+00:00",
-  "finished_at": "2026-12-18T16:44:12+00:00",
+  "finished_at": "2026-12-18T16:46:33+00:00",
   "result": {
     "summary": "Implemented the daemon-owned command surface with settled exemptions and fixed the remaining gaps from the rewritten specification.\n\n- The daemon accepts forwarded operations on a private socket and carries them out synchronously on its single main-loop thread at iteration boundaries, serialized with background work and with each other. The CLI forwards every non-exempt operation, starts a daemon first when none runs, and relays stdout/stderr, exit status, failures and SystemExit unchanged.\n- Exempt operations stay direct: daemon lifecycle control (start, stop, status), version/identity reporting with no daemon left behind, read-only cost reporting with no daemon started, and the long-lived interactive/server surfaces (chat, telegram, serve, live) that never enter the main loop.\n- Fixed daemon auto-start so the child runs the same engine copy when the caller has relative PYTHONPATH or relative FORGEL_* paths: relative path environment entries are resolved against the caller directory before the daemon starts in its own home. This also stopped the live-session tests from starting an unrelated installed engine or failing with an unserved socket.\n- Kept the read-only cost report from creating SQLite sidecar files on a clean ledger by opening it immutably when no write-ahead log is pending, so read-only reporting leaves daemon working data and recorded state unchanged.\n- Added tests proving relative-path daemon startup, direct version reporting with no daemon and no working data, read-only cost state preservation, and that version, cost, live, serve and telegram run directly while the daemon main loop is frozen. Adapted the live-session script-surface helper to the daemon-side execution path so it starts no background daemon; all assertions are unchanged.\n- The declared daemon command surface end-to-end scenario's asserted facts remain consistent with this behavior (version leaves no daemon, lifecycle stays direct, forwarded operations and failures go through the daemon, a frozen daemon holds forwarded calls). The scenario itself is left to the release's verification task.\n\nTests run and passed: the forwarding, live, cost, daemon, lifecycle, lock, command-surface gate, client, console, model, pending-message, project-resolution, proposed-change and question modules (342 tests), plus the daemon module (29 tests); `make lint` passes.",
     "files_changed": [
@@ -1972,6 +1976,15 @@
         "tag": "v0.14.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
