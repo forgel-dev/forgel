@@ -32,7 +32,13 @@ from .config import Settings
 from .console import run_console
 from .context import effective_context, resolve_context
 from .control import is_paused, set_paused
-from .daemon import ensure_daemon, project_state, run_daemon
+from .daemon import (
+    daemon_status,
+    ensure_daemon,
+    project_state,
+    run_daemon,
+    stop_daemon,
+)
 from .deploy import (
     DeployConfig,
     DeployError,
@@ -751,11 +757,75 @@ def cmd_proposals(args: argparse.Namespace) -> int:
         ledger.close()
 
 
+def _cmd_daemon_state(settings: Settings, ledger: Ledger) -> int:
+    try:
+        info = daemon_status(settings, ledger)
+    except Exception as exc:  # noqa: BLE001 - report the failure as a result
+        print(
+            _say("cli_daemon_status_failed", error=exc),
+            file=sys.stderr,
+        )
+        return 1
+    running = bool(info.get("running"))
+    version = str(info.get("version") or "")
+    pid = int(info.get("pid") or 0)
+    if running:
+        key = (
+            "cli_daemon_status_running"
+            if version
+            else "cli_daemon_status_running_unknown"
+        )
+    else:
+        key = "cli_daemon_status_stopped"
+    print(_say(key, pid=pid, version=version))
+    return 0
+
+
+def _cmd_daemon_stop(settings: Settings, ledger: Ledger) -> int:
+    try:
+        outcome = stop_daemon(settings, ledger)
+    except Exception as exc:  # noqa: BLE001 - report the failure as a result
+        print(
+            _say("cli_daemon_stop_failed", error=exc),
+            file=sys.stderr,
+        )
+        return 1
+    if not outcome.get("ok"):
+        print(
+            _say(
+                "cli_daemon_stop_failed",
+                error=outcome.get("reason") or "",
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    key = (
+        "cli_daemon_stopped"
+        if outcome.get("stopped")
+        else "cli_daemon_nothing_to_stop"
+    )
+    print(_say(key, pid=int(outcome.get("pid") or 0)))
+    return 0
+
+
 def cmd_daemon(args: argparse.Namespace) -> int:
     settings = _settings(args)
     ledger = _ledger(settings)
     try:
-        if args.ensure:
+        status = bool(getattr(args, "status", False))
+        stop = bool(getattr(args, "stop", False))
+        ensure = bool(getattr(args, "ensure", False))
+        if sum((status, stop, ensure)) > 1:
+            print(
+                _say("cli_daemon_lifecycle_conflict"),
+                file=sys.stderr,
+            )
+            return 1
+        if status:
+            return _cmd_daemon_state(settings, ledger)
+        if stop:
+            return _cmd_daemon_stop(settings, ledger)
+        if ensure:
             info = ensure_daemon(settings, ledger, print)
             if info.get("running"):
                 where = f"pid {info.get('pid')}"
@@ -2309,6 +2379,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     daemon.add_argument("--home", default=None)
     daemon.add_argument("--ensure", action="store_true")
+    daemon.add_argument("--status", action="store_true")
+    daemon.add_argument("--stop", action="store_true")
     daemon.add_argument("--interval", type=float, default=5.0)
     daemon.add_argument("--once", action="store_true")
     daemon.add_argument("--max-cycles", type=int, default=None)

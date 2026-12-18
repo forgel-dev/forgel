@@ -122,7 +122,8 @@ class Ledger:
                 pid           INTEGER NOT NULL,
                 host          TEXT NOT NULL DEFAULT '',
                 started_at    TEXT NOT NULL,
-                heartbeat_at  TEXT NOT NULL
+                heartbeat_at  TEXT NOT NULL,
+                version       TEXT NOT NULL DEFAULT ''
             );
             """
         )
@@ -130,6 +131,9 @@ class Ledger:
         self._ensure_column("events", "generation", "INTEGER NOT NULL DEFAULT 1")
         self._ensure_column("checkpoints", "generation", "INTEGER NOT NULL DEFAULT 1")
         self._ensure_column("approvals", "generation", "INTEGER NOT NULL DEFAULT 1")
+        self._ensure_column(
+            "daemon_lock", "version", "TEXT NOT NULL DEFAULT ''"
+        )
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS events_project_generation "
             "ON events (project_id, generation, stage)"
@@ -590,7 +594,11 @@ class Ledger:
         return False
 
     def acquire_daemon_lock(
-        self, pid: int, host: str, stale_seconds: float = 600.0
+        self,
+        pid: int,
+        host: str,
+        stale_seconds: float = 600.0,
+        version: str = "",
     ) -> bool:
         """Take the single daemon slot, or report that a live one holds it."""
 
@@ -609,9 +617,9 @@ class Ledger:
                 now = utcnow()
                 conn.execute(
                     "INSERT OR REPLACE INTO daemon_lock "
-                    "(id, pid, host, started_at, heartbeat_at) "
-                    "VALUES (1, ?, ?, ?, ?)",
-                    (int(pid), str(host), now, now),
+                    "(id, pid, host, started_at, heartbeat_at, version) "
+                    "VALUES (1, ?, ?, ?, ?, ?)",
+                    (int(pid), str(host), now, now, str(version or "")),
                 )
                 conn.execute("COMMIT")
                 return True
@@ -651,7 +659,7 @@ class Ledger:
         conn = self._lock()
         with self._lock_mutex:
             row = conn.execute(
-                "SELECT pid, host, started_at, heartbeat_at "
+                "SELECT pid, host, started_at, heartbeat_at, version "
                 "FROM daemon_lock WHERE id = 1"
             ).fetchone()
         if row is None or self._lock_stale(row, stale_seconds):

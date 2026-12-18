@@ -41,9 +41,11 @@ from .config import Settings
 from .control import is_paused, set_paused
 from .daemon import (
     cycle_running,
+    daemon_status,
     ensure_daemon,
     project_state,
     run_daemon,
+    stop_daemon,
 )
 from .file_changes import ChangeError, apply_proposal, create_proposals
 from .i18n import has as _has
@@ -1463,8 +1465,143 @@ def resume(settings: Settings, ledger: Ledger, args: Any) -> int:
     return 0
 
 
+def _daemon_lifecycle_conflict(args: Any) -> int:
+    message = _say(args, "client_daemon_lifecycle_conflict")
+    print(_say(args, "cli_error", error=message), file=sys.stderr)
+    if getattr(args, "json", False):
+        write(envelope(False, "daemon", message, message))
+    return 1
+
+
+def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
+    try:
+        info = daemon_status(settings, ledger)
+    except Exception as exc:  # noqa: BLE001 - report the failure as a result
+        message = _say(args, "client_daemon_status_failed", error=exc)
+        print(_say(args, "cli_error", error=message), file=sys.stderr)
+        if getattr(args, "json", False):
+            write(
+                envelope(
+                    False,
+                    "daemon",
+                    message,
+                    str(exc),
+                    operation="status",
+                    running=False,
+                    pid=0,
+                    host="",
+                    version="",
+                )
+            )
+        return 1
+    running = bool(info.get("running"))
+    version = str(info.get("version") or "")
+    pid = int(info.get("pid") or 0)
+    host = str(info.get("host") or "")
+    if running:
+        key = (
+            "client_daemon_status_running"
+            if version
+            else "client_daemon_status_running_unknown"
+        )
+    else:
+        key = "client_daemon_status_stopped"
+    text = _say(args, key, pid=pid, version=version)
+    emit(
+        args,
+        envelope(
+            True,
+            "daemon",
+            text,
+            operation="status",
+            running=running,
+            pid=pid,
+            host=host,
+            version=version,
+        ),
+    )
+    return 0
+
+
+def _daemon_stop(settings: Settings, ledger: Ledger, args: Any) -> int:
+    try:
+        outcome = stop_daemon(settings, ledger)
+    except Exception as exc:  # noqa: BLE001 - report the failure as a result
+        message = _say(args, "client_daemon_stop_failed", error=exc)
+        print(_say(args, "cli_error", error=message), file=sys.stderr)
+        if getattr(args, "json", False):
+            write(
+                envelope(
+                    False,
+                    "daemon",
+                    message,
+                    str(exc),
+                    operation="stop",
+                    running=True,
+                    stopped=False,
+                    pid=0,
+                    host="",
+                    version="",
+                )
+            )
+        return 1
+    ok = bool(outcome.get("ok"))
+    stopped = bool(outcome.get("stopped"))
+    pid = int(outcome.get("pid") or 0)
+    host = str(outcome.get("host") or "")
+    version = str(outcome.get("version") or "")
+    reason = str(outcome.get("reason") or "")
+    if not ok:
+        text = _say(args, "client_daemon_stop_failed", error=reason)
+        print(_say(args, "cli_error", error=reason), file=sys.stderr)
+        if getattr(args, "json", False):
+            write(
+                envelope(
+                    False,
+                    "daemon",
+                    text,
+                    reason,
+                    operation="stop",
+                    running=bool(outcome.get("running")),
+                    stopped=False,
+                    pid=pid,
+                    host=host,
+                    version=version,
+                )
+            )
+        return 1
+    key = (
+        "client_daemon_stopped" if stopped else "client_daemon_nothing_to_stop"
+    )
+    text = _say(args, key, pid=pid)
+    emit(
+        args,
+        envelope(
+            True,
+            "daemon",
+            text,
+            operation="stop",
+            running=False,
+            stopped=stopped,
+            pid=pid,
+            host=host,
+            version=version,
+        ),
+    )
+    return 0
+
+
 def daemon(settings: Settings, ledger: Ledger, args: Any) -> int:
-    if getattr(args, "ensure", False):
+    status = bool(getattr(args, "status", False))
+    stop = bool(getattr(args, "stop", False))
+    ensure = bool(getattr(args, "ensure", False))
+    if status or stop:
+        if sum((status, stop, ensure)) > 1:
+            return _daemon_lifecycle_conflict(args)
+        if status:
+            return _daemon_state(settings, ledger, args)
+        return _daemon_stop(settings, ledger, args)
+    if ensure:
         info = ensure_daemon(settings, ledger, _log)
         running = bool(info.get("running"))
         key = "client_daemon_running" if not info.get("started") else "client_daemon_started"

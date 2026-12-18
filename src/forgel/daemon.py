@@ -8,6 +8,7 @@ on again; new work starts a new iteration.
 from __future__ import annotations
 
 import os
+import shlex
 import signal
 import socket
 import subprocess
@@ -1842,6 +1843,7 @@ def next_retry_wait(ledger: Ledger) -> float | None:
 
 DAEMON_HEARTBEAT_SECONDS = 300.0
 DAEMON_STALE_SECONDS = 1_200.0
+DAEMON_STOP_SECONDS = 10.0
 
 
 def _daemon_seconds(name: str, default: float) -> float:
@@ -1856,6 +1858,278 @@ def daemon_identity() -> tuple[int, str]:
     return os.getpid(), socket.gethostname()
 
 
+def _worker_version() -> str:
+    """The installed engine version a worker records when it starts."""
+
+    try:
+        from .engine_version import engine_version
+
+        return engine_version()
+    except Exception:  # noqa: BLE001 - a worker still runs without a version
+        return ""
+
+
+def _process_state(pid: int) -> str:
+    """One-letter process state, or an empty string when it cannot be read."""
+
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+    except OSError:
+        stat = ""
+    if stat:
+        tail = stat.rsplit(")", 1)[-1].split()
+        if tail:
+            return tail[0]
+    try:
+        completed = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = completed.stdout.strip().splitlines()
+    return lines[0].strip()[:1] if lines else ""
+
+
+def _process_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+    return not _process_state(pid).startswith("Z")
+
+
+def _process_tokens(pid: int) -> list[str]:
+    """The command line of one process, or an empty list."""
+
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        raw = b""
+    if raw:
+        tokens = [
+            part.decode("utf-8", "replace")
+            for part in raw.split(b"\0")
+            if part
+        ]
+        if tokens:
+            return tokens
+    try:
+        completed = subprocess.run(
+            ["ps", "-o", "args=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    lines = completed.stdout.strip().splitlines()
+    args = lines[0].strip() if lines else ""
+    if not args:
+        return []
+    try:
+        return shlex.split(args)
+    except ValueError:
+        return args.split()
+
+
+def _same_path(left: str | Path, right: str | Path) -> bool:
+    try:
+        first = Path(left).expanduser().resolve()
+        second = Path(right).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return str(left) == str(right)
+    return first == second
+
+
+def _is_engine_launcher(token: str) -> bool:
+    path = Path(token)
+    name = path.name.lower()
+    if name in {"forgel", "forgel.exe", "forgel-launcher.py"}:
+        return True
+    return name == "__main__.py" and path.parent.name == "forgel"
+
+
+def _is_own_worker(pid: int, home: Path) -> bool:
+    """Whether ``pid`` is this engine's own background daemon for ``home``.
+
+    The recorded lock names the candidate; the command line confirms it is the
+    engine's daemon rather than an unrelated process that reused the pid.
+    """
+
+    tokens = _process_tokens(pid)
+    if not tokens:
+        return False
+    if any(token in {"--status", "--stop", "--ensure"} for token in tokens):
+        return False
+    joined = " ".join(tokens)
+    if "daemon" in tokens:
+        engine = any(_is_engine_launcher(token) for token in tokens)
+        if not engine:
+            engine = any(
+                tokens[index] == "-m" and tokens[index + 1] == "forgel"
+                for index in range(len(tokens) - 1)
+            )
+        if not engine:
+            return False
+    elif not (
+        "run_daemon" in joined
+        and ("forgel" in joined or "forgel.daemon" in joined)
+    ):
+        return False
+    explicit = ""
+    for index, token in enumerate(tokens):
+        if token == "--home" and index + 1 < len(tokens):
+            explicit = tokens[index + 1]
+        elif token.startswith("--home="):
+            explicit = token.split("=", 1)[1]
+    if explicit and not _same_path(explicit, home):
+        return False
+    return True
+
+
+def _live_daemon_owner(ledger: Ledger) -> dict[str, Any] | None:
+    """The live worker recorded for this home, or None when it is gone."""
+
+    stale_seconds = _daemon_seconds(
+        "FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS
+    )
+    owner = ledger.daemon_lock_owner(stale_seconds)
+    if owner is None:
+        return None
+    host = str(owner.get("host") or "")
+    try:
+        pid = int(owner.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    if host == socket.gethostname() and (
+        pid <= 0 or not _process_alive(pid)
+    ):
+        return None
+    return owner
+
+
+def daemon_status(settings: Settings, ledger: Ledger) -> dict[str, Any]:
+    """Whether this engine's background worker runs, and its version."""
+
+    owner = _live_daemon_owner(ledger)
+    if owner is None:
+        return {"running": False, "pid": 0, "host": "", "version": ""}
+    try:
+        pid = int(owner.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    return {
+        "running": True,
+        "pid": pid,
+        "host": str(owner.get("host") or ""),
+        "version": str(owner.get("version") or ""),
+    }
+
+
+def stop_daemon(
+    settings: Settings,
+    ledger: Ledger,
+    limit: float | None = None,
+) -> dict[str, Any]:
+    """End this engine's own background worker and report the outcome."""
+
+    owner = _live_daemon_owner(ledger)
+    if owner is None:
+        return {
+            "ok": True,
+            "stopped": False,
+            "running": False,
+            "pid": 0,
+            "host": "",
+            "version": "",
+            "reason": "",
+        }
+    try:
+        pid = int(owner.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    host = str(owner.get("host") or "")
+    version = str(owner.get("version") or "")
+    result: dict[str, Any] = {
+        "ok": False,
+        "stopped": False,
+        "running": True,
+        "pid": pid,
+        "host": host,
+        "version": version,
+        "reason": "",
+    }
+    if pid <= 0:
+        result["reason"] = (
+            "the recorded background worker has no valid process id"
+        )
+        return result
+    if host != socket.gethostname():
+        result["reason"] = (
+            f"the background worker (pid {pid}) runs on host '{host}' and "
+            "cannot be stopped from this machine"
+        )
+        return result
+    if pid == os.getpid():
+        result["reason"] = (
+            "the background worker is the process that issued the request "
+            f"(pid {pid}) and is not stopped"
+        )
+        return result
+    if not _is_own_worker(pid, settings.home):
+        result["reason"] = (
+            f"the recorded background worker (pid {pid}) is not this "
+            "engine's own daemon and is not stopped"
+        )
+        return result
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    except OSError as exc:
+        result["reason"] = (
+            f"the background worker (pid {pid}) could not be stopped: {exc}"
+        )
+        return result
+    wait = (
+        limit
+        if limit is not None
+        else _daemon_seconds("FORGEL_DAEMON_STOP", DAEMON_STOP_SECONDS)
+    )
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if not _process_alive(pid):
+            break
+        time.sleep(0.1)
+    if _process_alive(pid):
+        result["reason"] = (
+            f"the background worker (pid {pid}) did not stop when asked"
+        )
+        return result
+    try:
+        ledger.release_daemon_lock(pid, host)
+    except Exception:  # noqa: BLE001 - the process is already gone
+        pass
+    return {
+        "ok": True,
+        "stopped": True,
+        "running": False,
+        "pid": pid,
+        "host": host,
+        "version": version,
+        "reason": "",
+    }
+
+
 def acquire_daemon(
     ledger: Ledger, log: Callable[[str], None] = print
 ) -> tuple[int, str, threading.Event, threading.Event, threading.Thread] | None:
@@ -1868,7 +2142,7 @@ def acquire_daemon(
 
     pid, host = daemon_identity()
     stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
-    if not ledger.acquire_daemon_lock(pid, host, stale):
+    if not ledger.acquire_daemon_lock(pid, host, stale, _worker_version()):
         owner = ledger.daemon_lock_owner(stale)
         if owner is not None:
             log(

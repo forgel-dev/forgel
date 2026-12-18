@@ -151,6 +151,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     daemon = common("daemon", "Run the daemon now", project=False)
     daemon.add_argument("--ensure", action="store_true")
+    daemon.add_argument("--status", action="store_true")
+    daemon.add_argument("--stop", action="store_true")
     daemon.add_argument("--interval", type=float, default=5.0)
     daemon.add_argument("--once", action="store_true", default=True)
     daemon.add_argument("--loop", dest="once", action="store_false")
