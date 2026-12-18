@@ -27,6 +27,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 ADDED = "Add CSV export to the target release."
 
+OTHER_REQUEST = "docs/program/requests/20260101000000_other_request.md"
+
 
 def _spec_for(intent: dict) -> dict:
     return {
@@ -96,6 +98,43 @@ def _surrounding_release_state(
     return state
 
 
+def _surrounding_state(
+    layout: ProjectLayout, target_id: str
+) -> dict[str, object]:
+    """Everything outside the replanned release that a replan must leave."""
+
+    product_json = layout.artifact(product.PRODUCT_FILE)
+    product_doc = layout.artifact(product.PRODUCT_DOC)
+    product_state = product.load(layout)
+    requests: dict[str, str] = {}
+    request_dir = layout.artifact("docs/program/requests")
+    if request_dir.is_dir():
+        for path in sorted(request_dir.glob("*.md")):
+            requests[path.name] = path.read_text(encoding="utf-8")
+    return {
+        "product_json": (
+            product_json.read_text(encoding="utf-8")
+            if product_json.is_file()
+            else ""
+        ),
+        "product_doc": (
+            product_doc.read_text(encoding="utf-8")
+            if product_doc.is_file()
+            else ""
+        ),
+        "roadmap": product_state["roadmap"]["milestones"],
+        "sizing": product_state["sizing"],
+        "decisions": product_state["decisions"],
+        "requests": requests,
+        "releases": _surrounding_release_state(layout, target_id),
+        "tasks": {
+            str(task["id"]): task
+            for task in list_tasks(layout)
+            if str(task.get("release_id") or "") != target_id
+        },
+    }
+
+
 class ConfinedReplanTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -137,6 +176,13 @@ class ConfinedReplanTest(unittest.TestCase):
         self.layout.repo_path("main").mkdir(parents=True)
         append_history(
             self.layout, "user", "Build the target release.", "@tester"
+        )
+        other_request = self.layout.artifact(OTHER_REQUEST)
+        other_request.parent.mkdir(parents=True, exist_ok=True)
+        other_request.write_text(
+            "# Other request\n\n"
+            "- Keep this stored requirement unchanged.\n",
+            encoding="utf-8",
         )
         product.save(
             self.layout,
@@ -202,6 +248,15 @@ class ConfinedReplanTest(unittest.TestCase):
                 "tasks": [],
             },
         )
+        other_task = create_task(
+            self.layout,
+            "Other release work",
+            ["Keep the other release."],
+            ["The other release keeps its work."],
+            repo_id="main",
+            release_id=other_id,
+        )
+        update_task(self.layout, other_task["id"], status="running")
         target_id = "20260102000000_target"
         save_release(
             self.layout,
@@ -244,6 +299,26 @@ class ConfinedReplanTest(unittest.TestCase):
             }
         )
 
+    def _assert_surrounding_unchanged(
+        self,
+        before: dict[str, object],
+        after: dict[str, object],
+    ) -> None:
+        for key in (
+            "product_json",
+            "product_doc",
+            "roadmap",
+            "sizing",
+            "decisions",
+            "releases",
+            "tasks",
+        ):
+            self.assertEqual(after[key], before[key], key)
+        for name, text in dict(before["requests"]).items():
+            self.assertEqual(
+                dict(after["requests"]).get(name), text, name
+            )
+
     def test_a_replan_leaves_sizing_product_and_roadmap_untouched(
         self,
     ) -> None:
@@ -281,6 +356,7 @@ class ConfinedReplanTest(unittest.TestCase):
         plans_before = set(
             self.layout.artifact("docs/program/plans").glob("*.md")
         )
+        surrounding_before = _surrounding_state(self.layout, target_id)
 
         tasks = [
             {
@@ -333,6 +409,15 @@ class ConfinedReplanTest(unittest.TestCase):
             product_after["roadmap"]["milestones"], roadmap_before
         )
         self.assertEqual(product_after["sizing"], sizing_before)
+        self.assertNotIn(
+            ADDED,
+            self.layout.artifact(product.PRODUCT_FILE).read_text(
+                encoding="utf-8"
+            ),
+        )
+        self._assert_surrounding_unchanged(
+            surrounding_before, _surrounding_state(self.layout, target_id)
+        )
         self.assertEqual(
             self.layout.artifact(
                 f"docs/program/releases/{other_id}/plan.md"
@@ -373,6 +458,12 @@ class ConfinedReplanTest(unittest.TestCase):
         self.assertEqual(
             [item["title"] for item in refreshed["scope"]["later"]],
             ["Later recorded release"],
+        )
+        self.assertIn(
+            ADDED,
+            self.layout.artifact(
+                f"docs/program/releases/{target_id}/plan.md"
+            ).read_text(encoding="utf-8"),
         )
         new_tasks = [
             task
@@ -534,6 +625,7 @@ class ConfinedReplanTest(unittest.TestCase):
         surrounding_before = _surrounding_release_state(
             self.layout, target_id
         )
+        state_before = _surrounding_state(self.layout, target_id)
         other_before = load_release(self.layout, other_id)
 
         tasks = [
@@ -579,6 +671,9 @@ class ConfinedReplanTest(unittest.TestCase):
             _surrounding_release_state(self.layout, target_id),
             surrounding_before,
         )
+        self._assert_surrounding_unchanged(
+            state_before, _surrounding_state(self.layout, target_id)
+        )
         self.assertEqual(
             load_release(self.layout, other_id), other_before
         )
@@ -609,6 +704,7 @@ class ConfinedReplanTest(unittest.TestCase):
             f"docs/program/releases/{target_id}/plan.md"
         ).read_text(encoding="utf-8")
         self.assertIn("Verdict: not run", plan_text)
+        self.assertIn(ADDED, plan_text)
 
         kept = get_task(self.layout, completed["id"])
         assert kept is not None
