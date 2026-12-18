@@ -50,3 +50,5 @@ htmlcov/
 /docs/program/specs/20261215193637_move-the-controlling-agent-onto-native-t.md
 /docs/program/tasks/20261215193637_add-a-shared-native-tool-calling-foundat.json
 /docs/program/tasks/20261215193637_move-the-controlling-agent-onto-native-t.json
+/docs/program/releases/20261217233539315331_confine-release-replanning-to-the-replanned-rele/audit-e2e.txt
+/docs/program/releases/20261217233539315331_confine-release-replanning-to-the-replanned-rele/audit-units.txt

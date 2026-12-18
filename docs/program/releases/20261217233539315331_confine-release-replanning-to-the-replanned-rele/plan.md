@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Confine release replanning to the replanned release
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-17T23:48:28+00:00
 - Plan: `20261217233745_confine-release-replanning-to-the-replan`
 
@@ -25,13 +25,13 @@ Confine release replanning to the replanned release alone, complete native tool 
 
 ## Tasks
 
-- `20261217234827_add-a-confined-replanning-mode-to-the-pl` — Add a confined replanning mode to the planner (main, pending)
-- `20261217234827_confine-the-release-replan-operation-to-` — Confine the release replan operation to its release (main, pending)
-- `20261217234827_keep-the-replanned-release-s-own-record-` — Keep the replanned release's own record intact (main, pending)
-- `20261217234827_verify-confined-replanning-in-a-declared` — Verify confined replanning in a declared real-run scenario (main, pending)
+- `20261217234827_add-a-confined-replanning-mode-to-the-pl` — Add a confined replanning mode to the planner (main, done)
+- `20261217234827_confine-the-release-replan-operation-to-` — Confine the release replan operation to its release (main, done)
+- `20261217234827_keep-the-replanned-release-s-own-record-` — Keep the replanned release's own record intact (main, done)
+- `20261217234827_verify-confined-replanning-in-a-declared` — Verify confined replanning in a declared real-run scenario (main, done)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: pass
+- Report: `docs/program/releases/20261217233539315331_confine-release-replanning-to-the-replanned-rele/audit.md`

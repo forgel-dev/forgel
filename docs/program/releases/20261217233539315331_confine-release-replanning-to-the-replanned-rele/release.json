@@ -28,7 +28,7 @@
     ]
   },
   "created_at": "2026-12-17T23:48:28+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261217234827_add-a-confined-replanning-mode-to-the-pl",
     "20261217234827_keep-the-replanned-release-s-own-record-",
@@ -51,11 +51,195 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "pass",
+    "summary": "The audited release (release 1 of 4: confine release replanning to the replanned release) is delivered. `plan_project` gained a confined mode that skips the product-description refresh, skips volume sizing (and therefore any roadmap recording), plans from the release's own scope/title plus the owner's added requirements, and the non-confined new-request path is preserved; `release_replan` calls that mode, wraps a planning failure into a 'no plan was produced' error with nothing changed around it, merges the added requirements into the release's own scope and keeps the release record in place (identity, repos, carried and superseded bookkeeping). Unit tests snapshot the surrounding state (product record and doc, roadmap, sizing, decisions, stored request records, other releases' files, other tasks) before and after a replan, and a new declared end-to-end scenario `confined_replan` drives the real studio session and proves no sizing ran and nothing around the release changed, passing deterministically in two orders. The audit-run unit suite (1804 tests OK) and every declared e2e command exited 0, and the release record's coverage matrix matches the delivered change set. Native tool calling for the remaining roles and the self-contained installers are recorded later releases of the bounded split and are not judged here. One non-blocking process finding: an owner-authored commit in main (prompt guidance on volume-based sizing and decomposition) is not attributed to any release task; it is valid and kept, so it needs a task of its own.",
+    "report": "docs/program/releases/20261217233539315331_confine-release-replanning-to-the-replanned-rele/audit.md",
+    "task_ids": [
+      "20261217234827_add-a-confined-replanning-mode-to-the-pl",
+      "20261217234827_confine-the-release-replan-operation-to-",
+      "20261217234827_keep-the-replanned-release-s-own-record-",
+      "20261217234827_verify-confined-replanning-in-a-declared"
+    ],
+    "revisions": {
+      "20261217234827_add-a-confined-replanning-mode-to-the-pl": "done|a683946390e1a698f353a3328b9e6c2d275da085|0",
+      "20261217234827_confine-the-release-replan-operation-to-": "done|92f3934ae34912f3979291a2c72d5d06b03e6553|0",
+      "20261217234827_keep-the-replanned-release-s-own-record-": "done|98c6182e17e2c7315bfc6c82d18b0d95411c46b8|0",
+      "20261217234827_verify-confined-replanning-in-a-declared": "done|72990158a6cd81621cf933a047c17d3aa5231bc3|0"
+    },
+    "at": "2026-12-18T04:02:56+00:00",
+    "phase": "done",
+    "calls": 47,
+    "scope": {
+      "release": {
+        "title": "Confine release replanning to the replanned release",
+        "functionality": "Make `release_replan` local to one release only: no sizing run and no recalculation or change of the product description, the roadmap, other requests' sizing or any other release; requirements the owner adds during a replan belong to the replanned release and enter its new plan; roadmap entries and other sizings stay untouched, with tests proving the surrounding state is unchanged after a replan.",
+        "position": 1,
+        "count": 4
+      },
+      "later": [
+        {
+          "title": "Self-contained engine and client installers with a dedicated dependency environment",
+          "functionality": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy."
+        },
+        {
+          "title": "Native tool calling for the roles that turn an owner request into work",
+          "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop."
+        },
+        {
+          "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+          "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression."
+        }
+      ]
+    },
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Commit 98c6182 changes the sizing and decomposition guidance in the planner, product agent, requirements-writer gate and main-chat process model, but the change is attributed to none of the release's reviewed tasks.",
+        "behavior": "Release sizing is now judged by the estimated total volume of work rather than by how the request is written or how many items it lists, releases are partitioned by volume with roughly equal volume each and no release is created for a small fix; plan decomposition keeps one cohesive change as one task even when it spans several layers, records and tests, and a separate real-run end-to-end scenario may be a task of its own.",
+        "task_id": "",
+        "evidence": "diff:main src/forgel/product.py (SIZING_SYSTEM), src/forgel/planner.py (planner rules and real-run scenario note), src/forgel/specs.py (review gate item 6), src/forgel/runtime_model.py; task 2 review summary records commit 98c6182 as an owner-authored external commit unrelated to that task and to no other task's files.",
+        "suggestion": "Keep the change as delivered; give it a reviewed task of its own so the sizing and decomposition guidance is owned and verified.",
+        "action": "new_task",
+        "feedback": [],
+        "task": {
+          "title": "Review the volume-based sizing and decomposition guidance",
+          "request": "Sizing a product request must weigh the total volume of work the request implies, not how it is worded or how many items it lists: a compact request carrying one release of work stays one release, only a volume that genuinely exceeds one release is split, and the split partitions the work into releases of roughly equal volume without making one release per listed item, feature, role group or work stream and without creating a release for a small fix or a quick change. Decomposing a plan must likewise be judged by the volume and cohesion of the work: one cohesive fix or behaviour stays one task even when it spans several layers, records, documentation and tests, genuinely independent deliverables are split, and a separate real-run end-to-end scenario may stand as its own task.",
+          "acceptance": [
+            "A request that lists several small items is sized as a single release rather than one release per listed item, and a small fix is never recorded as a release of its own",
+            "A request whose volume exceeds one release is split into releases of roughly equal volume, not by copying the request's bullet or feature grouping",
+            "A single cohesive change spanning several layers, records and tests is planned as one task, while several genuinely independent deliverables are planned as several tasks"
+          ],
+          "repo_id": "main"
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "Replanning an existing release starts no volume sizing and records no sizing outcome for the owner's added requirements",
+        "tasks": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "acceptance": [
+          "Confined planning records no sizing decision or outcome for the added requirements",
+          "The replan operation leaves the product's recorded sizing unchanged and records none for the added text",
+          "The declared real-run scenario's outcome shows no sizing step ran"
+        ],
+        "evidence": "src/forgel/planner.py and src/forgel/runtime_ops.py changes; tests/test_confined_replan.py; audit unit run 'python3 -m unittest discover -s tests' exit 0 (Ran 1804 tests, OK); e2e run_release_session_e2e.py confined_replan PASS with sizing_prompts 0"
+      },
+      {
+        "requirement": "Replanning does not recalculate or rewrite the roadmap; roadmap entries keep content and order",
+        "tasks": [
+          0,
+          2,
+          3
+        ],
+        "acceptance": [
+          "Roadmap content and order identical before and after the replan",
+          "The replan operation leaves the roadmap identical to its pre-replan state",
+          "The real-run scenario shows the roadmap unchanged across the replan"
+        ],
+        "evidence": "tests/test_confined_replan.py roadmap assertions; e2e confined_replan fact 'the roadmap is unchanged': True"
+      },
+      {
+        "requirement": "Replanning does not refresh or change the product description (goal, stacks, repository responsibilities, recorded product decisions)",
+        "tasks": [
+          0,
+          2,
+          3
+        ],
+        "acceptance": [
+          "Product description identical before and after the replan",
+          "The real-run scenario shows the product description unchanged"
+        ],
+        "evidence": "src/forgel/planner.py confined branch skips product refresh; tests/test_confined_replan.py; e2e confined_replan fact 'the product description is unchanged': True"
+      },
+      {
+        "requirement": "Other requests' sizing, stored requirements and every other release record and its tasks stay untouched by a replan; no other release is created or renumbered",
+        "tasks": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "acceptance": [
+          "No release record other than the replanned one created or changed; other requests' sizing unchanged",
+          "Comparing every other release's stored state before and after the replan shows identical content",
+          "Other releases, their tasks and state, other requests' sizing and stored requirements unchanged",
+          "The real-run scenario shows every other release and other requests' sizing unchanged"
+        ],
+        "evidence": "tests/test_confined_replan.py _surrounding_state snapshots; e2e confined_replan facts 'the sizing of other requests is unchanged' and 'every other release and its tasks are unchanged': True"
+      },
+      {
+        "requirement": "Requirements the owner adds during a replan belong to the replanned release and enter its new plan; they never become a separate plan or release",
+        "tasks": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "acceptance": [
+          "New plan covers every added requirement while the previous scope is still covered; exactly one plan exists",
+          "Added requirements are present in the replanned release's new plan, which is the active plan",
+          "The real-run scenario's outcome shows the added requirements in the new plan"
+        ],
+        "evidence": "src/forgel/runtime_ops.py request composition and scope merge; tests/test_confined_replan.py; e2e confined_replan fact 'the added requirement is in the new plan': True and plan_recorded: True"
+      },
+      {
+        "requirement": "The replanned release stays the same release, keeps its attached repositories, completed tasks and superseded-task bookkeeping, and is not treated as a newly created release",
+        "tasks": [
+          1,
+          2
+        ],
+        "acceptance": [
+          "Same release count and identities, repositories and completed tasks preserved, superseded bookkeeping kept",
+          "Tasks completed before the replan still completed and the release keeps its identity and fields"
+        ],
+        "evidence": "src/forgel/release_train.py in-place plan_release update; src/forgel/runtime_ops.py cumulative superseded/carried bookkeeping; tests/test_confined_replan.py; task 2 review pass (commit 242620e)"
+      },
+      {
+        "requirement": "A replan that cannot be turned into a usable plan leaves everything around it unchanged and reports that no plan was produced",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "An unusable replan leaves product description, roadmap, other requests' sizing and every other release identical and reports that no plan was produced"
+        ],
+        "evidence": "src/forgel/runtime_ops.py PlanningError wrap; tests/test_confined_replan.py failure-path test"
+      },
+      {
+        "requirement": "Planning a new product request that is not a replan keeps its existing behaviour (sizing, first release planned, later releases recorded on the roadmap)",
+        "tasks": [
+          0,
+          2
+        ],
+        "acceptance": [
+          "A non-replan request still refreshes the description, sizes the request, plans only its first release and records later releases",
+          "Confinement must not weaken ordinary new-request planning"
+        ],
+        "evidence": "tests/test_confined_replan.py non-replan regression test; existing regression suite green (unit run Ran 1804 tests, OK; e2e release_lifecycle and selection/roadmap scenarios PASS)"
+      },
+      {
+        "requirement": "Tests prove that the surrounding state is unchanged after a replan and a declared real-run end-to-end check fails on regression",
+        "tasks": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "acceptance": [
+          "Unit snapshots of surrounding state before and after a replan",
+          "The declared real-run set exercises the confined replan scenario and fails when a replan re-runs sizing or edits the roadmap, product description or another release"
+        ],
+        "evidence": "tests/test_confined_replan.py, tests/test_confined_replan_gate.py; environment.yaml e2e_scenarios declares confined_replan; e2e run_release_session_e2e.py confined_replan PASS in two orders (exit 0)"
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
@@ -68,7 +252,16 @@
     {
       "status": "running",
       "at": "2026-12-17T23:52:27+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-18T04:02:56+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-18T04:02:59+00:00"
     }
   ],
-  "next_at": ""
+  "next_at": "",
+  "versions_finalized": true
 }
