@@ -107,7 +107,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,19 @@
     {
       "status": "done",
       "at": "2026-12-18T16:19:16+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-18T16:21:10+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-18T16:21:43+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "2026-12-18T15:32:35+00:00",
-  "finished_at": "2026-12-18T16:19:16+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the daemon single command surface with CLI forwarding and recorded the per-operation parity baseline.\n\n- Added the daemon request server in `src/forgel/forwarding.py`: the daemon accepts forwarded command requests over a private Unix socket in its home and executes them synchronously on its main thread at loop boundaries (before and after each background iteration), so forwarded operations are serialized with background work and with each other in arrival order. Output streams, lazy stdin streaming, exit status and `SystemExit` are relayed unchanged; the daemon log stays on the daemon stream.\n- `src/forgel/entry.py` now forwards non-lifecycle operations through the daemon and keeps the operation execution body as `entry.execute` for the daemon loop. When no daemon runs, the invocation starts one first and completes through it; lifecycle operations (`daemon` status/stop/start) stay direct and never start a daemon.\n- `src/forgel/daemon.py` runs the request server inside the single loop, closes the signal-handling gap before the loop and starts the daemon in its own home so a malformed local environment in the caller directory cannot prevent startup. `src/forgel/client_cli.py` keeps the foreground daemon log on a fixed stream.\n- Recorded the direct-processing comparison baseline for all 45 operations (human text and JSON result where the client uses both, documented failures included) in `tests/fixtures/daemon_command_baseline.json`, with coverage and per-operation comparison statements, and added `tests/test_command_forwarding.py` proving loop execution, ordering, serialization with background work, concurrency state parity, auto-start, lifecycle directness, unreachable/unstartable failures, in-daemon failure parity, malformed local-env parity and baseline parity.\n- Adapted existing operation-level tests (tests calling `entry.main` to exercise operation behavior) to call `entry.execute`, the daemon-side execution path; all assertions are unchanged and no test was removed, skipped or weakened. New tests exercise the real CLI path by subprocess.\n\nDirect operations kept besides the required daemon lifecycle: `version` and `cost` (must work before setup without starting a daemon; the declared daemon_command_surface scenario requires no daemon after `version`, and `cost` is documented read-only and never writes the ledger) and the long-lived interactive surfaces `chat`, `telegram`, `serve`, `live` (not one-shot operations and tied to the non-goals/later live-session release). Tests run: the changed/added modules (`tests.test_command_forwarding`, `test_client`, `test_client_terminal_decisions`, `test_console`, `test_model`, `test_pending_messages`, `test_project_resolution`, `test_proposed_changes`, `test_questions`) all pass, plus daemon/lifecycle/lock/version/cost/entry/progress/live/local-env suites.",
     "files_changed": [
@@ -1030,13 +1038,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "FR-1/FR-4 and Assumptions: every operation other than the daemon's own lifecycle operations is forwarded and starts a daemon when none runs; only lifecycle operations are excluded",
-        "problem": "The declared release e2e scenario daemon_command_surface runs `version --json` and then requires no daemon to be running (daemons_before == 0), so forwarding version and starting a daemon contradicts the scenario contract. Forwarding cost would create/migrate the daemon home ledger and daemon log, contradicting the documented read-only 'never writes' contract of `forgel cost`. Forwarding the long-lived interactive/session operations chat, telegram, serve and live would block the single daemon loop for the whole session and conflicts with the non-goals deferring live session/user-message handling to a later release.",
-        "proposal": "Record an explicit decision exempting these operations from forwarding (keeping them direct) or adjust the declared scenario and product contracts accordingly; this change kept them direct."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "24e681734658a35037e16cc8119959d7f0edbcdd",
@@ -1047,12 +1048,21 @@
       ]
     },
     "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.md",
-    "attempts": 1,
+    "attempts": 2,
     "last_failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: the watchdog stopped the call: The tracked call's transport bytes have not moved for the entire 600-second observation window (0 bytes read, 729904 written, idle 600s), output growth is zero, and the process tree's only activity is tiny periodic CPU accumulation while the main thread blocks in thread join and worker threads wait on locks/poll with no I/O or connection changes."
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
     },
-    "retry_after": "2026-12-18T15:07:28+00:00",
-    "failure": {}
+    "retry_after": "2026-12-18T16:26:43+00:00",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "feedback": [
+      "The task specification was rewritten after the previous attempt (revision history 1.1.0 and 1.2.0). Re-read the specification in the task and in the repository before touching code: the blanket wording 'every operation other than the daemon's lifecycle operations' is superseded.",
+      "The new version settles the exemptions that stay direct and keeps their documented contracts: daemon worker lifecycle control (start/stop/status), reporting the engine's own version or identity (leaves no daemon running), an operation whose documented contract is read-only reporting without writing state (starts no daemon and creates or changes no daemon working data or recorded state), and long-lived interactive session and long-running server operations (never enter or occupy the main loop).",
+      "Check the current implementation, tests and recorded comparison baseline against that settled exemption set and the new wording: every operation outside the exempt categories must be forwarded to and executed inside the daemon main loop, the relayed readable text, the single structured result, the success or failure outcome and the reported failure reason and detail must equal direct processing for success and failure alike, and failures raised inside the daemon must reach the caller unchanged.",
+      "The new end-to-end criterion requires the declared daemon command surface scenario on the real engine runtime with a real daemon to exercise the forwarded operations and assert the settled exemptions, including that a version or identity report leaves no daemon running and that a read-only report leaves state unchanged. Inspect the declared scenario and its asserted facts and make the task's behaviour consistent with what it judges; do not weaken or remove any existing assertion."
+    ]
   }
 }
