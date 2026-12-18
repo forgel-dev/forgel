@@ -269,6 +269,16 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.11.0] - 2026-12-18
+
+### Added
+
+- Add a confined replanning mode to the planner — Planning a release that is being replanned must not start a volume sizing, must not run the product agent's description refresh, and must not recalculate or rewrite the roadmap, the product description or another request's sizing. The planner works only from the replanned release and the owner's added requirements, which become part of that release's scope. Needed because `plan_project` currently calls the product agent refresh, then sizing (which records sizing and the later releases on the roadmap) on every plan, so any replan mutated the roadmap and the product record. Delivered together with unit tests proving the product record, roadmap and sizing are unchanged by a replan plan.
+- Confine the release replan operation to its release — The runtime operation that replans a release must exercise only the confined path: no sizing run, no product-description or roadmap change, no request document rewritten, and the owner's added requirements enter the new plan of that same release. Needed because the operation currently refreshes the request record and runs the full planning path, which is what disturbed the product description, sizing and other releases. Delivered with tests that snapshot the product description, roadmap, sizing, request documents and every other release before the replan and prove them unchanged afterwards, while the replanned release's plan contains the added requirements.
+- Keep the replanned release's own record intact — Recording the new plan of a replanned release must update that one release in place: its existing repositories, carried completed tasks and superseded-task bookkeeping survive, its audit state resets for the new change set, and no other release's record is touched. Needed because the release record creation currently writes a fresh record, which would discard the release's own accumulated state and would make a replan indistinguishable from a new release. Delivered with unit tests proving another release's record is byte-identical after a replan.
+- Verify confined replanning in a declared real-run scenario — One of the declared end-to-end scenarios must drive a release replan through the real runtime and fail if the surrounding state changes: the product description, roadmap, sizing and other releases stay the same, the replanned release's new plan carries the owner's added requirements, and nothing is resized. Needed so the behaviour is proven by the real run the release audit executes, not only by unit tests. The scenario must have a deterministic, reliably verifiable outcome and reset its state between scenarios.
+
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
