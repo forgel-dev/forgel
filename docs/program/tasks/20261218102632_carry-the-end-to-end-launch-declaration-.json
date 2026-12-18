@@ -68,7 +68,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -85,11 +85,15 @@
     {
       "status": "running",
       "at": "2026-12-18T10:42:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T10:43:25+00:00"
     }
   ],
   "created_at": "2026-12-18T10:26:32+00:00",
   "started_at": "2026-12-18T10:26:33+00:00",
-  "finished_at": "2026-12-18T10:42:11+00:00",
+  "finished_at": "2026-12-18T10:43:25+00:00",
   "result": {
     "summary": "The end-to-end launch declaration now travels with the scenarios into the acceptance repository on both paths, and the working repository stops declaring end-to-end runs while keeping every other declaration.\n\nWhat changed:\n- `src/forgel/e2e_layout.py`: added `write_launch_declaration`, which builds the acceptance repository's `environment.yaml` — the declared e2e commands (the working repository's `PYTHONPATH` env assignment removed), the named scenarios re-keyed to those commands, the `e2e_requires` the commands state, `repo: e2e`, and a `setup` that installs the engine as an installed version (`python -m pip install forgel==<running engine version>`) — commits it in the acceptance repository, and clears `e2e`/`e2e_scenarios`/`e2e_requires` from the working repository's contract, leaving its image/build, setup, services, ports, health, mounts and env intact. It is idempotent: when the acceptance declaration already declares e2e runs it is kept as written, and a repeated preparation leaves exactly one declaration with nothing in the working repository. `ensure_e2e_location` now writes the declaration when it creates the acceptance repository for the first time and repairs an existing one; the combined layout is untouched.\n- `src/forgel/adopt.py`: control extraction uses the shared writer instead of its inline block, and commits the changed working repository contract along with the moved folder.\n- `src/forgel/environment.py`: `render_environment` now emits `e2e_scenarios`, so a rendered declaration keeps the named scenarios each command exposes.\n- `src/forgel/planner.py`: the planner reads the project's end-to-end declaration through the existing `load_e2e_environment` (acceptance repository when one exists, working contract otherwise), so a separated project whose working contract no longer declares e2e runs is not reported as missing its required program e2e.\n- `tests/e2e/run_control_e2e.py`: the declared control-extraction run now also checks the acceptance repository's declaration (commands, named scenarios, engine-installing preparation without the working repository's source path), the emptied working repository settings with its own declarations intact, the absence of QA stage logic in the acceptance repository, and that preparing the project again keeps the single declaration. Its fixture declares a named scenario set and a working-repository source path so the move is exercised.\n- Tests: `tests/test_e2e_layout.py` gained cases for a newly created acceptance repository, repeated preparation, the complete declaration on extraction, and the combined layout keeping its declaration; `tests/test_environment.py` covers rendering round-trip of named scenarios and requirements.\n- `docs/engine-behaviour.md`: states where the launch declaration lives and that the working repository stops declaring end-to-end runs.\n\nVerification: the new and affected unit tests pass (`python3 -m unittest tests.test_e2e_layout tests.test_environment tests.test_e2e`; also ran `tests.test_adopt`, `tests.test_planner`, `tests.test_integration`, `tests.test_task_qa`, `tests.test_release_train`, `tests.test_controller`, `tests.test_daemon`, `tests.test_container`, `tests.test_activity_stream`, `tests.test_task_review`, `tests.test_task_review_own_change`). The declared control-extraction run `env PYTHONPATH=src python tests/e2e/run_control_e2e.py` was run locally as verification of the scenario and is green, including the new declaration checks.",
     "plan_note": "the release review correction returned no respec changes",
@@ -633,6 +637,15 @@
         "tag": "v0.13.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
