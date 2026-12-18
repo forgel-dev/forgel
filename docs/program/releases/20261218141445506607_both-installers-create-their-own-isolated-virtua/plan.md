@@ -25,12 +25,12 @@ Both installers create their own isolated virtual environment, install every run
 - `20261218143701_document-the-daemon-command-surface-and-` — Document the daemon command surface and lifecycle operations (main, done)
 - `20261218143701_process-every-engine-command-inside-the-` — Process every engine command inside the daemon main loop with the CLI forwarding it (main, done)
 - `20261218143701_verify-the-daemon-single-command-surface` — Verify the daemon single command surface in a real end-to-end run (main, done)
-- `20261218191549_explain-github-failures-that-happen-with` — Explain GitHub failures that happen without API credentials (main, done)
-- `20261218191549_handle-owner-messages-inside-the-daemon-` — Handle owner messages inside the daemon main loop (main, pending)
-- `20261218191549_installers-build-their-own-isolated-depe` — Installers build their own isolated dependency environment and run everything from it (main, pending)
+- `20261218191549_explain-github-failures-that-happen-with` — Explain GitHub failures that happen without API credentials (main, pending)
+- `20261218191549_handle-owner-messages-inside-the-daemon-` — Handle owner messages inside the daemon main loop (main, done)
+- `20261218191549_installers-build-their-own-isolated-depe` — Installers build their own isolated dependency environment and run everything from it (main, done)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261218141445506607_both-installers-create-their-own-isolated-virtua/audit.md`

@@ -33,25 +33,31 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The audited change set delivers a coherent slice of the release record it was built against (daemon worker status/stop, command forwarding through the daemon loop with direct lifecycle operations, documentation and an end-to-end scenario), but the release cannot pass. The runtime's own unit suite finished with exit 1 (two errors in test_github_flow), which is a release defect. In addition, the release record's recorded request — both installers creating their own isolated virtual environment, installing all runtime dependencies there (including the GitHub integration and token counting), switching engine, client and daemon executables to it, install/update as one self-contained action, and restarting a running daemon on the newly installed copy — is not delivered anywhere in the change set; the plan's coverage matrix marks it 'deferred as a later release on the roadmap' while the release record holds no bounded scope and no roadmap of later releases, so by the audit rules the whole recorded request is the audited scope. Likewise, the user-message handling the release's own goals and acceptance criteria require (a message interrupting any agent's work at a step boundary, the chat agent answering/respeccing/replanning/recording on the roadmap or starting sizing) has no delivering task and does not appear in the coverage matrix at all. The recorded owner answer q-8399274988fb (forwarded commands start a daemon, lifecycle stays direct) is honoured by the delivered work.",
+    "summary": "The audited release is the installer release (self-contained engine and client installers with a dedicated dependency environment). Its scope is delivered and verified: task 6 makes install.sh build and own an isolated environment inside the installed version tree, install every runtime dependency there (including the github and tokens extras), point the installed launcher at that environment, verify the interpreter reports that prefix, roll back launcher and environment on failure, switch the environment atomically on update, remove it on uninstall, and the docs and README state the contract; the audit's e2e run (which drives the delivered client installation against the real installed engine) and the installer unit tests are green and the client repository's unit suite is green. The change set also carries reviewed work belonging to other releases (tasks 0-5: daemon worker status/stop, daemon-owned command forwarding and its documentation, the clear GitHub missing-credential explanation, and owner-message handling inside the daemon); that work is attributed to reviewed tasks, is not reported as missing from this release, and the later roadmap release (daemon API contract and legacy Telegram bot removal) is out of scope. The release fails the audit on one blocking defect: the audit's unit run of the main repository exits nonzero (Ran 1931 tests, FAILED, failures=2, errors=4) because the GitHub credential-absence tests added by task 4 are not hermetic and reach the real hosting API instead of exercising the missing-credential path; a nonzero unit exit is a release defect and leaves the repository gate unverified. Recorded owner questions relevant here are answered (q-8399274988fb settles forwarding and direct lifecycle behaviour) and the installer request matches the owner's real conversation.",
     "report": "docs/program/releases/20261218141445506607_both-installers-create-their-own-isolated-virtua/audit.md",
     "task_ids": [
       "20261218143701_add-daemon-worker-status-and-stop-operat",
       "20261218143701_document-the-daemon-command-surface-and-",
       "20261218143701_process-every-engine-command-inside-the-",
-      "20261218143701_verify-the-daemon-single-command-surface"
+      "20261218143701_verify-the-daemon-single-command-surface",
+      "20261218191549_explain-github-failures-that-happen-with",
+      "20261218191549_handle-owner-messages-inside-the-daemon-",
+      "20261218191549_installers-build-their-own-isolated-depe"
     ],
     "revisions": {
       "20261218143701_add-daemon-worker-status-and-stop-operat": "done|e47d46fd097df6040d0f0925ccc8ce9bf9fb686f|0",
       "20261218143701_document-the-daemon-command-surface-and-": "done|767cca2d371789a45f04d5955ca50e96c7963845|0",
       "20261218143701_process-every-engine-command-inside-the-": "done|5b15df827433f267a1ca29f5198e857946ed580b|2",
-      "20261218143701_verify-the-daemon-single-command-surface": "done|e020931cb19ec9a649bef135a59bc8265544ff0a|0"
+      "20261218143701_verify-the-daemon-single-command-surface": "done|e020931cb19ec9a649bef135a59bc8265544ff0a|0",
+      "20261218191549_explain-github-failures-that-happen-with": "done|9f7682badf0742d87ac85b8b2798e6577e31a815|0",
+      "20261218191549_handle-owner-messages-inside-the-daemon-": "done|cf63e586a6f557d0165c6313f2932a568380a7e7|0",
+      "20261218191549_installers-build-their-own-isolated-depe": "done|19ddd83b202da9b23888d015d5dd8f0091ea943d|0"
     },
-    "at": "2026-12-18T19:15:49+00:00",
+    "at": "2026-12-18T22:09:10+00:00",
     "phase": "done",
-    "calls": 131,
+    "calls": 55,
     "scope": {},
     "errors": 0,
     "findings": [
@@ -59,167 +65,176 @@
         "kind": "code_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The runtime's unit suite for this audit finished with exit 1: two tests in test_github_flow error with an unhandled GitHub API 404 when no API credentials are configured.",
-        "behavior": "Reporting what happened after a GitHub operation fails without API credentials surfaces an unexplained error instead of the explanation the caller is promised, and the engine's own unit suite ends red.",
-        "evidence": "units page 1: `$ python3 -m unittest discover -s tests` → exit 1; ERROR test_merge_without_api_credentials_is_explained (tests/test_github_flow.py:275 → src/forgel/github_flow.py:558 → src/forgel/providers/github_api.py:95 raises GithubAPIError 404) and ERROR test_publish_without_api_credentials_pushes_only. A nonzero unit-suite exit is a release defect.",
-        "suggestion": "A GitHub operation attempted without API credentials should be reported as an explained credential failure rather than by propagating the provider's error.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Explain GitHub failures that happen without API credentials",
-          "request": "When an owner publishes or merges through the engine while no GitHub API credential is configured, the engine reports a clear explanation of the missing credential instead of surfacing the provider's raw error, and the engine's unit suite ends green.",
-          "acceptance": [
-            "Merging or publishing without configured GitHub API credentials reports an explanation naming the missing credential rather than an unexplained provider error",
-            "The engine's unit suite finishes green"
-          ],
-          "repo_id": "main"
-        }
+        "issue": "The audit's unit run of the repository exits nonzero: six GitHub credential tests added by task 4 are not hermetic and reach the real hosting API instead of exercising the missing-credential path.",
+        "behavior": "The repository's own gate does not pass: a contribution that touches the GitHub credential handling cannot be trusted green, because the tests that are meant to prove the clear missing-credential explanation pass or fail depending on credentials present on the machine rather than on the code.",
+        "task_id": "20261218191549_explain-github-failures-that-happen-with",
+        "evidence": "units pages 1-3: `python3 -m unittest discover -s tests` exit 1, 'Ran 1931 tests ... FAILED (failures=2, errors=4)'. Errors: tests/test_github_flow.py::test_merge_with_an_absent_credential_is_explained, ::test_merge_without_api_credentials_is_explained and ::test_publish_without_api_credentials_pushes_only, and tests/test_providers.py::test_a_release_without_a_credential_is_explained — each ends in 'forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found' raised from a real urllib call in github_api.request (line 85), i.e. a credential was resolved from ambient machine state (secret store or a configured GitHub credential source) so the code took the credentialed path. Failures: tests/test_release.py::test_a_github_release_with_an_absent_credential_fails_clearly and ::test_a_github_release_without_a_credential_fails_clearly — AssertionError: 'tagged' != 'failed' at tests/test_release.py lines 241 and 219.",
+        "suggestion": "The credential-absence tests should depend only on the test's own fixture state, never on credentials or configuration present in the machine that runs them.",
+        "action": "rework",
+        "feedback": [
+          "Make the credential-absence tests independent of the machine they run on: no credential source the engine consults may remain able to answer during those tests (not only the environment variables, also the stored secret, the GitHub App credentials and the GitHub CLI session), so the missing-credential path is the one exercised on every machine.",
+          "Ensure those tests never reach the hosting service: a real request to the API must not be made from a test that asserts a missing credential, and the assertion must fail for the reason under test rather than on a network response.",
+          "Confirm afterwards that the repository's complete unit suite finishes green with no failing or skipped test, and that the credential-present merge/publish behaviour and credential-present failure explanations are still covered."
+        ]
       },
       {
-        "kind": "requirement_gap",
-        "severity": "critical",
+        "kind": "code_defect",
+        "severity": "minor",
         "repo_id": "main",
-        "issue": "The recorded release request — both installers creating their own isolated dependency environment and switching every installed executable to it — is not delivered by any task; the plan deferred it without a recorded bounded scope or roadmap.",
-        "behavior": "After installing or updating, the engine, the client and the daemon still depend on system Python and globally installed packages: no installer creates its own isolated environment, no runtime dependency (including the GitHub integration and token counting) is installed there, no installed executable or launcher points at it, and install/update is not one self-contained action that works from a newly started terminal and leaves a running daemon on the newly installed copy.",
-        "evidence": "Release record `release.request` is exactly this scope, with `bounded_scope: {}` and `bounded_scope_statement: \"\"`, and no roadmap of later releases in the record. The coverage matrix (observation p. 90) states for this row: 'none in this plan — the binding release sizing records this as a later release on the roadmap'. The diff (31 pages) contains no installer, environment-bootstrap or launcher-switching change: only a 4-line docs/install.md edit, environment.yaml/pyproject.toml version lines, and daemon/forwarding code.",
-        "suggestion": "Deliver the installer behaviour the release records: an isolated environment per installation, every runtime dependency inside it, all engine/client/daemon executables and launchers switched to it, one self-contained install/update action, and a running daemon restarted on the newly installed copy.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Installers build their own isolated dependency environment and run everything from it",
-          "request": "Both the engine installer and the client installer create their own isolated environment for the installation, place every runtime dependency there — including the GitHub integration and token counting — and switch all installed executables and launchers (engine, client and daemon) to it, so nothing relies on system Python or globally installed packages. Installing and updating are one self-contained action with no manual dependency or environment steps that works immediately after it finishes, including from a newly started terminal, and a daemon that is already running is restarted on the newly installed copy.",
-          "acceptance": [
-            "After the engine installer runs, the installed engine, client and daemon executables resolve their interpreter and all runtime dependencies — including the GitHub integration and token counting — from the environment the installer created, not from system Python or globally installed packages",
-            "After the client installer runs, the installed client and every launcher it places run from the environment the installer created",
-            "Install and update complete as one self-contained action and work immediately in a newly started terminal",
-            "A daemon running when the installation or update completes is restarted and afterwards runs the newly installed copy"
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The release's goal and acceptance criteria for handling user messages inside the daemon loop — step-boundary interruption, chat-agent handling and routing — are delivered by no task and are absent from the release's coverage matrix.",
-        "behavior": "While the daemon works on a task, an owner message is not handled at the next step boundary of whichever agent is running: the running agent's single step is not completed and background work is not suspended in favour of the chat agent, so a question is not answered mid-work, a task's requirements are not rewritten (with a queued task staying queued and the current task resuming), the current release is not replanned in isolation, and an unrelated request is neither recorded on the roadmap during an active release nor handed straight to sizing and planning when no release is active.",
-        "evidence": "Release record goals, FR-3–FR-8 and AC-1–AC-5 (observation p. 2). The release's coverage matrix (observation p. 90) contains only rows for the daemon worker status/stop operations, command forwarding, lifecycle operations, baseline equality, e2e and documentation — no row for message interruption or chat-agent routing, and no delivering task among the four listed tasks, whose files changed are cli/client/client_cli/daemon/entry/forwarding/ledger/locales and tests.",
-        "suggestion": "Deliver message handling inside the daemon's own loop: a message pauses any agent at the next single step, the chat agent decides what it is and answers, respecs a task, replans the current release, records a roadmap entry or starts sizing and planning, after which the interrupted work resumes.",
-        "action": "new_task",
-        "feedback": [],
-        "task": {
-          "title": "Handle owner messages inside the daemon main loop",
-          "request": "A user message sent while the daemon is working is handled inside the daemon's own main loop: the agent currently working finishes only the single step it is in (one model call or one tool call, for every agent and not only the coding agent), background work is suspended, and the chat agent handles the message before background work resumes. The chat agent answers a question directly, rewrites a task's requirements (a queued task stays queued while the current task resumes, a current task continues afterwards), replans the current release for a change that belongs to it (confined to that release), records a new unrelated request on the roadmap while an active release has work in progress, or hands it immediately to sizing and planning when no release is active. The interrupted task is not abandoned or restarted by the interruption.",
-          "acceptance": [
-            "With a daemon working on a task, a message sent mid-work is handled after the currently executing single step completes, not after the whole task finishes, and the task then continues",
-            "A question sent during active work is answered by the chat agent while work is suspended and the work then resumes",
-            "A request to change a queued task's requirements rewrites that task, leaves it queued, and resumes the current task's work",
-            "A request to change the current release results in a replan confined to that release",
-            "A new unrelated request during an active release is recorded on the roadmap, and with no release active is handed immediately to sizing and planning",
-            "The same interruption behaviour holds for agents other than the coding agent"
-          ],
-          "repo_id": "main"
-        }
+        "issue": "The module docstring of src/forgel/release.py still states that without an API token the tag is created and pushed, which contradicts the delivered behaviour and the README.",
+        "behavior": "A reader of the module is told that a GitHub-hosted release without a credential still tags and pushes, while the engine now refuses and reports the missing credential.",
+        "task_id": "20261218191549_explain-github-failures-that-happen-with",
+        "evidence": "Task 4 review note and the README hunk in diff:main page 2 ('When no GitHub access credential is configured, publishing a GitHub-hosted release ... fails ... and no tag is created for that repository'), while the module docstring kept the earlier statement; the release_project hunk in diff:main page 20 shows the new missing-credential branch.",
+        "suggestion": "Bring the module's own description in line with the behaviour it implements.",
+        "action": "none",
+        "feedback": []
       }
     ],
     "coverage": [
       {
-        "requirement": "The engine provides the daemon worker operations the client installer expects: reporting whether a background worker runs and which engine copy it runs from, and stopping the worker the engine identifies as its own, in addition to starting one",
+        "requirement": "Both installers create and own a dedicated dependency environment holding every runtime dependency, including the repository-hosting integration and token and cost accounting",
         "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A1: After an installation, the installed engine and the daemon work from the runtime and dependency locations that belong to the environment made for that installation and to no shared location on the machine",
+          "A5: One installation action on a machine that has none of the engine's runtime dependencies installed anywhere produces a working installation whose dependencies all live in the environment made for it"
+        ],
+        "evidence": "Task 6 review (pass): install.sh 'environment' builds versions/<version>-<pid>/venv and pip-installs the project's declared dependencies plus the RUNTIME_EXTRAS ('github', 'tokens'); tests/test_install.py and tests/install_channel.py run in QA and in the task run (Ran 40 tests, OK)"
+      },
+      {
+        "requirement": "Installed engine, client executables and daemon launcher start only from that environment, never from system Python or globally installed packages",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A1: the installed engine and the daemon work from the environment made for that installation and to no shared location",
+          "A2: With the machine's shared libraries unavailable, the installed engine and the daemon still start and the repository-hosting integration and token accounting still work",
+          "A3: In a combined engine and client installation, the installed client and every launcher placed by the installation use the environment made for that installation"
+        ],
+        "evidence": "install.sh 'check' fails unless the launched interpreter reports the created environment's prefix; the sh launcher is written with $ROOT/venv/bin/python; task 6 review (pass); tests/test_install.py"
+      },
+      {
+        "requirement": "Install and update are one unattended self-contained action with no manual dependency or environment step, and the product works at once from a newly started terminal",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A4: The owner performs one installation action and then uses the installed product in a newly started terminal with no dependency, environment or configuration step in between",
+          "A16: The installation still honours the existing choice of what to install and where, still makes the installed product reachable by name in a newly started terminal, and still ends unsuccessfully with a named cause and next action when a step fails"
+        ],
+        "evidence": "install.sh single-action flow with its start-up-file and newly-started-session reachability check; tests/test_install.py; docs/install.md 'The installation's dependency environment'"
+      },
+      {
+        "requirement": "Repeating the action is idempotent and an update replaces the installation in place with an environment matching the installed version",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A6: Running the action again for the installed version succeeds, leaves one installation and one contribution to terminal start-up settings, and the environment stays usable",
+          "A7: Running the action for a newer version replaces the installation, leaves no older version selected, and the environment corresponds to the installed version"
+        ],
+        "evidence": "install.sh env-link switch over $ROOT/venv with restore_venv rollback and cleanup of older version trees; tests/test_install.py"
+      },
+      {
+        "requirement": "When the environment or a dependency cannot be prepared the run fails with the step and next action, reports no version and leaves a previously working installation at its previous version",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A8: When preparation of the environment or of a dependency fails, the run ends unsuccessfully stating the failed step and the next action, reports no version, and a previously working installation still works at its previous version"
+        ],
+        "evidence": "install.sh fail() messages for environment/dependency steps plus rollback/restore_venv guarded by MUTATED; tests/test_install.py; task 6 review (pass)"
+      },
+      {
+        "requirement": "Removal takes back exactly what the installation added — product, entry point, start-up contribution and the created dependency environment — while keeping the owner's project data",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A13: The version-answering mode leaves the machine untouched; a successful run reports exactly one value separately from its messages; removal removes the installed product, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, and keeps the owner's project data"
+        ],
+        "evidence": "install.sh uninstall branch; docs/install.md and README.md describe the removal of the created environment; tests/test_install.py"
+      },
+      {
+        "requirement": "A daemon running at install time is restarted onto the newly installed copy running from the created environment; an installation with no daemon running starts none",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "A9: With a daemon running before an installation or update, after a successful run the process serving the project uses the newly installed copy and the created environment, the earlier process no longer serves, and exactly one daemon serves the project",
+          "A10: With no daemon running, an installation starts none; repeating an installation of the installed version while a daemon runs restarts it on that version and leaves one working daemon",
+          "A11: Work in progress and durable state recorded before a restart caused by an installation are intact and not duplicated",
+          "A12: When the running daemon cannot be brought onto the newly installed copy, the run ends unsuccessfully naming that daemon and reports no success"
+        ],
+        "evidence": "install.sh daemon restart path plus docs/install.md 'Replacing a running daemon'; tests/test_install.py; declared e2e scenario daemon_command_surface drives the delivered client installation against the real installed engine (e2e run exit 0, client installation exit 0 with 'Worker: running worker replaced on engine 0.14.0-alpha.7.')"
+      },
+      {
+        "requirement": "The installation guide and README state the created dependency environment, the absence of manual dependency steps and the daemon restart",
+        "tasks": [
+          6,
+          1
+        ],
+        "acceptance": [
+          "A15: The installation guide's text describes the created dependency environment, the absence of manual dependency or environment steps and the daemon restart on installation, judged by review of the text"
+        ],
+        "evidence": "Task 6 review (pass) of docs/install.md and README.md; task 1 review (pass) of the daemon command contract in README.md, docs/engine-behaviour.md and docs/install.md; documentation judged by reading, no automated documentation check"
+      },
+      {
+        "requirement": "The engine provides the daemon worker operations the client installer expects: report whether a worker runs and which installed engine copy it runs from, and stop the engine's own worker, in addition to starting one",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "With a running daemon, status reports that a worker runs and which installed engine copy it runs from; stop ends the worker the engine identifies as its own and reports the outcome; with no worker running, status and stop both answer without starting one"
+        ],
+        "evidence": "Task 0 review (pass) of daemon_status/stop_daemon in src/forgel/daemon.py with ownership verification; tests/test_daemon_lifecycle.py (Ran 14 tests, OK in the task run)"
+      },
+      {
+        "requirement": "Every engine operation invoked from the command line, apart from the direct lifecycle, pure-report and long-lived session operations, is executed inside the daemon's single main loop and the CLI only forwards and relays the outcome; a forwarded command starts a daemon when none runs (owner answer q-8399274988fb)",
+        "tasks": [
+          2,
           0,
           1
         ],
         "acceptance": [
-          "With a running daemon, status reports that a worker runs and which installed engine copy it runs from",
-          "Stop ends the worker the engine identifies as its own and reports the outcome; with no worker running, status and stop both answer without starting one"
+          "In a real run with a daemon running, a forwarded request/response operation is observed executing inside the daemon's main loop while the invoking process does none of its work",
+          "With no daemon running, a forwarded operation leaves a daemon running, its work is executed inside that daemon, and its outcome is returned to the caller",
+          "For every forwarded operation the relayed readable text, the single structured result under structured output, the success or failure outcome and the reported failure status equal the direct-processing baseline, for success and failure alike"
         ],
-        "evidence": "Task 0 review (pass) of daemon_status/stop_daemon in src/forgel/daemon.py with ownership verification; tests/test_daemon_lifecycle.py (14 tests OK in the task's own run)"
+        "evidence": "tests/test_command_forwarding.py against tests/fixtures/daemon_command_baseline.json and tests/test_daemon_command_surface_gate.py (task 2 run: Ran 371 tests, OK); declared e2e scenario daemon_command_surface (PASS in the audit e2e run); task 2 review (pass)"
       },
       {
-        "requirement": "The delivered client installation, run against the real installed engine, reports worker state, stops the engine's own worker and starts a worker without failing on an unknown operation",
+        "requirement": "Public engine documentation states the delivered daemon command contract, the direct operations and their reason, as behaviour and stable contracts only",
         "tasks": [
-          2
+          1
         ],
         "acceptance": [
-          "The declared end-to-end scenario drives the delivered client installation against the real installed engine and fails on an unsupported or wrongly shaped worker operation"
+          "For every operation of the documented surface, a reviewer can point to the public text that places it either in the invoking process or inside the daemon, and finds no operation left unclassified"
         ],
-        "evidence": "Task 2's declared scenario daemon_command_surface in tests/e2e/run_release_session_e2e.py, run in QA and by the release audit (e2e suite exit 0)"
+        "evidence": "Task 1 review (pass) of README.md, docs/engine-behaviour.md and docs/install.md"
       },
       {
-        "requirement": "Every engine operation invoked from the command line, apart from the daemon lifecycle operations, is executed inside the daemon's single main loop and the CLI only forwards and relays the outcome (D-109)",
+        "requirement": "A merge or publish attempted with no configured GitHub access credential fails with a clear explanation naming the missing credential, while credential-present behaviour is unchanged",
         "tasks": [
-          1,
-          2
+          4
         ],
         "acceptance": [
-          "Repository tests show each non-lifecycle operation is carried out by the daemon loop, and with no daemon running the operation starts one and completes through it",
-          "Review confirms no path in the product carries out a non-lifecycle operation in the invoking process outside the daemon loop"
+          "With no credential configured, attempts to merge and to publish each end in failure whose explanation clearly states that the access credential for the hosting service is missing or unconfigured and names the missing credential",
+          "The engine's complete unit suite finishes green with no failing tests"
         ],
-        "evidence": "Task 1 unit tests (tests/test_command_forwarding.py, tests/test_daemon_command_surface_gate.py against tests/fixtures/daemon_command_baseline.json) and task 1 review; task 2 e2e scenario daemon_command_surface"
+        "evidence": "Task 4 review (pass) of GithubCredentialMissingError and its use in github_flow.py, release.py, release_train.py; BUT the audit's own unit run of the repository exits 1 with six credential tests failing (see finding)"
       },
       {
-        "requirement": "Forwarded commands start a daemon when none is running and the daemon lifecycle operations (start, stop, status) stay direct (recorded owner answer q-8399274988fb)",
+        "requirement": "An owner message sent while the daemon works is taken up inside the daemon at the single-step boundary for every agent, handled by the chat agent, and the work resumes from the step it reached",
         "tasks": [
-          0,
-          1,
-          2
+          5
         ],
         "acceptance": [
-          "Reporting and stopping complete directly with no daemon running and neither starts one",
-          "No lifecycle operation is carried out inside a daemon loop",
-          "No daemon remains after stopping"
+          "With the daemon working on a task, a message sent mid-work is taken up after the currently executing single step completes, not after the whole task finishes, and the task then continues",
+          "A request to change a release during work replans confined to that release; a new unrelated request is recorded on the roadmap; with no release active a new request is handed immediately to sizing and planning"
         ],
-        "evidence": "Task 0 and task 1 repository tests; task 2 scenario daemon_command_surface (e2e exit 0)"
-      },
-      {
-        "requirement": "Command surface, arguments, human text, machine-readable result and failure status stay unchanged for callers after forwarding",
-        "tasks": [
-          1,
-          2
-        ],
-        "acceptance": [
-          "For every operation the human text, machine-readable result and status relayed through the daemon equal the recorded direct-processing baseline, failures included",
-          "Review confirms the offered operations and their arguments are unchanged"
-        ],
-        "evidence": "Task 1 baseline comparison tests; task 2 compares observed outcomes with the baseline in the real run"
-      },
-      {
-        "requirement": "Public engine documentation states the delivered daemon command contract and lifecycle operations as behaviour and stable contracts only",
-        "tasks": [
-          3
-        ],
-        "acceptance": [
-          "A reviewer confirms from the documentation that operations other than lifecycle operations run inside the running daemon, names start/stop/status as direct and gives the reason, and finds no conflicting statements"
-        ],
-        "evidence": "Task 3 review of the documentation text (README.md, docs/engine-behaviour.md, docs/install.md); no automated documentation check, per the documentation rules"
-      },
-      {
-        "requirement": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting), and switch all installed executables and launchers — engine, client and daemon — to it, with no reliance on system Python or globally installed packages",
-        "tasks": [],
-        "acceptance": [
-          "After installation the engine, client and daemon run from the installer's own environment and not from system Python or global packages",
-          "Install and update are one self-contained action that works immediately, including from a newly started terminal"
-        ],
-        "evidence": "No delivering task in the change set; the plan's coverage matrix records the row as 'none in this plan — deferred as a later release on the roadmap', while the release record holds no bounded scope and records no roadmap of later releases. The diff contains no installer, environment or version work (only a 4-line docs/install.md edit and a pyproject/environment.yaml version bump)."
-      },
-      {
-        "requirement": "A user message interrupts any running agent's work after the currently executing single step (one model call or one tool call, for every agent, not only the coding agent), is handled by the chat agent, and the interrupted work continues afterwards",
-        "tasks": [],
-        "acceptance": [
-          "With a running daemon working on a task, a message sent mid-work is handled after the single step completes, not after the whole task finishes, and the task then continues"
-        ],
-        "evidence": "No delivering task and no row in the release's coverage matrix; the change set adds no step-boundary interruption or message-handling path"
-      },
-      {
-        "requirement": "The chat agent routes a handled message to the right outcome: direct answer, task requirement change (queued task stays queued, current task resumes), release replan confined to that release, roadmap entry during an active release, or immediate sizing and planning when no release is active",
-        "tasks": [],
-        "acceptance": [
-          "A question is answered while work is suspended and work resumes",
-          "A queued task's requirements are rewritten, it stays queued, and the current task resumes",
-          "A release change replans only that release",
-          "A new unrelated request is recorded on the roadmap during an active release and handed to sizing and planning when none is active"
-        ],
-        "evidence": "No delivering task and no row in the release's coverage matrix; no message routing, respec, replan or roadmap-intake behaviour is changed in the diff"
+        "evidence": "Task 5 review (pass); tests/test_owner_message_interruption.py (Ran 21 tests, OK in the task run); declared e2e scenarios owner_message_step_boundary, owner_message_other_agent, owner_message_task_respec, owner_message_confined_replan, owner_message_roadmap_request, owner_message_new_request, owner_message_work_actions all PASS in the audit e2e run"
       }
     ]
   },

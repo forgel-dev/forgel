@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-18T19:32:14+00:00
+- Finished: 2026-12-18T23:03:01+00:00
 
 ## Checks
 
@@ -18,10 +18,10 @@ $ python3 -m unittest tests.test_github_auth tests.test_github_flow tests.test_r
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 .........................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 153 tests in 156.477s
+Ran 153 tests in 152.937s
 
 OK
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-fcfecd9b: no API credentials (the GitHub access credential is missing or not configured: no GitHub token in FORGEL_GITHUB_TOKEN, GITHUB_TOKEN or GH_TOKEN (or the github.token secret), no GitHub App credentials and no GitHub CLI session; set FORGEL_GITHUB_TOKEN or log in with `gh auth login`); pushing the branch without a pull request
+[github] demo-7cafe319: no API credentials (the GitHub access credential is missing or not configured: no GitHub token in FORGEL_GITHUB_TOKEN, GITHUB_TOKEN or GH_TOKEN (or the github.token secret), no GitHub App credentials and no GitHub CLI session; set FORGEL_GITHUB_TOKEN or log in with `gh auth login`); pushing the branch without a pull request
 
 ```
