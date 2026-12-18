@@ -118,7 +118,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -155,11 +155,15 @@
     {
       "status": "running",
       "at": "2026-12-18T20:41:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T20:44:34+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T20:24:41+00:00",
-  "finished_at": "2026-12-18T20:41:47+00:00",
+  "finished_at": "2026-12-18T20:44:34+00:00",
   "result": {
     "summary": "Added and wired real end-to-end verification for step-level owner-message handling on the running daemon, and updated the superseded release-session check.\n\nChanges in this attempt:\n- Added real-daemon, real-forwarded-client e2e scenarios to `tests/e2e/run_release_session_e2e.py`: `owner_message_step_boundary` (ordered messages taken up after one held coding step, answered from live state, task resumes without a repeated step), `owner_message_other_agent` (requirements writer yields after its step), `owner_message_task_respec` (current and queued requirements rewritten, current continues, queued stays queued), `owner_message_confined_replan`, `owner_message_roadmap_request`, `owner_message_new_request` (no active release -> sizing/planning), and `owner_message_work_actions` (cancel task and stop release at the step boundary).\n- Replaced the superseded iteration-boundary check in `release_lifecycle` with a step-level check: a real client `say` message reaches the running daemon while the first coding model step is held, is answered while the task is still running, the daemon log records the step boundary and resumption, the message is not deferred to a later iteration, and the task resumes and completes with its single step intact.\n- Registered all new scenarios in `environment.yaml` (declared `e2e_scenarios` set and description) and updated `tests/e2e/README.md` and `docs/engine-behaviour.md` to describe the step-level behaviour.\n- Fixed `chat._plan` so a new request is recorded on the roadmap only while a release still has work in progress; with a stopped release, a new request goes to sizing and planning instead.\n\nVerification run:\n- `python3 -m unittest tests.test_owner_message_interruption tests.test_pending_messages` (21 tests, pass)\n- Related unit modules: `tests.test_confined_replan_gate`, `tests.test_e2e`, `tests.test_live`, `tests.test_client`, `tests.test_agent`, `tests.test_agent_native`, `tests.test_roadmap_edits` (247 tests, pass)\n- `FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions` (all scenarios, replay equality and reset checks pass)\n- `FORGEL_E2E_SCENARIOS=release_lifecycle` (all release-session steps pass with the new step-level check)",
     "files_changed": [
@@ -745,6 +749,15 @@
         "tag": "v0.14.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
