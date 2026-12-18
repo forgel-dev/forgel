@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,7 +18,11 @@ from forgel.controller import Decision, OPERATIONS
 from forgel.daemon import next_retry_wait, run_once
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ModelError, ScriptedModelClient
+from forgel.model import (
+    ModelError,
+    ScriptedModelClient,
+    project_model_name,
+)
 from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
 from forgel.providers.github import GithubProvider
@@ -26,10 +31,13 @@ from forgel.release_train import (
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
     ReleaseError,
+    _audit_chunk_tokens,
     _audit_observation,
     _parse_audit,
     _publish_dirty_paths,
     _route_findings,
+    _slice_lines,
+    _split_audit_diff,
     _write_audit_coverage,
     _task_revision,
     _audit_exclude,
@@ -51,6 +59,7 @@ from forgel.release_train import (
     stop_release,
 )
 from forgel.tasks import create_task, get_task, update_task
+from forgel.tokens import count_tokens
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -3924,6 +3933,208 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn(
             "SUBAGENT-MARKER", client.requests[2][-1].content
         )
+
+    def _oversized_diff(self) -> str:
+        blocks: list[str] = []
+        for name, marker in (
+            ("alpha.py", "ALPHA"),
+            ("beta.py", "BETA"),
+        ):
+            body = "".join(
+                f"+{marker} value {index} changes the behaviour here\n"
+                for index in range(600)
+            )
+            blocks.append(
+                f"diff --git a/{name} b/{name}\n"
+                f"--- a/{name}\n+++ b/{name}\n"
+                f"@@ -1,600 +1,600 @@\n"
+                + body
+            )
+        return "\n".join(blocks)
+
+    def test_an_oversized_audit_diff_is_split_among_review_subagents(
+        self,
+    ) -> None:
+        release, task = self._release()
+        diff = self._oversized_diff()
+        settings = replace(self.settings, context_window=20_000)
+        model = project_model_name(self.layout.control)
+        chunks = _split_audit_diff(
+            {"web": diff},
+            _audit_chunk_tokens(20_000, model),
+            model,
+        )
+        self.assertGreaterEqual(len(chunks), 2)
+        responses = [
+            json.dumps(
+                {
+                    "findings": [
+                        {
+                            "kind": "code_defect",
+                            "severity": "minor",
+                            "repo_id": "web",
+                            "issue": f"SUBAGENT-FINDING-{index}",
+                        }
+                    ]
+                }
+            )
+            for index in range(len(chunks))
+        ]
+        responses.extend(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "diff:web",
+                        "page": 1,
+                    }
+                ),
+                PASS_AUDIT,
+            ]
+        )
+        client = ScriptedModelClient(responses)
+        with patch(
+            "forgel.release_train._repo_diff",
+            return_value=diff,
+        ), patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), len(chunks) + 2)
+        scopes = " ".join(chunk["scope"] for chunk in chunks)
+        self.assertIn("alpha.py", scopes)
+        self.assertIn("beta.py", scopes)
+        for index, chunk in enumerate(chunks):
+            request = client.requests[index]
+            self.assertEqual(request[0].content, AUDIT_PROMPT)
+            self.assertIn(
+                f"Chunk scope: {chunk['scope']}",
+                request[1].content,
+            )
+            self.assertIn(chunk["text"][-80:], request[1].content)
+        auditor = client.requests[len(chunks)]
+        self.assertEqual(auditor[0].content, AUDIT_PROMPT)
+        self.assertIn("evidence, not a verdict", auditor[1].content)
+        self.assertIn("re-verify", auditor[1].content)
+        for index in range(len(chunks)):
+            self.assertIn(
+                f"SUBAGENT-FINDING-{index}",
+                auditor[1].content,
+            )
+        self.assertIn(
+            "page 1/",
+            client.requests[len(chunks) + 1][-1].content,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+
+    def test_the_audit_audits_directly_when_the_diff_fits(
+        self,
+    ) -> None:
+        release, task = self._release()
+        diff = (
+            "diff --git a/README.md b/README.md\n"
+            "--- a/README.md\n"
+            "+++ b/README.md\n"
+            "@@ -1 +1 @@\n"
+            "-old\n"
+            "+new\n"
+        )
+        settings = replace(self.settings, context_window=20_000)
+        client = ScriptedModelClient([PASS_AUDIT])
+        with patch(
+            "forgel.release_train._repo_diff",
+            return_value=diff,
+        ), patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 1)
+        self.assertNotIn(
+            "split it into chunks",
+            client.requests[0][-1].content,
+        )
+
+    def test_an_oversized_single_file_diff_splits_into_stated_chunks(
+        self,
+    ) -> None:
+        block = (
+            "diff --git a/big.py b/big.py\n"
+            "--- a/big.py\n"
+            "+++ b/big.py\n"
+            "@@ -1,80 +1,80 @@\n"
+            + "".join(
+                f"+line {index} changes the widget behaviour\n"
+                for index in range(80)
+            )
+        )
+        model = project_model_name(self.layout.control)
+        total = count_tokens(block, model)
+        chunks = _split_audit_diff(
+            {"web": block}, max(64, total // 4), model
+        )
+        self.assertGreaterEqual(len(chunks), 2)
+        combined = ""
+        for chunk in chunks:
+            self.assertIn("repository web", chunk["scope"])
+            self.assertIn("file big.py", chunk["scope"])
+            self.assertIn("diff lines", chunk["scope"])
+            self.assertIn("+line", chunk["text"])
+            combined += chunk["text"]
+        for index in range(80):
+            self.assertIn(f"+line {index} ", combined)
+
+    def test_split_line_chunks_may_overlap_one_boundary_line(
+        self,
+    ) -> None:
+        model = project_model_name(self.layout.control)
+        lines = [
+            f"+line {index:02d} " + ("word " * 12) + "\n"
+            for index in range(12)
+        ]
+        line_tokens = max(1, count_tokens(lines[0], model))
+        pieces = _slice_lines(
+            lines,
+            line_tokens * 3 + max(1, line_tokens // 2),
+            model,
+        )
+        self.assertGreaterEqual(len(pieces), 2)
+        for (_, _, before), (_, _, after) in zip(pieces, pieces[1:]):
+            self.assertEqual(
+                before.splitlines()[-1],
+                after.splitlines()[0],
+            )
+        for first, last, _ in pieces:
+            self.assertLessEqual(first, last)
 
     def test_the_audit_reads_a_paged_context_page(self) -> None:
         release, task = self._release()

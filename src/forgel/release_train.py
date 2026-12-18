@@ -50,6 +50,9 @@ from .model import (
 )
 from .model_output import json_objects
 from .program_manifest import entries as manifest_entries
+from .project_config import ConfigError, load_project_config
+from .session_context import budget_for
+from .tokens import count_tokens
 from .presets import (
     PresetError,
     find_preset,
@@ -1811,6 +1814,258 @@ def _diff_block(text: str, path: str) -> str:
     return text[start:following + 1]
 
 
+def _audit_window(settings: Settings, layout: ProjectLayout) -> int:
+    """The model context window the audit diff must fit into."""
+
+    try:
+        config = load_project_config(layout.control)
+    except (ConfigError, OSError):
+        return settings.context_window
+    if config is None:
+        return settings.context_window
+    return config.models.context_window
+
+
+def _audit_diff_fits(
+    diffs: Mapping[str, str], window: int, model: str
+) -> bool:
+    """Whether the full diff fits beside the audit prompt in the window."""
+
+    budget = budget_for(window)
+    prompt_tokens = count_tokens(AUDIT_PROMPT, model) + 4
+    diff_tokens = sum(
+        count_tokens(text, model) + 4 for text in diffs.values()
+    )
+    return diff_tokens <= budget.usable - prompt_tokens
+
+
+_CHUNK_INSTRUCTIONS = (
+    "One chunk of a release change set is scoped above. Apply the same "
+    "audit task and rules you were given to this chunk only; the release "
+    "record is out of scope here. Judge the chunk by those rules, do not "
+    "delegate further, and report concrete findings with evidence in the "
+    "same JSON finding shape. Return exactly one JSON object "
+    '{"findings": [...]} and nothing else.'
+)
+
+
+def _audit_chunk_tokens(window: int, model: str) -> int:
+    """How many diff tokens one reviewer subagent chunk may carry."""
+
+    budget = budget_for(window)
+    overhead = (
+        count_tokens(AUDIT_PROMPT, model)
+        + count_tokens(_CHUNK_INSTRUCTIONS, model)
+        + 64
+    )
+    return max(256, budget.usable - overhead)
+
+
+def _diff_blocks(text: str) -> list[tuple[str, str]]:
+    """Split one repository diff into its per-file diff blocks."""
+
+    starts = [
+        match.start() for match in re.finditer(r"(?m)^diff --git ", text)
+    ]
+    if not starts:
+        return [("", text)] if text else []
+    blocks: list[tuple[str, str]] = []
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(text)
+        block = text[start:end]
+        first = block.splitlines()[0] if block else ""
+        match = re.match(r"diff --git a/(.+?) b/", first)
+        path = match.group(1) if match else ""
+        blocks.append((path, block))
+    return blocks
+
+
+def _split_long_text(text: str, max_tokens: int, model: str) -> list[str]:
+    pieces: list[str] = []
+    remaining = text
+    while remaining:
+        size = max(1, min(len(remaining), max_tokens * 3))
+        while (
+            size > 1
+            and count_tokens(remaining[:size], model) > max_tokens
+        ):
+            size = max(1, size // 2)
+        pieces.append(remaining[:size])
+        remaining = remaining[size:]
+    return pieces
+
+
+def _slice_lines(
+    lines: list[str], max_tokens: int, model: str
+) -> list[tuple[int, int, str]]:
+    """Line ranges that fit the budget, overlapping one boundary line."""
+
+    pieces: list[tuple[int, int, str]] = []
+    index = 0
+    total = len(lines)
+    overlap_line: str | None = None
+    overlap_tokens = 0
+    while index < total:
+        line = lines[index]
+        cost = count_tokens(line, model)
+        if cost > max_tokens:
+            for piece in _split_long_text(line, max_tokens, model):
+                pieces.append((index + 1, index + 1, piece))
+            index += 1
+            overlap_line = None
+            overlap_tokens = 0
+            continue
+        current: list[str] = []
+        tokens = 0
+        first_line = index + 1
+        if overlap_line is not None and overlap_tokens + cost <= max_tokens:
+            current.append(overlap_line)
+            tokens += overlap_tokens
+            first_line = index
+        start_index = index
+        while index < total:
+            next_line = lines[index]
+            next_cost = count_tokens(next_line, model)
+            if next_cost > max_tokens:
+                break
+            if current and tokens + next_cost > max_tokens:
+                break
+            current.append(next_line)
+            tokens += next_cost
+            index += 1
+            if tokens >= max_tokens and index < total:
+                break
+        if index == start_index:
+            break
+        pieces.append((first_line, index, "".join(current)))
+        last = lines[index - 1]
+        overlap_line = last
+        overlap_tokens = count_tokens(last, model)
+    return pieces
+
+
+def _split_diff_block(
+    repo_id: str,
+    path: str,
+    block: str,
+    max_tokens: int,
+    model: str,
+) -> list[dict[str, Any]]:
+    """Split one oversized file diff into line-ranged chunks."""
+
+    lines = block.splitlines(keepends=True)
+    header_end = 0
+    for position, line in enumerate(lines):
+        if line.startswith("@@ "):
+            header_end = position
+            break
+    header = "".join(lines[:header_end])
+    body = lines[header_end:]
+    if not body:
+        body = lines
+        header = ""
+    header_tokens = count_tokens(header, model)
+    body_budget = max(64, max_tokens - header_tokens)
+    label = path or "(unknown file)"
+    chunks: list[dict[str, Any]] = []
+    for first, last, text in _slice_lines(body, body_budget, model):
+        chunks.append(
+            {
+                "repo_id": repo_id,
+                "files": [path] if path else [],
+                "scope": (
+                    f"repository {repo_id}; file {label} "
+                    f"(diff lines {header_end + first}-{header_end + last})"
+                ),
+                "text": header + text,
+            }
+        )
+    return chunks
+
+
+def _split_audit_diff(
+    diffs: Mapping[str, str], max_tokens: int, model: str
+) -> list[dict[str, Any]]:
+    """Split the full diff into chunks with stated scopes."""
+
+    chunks: list[dict[str, Any]] = []
+    for repo_id, text in diffs.items():
+        blocks = _diff_blocks(text)
+        files: list[str] = []
+        parts: list[str] = []
+        tokens = 0
+
+        def flush() -> None:
+            nonlocal files, parts, tokens
+            if not parts:
+                return
+            label = (
+                ", ".join(files) if files and all(files) else "full diff"
+            )
+            chunks.append(
+                {
+                    "repo_id": repo_id,
+                    "files": list(files),
+                    "scope": f"repository {repo_id}; files: {label}",
+                    "text": "".join(parts),
+                }
+            )
+            files = []
+            parts = []
+            tokens = 0
+
+        for path, block in blocks:
+            block_tokens = count_tokens(block, model)
+            if block_tokens > max_tokens:
+                flush()
+                chunks.extend(
+                    _split_diff_block(
+                        repo_id, path, block, max_tokens, model
+                    )
+                )
+                continue
+            if parts and tokens + block_tokens > max_tokens:
+                flush()
+            files.append(path)
+            parts.append(block)
+            tokens += block_tokens
+        flush()
+    return chunks
+
+
+def _subagent_messages(
+    scope: str, content: str
+) -> list[ModelMessage]:
+    return [
+        ModelMessage("system", AUDIT_PROMPT),
+        ModelMessage(
+            "user",
+            f"Chunk scope: {scope}.\n{_CHUNK_INSTRUCTIONS}\n\n{content}",
+        ),
+    ]
+
+
+def _complete_review_subagent(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    messages: list[ModelMessage],
+    client: ModelClient,
+) -> str:
+    with activity.action(
+        layout,
+        actor="release auditor",
+        stage="release",
+        action="review delegated change chunk",
+        target=str(release.get("title") or release.get("id") or ""),
+        work="release",
+        work_id=str(release.get("id") or ""),
+        title=str(release.get("title") or ""),
+    ):
+        return client.complete(
+            messages, model=project_model_name(layout.control)
+        )
+
+
 def _run_review_subagent(
     layout: ProjectLayout,
     release: Mapping[str, Any],
@@ -1826,44 +2081,87 @@ def _run_review_subagent(
         if not separator or not repo_id.strip() or not path.strip():
             continue
         by_repo.setdefault(repo_id.strip(), []).append(path.strip())
+    scopes: list[str] = []
     blocks: list[str] = []
     for repo_id, paths in by_repo.items():
+        scopes.append(
+            f"repository {repo_id}; files: {', '.join(paths)}"
+        )
         text = _repo_diff(layout, release, repo_id)
         for path in paths:
             block = _diff_block(text, path)
             blocks.append(block or f"(no diff for {repo_id}:{path})")
     if not blocks:
         return "the reviewer subagent received no readable files"
-    messages = [
-        ModelMessage("system", AUDIT_PROMPT),
-        ModelMessage(
-            "user",
-            "Review only the following files from one release change set. "
-            "The release record is out of scope here; judge these files by "
-            "the rules above, do not delegate further, and report findings "
-            "with evidence in the same JSON finding shape. Return exactly "
-            'one JSON object {"findings": [...]} and nothing else.\n\n'
-            + "\n\n".join(blocks),
-        ),
-    ]
+    messages = _subagent_messages("; ".join(scopes), "\n\n".join(blocks))
     try:
-        with activity.action(
-            layout,
-            actor="release auditor",
-            stage="release",
-            action="review delegated change files",
-            target=str(release.get("title") or release.get("id") or ""),
-            work="release",
-            work_id=str(release.get("id") or ""),
-            title=str(release.get("title") or ""),
-        ):
-            raw = client.complete(
-                messages, model=project_model_name(layout.control)
-            )
+        return _complete_review_subagent(
+            layout, release, messages, client
+        )
     except ModelError as exc:
         log(f"[release] {release['id']}: review subagent failed: {exc}")
         return f"the reviewer subagent failed: {exc}"
-    return raw
+
+
+def _subagent_findings(raw: str) -> list[dict[str, Any]]:
+    for item in reversed(json_objects(raw)):
+        if isinstance(item, dict) and isinstance(
+            item.get("findings"), list
+        ):
+            return [
+                dict(finding)
+                for finding in item["findings"]
+                if isinstance(finding, dict)
+            ]
+    return []
+
+
+def _run_chunk_reviews(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    chunks: list[dict[str, Any]],
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> list[dict[str, Any]]:
+    """Run one reviewer subagent per chunk and aggregate its findings."""
+
+    evidence: list[dict[str, Any]] = []
+    for index, chunk in enumerate(chunks, 1):
+        messages = _subagent_messages(
+            str(chunk["scope"]), str(chunk["text"])
+        )
+        raw = _complete_review_subagent(
+            layout, release, messages, client
+        )
+        findings = _subagent_findings(raw)
+        entry: dict[str, Any] = {
+            "scope": chunk["scope"],
+            "findings": findings,
+        }
+        if not any(
+            isinstance(item, dict) and "findings" in item
+            for item in json_objects(raw)
+        ):
+            entry["review"] = raw
+        evidence.append(entry)
+        log(
+            f"[release] {release['id']}: reviewer subagent {index}/"
+            f"{len(chunks)} examined {chunk['scope']}"
+        )
+    return evidence
+
+
+def _audit_chunk_message(evidence: list[dict[str, Any]]) -> str:
+    return (
+        "\n\nThe change set diff did not fit the model context limit, so the "
+        "runtime split it into chunks with stated scopes and a reviewer "
+        "subagent examined each chunk under the same audit task and rules. "
+        "The subagent output below is evidence, not a verdict: aggregate "
+        "its findings and re-verify each concrete finding against the full "
+        "diff pages (diff:<repo>) yourself before returning the final audit "
+        'JSON.\n\nReviewer subagent findings (evidence only):\n'
+        + json.dumps(evidence, ensure_ascii=False, indent=2)
+    )
 
 
 def _page_request(raw: str) -> tuple[str, int] | None:
@@ -2418,19 +2716,36 @@ def audit_release(
             ],
         ]
     )
-    messages = [
-        ModelMessage("system", AUDIT_PROMPT),
-        ModelMessage(
-            "user",
-            window.render()
-            + "\n\nThe full diffs are paged context items (diff:<repo>). "
-            "To read a page, return only "
-            + CONTEXT_ACTION
-            + " as one JSON object and nothing else. Otherwise return the "
-            "audit JSON now.",
-        ),
-    ]
+    model_name = project_model_name(layout.control)
+    audit_window = _audit_window(settings, layout)
+    initial = (
+        window.render()
+        + "\n\nThe full diffs are paged context items (diff:<repo>). "
+        "To read a page, return only "
+        + CONTEXT_ACTION
+        + " as one JSON object and nothing else. Otherwise return the "
+        "audit JSON now."
+    )
     try:
+        if not _audit_diff_fits(diffs, audit_window, model_name):
+            chunks = _split_audit_diff(
+                diffs,
+                _audit_chunk_tokens(audit_window, model_name),
+                model_name,
+            )
+            log(
+                f"[release] {release['id']}: the diff does not fit the "
+                f"model context limit; reviewer subagents examine "
+                f"{len(chunks)} chunk(s)"
+            )
+            evidence = _run_chunk_reviews(
+                layout, release, chunks, client, log
+            )
+            initial += _audit_chunk_message(evidence)
+        messages = [
+            ModelMessage("system", AUDIT_PROMPT),
+            ModelMessage("user", initial),
+        ]
         corrections = 0
         reinvocations = 0
         calls = 0
@@ -2451,7 +2766,7 @@ def audit_release(
             try:
                 raw = client.complete(
                     messages,
-                    model=project_model_name(layout.control),
+                    model=model_name,
                 )
                 calls += 1
                 audit["calls"] = calls
