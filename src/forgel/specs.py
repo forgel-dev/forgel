@@ -15,7 +15,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
-from . import activity, requirements as requirements_doc
+from . import (
+    activity,
+    questions as question_store,
+    requirements as requirements_doc,
+)
 from .artifacts import write_text
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
 from .instructions import instruction_context
@@ -360,11 +364,25 @@ recorded it earlier. Read the pages you need before deciding; a plan that drops
 such a requirement is a coverage finding.
 
 Ambiguity. When the owner's request has more than one plausible reading, the
-plan must resolve it with the owner: the clarifying question and the owner's
-answer must be in the recorded requests, the decisions or the conversation. A
-plan whose notes resolve such an ambiguity by the planner's own assumption is a
-defect and must be rejected; a plan where the ambiguity is still unresolved is
-a defect too. The planner's choice is never the owner's answer.
+plan must resolve it with the owner through a recorded question and the owner's
+recorded answer. The context lists every recorded owner question of the project
+with the owner's recorded answer, or marks it unanswered or declined. Check
+every ambiguity you find in the owner's request against those recorded
+questions and answers and against the recorded requests, the decisions and the
+conversation, all of them rather than only the first:
+- A plan that resolves an ambiguity without a recorded question and a recorded
+  owner answer is a defect: reject it with one finding (kind "defect") naming
+  the unresolved ambiguity. A planner assumption, a plan note or a summary is
+  never the owner's answer.
+- A recorded question that shows an ambiguity still unanswered or declined is
+  reported as unresolved, with one finding naming the ambiguity; never ignore
+  it.
+- A plan whose notes resolve an ambiguity by the planner's own assumption is a
+  defect and must be rejected; a plan where the ambiguity is still unresolved
+  is a defect too.
+- A plan every ambiguity of which is backed by a recorded owner answer passes
+  the gate on this point.
+The planner's choice is never the owner's answer.
 
 Open questions and external dependencies: check both lists in every task.
 - An open_question is valid only for a product decision the owner alone can
@@ -1241,6 +1259,14 @@ def review_release(
         decisions_text = "(no user-decision log yet)"
     items.append(
         Item("decisions", "recorded user decisions", decisions_text)
+    )
+    items.append(
+        Item(
+            "questions",
+            "every recorded owner question and answer, unanswered or declined "
+            "marked as such",
+            question_store.history_text(layout),
+        )
     )
     owner = _latest_request(layout)
     if owner:

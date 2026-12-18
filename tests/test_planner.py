@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from forgel import config_store
 from forgel import product
+from forgel import questions
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -1146,6 +1147,104 @@ class PlannerTest(unittest.TestCase):
             "WORK-PACKAGE-MARKER",
         ):
             self.assertIn(marker, prompt)
+
+    def test_the_release_gate_sees_every_recorded_question_and_answer(
+        self,
+    ) -> None:
+        answered = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Where does the data live?",
+            [
+                {"label": "Local", "description": "One file"},
+                {"label": "Server", "description": "A database"},
+            ],
+        )
+        owner_words = "Keep it on the server."
+        questions.answer(self.layout, answered.id, [], owner_words)
+        pending = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Which export format is needed?",
+            ["CSV", "JSON"],
+        )
+        declined = questions.ask(
+            self.layout,
+            questions.PLANNER,
+            "Which database is preferred?",
+            ["SQLite", "Postgres"],
+        )
+        questions.decline(self.layout, declined.id)
+        spec = _spec_for(PLAN["tasks"][0])
+        client = ScriptedModelClient(
+            [json.dumps({"sufficient": True, "findings": []})]
+        )
+
+        review = specs.review_release(
+            self.layout,
+            "Bring the project to M1",
+            "Plan notes",
+            [spec],
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertTrue(review.sufficient)
+        prompt = client.requests[0][1].content
+        for marker in (
+            answered.id,
+            "Where does the data live?",
+            owner_words,
+            "Status: answered",
+            pending.id,
+            "Which export format is needed?",
+            "unanswered",
+            declined.id,
+            "Which database is preferred?",
+            "Status: declined",
+        ):
+            self.assertIn(marker, prompt)
+        gate_prompt = " ".join(specs.RELEASE_REVIEW_PROMPT.split())
+        for rule in (
+            "every ambiguity",
+            "all of them rather than only the first",
+            "recorded question and a recorded owner answer",
+            "reported as unresolved",
+        ):
+            self.assertIn(rule, gate_prompt)
+
+    def test_the_release_gate_rejects_an_ambiguity_closed_by_assumption(
+        self,
+    ) -> None:
+        spec = _spec_for(PLAN["tasks"][0])
+        issue = (
+            "Unresolved ambiguity: the storage location was resolved by the "
+            "planner's assumption without a recorded owner answer."
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {"task": -1, "kind": "defect", "issue": issue}
+                        ],
+                    }
+                )
+            ]
+        )
+
+        review = specs.review_release(
+            self.layout,
+            "Bring the project to M1",
+            "Plan notes",
+            [spec],
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertFalse(review.sufficient)
+        self.assertEqual(review.findings[0]["issue"], issue)
 
     def test_the_coverage_matrix_is_written_for_the_release(self) -> None:
         from forgel.planner import _write_coverage

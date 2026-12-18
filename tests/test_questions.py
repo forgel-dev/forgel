@@ -793,6 +793,133 @@ class PlannerQuestionTest(ProjectCase):
         self.assertIn(words, prompt)
         self.assertIn(pending[0].id, prompt)
 
+    def test_a_direct_planner_question_is_recorded_and_pauses_no_plan(
+        self,
+    ) -> None:
+        self._manifests()
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "question": "Should the endpoint be public?",
+                        "options": ["public", "team only"],
+                    }
+                )
+            ]
+        )
+        result = self._blocked_plan(client)
+        self.assertTrue(result.paused)
+        self.assertTrue(result.blocked)
+        self.assertEqual(result.tasks, [])
+        self.assertEqual(list_tasks(self.layout), [])
+        self.assertEqual(
+            list(self.layout.artifact("docs/program/plans").glob("*.md")),
+            [],
+        )
+        pending = questions.pending(self.layout, questions.PLANNER)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0].prompt, "Should the endpoint be public?")
+        self.assertEqual(pending[0].agent, questions.PLANNER)
+        self.assertTrue(pending[0].payload()["free_text"])
+        self.assertEqual(
+            [option.label for option in pending[0].options],
+            ["public", "team only"],
+        )
+        self.assertEqual(result.questions[0]["id"], pending[0].id)
+        self.assertTrue(result.questions[0]["unanswered"])
+
+        waiting = ScriptedModelClient([])
+        again = self._blocked_plan(waiting)
+        self.assertTrue(again.paused)
+        self.assertEqual(len(again.tasks), 0)
+        self.assertEqual(waiting.requests, [])
+        self.assertEqual(list_tasks(self.layout), [])
+
+    def test_planning_resumes_from_the_recorded_owner_answer(
+        self,
+    ) -> None:
+        self._manifests()
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "question": "Should the endpoint be public?",
+                        "options": ["public", "team only"],
+                    }
+                )
+            ]
+        )
+        self._blocked_plan(client)
+        pending = questions.pending(self.layout, questions.PLANNER)[0]
+        words = "Public, because the team checks it from outside."
+        questions.answer(self.layout, pending.id, [], words)
+        repeated = {
+            "question": "Should the endpoint be public?",
+            "options": ["public", "team only"],
+        }
+        next_client = ScriptedModelClient(
+            [
+                json.dumps(repeated),
+                json.dumps(self.PLAN),
+                json.dumps(self._spec()),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+        resumed = self._blocked_plan(next_client)
+        self.assertFalse(resumed.paused)
+        self.assertFalse(resumed.blocked)
+        self.assertEqual(len(list_tasks(self.layout)), 1)
+        prompt = next_client.requests[0][1].content
+        self.assertIn(words, prompt)
+        self.assertIn(pending.id, prompt)
+        self.assertIn("Do not ask these questions again", prompt)
+        correction = next_client.requests[1][-1].content
+        self.assertIn("already answered by the owner", correction)
+        self.assertIn(words, correction)
+        self.assertEqual(len(questions.all_questions(self.layout)), 1)
+        self.assertIn(words, resumed.notes)
+        self.assertIn(pending.id, resumed.notes)
+        plan_file = (self.layout.root / resumed.artifact).read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(words, plan_file)
+
+    def test_a_declined_planner_question_resumes_when_answered_later(
+        self,
+    ) -> None:
+        self._manifests()
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "question": "Should the endpoint be public?",
+                        "options": ["public", "team only"],
+                    }
+                )
+            ]
+        )
+        self._blocked_plan(client)
+        asked = questions.pending(self.layout, questions.PLANNER)[0]
+        questions.decline(self.layout, asked.id)
+        paused = self._blocked_plan(ScriptedModelClient([]))
+        self.assertTrue(paused.paused)
+        self.assertEqual(paused.tasks, [])
+
+        words = "Public for the team."
+        questions.answer(self.layout, asked.id, [], words)
+        next_client = ScriptedModelClient(
+            [
+                json.dumps(self.PLAN),
+                json.dumps(self._spec()),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+        resumed = self._blocked_plan(next_client)
+        self.assertFalse(resumed.paused)
+        self.assertEqual(len(list_tasks(self.layout)), 1)
+        self.assertIn(words, next_client.requests[0][1].content)
+        self.assertIn(words, resumed.notes)
+
     def test_the_planner_does_not_proceed_while_the_question_is_open(
         self,
     ) -> None:
@@ -827,17 +954,26 @@ class PlannerQuestionTest(ProjectCase):
         )
         self._blocked_plan(client)
         waiting = ScriptedModelClient([])
-        with self.assertRaises(PlanningError) as caught:
-            self._blocked_plan(waiting)
-        self.assertIn("waits for the owner's decision", str(caught.exception))
+        paused = self._blocked_plan(waiting)
+        self.assertTrue(paused.paused)
+        self.assertEqual(len(paused.tasks), 0)
+        self.assertIn("waits for the owner's decision", paused.paused_reason)
         self.assertEqual(len(waiting.requests), 0)
+        self.assertEqual(list_tasks(self.layout), [])
         pending = questions.pending(self.layout, questions.PLANNER)
         questions.decline(self.layout, pending[0].id)
-        declined = ScriptedModelClient([])
-        with self.assertRaises(PlanningError) as caught:
-            self._blocked_plan(declined)
-        self.assertIn("no decision was given", str(caught.exception))
-        self.assertEqual(len(declined.requests), 0)
+        declined_client = ScriptedModelClient([])
+        declined = self._blocked_plan(declined_client)
+        self.assertTrue(declined.paused)
+        self.assertEqual(len(declined.tasks), 0)
+        self.assertIn("no decision was given", declined.paused_reason)
+        self.assertEqual(len(declined_client.requests), 0)
+        again_client = ScriptedModelClient([])
+        again = self._blocked_plan(again_client)
+        self.assertTrue(again.paused)
+        self.assertEqual(len(again.tasks), 0)
+        self.assertEqual(len(again_client.requests), 0)
+        self.assertEqual(list_tasks(self.layout), [])
 
 
 class QuestionReportingTest(ProjectCase):

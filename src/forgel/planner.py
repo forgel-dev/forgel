@@ -82,8 +82,62 @@ class PlanResult:
     blocked: bool = False
     blockers: list[str] = field(default_factory=list)
     questions: list[Any] = field(default_factory=list)
+    paused: bool = False
+    paused_reason: str = ""
     sizing: dict[str, Any] = field(default_factory=dict)
     sizing_statement: str = ""
+
+
+def _question_entry(
+    record: questions.Question, justification: str | None = None
+) -> dict[str, Any]:
+    """A recorded planner question as the plan result reports it."""
+
+    entry: dict[str, Any] = {
+        "question": record.prompt,
+        "options": [item.label for item in record.options],
+        "multi_select": record.multi_select,
+        "id": record.id,
+    }
+    if justification is not None:
+        entry["justification"] = justification
+    return entry
+
+
+def _paused_plan(
+    goal: str,
+    release_id: str,
+    records: Sequence[questions.Question],
+    reason: str,
+    sizing: dict[str, Any] | None = None,
+    sizing_statement: str = "",
+    justification: str | None = None,
+) -> PlanResult:
+    """A planning attempt paused on a recorded owner question; no plan exists."""
+
+    entries = [
+        _question_entry(
+            record, justification if index == 0 else None
+        )
+        for index, record in enumerate(records)
+    ]
+    for record, entry in zip(records, entries):
+        answer = record.answer or {}
+        entry["declined"] = bool(answer.get("declined"))
+        entry["unanswered"] = record.pending
+    return PlanResult(
+        plan_id="",
+        goal=goal,
+        notes=reason,
+        release_id=release_id,
+        blocked=True,
+        blockers=[reason],
+        questions=entries,
+        paused=True,
+        paused_reason=reason,
+        sizing=dict(sizing or {}),
+        sizing_statement=sizing_statement,
+    )
 
 
 def _now() -> str:
@@ -253,11 +307,17 @@ Return exactly one JSON object:
 }}
 
 Rules:
-- If the owner's request has more than one plausible reading, ask the owner:
-  return only {{"question": "the one question that resolves it",
-  "options": ["...", "..."]}} and produce no plan until the owner answers.
-  Do not resolve an ambiguity by your own assumption; the release requirements
-  gate rejects such a plan.
+- If the owner's request has more than one plausible reading that the request
+  itself, the recorded product decisions and the repository contents do not
+  settle, ask the owner: return only {{"question": "the one question that
+  resolves it", "options": ["...", "..."]}} with concrete ready-made options
+  and produce no plan until the owner answers. Do not resolve an ambiguity by
+  your own assumption; the release requirements gate rejects such a plan.
+- Every recorded owner question and answer is in the context. When the owner
+  has answered a recorded question, use that answer, never ask that same
+  question again, and cite the recorded question and the owner's own answer in
+  "notes" for every ambiguity it settled. A resolution not traced to a
+  recorded owner answer is an assumption.
 - Produce 1 to {max_tasks} tasks, in execution order.
 - If the goal needs repositories that are not in the project graph, list them
   in "repositories" and use their ids in tasks. Do not silently narrow the
@@ -365,6 +425,10 @@ Environment:
 
 Recent tasks:
 {recent_lines}
+
+Recorded owner questions and answers (binding; unanswered questions are
+unresolved ambiguities):
+{questions.history_text(layout)}
 
 Project context:
 {project_context}
@@ -803,8 +867,11 @@ def plan_project(
     if waiting:
         # The planner's turn stays suspended until the owner decides; it
         # neither continues nor assumes a decision meanwhile.
-        raise PlanningError(
-            "the plan waits for the owner's decision: " + waiting[0].prompt
+        return _paused_plan(
+            goal,
+            release_id,
+            waiting,
+            "the plan waits for the owner's decision: " + waiting[0].prompt,
         )
     delivered = questions.deliveries(layout, questions.PLANNER)
     declined = [
@@ -812,14 +879,55 @@ def plan_project(
     ]
     if declined:
         questions.deliver(layout, delivered)
-        raise PlanningError(
-            "no decision was given: " + declined[0].prompt
+        return _paused_plan(
+            goal,
+            release_id,
+            declined,
+            "no decision was given: " + declined[0].prompt,
         )
-    if delivered:
+    recorded_declined = [
+        question
+        for question in questions.all_questions(layout)
+        if question.agent == questions.PLANNER
+        and question.status == questions.DECLINED
+        and (not question.session or question.session == goal)
+    ]
+    if recorded_declined:
+        if delivered:
+            questions.deliver(layout, delivered)
+        return _paused_plan(
+            goal,
+            release_id,
+            recorded_declined,
+            "no decision was given: " + recorded_declined[0].prompt,
+        )
+    answered_before = [
+        question
+        for question in questions.all_questions(layout)
+        if question.status == questions.ANSWERED
+    ]
+    recorded_answers = [
+        question
+        for question in answered_before
+        if not question.session
+        or question.session == goal
+        or any(item.id == question.id for item in delivered)
+    ]
+    asked_before = {
+        " ".join(question.prompt.split()).casefold(): question
+        for question in recorded_answers
+    }
+    if recorded_answers:
         intent_note += (
             "Owner decisions on your questions (binding):\n"
-            + "\n\n".join(questions.decision_json(item) for item in delivered)
-            + "\n\n"
+            + "\n\n".join(
+                questions.decision_json(item)
+                for item in recorded_answers
+            )
+            + "\n\nFor every ambiguity these answers settle, cite the "
+            "recorded question and the owner's own recorded answer in the "
+            "plan notes; never present such a resolution as your own "
+            "assumption. Do not ask these questions again.\n\n"
         )
     try:
         environment = load_environment(layout)
@@ -1077,12 +1185,56 @@ def plan_project(
             final = finals[-1]
             question = str(final.get("question") or "").strip()
             if question:
-                options = " / ".join(
-                    str(item) for item in final.get("options") or []
+                normalized = " ".join(question.split()).casefold()
+                already = asked_before.get(normalized)
+                if already is not None:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "That question is already answered by the owner; "
+                            "the recorded answer is binding. Do not ask it "
+                            "again; produce the plan JSON using the owner's "
+                            "recorded answer.\n"
+                            + questions.decision_json(already),
+                        )
+                    )
+                    continue
+                try:
+                    options = questions.option_items(
+                        final.get("options") or []
+                    )
+                except questions.QuestionError:
+                    options = []
+                if not options:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "A question to the owner needs at least one "
+                            "concrete ready-made option. Return the question "
+                            'with "options" as a list of at least two '
+                            "ready-made answers, and no plan.",
+                        )
+                    )
+                    continue
+                record = questions.ask(
+                    layout,
+                    questions.PLANNER,
+                    question,
+                    options,
+                    multi_select=bool(final.get("multi_select")),
+                    session=goal,
                 )
-                raise PlanningError(
-                    "the plan needs the owner: " + question
-                    + (f" Options: {options}" if options else "")
+                questions.deliver(layout, delivered)
+                log(f"[plan] {project['id']}: question asked: {question}")
+                return _paused_plan(
+                    goal,
+                    release_id,
+                    [record],
+                    "the plan waits for the owner's decision: " + question,
+                    sizing,
+                    sizing_statement,
                 )
             try:
                 parsed = _parse_plan(
@@ -1530,6 +1682,37 @@ def plan_project(
                 else "respec"
             )
         if decision == "ask" or product_question:
+            if product_question:
+                normalized = " ".join(product_question.split()).casefold()
+                already = asked_before.get(normalized)
+                if already is not None:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "That question is already answered by the owner; "
+                            "the recorded answer is binding. Do not ask it "
+                            "again; return the correction using the owner's "
+                            "recorded answer.\n"
+                            + questions.decision_json(already),
+                        )
+                    )
+                    product_question = ""
+                    continue
+                if not product_options:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "A question to the owner needs at least one "
+                            "concrete ready-made option in "
+                            '"product_options" as objects with "label" and '
+                            '"description". Return the question with those '
+                            "options.",
+                        )
+                    )
+                    product_question = ""
+                    continue
             break
         if decision == "respec":
             entries = data.get("respec")
@@ -1627,39 +1810,25 @@ def plan_project(
         applied.update(str(entry["id"]) for entry in repositories)
         rewrite_all = True
     if product_question:
-        global_blocked = True
-        record: questions.Question | None = None
-        if product_options:
-            try:
-                record = questions.ask(
-                    layout,
-                    questions.PLANNER,
-                    product_question,
-                    product_options,
-                    multi_select=product_multi_select,
-                )
-            except questions.QuestionError:
-                record = None
-        entry: dict[str, Any] = {
-            "question": product_question,
-            "options": [item.label for item in product_options],
-            "justification": product_justification,
-        }
-        if record is not None:
-            entry["id"] = record.id
-            entry["multi_select"] = record.multi_select
-        open_questions.append(entry)
-        blockers.append(
-            "the plan needs a product decision: " + product_question
+        record = questions.ask(
+            layout,
+            questions.PLANNER,
+            product_question,
+            product_options,
+            multi_select=product_multi_select,
+            session=goal,
         )
-        notes = notes + "\n\n## Product decision\n\n" + product_question
-        if product_justification:
-            notes = (
-                notes
-                + "\n\nResearch: "
-                + product_justification
-            )
+        questions.deliver(layout, delivered)
         log("[plan] product decision required: " + product_question)
+        return _paused_plan(
+            goal,
+            release_id,
+            [record],
+            "the plan needs a product decision: " + product_question,
+            sizing,
+            sizing_statement,
+            product_justification,
+        )
     if review is not None and not review.sufficient and not global_blocked:
         details = "; ".join(
             f"task {item.get('task')} [{item.get('kind')}]: "

@@ -1758,6 +1758,20 @@ def cmd_plan(args: argparse.Namespace) -> int:
             print(_say("cli_error", error=exc), file=sys.stderr)
             print(_say("cli_plan_not_created"), file=sys.stderr)
             return 1
+        if getattr(result, "paused", False):
+            print(
+                getattr(result, "paused_reason", "")
+                or "The plan waits for your answer."
+            )
+            for item in getattr(result, "questions", []) or []:
+                if not isinstance(item, dict):
+                    continue
+                question = str(item.get("question") or "").strip()
+                if question:
+                    print(question)
+                for option in item.get("options") or []:
+                    print(f"- {option}")
+            return 0
         print(
             _say(
                 "cli_plan_header",

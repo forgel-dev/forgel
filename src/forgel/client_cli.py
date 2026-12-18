@@ -1333,6 +1333,29 @@ def plan(settings: Settings, ledger: Ledger, args: Any) -> int:
         )
     except PlanningError as exc:
         return fail(args, "plan", str(exc))
+    if getattr(result, "paused", False):
+        text = str(
+            getattr(result, "paused_reason", "")
+            or "The plan waits for your answer."
+        )
+        emit(
+            args,
+            envelope(
+                True,
+                "plan",
+                text,
+                project=project_ref(project),
+                plan={
+                    "id": "",
+                    "goal": getattr(result, "goal", goal),
+                    "paused": True,
+                    "questions": list(
+                        getattr(result, "questions", []) or []
+                    ),
+                },
+            ),
+        )
+        return 0
     header = _say(
         args,
         "cli_plan_header",

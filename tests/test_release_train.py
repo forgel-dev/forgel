@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from forgel import product
+from forgel import questions
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
@@ -3318,6 +3319,158 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("complete request history", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
         self.assertIn("Ambiguity", AUDIT_PROMPT)
+        flat = " ".join(AUDIT_PROMPT.split())
+        for rule in (
+            "every ambiguity",
+            "rather than only the first",
+            "recorded owner question and the owner's recorded answer",
+            "unanswered or declined",
+            "blocking finding",
+            "attributed to the owner",
+        ):
+            self.assertIn(rule, flat)
+
+    def test_the_audit_context_contains_every_recorded_question_and_answer(
+        self,
+    ) -> None:
+        release, task = self._release()
+        answered = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Where does the data live?",
+            [
+                {"label": "Local", "description": "One file"},
+                {"label": "Server", "description": "A database"},
+            ],
+        )
+        owner_words = "Keep it on the server."
+        questions.answer(self.layout, answered.id, [], owner_words)
+        pending = questions.ask(
+            self.layout,
+            questions.PLANNER,
+            "Which export format is needed?",
+            ["CSV", "JSON"],
+        )
+        declined = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Which database is preferred?",
+            ["SQLite", "Postgres"],
+        )
+        questions.decline(self.layout, declined.id)
+        client = ScriptedModelClient([PASS_AUDIT])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        prompt = client.requests[0][1].content
+        for marker in (
+            answered.id,
+            "Where does the data live?",
+            owner_words,
+            "Status: answered",
+            pending.id,
+            "Which export format is needed?",
+            "unanswered",
+            declined.id,
+            "Which database is preferred?",
+            "Status: declined",
+        ):
+            self.assertIn(marker, prompt)
+
+    def test_ambiguity_and_invented_owner_decision_findings_block_the_audit(
+        self,
+    ) -> None:
+        release, task = self._release()
+        ambiguity_issue = (
+            "AMBIGUITY-NOT-BACKED: a resolution lacks a recorded owner answer."
+        )
+        decision_issue = (
+            "OWNER-DECISION-NOT-IN-CONVERSATION: attributed to the owner."
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": "The release cannot pass the audit.",
+                        "findings": [
+                            {
+                                "kind": "process_defect",
+                                "severity": "critical",
+                                "repo_id": "web",
+                                "issue": ambiguity_issue,
+                                "behavior": "An ambiguity was closed by "
+                                "assumption.",
+                                "action": "product",
+                                "feedback": ["Reconcile the ambiguity."],
+                            },
+                            {
+                                "kind": "process_defect",
+                                "severity": "major",
+                                "repo_id": "web",
+                                "issue": decision_issue,
+                                "behavior": "A decision was attributed to "
+                                "the owner without a conversation message.",
+                                "action": "product",
+                                "feedback": ["Reconcile the decision."],
+                            },
+                        ],
+                    }
+                )
+            ]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._route_findings",
+            return_value=True,
+        ) as routed:
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertFalse(passed)
+        findings = routed.call_args[0][5]
+        self.assertEqual(
+            [finding["issue"] for finding in findings],
+            [ambiguity_issue, decision_issue],
+        )
+        self.assertTrue(
+            all(
+                finding["severity"] in {"critical", "major"}
+                for finding in findings
+            )
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "fail")
 
     SPLIT_REQUEST = "Build a full billing system."
 

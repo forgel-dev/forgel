@@ -26,7 +26,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import activity, git_ops, prerelease, tasks, versions
+from . import (
+    activity,
+    git_ops,
+    prerelease,
+    questions as question_store,
+    tasks,
+    versions,
+)
 from . import product as product_layer
 from .artifacts import write_json, write_text
 from .config import Settings
@@ -126,16 +133,32 @@ judgement:
   later release, the whole recorded request is the scope, exactly as
   described above.
 
-Ambiguity. A plan decision that resolved an ambiguity in the owner's request
-without a recorded owner answer is a process finding: the owner's answer must
-be in the requests, the decisions or the conversation, not the planner's
-assumption. Check the delivered change set for such arbitrary resolutions.
+Ambiguity. The context lists every recorded owner question of the project with
+the owner's recorded answer, or marks it unanswered or declined. Verify the
+owner's request the release responds to against those recorded questions and
+answers and against the owner's actual conversation, covering every ambiguity
+you find rather than only the first:
+- a resolution of an ambiguity not backed by a recorded owner question and the
+  owner's recorded answer is a blocking finding; a planner assumption, a plan
+  note or a summary never counts as the owner's answer;
+- a recorded question that shows an ambiguity still unanswered or declined is
+  reported as unresolved and is a blocking finding;
+- an owner decision or requirement attributed to the owner that the owner's
+  real conversation does not contain is a blocking finding;
+- report each such ambiguity and each such unattributed owner decision or
+  requirement as a finding with severity critical or major, return verdict
+  fail, and give it a routable action (new_task, rework or product) so the
+  release cannot pass its audit with it. Use action product when a recorded
+  decision or the product description does not match the conversation or the
+  owner's decision is needed.
 
 Check:
 - the product decisions: the change set must not contradict one, every
   decision recorded during this release must be explicitly present in the
   owner's real conversation or explicitly accepted, and two decisions must
-  not contradict each other;
+  not contradict each other; an owner decision or requirement attributed to
+  the owner must be present in, or follow directly from, the owner's real
+  conversation;
 - the requirements of the user's request against what the tasks changed;
 - regressions in existing behaviour and cross-repository contracts;
 - security defects, leaked secrets, unsafe input and authorization;
@@ -1676,6 +1699,7 @@ def _audit_observation(
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)
     requests_text = conversation_store.request_history(layout)
+    questions_text = question_store.history_text(layout)
     coverage_path = layout.artifact(
         f"docs/program/releases/{release.get('id')}/coverage.md"
     )
@@ -1744,6 +1768,7 @@ def _audit_observation(
                     product_layer.scope_statement(scope)
                 ),
             },
+            "questions": questions_text,
             "owner_statement": owner,
             "request_history": requests_text,
             "conversation": conversation,

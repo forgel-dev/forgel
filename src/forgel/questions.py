@@ -415,7 +415,7 @@ def answer(
     """Record the owner's answer and attach it to its own question."""
 
     question = get(layout, question_id)
-    if not question.pending:
+    if not question.pending and question.status != DECLINED:
         raise AnswerError(
             f"the question {question.id} already has an answer"
         )
@@ -627,3 +627,46 @@ def decision_json(question: Question) -> str:
     """The delivered decision as JSON, so the words stay exactly as written."""
 
     return json.dumps(decision(question), ensure_ascii=False, indent=2)
+
+
+def record_text(question: Question) -> str:
+    """One recorded question with its answer or its unresolved state."""
+
+    lines = [
+        f"Question [{question.id}] asked by {question.agent or 'agent'}: "
+        f"{question.prompt}",
+    ]
+    if question.options:
+        lines.append(
+            "Options: "
+            + "; ".join(
+                f"{option.label} — {option.description}"
+                if option.description
+                else option.label
+                for option in question.options
+            )
+        )
+    if question.multi_select:
+        lines.append("The owner may choose more than one option.")
+    data = question.answer or {}
+    if question.pending:
+        lines.append(
+            "Status: unanswered — the owner has not answered this question yet."
+        )
+    elif data.get("declined"):
+        lines.append(
+            "Status: declined — the owner gave no decision for this question."
+        )
+    else:
+        lines.append("Status: answered")
+        lines.append(decision_text(question))
+    return "\n".join(lines)
+
+
+def history_text(layout: ProjectLayout) -> str:
+    """Every recorded question of the project with its answer or state."""
+
+    items = all_questions(layout)
+    if not items:
+        return "(no recorded owner questions)"
+    return "\n\n".join(record_text(question) for question in items)

@@ -1659,6 +1659,23 @@ class CommandRouter:
             if request_path:
                 mark_request(layout, request_path, "New")
             return self._error(chat_id, "chat_error", error=exc)
+        if getattr(result, "paused", False):
+            lines = [
+                str(
+                    getattr(result, "paused_reason", "")
+                    or "The plan waits for your answer."
+                )
+            ]
+            for item in getattr(result, "questions", []) or []:
+                if not isinstance(item, dict):
+                    continue
+                question = str(item.get("question") or "").strip()
+                if not question or question in lines[0]:
+                    continue
+                lines.append(question)
+                for option in item.get("options") or []:
+                    lines.append(f"- {option}")
+            return Reply("\n".join(lines))
         if request_path:
             # The document the owner asked to continue now names its plan.
             mark_request(

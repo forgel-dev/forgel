@@ -842,18 +842,25 @@ class ConfinedReplanTest(unittest.TestCase):
             ]
         )
 
-        with self.assertRaises(PlanningError) as raised:
-            run_operation(
-                self.settings,
-                self.ledger,
-                self.project,
-                "release_replan",
-                {"release_id": target_id, "changes": ADDED},
-                client,
-                log=lambda _m: None,
-            )
+        message = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_replan",
+            {"release_id": target_id, "changes": ADDED},
+            client,
+            log=lambda _m: None,
+        )
 
-        self.assertIn("no plan was produced", str(raised.exception))
+        self.assertIn("paused", message)
+        self.assertIn("Which export format should be used?", message)
+        from forgel import questions
+
+        pending = questions.pending(self.layout, questions.PLANNER)
+        self.assertEqual(
+            [item.prompt for item in pending],
+            ["Which export format should be used?"],
+        )
         self.assertEqual(
             self.layout.artifact(product.PRODUCT_FILE).read_text(
                 encoding="utf-8"

@@ -957,6 +957,21 @@ def _release_replan(
             f"Release {release['id']}: no plan was produced; nothing was "
             f"changed around the replan: {exc}"
         ) from exc
+    if getattr(planned, "paused", False):
+        question = ""
+        entries = getattr(planned, "questions", []) or []
+        if entries and isinstance(entries[0], Mapping):
+            question = str(entries[0].get("question") or "").strip()
+        log(
+            f"[release] {release['id']}: replan paused waiting for the owner"
+            + (f": {question}" if question else "")
+        )
+        return (
+            f"Release {release['id']}: the replan is paused waiting for the "
+            "owner's answer"
+            + (f": {question}" if question else "")
+            + ". No plan was produced and the release was not changed."
+        )
     for task_id in superseded_ids:
         # Only a successful plan replaces the old work. The records of the
         # superseded tasks say by what they were replaced.
