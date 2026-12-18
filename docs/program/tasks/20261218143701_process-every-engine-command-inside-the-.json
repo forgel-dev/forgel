@@ -3,15 +3,40 @@
   "title": "Process every engine command inside the daemon main loop with the CLI forwarding it",
   "spec": "docs/program/specs/20261218143701_process-every-engine-command-inside-the-.md",
   "summary": "One cohesive change delivering the single command surface: the daemon accepts and executes every non-lifecycle engine command inside its single main-loop thread, at iteration boundaries so forwarded work is serialized with background work instead of running beside it, and returns the outcome or error in the documented machine-readable envelope; the command-line entry point no longer performs a command's work itself but forwards every non-lifecycle command to the daemon, starting one first when none is running, and relays the result or error unchanged including human text, the single JSON object and exit codes. Daemon start, stop and status stay direct lifecycle operations that control the loop rather than being served by it. Tests prove for every command that it is executed by the daemon loop, that concurrent forwarded calls are processed one at a time without corrupting state, and that the relayed outcome matches the outcome the command produced when processed directly, recorded as the parity baseline; errors keep their documented envelopes and non-zero exit codes. The task declares only the named end-to-end scenarios it actually adds or changes inside the declared end-to-end commands, never a whole command that covers other scenarios.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Every short-lived request/response engine operation invoked by the owner from the terminal is performed by the daemon; the invoking process performs none of the operation's work itself and only relays the daemon's outcome.",
+    "A forwarded invocation is taken up by the daemon's single main loop between iterations and is serialized with the loop's background work: the two never run concurrently, background work already in progress is not lost, and it resumes after the forwarded operation completes.",
+    "When no daemon is running, a forwarded operation starts one first, is executed inside that daemon, and returns its outcome to the caller; after a forwarded invocation a daemon remains running.",
+    "Concurrent forwarded invocations are processed one at a time by the main loop and do not corrupt shared daemon state; each caller receives its own outcome.",
+    "Daemon worker lifecycle control — starting a worker, stopping the running worker, and reporting whether a worker runs and which installed engine copy it runs from — remains direct and controls the daemon; it is never served by the main loop.",
+    "Reporting the engine's own version or identity remains direct: it never starts, stops or enters a daemon, leaves no daemon running behind it, and answers as it did before.",
+    "An operation whose documented contract is read-only reporting without writing state remains direct and keeps that contract: it never starts or enters a daemon and never creates or changes daemon working data or recorded state.",
+    "Long-lived interactive session and long-running server operations remain direct and never enter or occupy the daemon main loop for the duration of their session.",
+    "No engine operation outside the exempt categories is performed directly by the invoking process; every remaining operation offered to the owner from the terminal is forwarded to the daemon.",
+    "The caller receives the daemon's outcome unchanged: the same readable text when text output is requested, one structured result when structured output is requested, the same success or failure outcome, and the same reported reason and detail on failure.",
+    "For every forwarded operation the outcome relayed through the terminal equals the outcome produced when the same input is processed directly, for success and failure alike.",
+    "On the real engine runtime with a real daemon, the forwarded operations are executed inside the daemon and the settled exemptions hold: a version or identity report leaves no daemon running, and a read-only report leaves state unchanged."
+  ],
+  "acceptance": [
+    "In a real run with a daemon running, a forwarded request/response operation is observed executing inside the daemon's main loop while the invoking process does none of its work, and the caller receives the result.",
+    "With no daemon running, a forwarded operation leaves a daemon running, its work is executed inside that daemon, and its outcome is returned to the caller.",
+    "Two forwarded invocations submitted concurrently are served by the main loop one after the other, shared daemon state is not corrupted by interleaving, each caller receives its own result, and background work resumes afterwards.",
+    "Starting, stopping and querying the daemon worker still act directly on the worker and are not served by the main loop; their behavior is unchanged.",
+    "A version or identity report answers as before and leaves no daemon running, as observed by the declared daemon command surface end-to-end scenario.",
+    "A read-only reporting operation leaves the program state and all daemon working data and recorded state unchanged and starts no daemon.",
+    "A long-lived interactive session and a long-running server operation start and run without entering or blocking the daemon main loop for their session.",
+    "For every forwarded operation the relayed readable text, the single structured result under structured output, the success or failure outcome and the reported failure status equal the direct-processing baseline, for success and failure alike.",
+    "A failure raised inside the daemon for a forwarded operation reaches the caller with the same reported reason and detail and the same non-zero outcome as direct processing produced.",
+    "The declared daemon command surface end-to-end scenario on the real engine runtime with a real daemon exercises the forwarded operations and asserts the settled exemptions, including that a version or identity report leaves no daemon running and a read-only report leaves state unchanged."
+  ],
   "work_packages": [
     {
-      "title": "Execution inside the daemon loop",
+      "title": "Forwarded request/response operations run inside the daemon main loop",
       "requirements": [
         0,
         1,
-        2
+        2,
+        3
       ],
       "acceptance": [
         0,
@@ -20,50 +45,39 @@
       ]
     },
     {
-      "title": "Forwarding with no daemon running and unchanged hand-back against the recorded baseline",
+      "title": "Exempt operations stay direct and keep their contracts",
       "requirements": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
         3,
         4,
-        5
-      ],
-      "acceptance": [
-        3,
-        4,
-        5
+        5,
+        6
       ]
     },
     {
-      "title": "Lifecycle operations stay direct",
+      "title": "Relayed outcome equals direct processing, including failures",
       "requirements": [
-        6,
-        7
+        9,
+        10
       ],
       "acceptance": [
-        6,
-        7
+        7,
+        8
       ]
     },
     {
-      "title": "Stated failure reporting",
+      "title": "Forwarding and exemptions hold on the real runtime with a real daemon",
       "requirements": [
-        8,
-        9
-      ],
-      "acceptance": [
-        8,
-        9
-      ]
-    },
-    {
-      "title": "Unchanged surface and intact existing behaviour",
-      "requirements": [
-        10,
         11
       ],
       "acceptance": [
-        10,
-        11,
-        12
+        9
       ]
     }
   ],
