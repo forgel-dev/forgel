@@ -3,8 +3,8 @@
 - Task: `20261217234827_keep-the-replanned-release-s-own-record-`
 - Status: `done`
 - Repository: `main`
-- Steps: 40
-- Finished: 2026-12-18T00:04:31+00:00
+- Steps: 59
+- Finished: 2026-12-18T00:20:04+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- An existing release's recorded repositories map is preserved verbatim when its plan is replaced, rather than recomputed from the new plan's tasks.
-- A replan records the new plan on the release in place at the release-plan recording point, so both the full replan operation and direct planning of an existing release share the behaviour.
+- A replan carries every previously completed task of the release into the new plan with its completed state and recorded result preserved.
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 40
-- Estimated input tokens (all calls): 2693605
-- Provider input/output tokens: 3237984 / 31628
-- Provider cache hit/miss tokens: 3161088 / 76896
-- Estimated prompt at the end: 87657 tokens
+- Model calls: 59
+- Estimated input tokens (all calls): 3616160
+- Provider input/output tokens: 4280663 / 42285
+- Provider cache hit/miss tokens: 4152832 / 127831
+- Estimated prompt at the end: 61975 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261217234827_keep-the-replanned-release-s-own-record-.md`)
@@ -234,9 +233,7 @@ The owner replans a running release and the release stays the same release: its 
 
 ## Summary
 
-Recording a plan for an existing release now updates that release in place instead of replacing it. The release keeps its identity, creation record, attached repositories and the rest of its accumulated state; its new plan, request, scope and active task list are recorded, carried completed tasks keep their results, superseded-task bookkeeping is preserved and extended, and the audit outcome is cleared for the new change set. Other releases' recorded files and the release list stay unchanged.
-
-Added unit tests that perform a full confined replan and compare the recorded content of the surrounding releases before and after, verify the replanned release keeps its repositories, completed task results and earlier superseded bookkeeping, verify replaced-plan and abandoned-plan tasks are absent from the active plan, verify the previous audit outcome is cleared and the plan is presented as awaiting audit, and verify the surrounding-state comparison detects changed and added releases.
+Recording a plan for an existing release now updates that release in place instead of replacing it, preserving its identity and accumulated state. The replanned release keeps its creation record, attached repositories, carried completed tasks with their results and earlier superseded-task bookkeeping, records the new plan and the owner's added requirements, clears the prior audit outcome for the new change set, and leaves every surrounding release's recorded files and the release list unchanged. Added unit tests covering the full replan path, preserved release state, replaced/abandoned plan tasks excluded from the active plan, audit reset, and an observable surrounding-release comparison that fails on any change and passes when surrounding releases are untouched.
 
 ## Files Changed
 
@@ -254,13 +251,16 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over", "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed", "tests.test_runtime_ops.RuntimeOpsTest.test_a_replan_that_cannot_run_changes_no_task", "tests.test_runtime_ops.RuntimeOpsTest.test_the_refreshed_request_is_linked_to_the_new_plan", "tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks", "tests.test_release_train.ReleaseTrainTest.test_each_replan_records_its_own_release_plan_event", "tests.test_release_train.ReleaseTrainTest.test_release_task_ids_derive_the_current_plan", "tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "src/forgel/release_train.py", "src/forgel/runtime_ops.py", "tests/test_confined_replan.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_confined_replan"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_confined_replan"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_confined_replan", "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over", "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed", "tests.test_runtime_ops.RuntimeOpsTest.test_a_replan_that_cannot_run_changes_no_task", "tests.test_runtime_ops.RuntimeOpsTest.test_the_refreshed_request_is_linked_to_the_new_plan", "tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks", "tests.test_release_train.ReleaseTrainTest.test_each_replan_records_its_own_release_plan_event", "tests.test_release_train.ReleaseTrainTest.test_release_task_ids_derive_the_current_plan", "tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_confined_replan"]` → exit 0
 
 ## Final Test Output
 
 ```
 .....
 ----------------------------------------------------------------------
-Ran 5 tests in 0.406s
+Ran 5 tests in 0.352s
 
 OK
 
@@ -268,64 +268,32 @@ OK
 
 ## Actions
 
-- search_files: release_replan @ . — locate the release replan implementation
-- search_files: def list_releases|def load_releases|releases.json|program/releases @ . — find release state storage
-- read_file: src/forgel/runtime_ops.py — read the release replan implementation
-- read_file: tests/test_confined_replan.py — see existing confined replan tests from earlier work
-- read_file: src/forgel/runtime_ops.py — read the rest of release replan
-- search_files: def save_release|def load_release|def list_releases|def create_release|def new_release|save_release\( @ src/forgel — locate release creation and saving in planner and release_train
-- search_files: release_id|save_release|load_release|list_releases|new_release_id @ src/forgel/planner.py — see how plan_project records a release
-- read_file: src/forgel/release_train.py — read release loading/saving/list functions
-- search_files: def plan_release @ src/forgel/release_train.py — locate plan_release
-- read_file: src/forgel/planner.py — read plan_project setup and release recording
-- read_file: src/forgel/planner.py — see how plan_project calls plan_release
-- read_file: src/forgel/release_train.py — read plan_release
-- search_files: def release_control_paths|def release_task_ids|def release_tasks @ src/forgel — understand release task and control path helpers
-- read_file: tests/test_runtime_ops.py — read existing release replan tests
-- search_files: plan_release\( @ . — find all callers of plan_release
-- read_file: src/forgel/release_train.py — read release path/task helper functions
-- read_file: tests/test_runtime_ops.py — read test setup/helpers for release replan tests
-- read_file: src/forgel/tasks.py — read release control paths and commit_control
-- search_files: def commit_control|def release_control_paths|def discover_base|def _preset_id|def new_release_id @ src/forgel — inspect commit_control and related helpers
-- read_file: src/forgel/artifacts.py — check whether write_json can disturb sibling directories
-- read_file: src/forgel/release_train.py — read new_release_id
-- run: ['python3', '-m', 'unittest', 'tests.test_confined_replan', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed', 'tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks'] — establish baseline for replan tests
-- search_files: release\.get\("audit"\)|\[\"audit\"\]|awaiting audit|needs_audit|audit\b @ src/forgel/release_train.py — understand audit state fields and presentation
-- search_files: carried_tasks|superseded_tasks|state_history|finalized_at|control_push @ src/forgel — see how accumulated release state is used
-- read_file: src/forgel/release_train.py — read render_plan status/audit display
-- search_files: replanned|replan|in place|placed|position @ src/forgel — see how replanned release is presented
-- search_files: awaiting audit|waiting for audit|needs audit|audit pending @ src/forgel — find how awaiting audit is represented
-- read_file: src/forgel/release_train.py — read audit reset code around 1312
-- search_files: repos\[repo_id\]|setdefault\(repo_id|for repo_id in release|release\.[a-z_]*repo @ src/forgel/release_train.py — check how release repos are used and populated
-- read_file: src/forgel/release_train.py — read release repo attachment helper
-- search_files: def release_repo_ids @ src/forgel/release_train.py — see how release repos are derived
-- search_files: release\["repos"\]|setdefault\("repos"|\"repos\": repos|release\.get\("repos"\) @ src/forgel — find all repo-map population sites
-- read_file: src/forgel/release_train.py — read release_repo_ids
-- read_file: src/forgel/release_train.py — read release train repo handling around start
-- read_file: src/forgel/release_train.py — read finalize release repo merging
-- read_file: src/forgel/release_train.py — read fix_release_versions and repo entries
-- search_files: setdefault\(\s*repo_id|repos\[|fix_release_versions\( @ src/forgel/release_train.py — find where release repos map gets new repo entries
-- search_files: \["audit"\]|audit\[|audit\.get\( @ tests — see existing tests around audit state
-- search_files: replan @ tests — find all replan-related tests
-- read_file: tests/test_release_train.py — read existing replan release_train tests
-- read_file: tests/e2e/run_release_session_e2e.py — see e2e replan expectations (read only, not run)
-- read_file: src/forgel/release_train.py — see release status after audit pass and before publish
-- search_files: verdict.*pass|"pass"|audited @ src/forgel/release_train.py — find audited release state handling
-- search_files: already published @ tests — check guards tested around replan of published release
-- search_files: status.*ready|"ready" @ tests/test_runtime_ops.py — see any replan of ready release tests
-- search_files: def refresh_request @ src/forgel/agent.py — inspect request refresh side effects during replan
-- read_file: src/forgel/agent.py — read refresh_request
-- search_files: def commit_paths @ src/forgel/git_ops.py — verify control commit only touches explicit paths
-- read_file: src/forgel/git_ops.py — read commit_paths
-- search_files: task_ids @ tests — check expectations on audit task_ids
-- search_files: def _release\( @ src/forgel/runtime_ops.py — read release lookup helper in runtime ops
-- read_file: src/forgel/runtime_ops.py — read _release helper
-- edit_file: src/forgel/release_train.py — update an existing release record in place when recording a new plan
-- edit_file: src/forgel/runtime_ops.py — preserve superseded and carried bookkeeping across replans
-- run: ['python3', '-m', 'unittest', 'tests.test_confined_replan', 'tests.test_runtime_ops', 'tests.test_release_train'] — verify existing replan and release train behavior after the in-place update
-- edit_file: src/forgel/release_train.py — use the recorded release repos in the event payload
-- edit_file: tests/test_confined_replan.py — add a helper comparing the recorded content of surrounding releases
-- edit_file: tests/test_confined_replan.py — add observable verification for in-place replan, preserved state, cleared audit, and surrounding release comparison
-- run: ['python3', '-m', 'unittest', 'tests.test_confined_replan'] — run the confined replan tests including the new in-place verification
-- run: ['python3', '-m', 'unittest', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed', 'tests.test_runtime_ops.RuntimeOpsTest.test_a_replan_that_cannot_run_changes_no_task', 'tests.test_runtime_ops.RuntimeOpsTest.test_the_refreshed_request_is_linked_to_the_new_plan', 'tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks', 'tests.test_release_train.ReleaseTrainTest.test_each_replan_records_its_own_release_plan_event', 'tests.test_release_train.ReleaseTrainTest.test_release_task_ids_derive_the_current_plan', 'tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap'] — verify related replan and planning tests still pass
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/release_train.py', 'src/forgel/runtime_ops.py', 'tests/test_confined_replan.py'] — sanity check the changed Python files compile
+- run: ['python3', '-m', 'unittest', 'tests.test_confined_replan'] — verify the current state of the added tests
+- bash: git status --short && git diff --stat — inspect the change state from the previous attempt
+- bash: ls docs/program/agent/ | grep 20261217234827 — find the task's recorded reports to see the remaining failure
+- read_file: tests/test_confined_replan.py
+- search_files: 20261217234827 @ docs/program — locate reports or feedback for this task
+- list_files — check the current release artifacts for review feedback
+- run: ['python3', '-c', "import pathlib; p=pathlib.Path('docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.transcript.jsonl'); print(p.exists()); t=p.read_text(); print(len(t)); print(t[-6000:])"] — read the tail of the task transcript to see the remaining failure
+- search_files: "type":|event|review|fail|checkpoint @ docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.transcript.jsonl — scan the task transcript for the latest reported failure
+- search_files: keep-the-replanned-release|release_replan @ . — check whether the task's control artifacts are present in this repository
+- read_file: src/forgel/runtime_ops.py — review the implemented replan path in runtime_ops.py
+- read_file: src/forgel/runtime_ops.py — review the replan implementation for spec coverage
+- search_files: def save_release|def load_release|def list_releases|def write_release_plan|def plan_release|def new_release|def replan|def record_plan @ src/forgel/release_train.py — locate release-state functions changed by the previous attempt
+- read_file: src/forgel/runtime_ops.py — read the rest of the replan implementation
+- read_file: src/forgel/release_train.py — review release loading, saving and plan recording
+- read_file: src/forgel/release_train.py — read the rest of plan_release and its new-release branch
+- search_files: def release_task_ids @ src/forgel/release_train.py — understand how the active task list is derived on replan
+- search_files: plan_release\(|confined= @ src/forgel/planner.py — check how plan_project records the plan for an existing release
+- read_file: src/forgel/release_train.py — read release_task_ids and surrounding bookkeeping
+- read_file: src/forgel/planner.py — check how plan_project records the plan and tasks
+- search_files: carried|carry_over|completed_ids|existing_release|release_id =|confined @ src/forgel/planner.py — check whether planner carries completed tasks when record_plan runs for existing release
+- search_files: carried_tasks|superseded_tasks @ src/forgel — see where release bookkeeping fields are used across code
+- run: ['python3', '-m', 'unittest', 'tests.test_confined_replan', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over', 'tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed', 'tests.test_runtime_ops.RuntimeOpsTest.test_a_replan_that_cannot_run_changes_no_task', 'tests.test_runtime_ops.RuntimeOpsTest.test_the_refreshed_request_is_linked_to_the_new_plan', 'tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks', 'tests.test_release_train.ReleaseTrainTest.test_each_replan_records_its_own_release_plan_event', 'tests.test_release_train.ReleaseTrainTest.test_release_task_ids_derive_the_current_plan', 'tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap'] — confirm the new tests and related replan behavior all pass
+- search_files: plan_project\( @ src/forgel — check all entry points that can record a plan for an existing release
+- read_file: src/forgel/planner.py — review confined plan flow around release id and scope
+- search_files: audit"?\]?\s*=|setdefault\("audit"|release\["audit"\] @ src/forgel/release_train.py — check all audit record fields so a replan clears every old outcome
+- read_file: src/forgel/release_train.py — check what audit outcome fields a replan must clear
+- read_file: src/forgel/release_train.py — check how audit status is consumed to present awaiting audit
+- search_files: ^lint:|^test:|ruff|flake8|black @ Makefile — check the repository lint command and run it on changed files if available
+- read_file: Makefile — read lint target definition

@@ -98,13 +98,29 @@
     {
       "status": "done",
       "at": "2026-12-18T00:04:31+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T00:04:31+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-18T00:19:00+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T00:19:01+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T00:20:04+00:00"
     }
   ],
   "created_at": "2026-12-17T23:48:27+00:00",
-  "started_at": "2026-12-17T23:57:24+00:00",
-  "finished_at": "2026-12-18T00:04:31+00:00",
+  "started_at": "2026-12-18T00:19:01+00:00",
+  "finished_at": "2026-12-18T00:20:04+00:00",
   "result": {
-    "summary": "Recording a plan for an existing release now updates that release in place instead of replacing it. The release keeps its identity, creation record, attached repositories and the rest of its accumulated state; its new plan, request, scope and active task list are recorded, carried completed tasks keep their results, superseded-task bookkeeping is preserved and extended, and the audit outcome is cleared for the new change set. Other releases' recorded files and the release list stay unchanged.\n\nAdded unit tests that perform a full confined replan and compare the recorded content of the surrounding releases before and after, verify the replanned release keeps its repositories, completed task results and earlier superseded bookkeeping, verify replaced-plan and abandoned-plan tasks are absent from the active plan, verify the previous audit outcome is cleared and the plan is presented as awaiting audit, and verify the surrounding-state comparison detects changed and added releases.",
+    "summary": "Recording a plan for an existing release now updates that release in place instead of replacing it, preserving its identity and accumulated state. The replanned release keeps its creation record, attached repositories, carried completed tasks with their results and earlier superseded-task bookkeeping, records the new plan and the owner's added requirements, clears the prior audit outcome for the new change set, and leaves every surrounding release's recorded files and the release list unchanged. Added unit tests covering the full replan path, preserved release state, replaced/abandoned plan tasks excluded from the active plan, audit reset, and an observable surrounding-release comparison that fails on any change and passes when surrounding releases are untouched.",
     "files_changed": [
       "src/forgel/release_train.py",
       "src/forgel/runtime_ops.py",
@@ -180,39 +196,107 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_supersedes_and_carries_over",
+          "tests.test_runtime_ops.RuntimeOpsTest.test_release_replan_keeps_a_completed_task_completed",
+          "tests.test_runtime_ops.RuntimeOpsTest.test_a_replan_that_cannot_run_changes_no_task",
+          "tests.test_runtime_ops.RuntimeOpsTest.test_the_refreshed_request_is_linked_to_the_new_plan",
+          "tests.test_runtime_ops.RuntimeOpsTest.test_a_blocked_replan_runs_the_planned_tasks",
+          "tests.test_release_train.ReleaseTrainTest.test_each_replan_records_its_own_release_plan_event",
+          "tests.test_release_train.ReleaseTrainTest.test_release_task_ids_derive_the_current_plan",
+          "tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.406s\n\nOK\n",
+    "test_output": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.352s\n\nOK\n",
     "assumptions": [
-      "An existing release's recorded repositories map is preserved verbatim when its plan is replaced, rather than recomputed from the new plan's tasks.",
-      "A replan records the new plan on the release in place at the release-plan recording point, so both the full replan operation and direct planning of an existing release share the behaviour."
+      "A replan carries every previously completed task of the release into the new plan with its completed state and recorded result preserved."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 40,
-      "estimated_input_tokens": 2693605,
-      "provider_input_tokens": 3237984,
-      "provider_output_tokens": 31628,
-      "cache_hit_tokens": 3161088,
-      "cache_miss_tokens": 76896,
-      "estimated_tokens": 87657,
+      "model_calls": 59,
+      "estimated_input_tokens": 3616160,
+      "provider_input_tokens": 4280663,
+      "provider_output_tokens": 42285,
+      "cache_hit_tokens": 4152832,
+      "cache_miss_tokens": 127831,
+      "estimated_tokens": 61975,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "05bd115e8de94c91e84b82ff2f5c9f4408e3ab4b",
-      "head": "242620ee37453dd07da04d3e9a3f4400fe5d750a",
-      "commit": "242620ee37453dd07da04d3e9a3f4400fe5d750a",
+      "base": "98c6182e17e2c7315bfc6c82d18b0d95411c46b8",
+      "head": "98c6182e17e2c7315bfc6c82d18b0d95411c46b8",
+      "commit": "98c6182e17e2c7315bfc6c82d18b0d95411c46b8",
       "commits": [
-        "242620ee37453dd07da04d3e9a3f4400fe5d750a"
+        "242620ee37453dd07da04d3e9a3f4400fe5d750a",
+        "98c6182e17e2c7315bfc6c82d18b0d95411c46b8"
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.md"
+    "report": "docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261217234827_keep-the-replanned-release-s-own-record-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_confined_replan",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_confined_replan",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "resume_count": 1,
+    "resumed_at": "2026-12-18T00:19:00+00:00",
+    "last_summary": "Recording a plan for an existing release now updates that release in place instead of replacing it. The release keeps its identity, creation record, attached repositories and the rest of its accumulated state; its new plan, request, scope and active task list are recorded, carried completed tasks keep their results, superseded-task bookkeeping is preserved and extended, and the audit outcome is cleared for the new change set. Other releases' recorded files and the release list stay unchanged.\n\nAdded unit tests that perform a full confined replan and compare the recorded content of the surrounding releases before and after, verify the replanned release keeps its repositories, completed task results and earlier superseded bookkeeping, verify replaced-plan and abandoned-plan tasks are absent from the active plan, verify the previous audit outcome is cleared and the plan is presented as awaiting audit, and verify the surrounding-state comparison detects changed and added releases."
   }
 }
