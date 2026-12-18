@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -75,11 +75,15 @@
     {
       "status": "running",
       "at": "2026-12-18T04:23:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T04:26:06+00:00"
     }
   ],
   "created_at": "2026-12-18T04:11:53+00:00",
   "started_at": "2026-12-18T04:11:54+00:00",
-  "finished_at": "2026-12-18T04:23:32+00:00",
+  "finished_at": "2026-12-18T04:26:06+00:00",
   "result": {
     "summary": "Removed remaining tail truncation on the three failure-context texts and added long-context regression tests.\n\nChanges:\n- QA failure messages no longer cut the failing check's output at 1,200 characters (both ordinary and skipped-e2e branches).\n- The coding agent stores the final test output without the stale 6,000-character cap.\n- The outcome-explainer context now carries the complete QA report and complete failed test output, and the release explanation keeps the recorded failure message whole.\n- The controlling agent's task context now resolves the QA and review report artifacts under their real names (the previous suffix construction looked for `.qa.md.md` / `.review.md.md`), and transcript evidence in the failure context is no longer clipped per field.\n- Added unit tests with 12,000-character texts and distinct tail markers covering QA output, failed test output, respec issue, all three together across context pages, and ordinary-size behavior.",
     "plan_note": "task Split oversized audit diffs among reviewer subagents and re-verify findings: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400; research: read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py, read_file:src/forgel/release_audit.py; the release requirements review found defects: task 2 [completeness]: Task 2 is a blocked stub: requirements, acceptance, goals, scope, user decisions and end-to-end scope are all empty ('Requirements: - none', 'Acceptance: - none', 'Scope: - none', 'Constraints: - Blocked on a product decision'). The milestone requirement to split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff is therefore delivered by no task and verified by no acceptance criterion or test. The specification must be written and cover D-078: measure the diff against the model context limit, page the audit directly when it fits, split with stated chunk scopes when it does not, hand each chunk to a reviewer subagent with the same task and rules limited to that chunk (chunks may overlap, no once-only rule), treat subagent output as evidence and not a verdict, aggregate findings and re-verify each concrete finding against the full diff, and preserve the existing audit prompt rules and audit result format.; task 2 [open_question]: The block is misattributed to an owner decision: the task states 'Outcome: The owner decides this task's scope before it can be implemented', 'Constraints: Blocked on a product decision' and 'Risks: the requirements writer failed on model call 2: model request failed after 1 attempt(s): HTTP 400'. The recorded decision D-078 already settles the expected behaviour in full for this task (measure the diff against the model context limit, split among reviewer subagents with the chunk scope stated in each subagent's prompt, overlapping chunks allowed, aggregate and re-verify each concrete finding against the full diff, subagent output as evidence not a verdict, audit prompt rules and result format preserved), so no product question remains for the owner to answer; the block is a requirements-writer model failure, not a missing owner decision. Correct the task by writing its specification from D-078 instead of asking the owner to define the scope.; task -1 [coverage]: One third of the milestone is uncovered: the required outcome 'Split oversized audit diffs among reviewer subagents with stated chunk scopes, aggregate their findings and re-verify each concrete finding against the full diff' has no delivering task, no acceptance criterion and no evidence, because the only task for it (task 2) carries an empty specification.",
@@ -761,6 +765,15 @@
         "tag": "v0.12.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
