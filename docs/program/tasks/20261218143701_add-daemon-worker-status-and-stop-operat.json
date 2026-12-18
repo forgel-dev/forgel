@@ -1,0 +1,481 @@
+{
+  "id": "20261218143701_add-daemon-worker-status-and-stop-operat",
+  "title": "Add daemon worker status and stop operations to the engine",
+  "spec": "docs/program/specs/20261218143701_add-daemon-worker-status-and-stop-operat.md",
+  "summary": "The engine can report whether a background daemon worker is running and stop it reliably, including when none is running, so the shipped Forgel Code installer's expectations are met by the real engine instead of only by a stub. These are lifecycle operations performed directly by the command-line entry point, because they control the loop rather than being served by it; status gives a clear running/not-running answer and stop terminates the worker and reports the outcome. Unit tests cover both operations with and without a running worker; no documentation is changed and no test reading documentation is added.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Worker state",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Worker stop",
+      "requirements": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Direct lifecycle and preservation",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Outcome clarity and change hygiene",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_daemon_lifecycle.py"
+  ],
+  "assumptions": [],
+  "plan_id": "20261218141512_both-installers-create-their-own-isolate",
+  "plan_goal": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T14:37:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T14:37:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T14:50:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T14:37:01+00:00",
+  "started_at": "2026-12-18T14:37:02+00:00",
+  "finished_at": "2026-12-18T14:50:41+00:00",
+  "result": {
+    "summary": "Implemented the engine's worker state and stop lifecycle operations alongside the existing start operation. The daemon lock now records the installed engine version when a worker starts (with a schema migration defaulting old rows to an unknown version). `forgel daemon --status` and `forgel daemon --stop` are answered directly by the engine, in both human-readable output and the `--json` client envelope, without starting or depending on a running worker. State reports running/not-running, pid/host, and the recorded engine version, and is read-only. Stop verifies the recorded process is this engine's own daemon for the home (never the requester, another engine home's worker, or an unrelated process), sends SIGTERM, waits for exit, clears the lock, and reports a non-success failure with its reason if the worker cannot be ended. The existing `--ensure` start behavior and all other operations are unchanged, and no documentation was modified. Added unit tests covering both operations with and without a worker, unknown-version older workers, empty homes, start-after-stop, ownership safety, failure outcomes, and all three lifecycle operations being recognized.",
+    "files_changed": [
+      "src/forgel/cli.py",
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/daemon.py",
+      "src/forgel/ledger.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "tests/test_daemon_lifecycle.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261218143701_add-daemon-worker-status-and-stop-operat.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/repos"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lock.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_client.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "1",
+          "stale = _daemon_seconds",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_cli_entry.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_pending_messages.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_install.py",
+          "-k",
+          "replacement_that_is_not",
+          "-k",
+          "daemon_that_does_not_stop",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_pending_messages.py",
+          "-k",
+          "runtime_lease",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/daemon.py",
+          "src/forgel/ledger.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/cli.py",
+          "tests/test_daemon_lifecycle.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "mypy",
+          "src/forgel/daemon.py",
+          "src/forgel/ledger.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_install.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_daemon_lifecycle.py"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..............\n----------------------------------------------------------------------\nRan 14 tests in 18.587s\n\nOK\n",
+    "assumptions": [
+      "The shipped Forgel Code installer calls the lifecycle operations as `forgel daemon --status --json` and `forgel daemon --stop --json`, as stated in the product request research; both human CLI and JSON client parsing recognize `--status` and `--stop`.",
+      "The state answer reports the engine version the worker recorded when it took the daemon lock; workers started before this change report running with an empty/unknown version.",
+      "Stop sends SIGTERM and waits for a bounded interval (env-configurable internally, consistent with existing daemon timing env vars) before reporting a failure; it never signals a process unless the recorded PID is verifiably the engine's own daemon for this home.",
+      "Lifecycle outcomes keep the existing `kind: \"daemon\"` family value and add `operation` (`status` or `stop`) plus running/pid/host/version/stopped fields in the flat envelope, with failures exiting non-zero and carrying the reason in `error` and `text`."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 74,
+      "estimated_input_tokens": 18634606,
+      "provider_input_tokens": 17552203,
+      "provider_output_tokens": 95157,
+      "cache_hit_tokens": 17283456,
+      "cache_miss_tokens": 268747,
+      "estimated_tokens": 359865,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "fd0f68d916ec4ef78d3d5e1fe1bcb99f57bd2ba4",
+      "head": "e47d46fd097df6040d0f0925ccc8ce9bf9fb686f",
+      "commit": "e47d46fd097df6040d0f0925ccc8ce9bf9fb686f",
+      "commits": [
+        "e47d46fd097df6040d0f0925ccc8ce9bf9fb686f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218143701_add-daemon-worker-status-and-stop-operat.md"
+  }
+}
