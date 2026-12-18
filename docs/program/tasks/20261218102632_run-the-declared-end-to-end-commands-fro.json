@@ -1,0 +1,82 @@
+{
+  "id": "20261218102632_run-the-declared-end-to-end-commands-fro",
+  "title": "Run the declared end-to-end commands from the acceptance repository",
+  "spec": "docs/program/specs/20261218102632_run-the-declared-end-to-end-commands-fro.md",
+  "summary": "One cohesive change: read the launch declaration from the repository that owns the scenarios and run the commands it declares there. For a project whose end-to-end scenarios live in a separate acceptance repository (control separated), the engine reads the launch declaration from that acceptance repository and runs its commands with that repository as their working directory, against the installed engine version the declaration names and not against engine sources of any working repository; for a project whose control is combined with the code repository the declaration continues to be read from the repository that owns the scenarios, as the layout rule requires. The same reading applies wherever the engine runs the declared end-to-end set — a task's affected end-to-end verification and the release-level run of the whole set alike. The engine keeps owning the verification stage; the commands themselves come only from the declaration. When a separated acceptance repository does not hold a readable declaration the work fails naming what must be provided, instead of running nothing or falling back to an earlier location. This change does not place, move, rewrite or remove the declaration in the acceptance repository; it only consumes what that repository declares. Included in the same change is the declared real-run scenario that proves the behaviour in a real run: a project whose control has been separated runs its declared end-to-end commands from the acceptance repository against the installed engine version the declaration names, with no engine sources of a working repository present, passes, and fails on regression; it follows the deterministic-outcome and state-reset rules. End-to-end scope: the declared end-to-end command that runs the control-extraction scenario, only the scenario(s) this task adds or affects together with that control-extraction scenario; the other declared commands and named scenario sets stay declared and unchanged.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Declaration source and layout",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Execution context and stage ownership",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Declared real-run proof",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218100338_on-control-extraction-carry-the-e2e-laun",
+  "plan_goal": "On control extraction, carry the e2e launch declaration and scenarios into the acceptance repository, run end-to-end commands from there against an installed engine version rather than working-repository sources, and keep QA stage logic in the engine.",
+  "release_id": "20261218100105763080_on-control-extraction-carry-the-e2e-launch-decla",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T10:26:32+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T10:26:32+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}
