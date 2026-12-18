@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Harden audit and failure-context handling
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-18T04:11:53+00:00
 - Plan: `20261218040405_split-oversized-audit-diffs-among-review`
 
@@ -17,7 +17,7 @@ Split oversized audit diffs among reviewer subagents with stated chunk scopes, a
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.11.0, releases 0.12.0
+- `main` — released, preset python, base 0.11.0, releases 0.12.0
 
 ## Tasks
 

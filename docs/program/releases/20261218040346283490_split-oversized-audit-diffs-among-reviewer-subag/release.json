@@ -7,7 +7,7 @@
   "plan_id": "20261218040405_split-oversized-audit-diffs-among-review",
   "scope": {},
   "created_at": "2026-12-18T04:11:53+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261218053703_oversized-audit-change-sets-split-among-",
     "20261218041153_deliver-complete-failure-contexts-withou",
@@ -22,11 +22,13 @@
       "preset": "python",
       "planned_version": "0.12.0",
       "version": "0.12.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.12.0",
+      "sha": "6eaf2f31becfc837ebb6f742b39b77c36c555a21",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.12.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -125,7 +127,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-18T10:00:58+00:00",
   "detail": "",
   "state_history": [
     {
@@ -143,6 +145,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-18T10:00:35+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-18T10:00:58+00:00"
     }
   ],
   "roadmap_entry": {
