@@ -103,7 +103,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
@@ -123,7 +128,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +137,527 @@
     {
       "status": "running",
       "at": "2026-12-18T20:44:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T21:16:35+00:00"
     }
   ],
   "created_at": "2026-12-18T19:15:49+00:00",
   "started_at": "2026-12-18T20:44:45+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-18T21:16:35+00:00",
+  "result": {
+    "summary": "The engine installer now creates and owns an isolated dependency environment for every installation and update, installs into it every runtime dependency the engine declares (including the `github` and `tokens` extras that carry repository-hosting integration and token/cost accounting), and runs the installed engine, its launcher and the restarted daemon from that environment's own runtime instead of the interpreter that performed the installation.\n\nChanges:\n- `install.sh`: after staging and publishing the version tree, creates a copied-interpreter virtual environment inside it, reads the runtime dependency set from the staged `pyproject.toml` (source installs) or from the distribution's core `METADATA` `Requires-Dist`/`Provides-Extra` for the runtime extras (distribution-channel wheel installs), and installs those dependencies with pip in non-interactive mode. Every preparation step fails with a named step and next action, reports no version and leaves the previous installation untouched (staging happens before any live state changes, and the published tree, dependency-environment link and launcher are rolled back on any later failure). An atomic `$INSTALL_ROOT/venv` link points at the installed version's environment, the `forgel` launcher execs that environment's runtime, and the engine's existing session check now proves the prepared engine starts from the created environment. Updates replace the environment with one matching the installed version and delete the old version tree with its environment; removal deletes the installation root including the environment; `--resolve` still changes nothing. Existing daemon-restart behaviour now runs the new daemon from the created environment.\n- `docs/install.md` and `README.md`: state that the installation creates and uses its own dependency environment holding all runtime dependencies, that no manual dependency or environment step is needed, that the installed engine/daemon/client launchers use it exclusively, that updates replace it, that removal takes it back and that a running daemon is restarted onto the installed copy from that environment.\n- `tests/install_channel.py`: the recorded local PEP 503 distribution-channel stub used by the installer tests.\n- `tests/test_install.py`: existing tests now serve runtime dependencies from the local stub channel; added tests covering creation and exclusive use of the environment (including `cryptography` signing and token accounting via the engine's own code), survival after the outside runtime and its libraries disappear, the installed daemon running from the installed copy/environment after upgrade and repeat, dependency/environment preparation failures on fresh and existing installations, idempotent repeat, upgrade replacing the environment, uninstall removing the environment, channel installs from wheel metadata (excluding non-runtime extras), and a simulated combined engine+client installation sharing the created environment.",
+    "files_changed": [
+      "README.md",
+      "docs/install.md",
+      "install.sh",
+      "tests/install_channel.py",
+      "tests/test_install.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261218141445506607_both-installers-create-their-own-isolated-virtua"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/repos"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "forgel-code",
+          "--oneline",
+          "--",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tmp"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/requests/taken"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-V"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, sysconfig; print(sys.executable); print(sys.base_prefix); print(sysconfig.get_config_var('Py_ENABLE_SHARED'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "probe_install_env.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "bash",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_installation_creates_and_uses_its_own_dependency_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_installed_engine_and_daemon_survive_the_outside_runtime",
+          "tests.test_install.InstallerTest.test_a_dependency_failure_leaves_the_previous_installation_working",
+          "tests.test_install.InstallerTest.test_a_dependency_failure_on_a_fresh_install_selects_nothing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_installed_engine_and_daemon_survive_the_outside_runtime",
+          "tests.test_install.InstallerTest.test_a_restarted_daemon_runs_from_the_created_environment",
+          "tests.test_install.InstallerTest.test_repeating_the_installation_restarts_the_daemon_in_the_environment",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_a_restarted_daemon_runs_from_the_created_environment",
+          "tests.test_install.InstallerTest.test_repeating_the_installation_restarts_the_daemon_in_the_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_a_broken_environment_preparation_fails_with_the_step",
+          "tests.test_install.InstallerTest.test_repeating_the_installation_keeps_one_environment_working",
+          "tests.test_install.InstallerTest.test_upgrade_replaces_the_environment_of_the_older_version",
+          "tests.test_install.InstallerTest.test_uninstall_takes_back_the_created_dependency_environment",
+          "tests.test_install.InstallerTest.test_combined_installation_shares_the_created_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.probe_install_env",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_channel_installation_installs_the_declared_dependencies",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerTest.test_channel_installation_installs_the_declared_dependencies",
+          "tests.test_install.InstallerTest.test_combined_installation_shares_the_created_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "........................................\n----------------------------------------------------------------------\nRan 40 tests in 410.422s\n\nOK\n",
+    "assumptions": [
+      "The installation's shared dependency environment lives at the `venv` entry inside FORGEL_INSTALL_ROOT, so a client installation placed alongside the engine can install itself into the same environment and point its launcher at it; the client repository's own installer change is outside this task per the specification.",
+      "The client side of the combined installation is simulated in this repository's tests by installing a client distribution into the shared environment through its pip and placing its launcher in the same command directory.",
+      "The runtime dependency set is read from the engine's declared runtime extras (`github`, `tokens`) plus unconditional dependencies; development extras are not installed.",
+      "pip uses its normal package index configuration (including PIP_INDEX_URL and PIP_CONFIG_FILE from the invoking environment); tests point it at the local recorded distribution-channel stub."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 143,
+      "estimated_input_tokens": 22544846,
+      "provider_input_tokens": 31246142,
+      "provider_output_tokens": 134435,
+      "cache_hit_tokens": 31046656,
+      "cache_miss_tokens": 199486,
+      "estimated_tokens": 216546,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "809f6ded5300ea82cc0ee9cb511b4555ea416eb5",
+      "head": "19ddd83b202da9b23888d015d5dd8f0091ea943d",
+      "commit": "19ddd83b202da9b23888d015d5dd8f0091ea943d",
+      "commits": [
+        "19ddd83b202da9b23888d015d5dd8f0091ea943d"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261218191549_installers-build-their-own-isolated-depe.md"
+  },
   "request": ""
 }
