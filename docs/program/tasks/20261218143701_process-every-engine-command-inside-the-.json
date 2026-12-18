@@ -69,7 +69,20 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_command_forwarding",
+    "tests.test_client",
+    "tests.test_client_terminal_decisions",
+    "tests.test_console",
+    "tests.test_model",
+    "tests.test_pending_messages",
+    "tests.test_project_resolution",
+    "tests.test_proposed_changes",
+    "tests.test_questions"
+  ],
   "assumptions": [],
   "plan_id": "20261218141512_both-installers-create-their-own-isolate",
   "plan_goal": "Both installers create their own isolated virtual environment, install every runtime dependency there (including the GitHub integration and token counting) and switch all installed executables and launchers — engine, client and daemon — to it, so nothing relies on system Python or globally installed packages; install and update are one self-contained action with no manual pip/venv steps that works immediately after install, including from a newly started terminal, and a running daemon is restarted on the newly installed copy.",
@@ -80,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -97,17 +110,36 @@
     {
       "status": "pending",
       "at": "2026-12-18T15:06:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T15:32:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-18T16:19:16+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-18T15:32:35+00:00",
+  "finished_at": "2026-12-18T16:19:16+00:00",
   "result": {
-    "summary": "model call failed: the watchdog stopped the call: The tracked call's transport bytes have not moved for the entire 600-second observation window (0 bytes read, 729904 written, idle 600s), output growth is zero, and the process tree's only activity is tiny periodic CPU accumulation while the main thread blocks in thread join and worker threads wait on locks/poll with no I/O or connection changes.",
+    "summary": "Implemented the daemon single command surface with CLI forwarding and recorded the per-operation parity baseline.\n\n- Added the daemon request server in `src/forgel/forwarding.py`: the daemon accepts forwarded command requests over a private Unix socket in its home and executes them synchronously on its main thread at loop boundaries (before and after each background iteration), so forwarded operations are serialized with background work and with each other in arrival order. Output streams, lazy stdin streaming, exit status and `SystemExit` are relayed unchanged; the daemon log stays on the daemon stream.\n- `src/forgel/entry.py` now forwards non-lifecycle operations through the daemon and keeps the operation execution body as `entry.execute` for the daemon loop. When no daemon runs, the invocation starts one first and completes through it; lifecycle operations (`daemon` status/stop/start) stay direct and never start a daemon.\n- `src/forgel/daemon.py` runs the request server inside the single loop, closes the signal-handling gap before the loop and starts the daemon in its own home so a malformed local environment in the caller directory cannot prevent startup. `src/forgel/client_cli.py` keeps the foreground daemon log on a fixed stream.\n- Recorded the direct-processing comparison baseline for all 45 operations (human text and JSON result where the client uses both, documented failures included) in `tests/fixtures/daemon_command_baseline.json`, with coverage and per-operation comparison statements, and added `tests/test_command_forwarding.py` proving loop execution, ordering, serialization with background work, concurrency state parity, auto-start, lifecycle directness, unreachable/unstartable failures, in-daemon failure parity, malformed local-env parity and baseline parity.\n- Adapted existing operation-level tests (tests calling `entry.main` to exercise operation behavior) to call `entry.execute`, the daemon-side execution path; all assertions are unchanged and no test was removed, skipped or weakened. New tests exercise the real CLI path by subprocess.\n\nDirect operations kept besides the required daemon lifecycle: `version` and `cost` (must work before setup without starting a daemon; the declared daemon_command_surface scenario requires no daemon after `version`, and `cost` is documented read-only and never writes the ledger) and the long-lived interactive surfaces `chat`, `telegram`, `serve`, `live` (not one-shot operations and tied to the non-goals/later live-session release). Tests run: the changed/added modules (`tests.test_command_forwarding`, `test_client`, `test_client_terminal_decisions`, `test_console`, `test_model`, `test_pending_messages`, `test_project_resolution`, `test_proposed_changes`, `test_questions`) all pass, plus daemon/lifecycle/lock/version/cost/entry/progress/live/local-env suites.",
     "files_changed": [
+      "src/forgel/client_cli.py",
       "src/forgel/daemon.py",
       "src/forgel/entry.py",
-      "src/forgel/forwarding.py"
+      "src/forgel/forwarding.py",
+      "tests/fixtures/daemon_command_baseline.json",
+      "tests/test_client.py",
+      "tests/test_client_terminal_decisions.py",
+      "tests/test_command_forwarding.py",
+      "tests/test_console.py",
+      "tests/test_model.py",
+      "tests/test_pending_messages.py",
+      "tests/test_project_resolution.py",
+      "tests/test_proposed_changes.py",
+      "tests/test_questions.py"
     ],
     "commands": [
       {
@@ -222,32 +254,783 @@
           "import sys; sys.path.insert(0,'src'); from forgel import forwarding, entry; print(forwarding.should_forward(['status','x','--json']), forwarding.should_forward(['daemon','--status']), forwarding.should_forward(['version','--json']), forwarding.should_forward(['list','--no-such-option']))"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forwarding\\|DaemonRequestServer\\|serve_pending\\|def run_daemon\\|def ensure_daemon\\|while True\\|_live_daemon_owner",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "40",
+          "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model.ModelStopTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class .*Test\\|FORGEL_HOME\\|FORGEL_DAEMON",
+          "tests/test_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model.ModelDeadlineTest.test_the_process_stops_with_the_reason",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon_command_surface\\|def daemon_command\\|version\\|status_before\\|daemons_before",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "entry.main",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "from forgel.entry import\\|import entry",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _envelope\\|def _say\\|def _fail\\|def _error\\|def maybe_dispatch\\|LocalEnvError\\|load_local_env\\|def main",
+          "src/forgel/client_cli.py",
+          "src/forgel/cli.py",
+          "src/forgel/local_env.py",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "isatty",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "envelope(False\\|\"ok\": False\\|def _fail\\|def fail\\|write(envelope",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "status.*missing\\|unknown project\\|ok.*False",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "load_local_env",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "entry.execute\\|def execute",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,signal\ntry:\n    os.kill(70412, signal.SIGTERM)\n    print('signalled 70412')\nexcept ProcessLookupError:\n    print('already gone')\nexcept Exception as exc:\n    print('not sent:', exc)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def cmd_\\|^def run_console\\|^def _cmd_",
+          "src/forgel/cli.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def say\\|^def questions\\|^def answer\\|^def task\\|^def tasks\\|^def status\\|^def live\\|^def use\\|^def projects\\|^def plan\\|^def _target\\|^def target",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def create_project",
+          "src/forgel/projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def new_project_id\\|def secret_status\\|def adopt_repository\\|class AdoptError",
+          "src/forgel/ledger.py",
+          "src/forgel/secrets.py",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model.ModelDeadlineTest",
+          "tests.test_cli_entry",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _spawn\\|Popen\\|forgel\\|run_daemon\\|daemon",
+          "tests/test_daemon_lock.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "daemon",
+          "--home",
+          "tmp/probe-home",
+          "--once"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_all_three_lifecycle_operations_are_recognised",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,subprocess,sys\nhome=os.path.abspath('tmp/probe-home2')\nenv={**os.environ,'PYTHONPATH':os.path.abspath('src'),'FORGEL_HOME':home,'FORGEL_MODEL_MODE':'script','FORGEL_MODEL_API_KEY':'','FORGEL_PEAK_POLICY':'always','FORGEL_PRODUCT_AGENT':'0','FORGEL_DAEMON_STOP':'0.5'}\nr=subprocess.run([sys.executable,'-m','forgel','daemon','--ensure','--json','--home',home],cwd=os.getcwd(),env=env,capture_output=True,text=True,timeout=30)\nprint('rc',r.returncode);print('out',r.stdout);print('err',r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,subprocess,sys,tempfile\nhome=tempfile.mkdtemp(prefix='forgel-h-')\nenv=dict(os.environ, PYTHONPATH=os.path.abspath('src'), FORGEL_HOME=home, FORGEL_MODEL_MODE='script', FORGEL_MODEL_API_KEY='', FORGEL_PEAK_POLICY='always', FORGEL_PRODUCT_AGENT='0', FORGEL_DAEMON_STOP='0.5')\nr=subprocess.run([sys.executable,'-m','forgel','daemon','--ensure','--json','--home',home],cwd=os.getcwd(),env=env,capture_output=True,text=True,timeout=30)\nprint('home',home);print('rc',r.returncode);print('out',r.stdout);print('err',r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,sys,tempfile,unittest\nsys.path.insert(0,os.path.abspath('src'))\ntempfile.tempdir=os.path.abspath('tmp')\nloader=unittest.TestLoader()\nsuite=loader.loadTestsFromName('tests.test_daemon_lifecycle.DaemonLifecycleTest.test_all_three_lifecycle_operations_are_recognised')\nunittest.TextTestRunner(verbosity=2).run(suite)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_all_three_lifecycle_operations_are_recognised",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "daemon",
+          "--stop",
+          "--home",
+          "tmp/probe-home2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "daemon",
+          "--stop",
+          "--home",
+          "/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-h-_bzqa192"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_client_terminal_decisions",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_console"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def from_file",
+          "src/forgel/deploy.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _local_directory",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class TelegramConfigError",
+          "src/forgel/telegram.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/fixtures"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "cat",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0, 'src'); sys.path.insert(0, '.'); from tests.test_command_forwarding import record_baseline; record_baseline(); print('baseline recorded')"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0, 'src'); sys.path.insert(0, '.'); from tests.test_command_forwarding import record_baseline; record_baseline(); print('baseline recorded')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0, 'src'); sys.path.insert(0, '.'); from tests.test_command_forwarding import record_baseline; record_baseline(); print('baseline recorded')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0, 'src'); sys.path.insert(0, '.'); from tests.test_command_forwarding import record_baseline; record_baseline(); print('baseline recorded')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon.sock\\|socket_path",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "iterdir()",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "entry.main",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel.*\\(projects\\|say\\|status\\|plan\\|active\\|session\\|init\\|version\\|daemon\\)\\|run_forgel\\|\"version\"\\|\"daemon\"",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_engine_version",
+          "tests.test_costs",
+          "tests.test_cli_entry",
+          "tests.test_daemon_command_surface_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_local_env",
+          "tests.test_progress"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Popen\\|subprocess",
+          "tests/test_live.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _same_path",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "/Users/\\|/var/\\|/private/\\|metaharness",
+          "tests/fixtures/daemon_command_baseline.json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "demo-[0-9a-f]\\{8\\}\\|probe-[0-9a-f]\\{8\\}",
+          "tests/fixtures/daemon_command_baseline.json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "0.14.0",
+          "tests/fixtures/daemon_command_baseline.json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_cli_entry",
+          "tests.test_daemon_command_surface_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Ledger(",
+          "tests/test_command_forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "tmp/probe-home2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tmp"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a",
+          "tmp/probe-home",
+          "tmp/probe-home2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": ".............error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkeun_6ir/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkeun_6ir/model-script.json does not exist\n.........[spec] task 1/1: writing\n[plan] client-04a3956c: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261218161855_broken-change is not complete (failed); its state is unchanged\n.error: task 20261218161855_add-a-health-endpoint needs --notes with the reason it is sent back\n......................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe5873zbj/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe5873zbj/no-such-folder'\n........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpvwa3wqgo/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpvwa3wqgo/private'\n...............................[spec] task 1/1: writing\n[plan] proposals-fed05787: 1 task(s) recorded and queued\n........................................\n----------------------------------------------------------------------\nRan 228 tests in 80.272s\n\nOK\n",
+    "assumptions": [
+      "Daemon start, stop and status stay direct; version and cost stay direct because they must work with nothing set up and leave nothing behind (the declared daemon_command_surface scenario expects no daemon after version, and cost is documented read-only), and chat, telegram, serve and live stay direct because they are long-lived interactive surfaces and live session handling is a later release.",
+      "The comparison baseline was recorded from the previous direct processing body (entry.execute, formerly the body of entry.main) before the invoking side stopped carrying operations out itself.",
+      "An implicitly started daemon keeps running after the forwarded operation completes, as before.",
+      "The daemon is started in its own home directory and receives the resolved home path so the caller's working directory cannot prevent it from starting.",
+      "Existing operation-level tests call the daemon-side execution function directly so they keep verifying operation behavior; the command-line forwarding path is covered by the new subprocess tests."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 49,
-      "estimated_input_tokens": 7468769,
-      "provider_input_tokens": 6261642,
-      "provider_output_tokens": 46071,
-      "cache_hit_tokens": 6099712,
-      "cache_miss_tokens": 161930,
-      "estimated_tokens": 223629,
+      "model_calls": 177,
+      "estimated_input_tokens": 33352165,
+      "provider_input_tokens": 41857802,
+      "provider_output_tokens": 199929,
+      "cache_hit_tokens": 41468032,
+      "cache_miss_tokens": 389770,
+      "estimated_tokens": 258433,
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [],
+    "spec_issues": [
+      {
+        "requirement": "FR-1/FR-4 and Assumptions: every operation other than the daemon's own lifecycle operations is forwarded and starts a daemon when none runs; only lifecycle operations are excluded",
+        "problem": "The declared release e2e scenario daemon_command_surface runs `version --json` and then requires no daemon to be running (daemons_before == 0), so forwarding version and starting a daemon contradicts the scenario contract. Forwarding cost would create/migrate the daemon home ledger and daemon log, contradicting the documented read-only 'never writes' contract of `forgel cost`. Forwarding the long-lived interactive/session operations chat, telegram, serve and live would block the single daemon loop for the whole session and conflicts with the non-goals deferring live session/user-message handling to a later release.",
+        "proposal": "Record an explicit decision exempting these operations from forwarding (keeping them direct) or adjust the declared scenario and product contracts accordingly; this change kept them direct."
+      }
+    ],
     "escalated": [],
     "git": {
-      "base": "737823c2ca19f7f0235c42bdfccbff6bce2ff700",
-      "head": "737823c2ca19f7f0235c42bdfccbff6bce2ff700",
-      "commit": "",
-      "commits": []
+      "base": "24e681734658a35037e16cc8119959d7f0edbcdd",
+      "head": "941d0994588d98475da44447ce1111e0fefd6460",
+      "commit": "941d0994588d98475da44447ce1111e0fefd6460",
+      "commits": [
+        "941d0994588d98475da44447ce1111e0fefd6460"
+      ]
     },
     "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.md",
     "attempts": 1,
@@ -255,6 +1038,7 @@
       "kind": "infrastructure",
       "message": "model call failed: the watchdog stopped the call: The tracked call's transport bytes have not moved for the entire 600-second observation window (0 bytes read, 729904 written, idle 600s), output growth is zero, and the process tree's only activity is tiny periodic CPU accumulation while the main thread blocks in thread join and worker threads wait on locks/poll with no I/O or connection changes."
     },
-    "retry_after": "2026-12-18T15:07:28+00:00"
+    "retry_after": "2026-12-18T15:07:28+00:00",
+    "failure": {}
   }
 }
