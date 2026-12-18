@@ -1,0 +1,80 @@
+{
+  "id": "20261218191549_explain-github-failures-that-happen-with",
+  "title": "Explain GitHub failures that happen without API credentials",
+  "spec": "docs/program/specs/20261218191549_explain-github-failures-that-happen-with.md",
+  "summary": "When an owner publishes or merges through the engine while no GitHub API credential is configured, the engine reports a clear explanation of the missing credential instead of surfacing the provider's raw error, and the engine's unit suite ends green.",
+  "requirements": [
+    "When an owner attempts to merge a change or publish a release through the engine and no access credential for the hosting service is configured, the operation fails with a clear owner-facing explanation that the required credential is missing or not configured and identifies which credential is missing; the raw error returned by the hosting service is not presented as the explanation on its own.",
+    "The same clear missing-credential explanation is produced for both merging and publishing, including when the credential is entirely absent or not supplied to the engine, and the operation does not proceed silently or report an unrelated failure.",
+    "When a credential is configured, successful merge and publish behavior is unchanged, and failures that occur with a credential present, such as rejection, insufficient permission, or an unavailable service, keep their own explanation and are not misreported as a missing credential.",
+    "The engine's complete unit suite finishes green with all tests passing, and no existing test is removed, skipped, or weakened to accommodate the change."
+  ],
+  "acceptance": [
+    "With no credential configured, attempts to merge and to publish each end in failure whose explanation clearly states that the access credential for the hosting service is missing or unconfigured and names the missing credential, rather than presenting the service's raw error as the only explanation.",
+    "The missing-credential outcome is observed for both merging and publishing and for absent as well as unprovided credential configuration, with no silent success and no unrelated error reported.",
+    "With a configured credential, successful merge and publish outcomes and the explanations of credential-present failures are unchanged, and no credential-present failure is classified as a missing credential.",
+    "The engine's complete unit suite finishes green with no failing tests, and no existing test was removed, skipped, or weakened."
+  ],
+  "work_packages": [
+    {
+      "title": "Clear missing-credential explanation for merging and publishing",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Preserve credential-present behavior and keep the unit suite green",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "GitHub REST API",
+      "interface": "HTTP-level REST transport used by the engine's merge and publish operations: method, URL/path, headers and JSON body in; status code and JSON body out. The engine should detect a missing GitHub API credential before calling this boundary and report an explanation naming the missing credential. Unit tests must use an in-process deterministic transport rather than an outbound GitHub request.",
+      "docs": "https://docs.github.com/en/rest",
+      "mode": "stub",
+      "evidence": "The dependency contract states that the GitHub REST API backs the engine's merge and publish operations. Repository instructions in AGENTS.md > Guardrails require: 'Do not start external services or cloud resources in tests' and 'Never commit secrets'. Thus the live API with real credentials is not a declared local/test service. GitHub REST documentation at https://docs.github.com/en/rest defines authenticated REST calls and the 401 unauthenticated response modeled by the stub.",
+      "stub": "from typing import Any, Mapping, Optional, Tuple\n\n\nclass GitHubRestApiStub:\n    \"\"\"Deterministic in-process stand-in for GitHub REST API calls.\n\n    It implements the HTTP-level contract needed by merge/publish tests:\n    method, path, headers and optional JSON body. Without an Authorization\n    header it returns GitHub's documented unauthenticated response. With a\n    non-empty credential it returns a deterministic successful response, so\n    tests never perform a real network call.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self.requests: list[Tuple[str, str, dict[str, str], Any]] = []\n\n    def request(\n        self,\n        method: str,\n        path: str,\n        *,\n        headers: Optional[Mapping[str, str]] = None,\n        json_body: Any = None,\n    ) -> Tuple[int, Any]:\n        normalized_headers = {\n            str(key): str(value) for key, value in (headers or {}).items()\n        }\n        self.requests.append(\n            (str(method), str(path), dict(normalized_headers), json_body)\n        )\n\n        authorization = normalized_headers.get(\"Authorization\", \"\")\n        has_credential = authorization.startswith(\"Bearer \") and bool(\n            authorization[len(\"Bearer \"):].strip()\n        )\n\n        if not has_credential:\n            return 401, {\"message\": \"Requires authentication\"}\n\n        return 204, None\n\n    def merge(\n        self,\n        *,\n        headers: Optional[Mapping[str, str]] = None,\n        json_body: Any = None,\n    ) -> Tuple[int, Any]:\n        \"\"\"Stub boundary for the engine's merge operation.\"\"\"\n        return self.request(\"PUT\", \"/merge\", headers=headers, json_body=json_body)\n\n    def publish(\n        self,\n        *,\n        headers: Optional[Mapping[str, str]] = None,\n        json_body: Any = None,\n    ) -> Tuple[int, Any]:\n        \"\"\"Stub boundary for the engine's publish operation.\"\"\"\n        return self.request(\"POST\", \"/publish\", headers=headers, json_body=json_body)"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T19:15:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-18T19:15:50+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T19:15:49+00:00",
+  "started_at": "2026-12-18T19:15:50+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
