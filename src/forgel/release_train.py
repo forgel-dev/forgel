@@ -1039,66 +1039,99 @@ def plan_release(
     settings: Settings | None = None,
     scope: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Create the release plan for a user request and its tasks."""
+    """Record the release plan for a user request and its tasks.
+
+    An existing release keeps its identity and accumulated state: its attached
+    repositories, carried completed tasks, superseded-task bookkeeping and the
+    rest of its record are updated in place rather than replaced.
+    """
 
     kind = str(release_class or "").strip().lower()
     if kind not in RELEASE_CLASSES:
         kind = "minor"
-    grouped = _repo_tasks({}, task_items)
-    entries = {
-        str(entry["id"]): entry for entry in manifest_entries(layout)
-    }
-    repos: dict[str, dict[str, Any]] = {}
-    for repo_id in grouped:
-        repo = layout.repo_path(repo_id)
-        base_sha = ""
-        if (repo / ".git").exists():
-            try:
-                base_sha = git_ops.head_sha(repo)
-            except git_ops.GitOperationError:
-                base_sha = ""
-        base_version, source = discover_base(repo)
-        repos[repo_id] = {
-            "base_sha": base_sha,
-            "base_version": base_version or "",
-            "base_source": source,
-            "preset": _preset_id(
-                settings, repo, entries.get(repo_id, {})
-            ),
-            # Determined when active work on the release begins, never at
-            # planning time.
-            "planned_version": "",
-            "version": "",
-            "status": "pending",
-            "tag": "",
-            "sha": "",
-            "release": "",
-            "detail": "",
-        }
-    release = {
-        "id": release_id,
-        "project": project["id"],
-        "title": title.strip() or request.strip()[:80],
-        "request": request.strip(),
-        "release_class": kind,
-        "plan_id": plan_id,
-        # The bounded scope of this release, empty for a whole request.
-        "scope": dict(scope or {}),
-        "created_at": _now(),
-        "status": "planned",
-        "tasks": [str(task["id"]) for task in task_items],
-        "repos": repos,
-        "audit": {
+    existing = load_release(layout, release_id)
+    if existing is not None:
+        release = dict(existing)
+        release["project"] = str(
+            existing.get("project") or project["id"]
+        )
+        release["title"] = title.strip() or request.strip()[:80]
+        release["request"] = request.strip()
+        release["release_class"] = kind
+        release["plan_id"] = plan_id
+        if scope is not None:
+            # The bounded scope of this release, empty for a whole request.
+            release["scope"] = dict(scope)
+        release.setdefault("scope", {})
+        release["status"] = "planned"
+        release["detail"] = ""
+        release["tasks"] = [str(task["id"]) for task in task_items]
+        release.setdefault("repos", {})
+        # A new plan is not covered by the audit outcome of the plan it
+        # replaces; the release awaits audit of its new change set.
+        release["audit"] = {
             "rounds": 0,
             "verdict": "",
             "summary": "",
             "report": "",
             "task_ids": [],
-        },
-        "control_push": {},
-        "finalized_at": "",
-        "detail": "",
-    }
+        }
+    else:
+        grouped = _repo_tasks({}, task_items)
+        entries = {
+            str(entry["id"]): entry for entry in manifest_entries(layout)
+        }
+        repos: dict[str, dict[str, Any]] = {}
+        for repo_id in grouped:
+            repo = layout.repo_path(repo_id)
+            base_sha = ""
+            if (repo / ".git").exists():
+                try:
+                    base_sha = git_ops.head_sha(repo)
+                except git_ops.GitOperationError:
+                    base_sha = ""
+            base_version, source = discover_base(repo)
+            repos[repo_id] = {
+                "base_sha": base_sha,
+                "base_version": base_version or "",
+                "base_source": source,
+                "preset": _preset_id(
+                    settings, repo, entries.get(repo_id, {})
+                ),
+                # Determined when active work on the release begins, never at
+                # planning time.
+                "planned_version": "",
+                "version": "",
+                "status": "pending",
+                "tag": "",
+                "sha": "",
+                "release": "",
+                "detail": "",
+            }
+        release = {
+            "id": release_id,
+            "project": project["id"],
+            "title": title.strip() or request.strip()[:80],
+            "request": request.strip(),
+            "release_class": kind,
+            "plan_id": plan_id,
+            # The bounded scope of this release, empty for a whole request.
+            "scope": dict(scope or {}),
+            "created_at": _now(),
+            "status": "planned",
+            "tasks": [str(task["id"]) for task in task_items],
+            "repos": repos,
+            "audit": {
+                "rounds": 0,
+                "verdict": "",
+                "summary": "",
+                "report": "",
+                "task_ids": [],
+            },
+            "control_push": {},
+            "finalized_at": "",
+            "detail": "",
+        }
     save_release(layout, release)
     try:
         tasks.commit_control(
@@ -1126,7 +1159,7 @@ def plan_release(
                 "release": release_id,
                 "class": kind,
                 "tasks": release["tasks"],
-                "repos": list(repos),
+                "repos": list(release.get("repos") or {}),
             },
             generation=ledger.current_generation(str(project["id"])),
         )

@@ -1053,8 +1053,19 @@ def _release_replan(
     release["plan_id"] = planned.plan_id
     release["status"] = "planned"
     release["detail"] = "replanned"
-    release.setdefault("superseded_tasks", []).extend(superseded_ids)
-    release["carried_tasks"] = completed_ids
+    superseded = [
+        str(item) for item in (release.get("superseded_tasks") or [])
+    ]
+    for task_id in superseded_ids:
+        if task_id not in superseded:
+            superseded.append(task_id)
+    release["superseded_tasks"] = superseded
+    carried = [
+        str(item) for item in (release.get("carried_tasks") or [])
+    ]
+    release["carried_tasks"] = list(
+        dict.fromkeys([*carried, *completed_ids])
+    )
     ordered_ids = release_task_ids(layout, release)
     for task_id in [*new_ids, *completed_ids]:
         if task_id and task_id not in ordered_ids:

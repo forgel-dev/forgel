@@ -74,6 +74,28 @@ def _review_response() -> str:
     )
 
 
+def _surrounding_release_state(
+    layout: ProjectLayout, target_id: str
+) -> dict[str, dict[str, str]]:
+    """The recorded content of every release except the replanned one."""
+
+    root = layout.artifact("docs/program/releases")
+    state: dict[str, dict[str, str]] = {}
+    if not root.is_dir():
+        return state
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir() or directory.name == target_id:
+            continue
+        files: dict[str, str] = {}
+        for path in sorted(directory.rglob("*")):
+            if path.is_file():
+                files[path.relative_to(directory).as_posix()] = (
+                    path.read_text(encoding="utf-8")
+                )
+        state[directory.name] = files
+    return state
+
+
 class ConfinedReplanTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -382,6 +404,295 @@ class ConfinedReplanTest(unittest.TestCase):
         self.assertEqual(superseded["status"], "cancelled")
         self.assertEqual(
             superseded["result"]["superseded_by"], "release_replan"
+        )
+
+    def test_a_replan_updates_the_release_in_place(self) -> None:
+        other_id, target_id = self._setup_releases()
+        later_id = "20260103000000_later"
+        save_release(
+            self.layout,
+            {
+                "id": later_id,
+                "title": "Later release",
+                "request": "Build a later release.",
+                "status": "planned",
+                "repos": {},
+                "tasks": [],
+            },
+        )
+        other = load_release(self.layout, other_id)
+        assert other is not None
+        other["created_at"] = "2026-01-01T00:00:00+00:00"
+        other["repos"] = {
+            "main": {
+                "base_sha": "other-sha",
+                "base_version": "0.1.0",
+                "status": "pending",
+            }
+        }
+        other["audit"] = {
+            "rounds": 1,
+            "verdict": "fail",
+            "summary": "other audit",
+            "report": f"docs/program/releases/{other_id}/audit.md",
+            "task_ids": ["other-task"],
+        }
+        save_release(self.layout, other)
+
+        completed = create_task(
+            self.layout,
+            "Completed work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+            plan_id="plan-old",
+        )
+        update_task(
+            self.layout,
+            completed["id"],
+            status="done",
+            result={
+                "summary": "carried result",
+                "files_changed": ["src/done.py"],
+            },
+        )
+        open_task = create_task(
+            self.layout,
+            "Open work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+            plan_id="plan-old",
+        )
+        update_task(self.layout, open_task["id"], status="running")
+        earlier_superseded = create_task(
+            self.layout,
+            "Earlier superseded work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+            plan_id="plan-old",
+        )
+        update_task(
+            self.layout,
+            earlier_superseded["id"],
+            status="cancelled",
+            result={
+                "summary": "superseded by an earlier replan",
+                "superseded_by": "release_replan",
+            },
+        )
+        abandoned = create_task(
+            self.layout,
+            "Abandoned plan work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+            plan_id="plan-abandoned",
+        )
+        update_task(self.layout, abandoned["id"], status="pending")
+
+        attached_repos = {
+            "main": {
+                "base_sha": "base-sha",
+                "base_version": "0.1.0",
+                "base_source": "tag",
+                "preset": "",
+                "planned_version": "0.2.0",
+                "version": "0.2.0",
+                "status": "pending",
+                "tag": "",
+                "sha": "",
+                "release": "",
+                "detail": "",
+            }
+        }
+        release = load_release(self.layout, target_id)
+        assert release is not None
+        release["created_at"] = "2026-01-02T03:04:05+00:00"
+        release["plan_id"] = "plan-old"
+        release["status"] = "ready"
+        release["repos"] = attached_repos
+        release["tasks"] = [completed["id"], open_task["id"]]
+        release["superseded_tasks"] = [earlier_superseded["id"]]
+        release["carried_tasks"] = []
+        release["audit"] = {
+            "rounds": 2,
+            "verdict": "pass",
+            "summary": "the old plan passed audit",
+            "report": f"docs/program/releases/{target_id}/audit.md",
+            "task_ids": [completed["id"]],
+            "findings": [{"severity": "minor"}],
+        }
+        save_release(self.layout, release)
+
+        releases_before = [item["id"] for item in list_releases(self.layout)]
+        surrounding_before = _surrounding_release_state(
+            self.layout, target_id
+        )
+        other_before = load_release(self.layout, other_id)
+
+        tasks = [
+            {
+                "title": "Keep the original target scope",
+                "summary": "Deliver the original target behaviour.",
+                "repo_id": "main",
+            },
+            {
+                "title": "Add CSV export",
+                "summary": "Deliver the owner's added CSV export.",
+                "repo_id": "main",
+            },
+        ]
+        client = ScriptedModelClient(
+            [
+                self._refresh_response(),
+                _plan_response(tasks),
+                json.dumps(_spec_for(tasks[0])),
+                json.dumps(_spec_for(tasks[1])),
+                _review_response(),
+            ]
+        )
+
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_replan",
+            {"release_id": target_id, "changes": ADDED},
+            client,
+            log=lambda _m: None,
+        )
+
+        releases_after = list_releases(self.layout)
+        self.assertEqual(
+            [item["id"] for item in releases_after], releases_before
+        )
+        self.assertEqual(
+            [item["id"] for item in releases_after].count(target_id), 1
+        )
+        self.assertEqual(
+            _surrounding_release_state(self.layout, target_id),
+            surrounding_before,
+        )
+        self.assertEqual(
+            load_release(self.layout, other_id), other_before
+        )
+
+        refreshed = load_release(self.layout, target_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["id"], target_id)
+        self.assertEqual(
+            refreshed["created_at"], "2026-01-02T03:04:05+00:00"
+        )
+        self.assertEqual(refreshed["repos"], attached_repos)
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertNotEqual(refreshed["plan_id"], "plan-old")
+        self.assertEqual(refreshed["audit"]["rounds"], 0)
+        self.assertEqual(refreshed["audit"]["verdict"], "")
+        self.assertEqual(refreshed["audit"]["summary"], "")
+        self.assertEqual(refreshed["audit"]["report"], "")
+        self.assertNotIn("findings", refreshed["audit"])
+        self.assertIn(ADDED, refreshed["request"])
+        self.assertIn(
+            ADDED, refreshed["scope"]["release"]["functionality"]
+        )
+        self.assertIn(
+            "the original target scope",
+            refreshed["scope"]["release"]["functionality"],
+        )
+        plan_text = self.layout.artifact(
+            f"docs/program/releases/{target_id}/plan.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("Verdict: not run", plan_text)
+
+        kept = get_task(self.layout, completed["id"])
+        assert kept is not None
+        self.assertEqual(kept["status"], "done")
+        self.assertEqual(kept["result"]["summary"], "carried result")
+        self.assertEqual(kept["plan_id"], refreshed["plan_id"])
+        self.assertIn(completed["id"], refreshed["tasks"])
+        self.assertIn(completed["id"], refreshed["carried_tasks"])
+
+        replaced = get_task(self.layout, open_task["id"])
+        assert replaced is not None
+        self.assertEqual(replaced["status"], "cancelled")
+        self.assertEqual(
+            replaced["result"]["superseded_by"], "release_replan"
+        )
+        earlier = get_task(self.layout, earlier_superseded["id"])
+        assert earlier is not None
+        self.assertEqual(earlier["status"], "cancelled")
+        self.assertEqual(
+            earlier["result"]["superseded_by"], "release_replan"
+        )
+        self.assertEqual(
+            set(refreshed["superseded_tasks"]),
+            {earlier_superseded["id"], open_task["id"]},
+        )
+        self.assertNotIn(open_task["id"], refreshed["tasks"])
+        self.assertNotIn(earlier_superseded["id"], refreshed["tasks"])
+        self.assertNotIn(abandoned["id"], refreshed["tasks"])
+
+        new_tasks = [
+            task
+            for task in list_tasks(self.layout)
+            if str(task.get("release_id")) == target_id
+            and task["id"]
+            not in {
+                completed["id"],
+                open_task["id"],
+                earlier_superseded["id"],
+                abandoned["id"],
+            }
+        ]
+        self.assertEqual(
+            {task["title"] for task in new_tasks},
+            {"Keep the original target scope", "Add CSV export"},
+        )
+        self.assertEqual(
+            {task["plan_id"] for task in new_tasks},
+            {refreshed["plan_id"]},
+        )
+        self.assertTrue(
+            all(task["id"] in refreshed["tasks"] for task in new_tasks)
+        )
+
+    def test_the_surrounding_state_comparison_detects_changes(self) -> None:
+        other_id, target_id = self._setup_releases()
+        before = _surrounding_release_state(self.layout, target_id)
+        self.assertEqual(
+            _surrounding_release_state(self.layout, target_id), before
+        )
+        release = load_release(self.layout, other_id)
+        assert release is not None
+        release["request"] = "A changed request."
+        save_release(self.layout, release)
+        self.assertNotEqual(
+            _surrounding_release_state(self.layout, target_id), before
+        )
+        save_release(
+            self.layout,
+            {
+                "id": "20260104000000_added",
+                "title": "Added release",
+                "request": "Added while another release ran.",
+                "status": "planned",
+                "repos": {},
+                "tasks": [],
+            },
+        )
+        self.assertNotIn(
+            "20260104000000_added",
+            before,
+        )
+        self.assertIn(
+            "20260104000000_added",
+            _surrounding_release_state(self.layout, target_id),
         )
 
     def test_an_unusable_replan_changes_nothing_and_reports_no_plan(
