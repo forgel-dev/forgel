@@ -1827,16 +1827,33 @@ def _audit_window(settings: Settings, layout: ProjectLayout) -> int:
 
 
 def _audit_diff_fits(
-    diffs: Mapping[str, str], window: int, model: str
+    diffs: Mapping[str, str],
+    window: int,
+    model: str,
+    other_texts: tuple[str | None, ...] = (),
 ) -> bool:
-    """Whether the full diff fits beside the audit prompt in the window."""
+    """Whether the full diff fits the audit model's context capacity.
 
-    budget = budget_for(window)
-    prompt_tokens = count_tokens(AUDIT_PROMPT, model) + 4
+    A change set fits when it occupies about one third of the capacity or
+    less. Between one third and one half it fits only when the rest of the
+    audit material — the release record, the audit instructions, the unit and
+    end-to-end results and room for the answer — fits beside it. Beyond one
+    half it is oversized.
+    """
+
     diff_tokens = sum(
         count_tokens(text, model) + 4 for text in diffs.values()
     )
-    return diff_tokens <= budget.usable - prompt_tokens
+    if diff_tokens * 3 <= window:
+        return True
+    if diff_tokens * 2 > window:
+        return False
+    other_tokens = count_tokens(AUDIT_PROMPT, model) + 4
+    other_tokens += sum(
+        count_tokens(text or "", model) + 4 for text in other_texts
+    )
+    answer_room = max(1024, window // 10)
+    return diff_tokens + other_tokens + answer_room <= window
 
 
 _CHUNK_INSTRUCTIONS = (
@@ -1858,7 +1875,11 @@ def _audit_chunk_tokens(window: int, model: str) -> int:
         + count_tokens(_CHUNK_INSTRUCTIONS, model)
         + 64
     )
-    return max(256, budget.usable - overhead)
+    # A chunk stays within one third of the capacity so an oversized change
+    # set is always examined in several chunks, while still leaving room for
+    # the reviewer prompt.
+    fit_cap = max(1, window // 3)
+    return max(256, min(fit_cap, budget.usable - overhead))
 
 
 def _diff_blocks(text: str) -> list[tuple[str, str]]:
@@ -1870,12 +1891,15 @@ def _diff_blocks(text: str) -> list[tuple[str, str]]:
     if not starts:
         return [("", text)] if text else []
     blocks: list[tuple[str, str]] = []
+    preamble = text[: starts[0]]
     for index, start in enumerate(starts):
         end = starts[index + 1] if index + 1 < len(starts) else len(text)
         block = text[start:end]
         first = block.splitlines()[0] if block else ""
         match = re.match(r"diff --git a/(.+?) b/", first)
         path = match.group(1) if match else ""
+        if index == 0 and preamble:
+            block = preamble + block
         blocks.append((path, block))
     return blocks
 
@@ -2151,15 +2175,35 @@ def _run_chunk_reviews(
     return evidence
 
 
+def _aggregate_findings(
+    evidence: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """One set of findings reported by all chunk reviewers."""
+
+    aggregated: list[dict[str, Any]] = []
+    for entry in evidence:
+        for finding in entry.get("findings") or []:
+            if isinstance(finding, Mapping):
+                aggregated.append(dict(finding))
+    return aggregated
+
+
 def _audit_chunk_message(evidence: list[dict[str, Any]]) -> str:
+    findings = _aggregate_findings(evidence)
     return (
         "\n\nThe change set diff did not fit the model context limit, so the "
         "runtime split it into chunks with stated scopes and a reviewer "
         "subagent examined each chunk under the same audit task and rules. "
         "The subagent output below is evidence, not a verdict: aggregate "
         "its findings and re-verify each concrete finding against the full "
-        "diff pages (diff:<repo>) yourself before returning the final audit "
-        'JSON.\n\nReviewer subagent findings (evidence only):\n'
+        "diff pages (diff:<repo>) yourself, read in parts, before returning "
+        "the final audit JSON. Report a finding only when the full change "
+        "set supports it, with the statement confirmed against the full "
+        "change set; a finding the full change set does not support must "
+        "not appear in the audit result.\n\nAggregated reviewer subagent "
+        "findings (evidence only):\n"
+        + json.dumps(findings, ensure_ascii=False, indent=2)
+        + "\n\nChunk reviews (evidence only):\n"
         + json.dumps(evidence, ensure_ascii=False, indent=2)
     )
 
@@ -2695,14 +2739,15 @@ def audit_release(
     audit["scope"] = scope
     release["audit"] = audit
     save_release(layout, release)
+    observation_text = _audit_observation(
+        layout, project, release, items, diffs, scope
+    )
     window = ContextWindow(
         [
             Item(
                 "observation",
                 "the release record",
-                _audit_observation(
-                    layout, project, release, items, diffs, scope
-                ),
+                observation_text,
             ),
             Item("units", "the unit suite results", unit_text),
             Item("e2e", "the program e2e results", e2e_text),
@@ -2727,7 +2772,12 @@ def audit_release(
         "audit JSON now."
     )
     try:
-        if not _audit_diff_fits(diffs, audit_window, model_name):
+        if not _audit_diff_fits(
+            diffs,
+            audit_window,
+            model_name,
+            (observation_text, unit_text, e2e_text),
+        ):
             chunks = _split_audit_diff(
                 diffs,
                 _audit_chunk_tokens(audit_window, model_name),

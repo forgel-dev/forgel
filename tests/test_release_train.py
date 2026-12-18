@@ -31,7 +31,10 @@ from forgel.release_train import (
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
     ReleaseError,
+    _aggregate_findings,
+    _audit_chunk_message,
     _audit_chunk_tokens,
+    _audit_diff_fits,
     _audit_observation,
     _parse_audit,
     _publish_dirty_paths,
@@ -4082,6 +4085,238 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertNotIn(
             "split it into chunks",
             client.requests[0][-1].content,
+        )
+
+    def test_audit_fit_measure_uses_one_third_and_one_half_of_capacity(
+        self,
+    ) -> None:
+        model = project_model_name(self.layout.control)
+        body = "".join(
+            f"+line {index} changes the behaviour here\n"
+            for index in range(2000)
+        )
+        text = "diff --git a/a.py b/a.py\n" + body
+        tokens = count_tokens(text, model) + 4
+        huge = "word " * 80_000
+        # About one third or less always fits.
+        self.assertTrue(
+            _audit_diff_fits({"web": text}, tokens * 3, model, (huge,))
+        )
+        # Between one third and one half it fits only when the rest fits.
+        between = tokens * 5 // 2
+        self.assertTrue(
+            _audit_diff_fits({"web": text}, between, model, ("",))
+        )
+        self.assertFalse(
+            _audit_diff_fits({"web": text}, between, model, (huge,))
+        )
+        # Beyond one half is oversized regardless of the rest.
+        self.assertFalse(
+            _audit_diff_fits(
+                {"web": text}, tokens * 2 - 1, model, ("",)
+            )
+        )
+
+    def test_audit_uses_the_rest_of_its_material_in_the_fit_measure(
+        self,
+    ) -> None:
+        release, task = self._release()
+        body = "".join(
+            f"+line {index} changes the widget behaviour\n"
+            for index in range(800)
+        )
+        diff = "diff --git a/a.py b/a.py\n" + body
+        model = project_model_name(self.layout.control)
+        window = count_tokens(diff, model) * 5 // 2
+        settings = replace(self.settings, context_window=window)
+        with patch(
+            "forgel.release_train._repo_diff",
+            return_value=diff,
+        ), patch(
+            "forgel.release_train._audit_observation",
+            return_value="obs " * window,
+        ), patch(
+            "forgel.release_train._run_chunk_reviews",
+            return_value=[],
+        ) as chunks, patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                ScriptedModelClient([PASS_AUDIT]),
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertTrue(chunks.called)
+
+    def test_change_set_beyond_the_fit_measure_splits_into_several_chunks(
+        self,
+    ) -> None:
+        model = project_model_name(self.layout.control)
+        body = "".join(
+            f"+line {index} changes the behaviour here\n"
+            for index in range(800)
+        )
+        diff = (
+            "base a..b\n\nStat:\n1 file changed\n\nDiff:\n"
+            "diff --git a/a.py b/a.py\n" + body
+        )
+        window = count_tokens(diff, model) * 3 - 1
+        chunks = _split_audit_diff(
+            {"web": diff}, _audit_chunk_tokens(window, model), model
+        )
+        self.assertGreaterEqual(len(chunks), 2)
+        combined = "\n".join(chunk["text"] for chunk in chunks)
+        self.assertIn("base a..b", combined)
+        for index in range(0, 800, 100):
+            self.assertIn(f"+line {index} ", combined)
+        for chunk in chunks:
+            self.assertTrue(chunk["scope"].strip())
+
+    def test_overlapping_chunk_findings_are_aggregated_into_one_set(
+        self,
+    ) -> None:
+        evidence = [
+            {
+                "scope": "repository web; file a.py (diff lines 1-20)",
+                "findings": [
+                    {"kind": "code_defect", "issue": "FIRST-MARKER"}
+                ],
+            },
+            {
+                "scope": "repository web; file a.py (diff lines 15-40)",
+                "findings": [
+                    {"kind": "code_defect", "issue": "FIRST-MARKER"},
+                    {"kind": "code_defect", "issue": "SECOND-MARKER"},
+                ],
+            },
+        ]
+        findings = _aggregate_findings(evidence)
+        self.assertEqual(
+            [finding["issue"] for finding in findings],
+            ["FIRST-MARKER", "FIRST-MARKER", "SECOND-MARKER"],
+        )
+        message = _audit_chunk_message(evidence)
+        self.assertIn("Aggregated reviewer subagent findings", message)
+        self.assertIn("FIRST-MARKER", message)
+        self.assertIn("SECOND-MARKER", message)
+        self.assertIn("does not support", message)
+
+    def test_chunk_findings_are_verified_against_the_full_change_set(
+        self,
+    ) -> None:
+        release, task = self._release()
+        diff = self._oversized_diff()
+        settings = replace(self.settings, context_window=20_000)
+        model = project_model_name(self.layout.control)
+        chunks = _split_audit_diff(
+            {"web": diff}, _audit_chunk_tokens(20_000, model), model
+        )
+        responses = [
+            json.dumps(
+                {
+                    "findings": [
+                        {
+                            "kind": "code_defect",
+                            "severity": "minor",
+                            "repo_id": "web",
+                            "issue": "SUPPORTED-MARKER",
+                        },
+                        {
+                            "kind": "code_defect",
+                            "severity": "minor",
+                            "repo_id": "web",
+                            "issue": "UNSUPPORTED-MARKER",
+                        },
+                    ]
+                }
+            )
+        ]
+        responses.extend(
+            json.dumps({"findings": []}) for _ in range(len(chunks) - 1)
+        )
+        responses.extend(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "diff:web",
+                        "page": 1,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": (
+                            "One finding was confirmed against the full "
+                            "change set."
+                        ),
+                        "findings": [
+                            {
+                                "kind": "code_defect",
+                                "severity": "minor",
+                                "repo_id": "web",
+                                "issue": "SUPPORTED-MARKER",
+                                "evidence": (
+                                    "Confirmed against the full change set: "
+                                    "diff:web"
+                                ),
+                            }
+                        ],
+                        "coverage": [],
+                    }
+                ),
+            ]
+        )
+        client = ScriptedModelClient(responses)
+        with patch(
+            "forgel.release_train._repo_diff",
+            return_value=diff,
+        ), patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        auditor = client.requests[len(chunks)][1].content
+        self.assertIn("SUPPORTED-MARKER", auditor)
+        self.assertIn("UNSUPPORTED-MARKER", auditor)
+        self.assertIn("evidence, not a verdict", auditor)
+        self.assertIn("full change set", auditor)
+        self.assertIn(
+            "page 1/",
+            client.requests[len(chunks) + 1][-1].content,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        issues = [
+            finding.get("issue")
+            for finding in stored["audit"]["findings"]
+        ]
+        self.assertEqual(issues, ["SUPPORTED-MARKER"])
+        self.assertNotIn(
+            "UNSUPPORTED-MARKER", json.dumps(stored["audit"]["findings"])
         )
 
     def test_an_oversized_single_file_diff_splits_into_stated_chunks(
