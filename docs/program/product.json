@@ -671,6 +671,30 @@
       "decision": "The engine and client installers must automatically install all dependencies into a separate isolated environment they create and switch every installed executable and launcher — engine, client and daemon — to it; nothing may rely on system Python or globally installed packages; installation and update are one self-contained action with no manual dependency or environment steps and must work right after install, including the dependencies the engine and client need such as the GitHub integration and token counting.",
       "source": "Owner's current message, requirement 3",
       "supersedes": ""
+    },
+    {
+      "id": "D-106",
+      "decision": "The client installer 0.12.0 (and its tests with the stub engine installer) expect the engine to support daemon status and stop operations, while the real engine 0.12.0 only implements starting the daemon; this is a bug to fix so the shipped installer works with the real engine.",
+      "source": "Owner's current message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-107",
+      "decision": "Change the order and place of user message handling: all handlers must live inside the daemon, and a user message interrupts any background processing after the completion of one current step (a model call, a tool call, etc.), for ANY agent and not only the coding agent — finish ONE STEP, not the whole task, then hand control to the chat agent until it finishes handling the message.",
+      "source": "Owner's current message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-108",
+      "decision": "The chat agent decides where to route the message: answer immediately if it is a question; if it is a request to change a task's requirements, respec that task (then the current task continues if it was the current one, and a queued task stays queued while the coder returns to the current task); if it is a request to change the current release, replan the release; if it is a new request unrelated to the current release, either record it on the roadmap when an active release has work in progress, or hand it to work (sizing, planning, etc.) immediately when there is no current release.",
+      "source": "Owner's current message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-109",
+      "decision": "All other commands that currently go through the command-line interface must also live in one thread inside the daemon: all direct processing happens inside the daemon's main loop, and the command interface only forwards the call to it.",
+      "source": "Owner's current message, item 3",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -720,5 +744,5 @@
       }
     ]
   },
-  "request_digest": "609d6ff75c89d10b64d25374051c6e6b1b12057e7f7d98fb42277e7894c4a017"
+  "request_digest": "c69da32eee7b2b2269caf048d8804b92ea05196675b875ba3877938db2b12ec5"
 }
