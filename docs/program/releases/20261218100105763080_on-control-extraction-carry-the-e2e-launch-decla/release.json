@@ -7,7 +7,7 @@
   "plan_id": "20261218100338_on-control-extraction-carry-the-e2e-laun",
   "scope": {},
   "created_at": "2026-12-18T10:26:33+00:00",
-  "status": "finalizing",
+  "status": "tagged",
   "tasks": [
     "20261218102632_carry-the-end-to-end-launch-declaration-",
     "20261218102632_run-the-declared-end-to-end-commands-fro"
@@ -20,11 +20,13 @@
       "preset": "python",
       "planned_version": "0.13.0",
       "version": "0.13.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
+      "status": "tagged",
+      "tag": "v0.13.0",
+      "sha": "28f97f4ab36e691be5c32a176cb1f381d94594b3",
       "release": "",
-      "detail": ""
+      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub App auth requires the 'github' extra: pip install 'forgel[github]'; no PAT; no GitHub CLI session",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -147,7 +149,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-18T14:14:34+00:00",
   "detail": "",
   "state_history": [
     {
@@ -165,6 +167,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-18T14:14:08+00:00"
+    },
+    {
+      "status": "tagged",
+      "at": "2026-12-18T14:14:34+00:00"
     }
   ],
   "roadmap_entry": {

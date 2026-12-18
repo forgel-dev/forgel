@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Move the end-to-end launch contract into the acceptance repository
 - Class: minor
-- Status: finalizing
+- Status: tagged
 - Created: 2026-12-18T10:26:33+00:00
 - Plan: `20261218100338_on-control-extraction-carry-the-e2e-laun`
 
@@ -17,7 +17,7 @@ On control extraction, carry the e2e launch declaration and scenarios into the a
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.12.0, releases 0.13.0
+- `main` — tagged, preset python, base 0.12.0, releases 0.13.0
 
 ## Tasks
 
