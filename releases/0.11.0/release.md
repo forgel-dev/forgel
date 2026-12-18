@@ -6,7 +6,7 @@
 - Release train: `20261217233539315331_confine-release-replanning-to-the-replanned-rele`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.11.0
 
 ## Tasks
 
