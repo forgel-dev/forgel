@@ -755,20 +755,49 @@
         "release": "",
         "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
         "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551"
+      },
+      {
+        "title": "SDK for the daemon API in its own new repository",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals.",
+        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
+      },
+      {
+        "title": "Forgel Code rewritten on the SDK",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path.",
+        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
+      },
+      {
+        "title": "New Telegram bot in its own new repository over the SDK",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.",
+        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
       }
     ]
   },
   "sizing": {
     "kind": "several_releases",
-    "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551",
+    "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
     "releases": [
       {
-        "title": "Make the daemon the single command surface: CLI forwarding plus daemon worker status and stop",
-        "functionality": "Give the engine's daemon the status and stop operations the client installer already calls, and move the direct processing of every command-line command into one loop inside the daemon so the CLI only forwards the call and relays the daemon's result or error envelope; the command surface, arguments and machine-readable output stay unchanged for callers, with tests proving each command produces the same outcome when executed through the daemon."
+        "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+        "functionality": "The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine."
       },
       {
-        "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
-        "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run."
+        "title": "SDK for the daemon API in its own new repository",
+        "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals."
+      },
+      {
+        "title": "Forgel Code rewritten on the SDK",
+        "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path."
+      },
+      {
+        "title": "New Telegram bot in its own new repository over the SDK",
+        "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API."
       }
     ]
   },
