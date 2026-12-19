@@ -160,13 +160,25 @@
     {
       "status": "done",
       "at": "2026-12-19T17:56:13+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T17:56:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T17:56:39+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T18:16:11+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
-  "started_at": "2026-12-19T16:31:00+00:00",
-  "finished_at": "2026-12-19T17:56:13+00:00",
+  "started_at": "2026-12-19T17:56:39+00:00",
+  "finished_at": "2026-12-19T18:16:11+00:00",
   "result": {
-    "summary": "Completed the client installer work and fixed the reviewer-reported unit-suite failure. `wait_for_question_states` now retries a question-state read that fails because the file is empty or not yet written (catching `OSError`/`ValueError`, including `JSONDecodeError`) until a readable state appears within the wait bound, keeping the last readable observation for the failure report. Added regression tests covering an empty file and a not-yet-written file at first read. The Forgel Code installer remains as previously implemented: installation creates and owns a dependency environment, places the client (and combined installation the engine) in it, launches every installed launcher from that environment in isolated mode, handles repeat/replacement, failure safety, removal and moving a running background service onto the new copy, with the installation guide updated. Verification: the full client unit suite (`python3 -m unittest discover -s tests`) exited 0 with 1158 tests passing; the targeted harness/session and installer test selections also passed.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
+    "summary": "The task is complete: the Forgel Code installer now creates and owns a dedicated dependency environment for the installation, places every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), and makes the installed `forgel-code` command and every launcher the installation places run from that environment in isolated mode rather than from a runtime or package collection supplied elsewhere on the machine. Installation is one unattended action that leaves a client usable at once, including from a newly started login shell; repeating it for the installed version leaves one installation and one terminal start-up contribution; a newer version replaces the previous installation and its environment; a failure while preparing the environment or a dependency ends unsuccessfully, names the failed step and next action, reports no installed version, and keeps the previously working installation usable; removal takes back the client, its launcher, its terminal start-up contribution and its dependency environment while preserving owner project data; combined installation with the engine runs every launcher from the created environment and moves an already running background service onto the newly installed copy. The installation guide describes the created environment, the absence of manual dependency or environment steps, and the moved background service, and the engine contract document records the engine-side contract the client relies on. This retry verified the existing completed tree: the task's test selection (`python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session`) exited 0 with 125 tests passing, including the earlier reviewer-reported harness fix where a question-state read that finds an empty or not-yet-written file is retried until a readable state appears. No further code change was required.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -553,22 +565,55 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 609.639s\n\nOK\n",
-    "assumptions": [],
+    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 563.784s\n\nOK\n",
+    "assumptions": [
+      "Installation records and terminal start-up contributions are identified by the existing installation prefix and marked profile block, so repeat, update and removal act on the task's own entries only.",
+      "Owner project data lives outside the installation prefix and the created dependency environment, so removal preserves it.",
+      "A combined installation is initiated from the client installer and prepares the engine and its runtime dependencies inside the same owned environment."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 120,
-      "estimated_input_tokens": 23119155,
-      "provider_input_tokens": 33808181,
-      "provider_output_tokens": 178747,
-      "cache_hit_tokens": 33529088,
-      "cache_miss_tokens": 279093,
-      "estimated_tokens": 42680,
+      "model_calls": 122,
+      "estimated_input_tokens": 23190935,
+      "provider_input_tokens": 33885456,
+      "provider_output_tokens": 180427,
+      "cache_hit_tokens": 33577344,
+      "cache_miss_tokens": 308112,
+      "estimated_tokens": 43170,
       "state": ""
     },
     "test_removals": [],
@@ -576,11 +621,11 @@
     "escalated": [
       {
         "path": "tests/test_harness_isolation.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: it adds tests for observing question-state files in the release audit session harness."
+        "reason": "Unrelated to this task's installer and dependency-environment change: adds tests for observing question-state files in the release audit session harness."
       },
       {
         "path": "tests/test_release_audit_session.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: it changes question-state polling for the release audit session tests."
+        "reason": "Unrelated to this task's installer and dependency-environment change: changes question-state polling for the release audit session tests."
       }
     ],
     "git": {
@@ -693,12 +738,14 @@
       "next_at": ""
     },
     "feedback": [
-      "The client repository `code` unit suite fails with a JSONDecodeError in test_harness_isolation.QuestionStateWaitTest.test_the_state_that_arrives_after_a_delay_is_observed: the question-state file is read while it is still empty.",
-      "Make the wait for question state robust to a state file that is empty or not yet written when first read, so the delayed state is observed deterministically, and confirm the client repository unit suite exits 0.",
-      "Re-run the client repository's unit suite and the client installer checks after the fix."
+      "The stopped task 20261219140531_client-installer-creates-and-uses-its-ow is now done with a green review, and every task of the release is done, so the release train can continue from its audit/finalization stage."
     ],
     "attempts": 0,
     "rework_count": 1,
+    "last_failure": {
+      "kind": "external",
+      "message": "the release stopped"
+    },
     "failure": {}
   },
   "request": ""

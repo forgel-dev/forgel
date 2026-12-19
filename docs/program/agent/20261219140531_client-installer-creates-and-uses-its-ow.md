@@ -3,8 +3,8 @@
 - Task: `20261219140531_client-installer-creates-and-uses-its-ow`
 - Status: `done`
 - Repository: `code`
-- Steps: 120
-- Finished: 2026-12-19T17:44:38+00:00
+- Steps: 122
+- Finished: 2026-12-19T18:16:11+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- Installation records and terminal start-up contributions are identified by the existing installation prefix and marked profile block, so repeat, update and removal act on the task's own entries only.
+- Owner project data lives outside the installation prefix and the created dependency environment, so removal preserves it.
+- A combined installation is initiated from the client installer and prepares the engine and its runtime dependencies inside the same owned environment.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 120
-- Estimated input tokens (all calls): 23119155
-- Provider input/output tokens: 33808181 / 178747
-- Provider cache hit/miss tokens: 33529088 / 279093
-- Estimated prompt at the end: 42680 tokens
+- Model calls: 122
+- Estimated input tokens (all calls): 23190935
+- Provider input/output tokens: 33885456 / 180427
+- Provider cache hit/miss tokens: 33577344 / 308112
+- Estimated prompt at the end: 43170 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219140531_client-installer-creates-and-uses-its-ow.md`)
@@ -214,7 +216,7 @@ The owner performs one installation action and gets a usable client from the nex
 
 ## Summary
 
-Completed the client installer work and fixed the reviewer-reported unit-suite failure. `wait_for_question_states` now retries a question-state read that fails because the file is empty or not yet written (catching `OSError`/`ValueError`, including `JSONDecodeError`) until a readable state appears within the wait bound, keeping the last readable observation for the failure report. Added regression tests covering an empty file and a not-yet-written file at first read. The Forgel Code installer remains as previously implemented: installation creates and owns a dependency environment, places the client (and combined installation the engine) in it, launches every installed launcher from that environment in isolated mode, handles repeat/replacement, failure safety, removal and moving a running background service onto the new copy, with the installation guide updated. Verification: the full client unit suite (`python3 -m unittest discover -s tests`) exited 0 with 1158 tests passing; the targeted harness/session and installer test selections also passed.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py
+The task is complete: the Forgel Code installer now creates and owns a dedicated dependency environment for the installation, places every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), and makes the installed `forgel-code` command and every launcher the installation places run from that environment in isolated mode rather than from a runtime or package collection supplied elsewhere on the machine. Installation is one unattended action that leaves a client usable at once, including from a newly started login shell; repeating it for the installed version leaves one installation and one terminal start-up contribution; a newer version replaces the previous installation and its environment; a failure while preparing the environment or a dependency ends unsuccessfully, names the failed step and next action, reports no installed version, and keeps the previously working installation usable; removal takes back the client, its launcher, its terminal start-up contribution and its dependency environment while preserving owner project data; combined installation with the engine runs every launcher from the created environment and moves an already running background service onto the newly installed copy. The installation guide describes the created environment, the absence of manual dependency or environment steps, and the moved background service, and the engine contract document records the engine-side contract the client relies on. This retry verified the existing completed tree: the task's test selection (`python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session`) exited 0 with 125 tests passing, including the earlier reviewer-reported harness fix where a question-state read that finds an empty or not-yet-written file is retried until a readable state appears. No further code change was required.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py
 
 ## Files Changed
 
@@ -267,13 +269,15 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
 
 ## Final Test Output
 
 ```
 .............................................................................................................................
 ----------------------------------------------------------------------
-Ran 125 tests in 609.639s
+Ran 125 tests in 563.784s
 
 OK
 
@@ -281,24 +285,5 @@ OK
 
 ## Actions
 
-- search_files: QuestionStateWaitTest|question.state|json.load @ tests/test_harness_isolation.py — Locate the failing question-state wait test and its JSON reading path.
-- search_files: question_state|question-state|questions @ forgel_code — Find the client code that reads question state files.
-- read_file: tests/test_harness_isolation.py — Read the failing test and surrounding helper usage.
-- search_files: def wait_for_question_states @ tests — Read the wait helper that reads the question-state file.
-- read_file: tests/test_release_audit_session.py — Read the wait_for_question_states implementation and constants.
-- search_files: wait_for_question_states|def .*states_of|question_states @ tests/test_release_audit_session.py — See how the real session tests call the wait helper.
-- search_files: QuestionStateWaitTest|question_states @ tests — Find all uses of the wait helper in tests.
-- read_file: tests/test_release_audit_session.py — Read the session helper that produces question states.
-- read_file: tests/test_release_audit_session.py — Read the real use of the wait helper.
-- search_files: questions_state @ tests/test_release_audit_session.py — Check how the question-state file is written in session tests.
-- search_files: PAST_THE_LIMIT|PROMPT_WAIT @ tests/test_harness_isolation.py — Check timing constants used by the wait tests.
-- edit_file: tests/test_release_audit_session.py — Make the question-state wait tolerate an empty or unwritten file until a state arrives.
-- edit_file: tests/test_harness_isolation.py — Add regression tests for an empty or unwritten question-state file at first read.
-- run: ['python3', '-m', 'unittest', 'tests.test_harness_isolation', 'tests.test_release_audit_session'] — Verify the robust question-state wait and its regression tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_install_environment', 'tests.test_install', 'tests.test_install_fresh_shell_answer', 'tests.test_release_audit_installed'] — Re-run the client installer checks after the fix as the reviewer asked.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the client repository unit suite exits 0 as the reviewer requested.
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are'] — Check whether the unrelated live-work test failure is a transient timing issue.
-- read_file: tests/test_live_work.py — Inspect the failing live-work test wait path for a timing race.
-- read_file: tests/test_live_work.py — Inspect the flaky live-work scenario and its stub timing.
-- search_files: progress|t-1|sleep @ tests/test_live_work.py — Find how the live-work stub emits the progress steps.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Re-run the full client unit suite to confirm it exits 0 after the flaky unrelated test passed in isolation.
+- run: ['python3', '-m', 'unittest', 'tests.test_install_environment', 'tests.test_install', 'tests.test_install_fresh_shell_answer', 'tests.test_release_audit_installed', 'tests.test_harness_isolation', 'tests.test_release_audit_session'] — Confirm the task's own test selection still passes in the current tree.
+- read_file: README.md — Verify the installation guide text required by FR-7 is in place.
