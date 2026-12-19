@@ -811,6 +811,7 @@ def _cmd_daemon_stop(settings: Settings, ledger: Ledger) -> int:
 def cmd_daemon(args: argparse.Namespace) -> int:
     settings = _settings(args)
     ledger = _ledger(settings)
+    ran_loop = False
     try:
         status = bool(getattr(args, "status", False))
         stop = bool(getattr(args, "stop", False))
@@ -843,10 +844,23 @@ def cmd_daemon(args: argparse.Namespace) -> int:
             once=args.once,
             max_cycles=args.max_cycles,
         )
+        ran_loop = True
         return 0
     except KeyboardInterrupt:
         return 0
     finally:
+        if ran_loop:
+            # A worker that leaves the loop ends immediately: interpreter
+            # finalisation or a database checkpoint closing the ledger can
+            # take long enough on a busy machine to make a stop miss its
+            # limit. The output is flushed and the log already durable;
+            # SQLite recovers the open connection's log on the next open.
+            for stream in (sys.stdout, sys.stderr):
+                try:
+                    stream.flush()
+                except (OSError, ValueError, AttributeError):
+                    pass
+            os._exit(0)
         ledger.close()
 
 

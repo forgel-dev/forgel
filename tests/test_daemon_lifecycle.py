@@ -15,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from forgel import cli, engine_version, entry
+from forgel import cli, engine_version, entry, forwarding
 from forgel.config import Settings
 from forgel.daemon import (
     DAEMON_STALE_SECONDS,
@@ -528,6 +528,92 @@ class DaemonLifecycleTest(unittest.TestCase):
             self.assertIsNone(worker.poll())
         finally:
             os.kill(worker.pid, signal.SIGCONT)
+
+    def test_stop_removes_only_the_endpoint_of_the_worker_it_ends(self) -> None:
+        other_home = self.root / "endpoint-other"
+        other = self._start_worker(home=other_home)
+        worker = self._start_worker()
+        own_endpoint = forwarding.socket_path(self.home)
+        other_endpoint = forwarding.socket_path(other_home)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if own_endpoint.exists() and other_endpoint.exists():
+                break
+            self.assertIsNone(worker.poll())
+            self.assertIsNone(other.poll())
+            time.sleep(0.05)
+        self.assertTrue(own_endpoint.exists())
+        self.assertTrue(other_endpoint.exists())
+
+        code, data, _ = self._json("daemon", "--stop")
+        self.assertEqual(code, 0, data)
+        self.assertTrue(data["stopped"], data)
+        self.assertEqual(worker.wait(timeout=10), 0)
+        self.assertFalse(own_endpoint.exists())
+        self.assertIsNone(other.poll())
+        self.assertTrue(other_endpoint.exists())
+
+    def test_stop_skips_cleanup_that_would_hold_the_worker_past_its_limit(
+        self,
+    ) -> None:
+        launcher = self.root / "forgel-launcher.py"
+        marker = self.root / "slow-cleanup-called"
+        launcher.write_text(
+            "import sys\n"
+            "import time\n"
+            "from pathlib import Path\n"
+            "from forgel import forwarding\n"
+            "from forgel.ledger import Ledger\n"
+            f"marker = Path({str(marker)!r})\n"
+            "def slow(*_args, **_kwargs):\n"
+            "    marker.write_text('called')\n"
+            "    time.sleep(30)\n"
+            "Ledger.close = slow\n"
+            "Ledger.release_daemon_lock = slow\n"
+            "forwarding.DaemonRequestServer.close = slow\n"
+            "from forgel.cli import main\n"
+            "raise SystemExit(main(sys.argv[1:]))\n",
+            encoding="utf-8",
+        )
+        self.home.mkdir(parents=True, exist_ok=True)
+        worker = subprocess.Popen(
+            [
+                sys.executable,
+                str(launcher),
+                "daemon",
+                "--home",
+                str(self.home),
+            ],
+            cwd=str(REPO_ROOT),
+            env={**self.env},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        self._workers.append(worker)
+        deadline = time.monotonic() + 20
+        owner = None
+        while time.monotonic() < deadline:
+            owner = self.ledger.daemon_lock_owner()
+            if owner is not None and int(owner["pid"]) == worker.pid:
+                break
+            if worker.poll() is not None:
+                self.fail(
+                    "the worker exited before taking the lock "
+                    f"(exit {worker.returncode})"
+                )
+            time.sleep(0.05)
+        assert owner is not None
+
+        code, data, _ = self._json("daemon", "--stop")
+        self.assertEqual(code, 0, data)
+        self.assertTrue(data["stopped"], data)
+        self.assertEqual(worker.wait(timeout=10), 0)
+        self.assertFalse(
+            marker.exists(),
+            "cleanup that can hold the stop was invoked",
+        )
 
     def test_all_three_lifecycle_operations_are_recognised(self) -> None:
         code, status, _ = self._json("daemon", "--status")

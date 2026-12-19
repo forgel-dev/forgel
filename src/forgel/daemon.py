@@ -1954,17 +1954,20 @@ def _process_state(pid: int) -> str:
         tail = stat.rsplit(")", 1)[-1].split()
         if tail:
             return tail[0]
-    try:
-        completed = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    lines = completed.stdout.strip().splitlines()
-    return lines[0].strip()[:1] if lines else ""
+    for _attempt in range(2):
+        try:
+            completed = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        lines = completed.stdout.strip().splitlines()
+        if lines:
+            return lines[0].strip()[:1]
+    return ""
 
 
 def _process_alive(pid: int) -> bool:
@@ -1998,7 +2001,7 @@ def _process_tokens(pid: int) -> list[str]:
             return tokens
     try:
         completed = subprocess.run(
-            ["ps", "-o", "args=", "-p", str(pid)],
+            ["ps", "-ww", "-o", "args=", "-p", str(pid)],
             capture_output=True,
             text=True,
             timeout=10,
@@ -2165,6 +2168,13 @@ def stop_daemon(
             "engine's own daemon and is not stopped"
         )
         return result
+    from .forwarding import socket_path as command_socket_path
+
+    endpoint = command_socket_path(settings.home)
+    try:
+        endpoint_inode = endpoint.stat().st_ino
+    except OSError:
+        endpoint_inode = None
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -2193,6 +2203,16 @@ def stop_daemon(
         ledger.release_daemon_lock(pid, host)
     except Exception:  # noqa: BLE001 - the process is already gone
         pass
+    if endpoint_inode is not None:
+        try:
+            current = endpoint.stat().st_ino
+        except OSError:
+            current = None
+        if current == endpoint_inode:
+            try:
+                endpoint.unlink()
+            except OSError:
+                pass
     return {
         "ok": True,
         "stopped": True,
@@ -2264,6 +2284,8 @@ def acquire_daemon(
 def release_daemon(
     ledger: Ledger,
     lease: tuple[int, str, threading.Event, threading.Event, threading.Thread],
+    *,
+    delete_lock: bool = True,
 ) -> None:
     pid, host, stop, _lost, thread = lease
     from . import watchdog
@@ -2271,6 +2293,11 @@ def release_daemon(
     watchdog.set_lock_renewer(None)
     stop.set()
     thread.join(5)
+    if not delete_lock:
+        # A signal-stopped daemon leaves the recorded slot to the stopping
+        # command; a dead owner is already treated as absent by the ledger,
+        # and a write here could stall the stop on a busy disk.
+        return
     try:
         ledger.release_daemon_lock(pid, host)
     except Exception:  # noqa: BLE001 - the process is ending anyway
@@ -2395,6 +2422,13 @@ class _DaemonStopped(BaseException):
     """The daemon was asked to stop by a signal."""
 
 
+# Listening endpoints left behind by a signal-stopped daemon stay open until
+# the process exits; the kernel closes the descriptors, and the next start or
+# the stopping command removes the endpoint file. Keeping the server object
+# referenced prevents a slow close or unlink from delaying the stop.
+_ABANDONED_SERVERS: list[Any] = []
+
+
 def run_daemon(
     settings: Settings,
     ledger: Ledger,
@@ -2423,10 +2457,13 @@ def run_daemon(
     cycles = 0
     previous: dict[int, Any] = {}
     server: Any = None
+    stopped_by_signal = False
     try:
         if threading.current_thread() is threading.main_thread():
 
             def stop_on_signal(_signum: int, _frame: Any) -> None:
+                nonlocal stopped_by_signal
+                stopped_by_signal = True
                 raise _DaemonStopped()
 
             previous[signal.SIGTERM] = signal.getsignal(signal.SIGTERM)
@@ -2480,8 +2517,11 @@ def run_daemon(
         log("[daemon] stopped")
         return cycles
     finally:
-        if server is not None:
-            server.close()
         for signum, handler in previous.items():
             signal.signal(signum, handler)
-        release_daemon(ledger, lease)
+        release_daemon(ledger, lease, delete_lock=not stopped_by_signal)
+        if server is not None:
+            if stopped_by_signal:
+                _ABANDONED_SERVERS.append(server)
+            else:
+                server.close()
