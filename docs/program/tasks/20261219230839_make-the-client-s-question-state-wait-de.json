@@ -102,11 +102,19 @@
     {
       "status": "done",
       "at": "2026-12-19T23:10:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T23:10:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T23:11:34+00:00"
     }
   ],
   "created_at": "2026-12-19T23:08:39+00:00",
   "started_at": "2026-12-19T23:08:41+00:00",
-  "finished_at": "2026-12-19T23:10:32+00:00",
+  "finished_at": "2026-12-19T23:11:34+00:00",
   "result": {
     "summary": "Made the client's question-state wait deterministic when the recorded state file is empty or not yet written. The wait in the release-audit session harness now re-reads the state within its existing bound on read errors (absent or empty file), returns as soon as the expected state is read, and decides timeout only after a fresh read so a state arriving at the limit is still observed. The timeout failure names the awaited and observed states. Added unit coverage for empty and not-yet-written first reads (delayed arrival observed as success) and for the timeout path with an empty or missing file, while keeping every existing installation and release verification check unchanged and passing. Verified with tests.test_harness_isolation (8 tests) and the three affected WholeSessionProofTest checks in tests.test_release_audit_session (3 tests), all passing.",
     "files_changed": [
@@ -181,6 +189,103 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261219230839_make-the-client-s-question-state-wait-de.md"
+    "report": "docs/program/agent/20261219230839_make-the-client-s-question-state-wait-de.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261219230839_make-the-client-s-question-state-wait-de.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_harness_isolation",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_harness_isolation",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change makes the client's verification wait deterministic: `wait_for_question_states` no longer concludes from a first reading, it re-reads within the unchanged time limit, treats a missing or empty/unparsable state file as 'no state yet' (observed stays `None`), returns as soon as the expected states appear, and raises at the deadline with both the awaited and the observed state named. The two whole-session checks that previously read the question state once now go through the same bounded wait, and new checks cover an empty first read, a not-yet-written file, and a bounded, diagnosable timeout on empty or missing state. No check was removed, skipped or loosened; the default time limit and public behaviour of Forgel Code are untouched.",
+      "requirements": [
+        {
+          "requirement": "FR-1: Waiting for a recorded question state re-reads while empty or not yet written until the expected state appears or the time limit elapses",
+          "verdict": "pass",
+          "note": "The loop catches OSError (file not yet written) and ValueError (empty/partial JSON) from `states_of()` and keeps polling until the expected states are observed or the deadline passes."
+        },
+        {
+          "requirement": "FR-2: A wait whose expected state never appears ends in failure at the time limit, not hanging and not reporting early success",
+          "verdict": "pass",
+          "note": "`observed` starts as None, so an empty or missing reading can never equal the expected list; the deadline check raises AssertionError immediately at the limit."
+        },
+        {
+          "requirement": "FR-3: The timeout message names the awaited state beside the observed state, distinguishable from the message alone",
+          "verdict": "pass",
+          "note": "The AssertionError text carries both `expected` and `observed` with distinct labels; when nothing could be read, the observed state is reported as None rather than being omitted."
+        },
+        {
+          "requirement": "FR-4: A question state recorded after the wait begins, following an empty or absent first reading, is observed and treated as success",
+          "verdict": "pass",
+          "note": "Delayed arrival is exercised by timer-driven timing in the new checks; the polling loop picks up the state as soon as it becomes readable within the limit."
+        },
+        {
+          "requirement": "FR-5: Every existing check of installation and release behaviour is retained without removal, skipping or loosening, and delayed arrival is covered",
+          "verdict": "pass",
+          "note": "No tests were removed (QA reports none) and no existing assertions were weakened; the two whole-session sites now wait for the same exact list before asserting it. New checks cover empty first read, not-yet-written file and the bounded empty/missing timeout."
+        },
+        {
+          "requirement": "AC-1: A wait started on an empty or missing state succeeds once the expected state appears in time",
+          "verdict": "pass",
+          "note": "Covered by `test_the_state_is_observed_when_the_file_is_empty_at_first_read` and `..._not_yet_written`."
+        },
+        {
+          "requirement": "AC-2: A wait whose state never appears fails at the time limit without early success or hanging",
+          "verdict": "pass",
+          "note": "Covered by the new empty/missing timeout check asserting elapsed >= bound and < bound + PAST_THE_LIMIT, beside the retained pending-state timeout check."
+        },
+        {
+          "requirement": "AC-3: Timed-out failure names awaited and observed state distinguishably",
+          "verdict": "pass",
+          "note": "Both the existing `['pending']` case and the new empty/missing case assert the awaited and observed values appear in the exception text."
+        },
+        {
+          "requirement": "AC-4: A state arriving after the first reading is observed",
+          "verdict": "pass",
+          "note": "The polling loop re-reads on the interval; delayed state tests pass."
+        },
+        {
+          "requirement": "AC-5: Client checks pass in full with no verification check removed, skipped or loosened",
+          "verdict": "pass",
+          "note": "QA passed the task test command; the diff only adds checks and routes two existing checks through the same exact-state wait."
+        },
+        {
+          "requirement": "Constraint: Existing time limit preserved; only observation within it changes",
+          "verdict": "pass",
+          "note": "`QUESTION_STATE_WAIT` and the `timeout` default are unchanged; the deadline computation is identical."
+        },
+        {
+          "requirement": "Constraint: Terminal-visible behaviour, engine, daemon and question mechanism unchanged; no doc-reading tests added",
+          "verdict": "pass",
+          "note": "Only the client's test-side wait helper and its checks are touched."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261219230839_make-the-client-s-question-state-wait-de.review.md"
+    }
   }
 }
