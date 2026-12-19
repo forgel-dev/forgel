@@ -1,0 +1,115 @@
+{
+  "id": "20261219004119_verify-the-daemon-api-contract-and-test-",
+  "title": "Verify the daemon API contract and test-progress reporting in a real end-to-end run",
+  "spec": "docs/program/specs/20261219004119_verify-the-daemon-api-contract-and-test-.md",
+  "summary": "A declared real end-to-end scenario exercises the daemon API contract end to end — operations, the real-time event stream, questions and answers, interruption and the absence of the legacy bot — while every test run it performs reports structured per-test progress through the wrapper, and the scenario fails when either surface regresses.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Contract operations, errors, life cycle and versioning on the real daemon",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Live interaction surfaces: event stream, questions and answers, interruption",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Absence of the legacy built-in bot",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Per-test progress reporting through the single wrapper",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Regression failure, determinism and preserved coverage",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Model provider (external LLM service)",
+      "interface": "Serve the daemon's model-provider calls with the repository's scripted, token-free model behavior used by the local sandbox suite (`make scenario-test`) instead of calling the live provider; no network access to the external service is required.",
+      "docs": "AGENTS.md — Guardrails; FORGEL.md — End-to-End Verification Rules",
+      "mode": "direct",
+      "evidence": "AGENTS.md states: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" This proves a deterministic scripted model test interface exists locally in the repository for the external model-provider dependency.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T00:41:19+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}
