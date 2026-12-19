@@ -1,0 +1,128 @@
+{
+  "id": "20261219140531_client-installer-creates-and-uses-its-ow",
+  "title": "Client installer creates and uses its own isolated dependency environment",
+  "spec": "docs/program/specs/20261219140531_client-installer-creates-and-uses-its-ow.md",
+  "summary": "Installing or updating the Forgel Code client must be one self-contained, unattended action that creates and owns a dedicated dependency environment for that installation, puts every runtime dependency the client needs into it, and switches the installed client command and every launcher the installation places to that environment, so the installed client never starts from system Python or from packages installed elsewhere on the machine. The action must work immediately after it finishes, including from a newly started terminal, must repeat idempotently for the already installed version, must replace the previous installation and its environment when a newer version is installed, must leave a previously working installation working at its previous version when the environment or a dependency cannot be prepared, and must take the created environment back on removal while keeping the owner's project data. When the client is installed together with the engine, the installed client and every launcher placed for either product must run from the created environment, and a daemon already running when the client is installed or updated must be restarted on the newly installed copy. The client's installation guide must state the created environment, that no manual dependency or environment step is needed, and that a running daemon is restarted.",
+  "requirements": [
+    "Installing or updating the interactive client is one self-contained, unattended action that creates and owns a dedicated dependency environment for that installation, places every runtime dependency the installed products need into it, and makes the installed client command and every launcher the installation places run with that environment. The installed client and its launchers never run from a runtime or package collection supplied elsewhere on the machine. When the engine and the background service are installed together, the capabilities they need at run time — including publishing integration and usage accounting — also live in that environment.",
+    "After the action finishes, the client is usable at once, including from a newly started terminal, with no manual dependency, environment, activation or configuration step; this holds even when no runtime dependency was present anywhere on the machine beforehand.",
+    "Repeating the installation for the already installed version succeeds and leaves one installation with one contribution to terminal start-up settings. Installing a newer version replaces the previous installation and its environment and leaves no older copy selected or reachable through the installed launchers.",
+    "When the environment or a required dependency cannot be prepared, the run ends unsuccessfully, names the failed step and the next action for the owner, and reports no installed version; a previously working installation still works at its previous version, and no partial or competing environment becomes selected.",
+    "Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the dependency environment created for it, while preserving the owner's project data and other unrelated files.",
+    "When the client is installed together with the engine, the installed client and every launcher placed for either product run with the environment the installation created, and a background service already running at installation or update time moves onto the newly installed copy so that later work is served by that copy.",
+    "The client installation guide states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy."
+  ],
+  "acceptance": [
+    "After installation, the installed client command and every launcher the installation placed start with the environment created for that installation and never with a runtime or package collection shared elsewhere on the machine; the client still works when the machine's shared package locations are unavailable.",
+    "Installing with no runtime dependency present anywhere produces a working client whose dependencies all live in the environment the installation created, and the client is usable from a newly started terminal with no dependency or environment step in between.",
+    "Repeating the installation for the installed version succeeds and leaves one installation and one contribution to terminal start-up settings; installing a newer version replaces the installation and its environment and leaves no older copy selected.",
+    "When the environment or a required dependency cannot be prepared, the run ends unsuccessfully while naming the failed step and the next action, reports no installed version, and a previously working installation still works at its previous version.",
+    "Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, while keeping the owner's project data.",
+    "With the engine and the client installed together, the installed client and every launcher placed for either product run with the created environment, and a background service running at installation time serves the newly installed copy afterwards.",
+    "By review of the installation guide's text, it states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy."
+  ],
+  "work_packages": [
+    {
+      "title": "Self-contained installation in its own dependency environment",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Repeat and replacement of an installation",
+      "requirements": [
+        2
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Failure safety keeps the previous working installation",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Removal cleans up the installation and its environment",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Combined installation and restart of a running background service",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Installation guide states the environment and restart behaviour",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Self-contained engine and client installers with a dedicated dependency environment",
+  "release_id": "20261218141445506607_both-installers-create-their-own-isolated-virtua",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Machine-provided runtime and package collection",
+      "interface": "Use the interpreter already running the installer/tests (`sys.executable`, i.e. `python3`) and its local standard library (`venv`, `ensurepip`) only while creating the installation-owned environment. The installer writes the created environment's interpreter path into the installed client command and all launchers. Unit tests execute under the repository's existing Python test environment and assert that installed entry points resolve to the created environment, not to system site-packages; tests can clear `PYTHONPATH` and simulate an empty machine package collection to verify no runtime dependency escapes the created environment.",
+      "docs": "Project dependency declaration: 'Machine-provided runtime and package collection: interface: Available on the machine when installation starts; the installed client and its launchers must not depend on it at run time.'; AGENTS.md / FORGEL.md test rules.",
+      "mode": "direct",
+      "evidence": "Provided dependency contract states the machine runtime and package collection are available when installation starts and that the installed client and launchers must not depend on it at run time. Repository test instructions require unit tests to run in the repository's own Python test environment and prohibit external services during tests.",
+      "stub": ""
+    },
+    {
+      "name": "External package repository",
+      "interface": "Provide a deterministic local wheelhouse published by tests and consume it as the installer's only package source (for example via `pip --no-index --find-links <repo.find_links>` or the implementation's equivalent local package-repository option). The installer places artifacts from this fixture into the installation-owned environment; no network or real package index is contacted.",
+      "docs": "Project dependency declaration: 'External package repository: interface: Source of third-party runtime packages placed into the installation-owned environment when they are not available locally.'; AGENTS.md Guardrail: 'Do not start external services or cloud resources in tests.'",
+      "mode": "stub",
+      "evidence": "The dependency contract identifies an external repository only as the source of third-party packages that are not locally available, and AGENTS.md states that tests must not start external services or cloud resources. Therefore tests need a local deterministic package source rather than the real external repository. The stub below publishes valid minimal Python wheels and exposes the directory for local package installation without network access.",
+      "stub": "from __future__ import annotations\n\nfrom pathlib import Path\nimport hashlib\nimport zipfile\n\n\nclass StubPackageRepository:\n    \"\"\"Deterministic local stand-in for the external package repository.\n\n    Tests publish the packages required by the client into this wheelhouse and\n    pass ``find_links`` to the installer as its only package source. No network\n    access or external service is used.\n    \"\"\"\n\n    def __init__(self, root: str | Path) -> None:\n        self.root = Path(root)\n        self.root.mkdir(parents=True, exist_ok=True)\n        self._packages: dict[tuple[str, str], Path] = {}\n\n    def publish(\n        self,\n        name: str,\n        version: str,\n        *,\n        requires: tuple[str, ...] = (),\n        payload: bytes = b\"\",\n    ) -> Path:\n        \"\"\"Create a minimal pure-Python wheel for ``name==version``.\"\"\"\n        dist = name.replace(\"-\", \"_\")\n        filename = f\"{dist}-{version}-py3-none-any.whl\"\n        path = self.root / filename\n\n        metadata_lines = [\n            \"Metadata-Version: 2.1\",\n            f\"Name: {name}\",\n            f\"Version: {version}\",\n        ]\n        metadata_lines.extend(f\"Requires-Dist: {req}\" for req in requires)\n\n        files = {\n            f\"{dist}/__init__.py\": payload,\n            f\"{dist}-{version}.dist-info/METADATA\": (\n                \"\\n\".join(metadata_lines) + \"\\n\"\n            ).encode(),\n            f\"{dist}-{version}.dist-info/WHEEL\": (\n                \"Wheel-Version: 1.0\\n\"\n                \"Generator: forgel-stub\\n\"\n                \"Root-Is-Purelib: true\\n\"\n                \"Tag: py3-none-any\\n\"\n            ).encode(),\n        }\n\n        record_lines: list[str] = []\n        with zipfile.ZipFile(path, \"w\", zipfile.ZIP_DEFLATED) as archive:\n            for relative_path, data in files.items():\n                archive.writestr(relative_path, data)\n                digest = hashlib.sha256(data).hexdigest()\n                record_lines.append(f\"{relative_path},sha256={digest},{len(data)}\")\n\n            record_path = f\"{dist}-{version}.dist-info/RECORD\"\n            record_lines.append(f\"{record_path},,\")\n            archive.writestr(record_path, \"\\n\".join(record_lines) + \"\\n\")\n\n        self._packages[(name, version)] = path\n        return path\n\n    @property\n    def find_links(self) -> str:\n        \"\"\"Directory accepted by pip's ``--find-links`` option.\"\"\"\n        return str(self.root)\n\n    @property\n    def index_url(self) -> str:\n        \"\"\"File URL suitable for a local package-index configuration.\"\"\"\n        return self.root.as_uri()\n\n    def has(self, name: str, version: str) -> bool:\n        return (name, version) in self._packages"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T14:05:31+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T14:05:33+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T14:05:31+00:00",
+  "started_at": "2026-12-19T14:05:33+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

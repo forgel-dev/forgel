@@ -1,0 +1,170 @@
+# Task Spec: Client installer creates and uses its own isolated dependency environment
+
+## Document Information
+
+| Field | Value |
+|-------|-------|
+| Feature | Client installer creates and uses its own isolated dependency environment |
+| Project | — |
+| Task | `20261219140531_client-installer-creates-and-uses-its-ow` |
+| Plan | `` |
+| Repository | `code` |
+| Status | Specification |
+| Version | 1.0.0 |
+| Created | 2026-12-19T14:07:13+00:00 |
+| Source | Plan `` |
+| Author | Forgel requirements writer |
+
+## Research
+
+—
+
+## Overview
+
+Installing or updating the interactive Forgel Code client can rely on the runtime and packages already present on the machine, and can require manual dependency or environment steps. The installed client command and every launcher the installation places must instead run from a dependency environment owned by that installation, with safe repeat, update, failure, removal, combined-installation and background-service-restart behaviour.
+
+**Outcome:** Installing Forgel Code is one self-contained, unattended action that creates and owns a dedicated dependency environment, places every runtime dependency the installed products need into it, and makes the installed client command and every installed launcher use that environment. The result works immediately, including from a newly started terminal; repeating it for the installed version is harmless; installing a newer version replaces the previous installation and its environment; a failed preparation leaves the previously working installation usable; removing the client takes the environment back while keeping the owner's project data; and a combined installation with the engine produces one working pair with a running background service moved onto the newly installed copy.
+
+## Product Intent
+
+Forgel must be installable without depending on the runtime or packages supplied by the machine, without manual dependency or environment steps, and without the owner repairing the installation by hand. An installation owns its dependency environment, and every launcher it places runs from it. When the client and the engine are installed together, the whole installation uses the created environment and a running background service moves onto the newly installed copy.
+
+## User Experience
+
+The owner performs one installation action and gets a usable client from the next terminal with no dependency or environment step. Repeating the installation for the installed version changes nothing, while installing a newer version replaces the old one. If the environment cannot be prepared, the owner is told which step failed and what to do next, and the previously working client still works. Removing the client cleans up its environment and launchers without deleting project data. Combined installation yields one working pair, and an already running background service serves the new copy afterwards.
+
+## Roadmap
+
+—
+
+## Goals
+
+- Make installing and updating the interactive client self-contained and independent of the runtime and packages supplied by the machine.
+- Ensure every installed client command and launcher runs from the installation-owned dependency environment.
+- Make installation immediate, repeatable, replaceable, failure-safe and removable without damaging owner data.
+- Make combined installation with the engine use the created environment and move a running background service onto the new copy.
+- Describe the new installation behaviour accurately in the client installation guide.
+
+## Non-Goals
+
+- Changing terminal interaction, rendering, commands, questions, streaming or any other client functionality.
+- Changing the client's service-facing contract or the surrounding process beyond what combined installation requires.
+- Preparing dependency environments for unrelated tools or products outside this project.
+- Deciding release version numbers, creating release markers or publishing releases.
+- Adding new clients, user interfaces or additional installation channels.
+
+## User Decisions
+
+| ID | Decision | Source |
+|----|----------|--------|
+| — | The engine and client installations must automatically install all dependencies into a separate isolated environment they create and switch every installed executable and launcher — engine, client and background service — to it; nothing may rely on the runtime or packages installed globally on the machine; installation and update are one self-contained action with no manual dependency or environment steps and must work right after install, including the dependencies the products need such as the publishing integration and usage accounting. | D-105, owner message recorded in docs/program/decisions.md |
+| — | The owner will not hand-edit configuration or repair a misbehaving installation by hand; the delivered installation must work as shipped, including from a new terminal after install. | D-024 and D-027, owner messages recorded in docs/program/decisions.md |
+| — | Automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | D-123, owner messages recorded in docs/program/decisions.md |
+| — | Every end-to-end scenario has a deterministic verifiable outcome, and state is fully reset between scenarios or groups with a reset cost proportionate to the goal. | D-122, owner message recorded in docs/program/decisions.md |
+| — | The interactive client lives in its own public repository of the same organization, as a thin client that imports nothing from the engine. | D-119, owner messages recorded in docs/program/decisions.md |
+
+## Functional Requirements
+
+- **FR-1**: Installing or updating the interactive client is one self-contained, unattended action that creates and owns a dedicated dependency environment for that installation, places every runtime dependency the installed products need into it, and makes the installed client command and every launcher the installation places run with that environment. The installed client and its launchers never run from a runtime or package collection supplied elsewhere on the machine. When the engine and the background service are installed together, the capabilities they need at run time — including publishing integration and usage accounting — also live in that environment.
+- **FR-2**: After the action finishes, the client is usable at once, including from a newly started terminal, with no manual dependency, environment, activation or configuration step; this holds even when no runtime dependency was present anywhere on the machine beforehand.
+- **FR-3**: Repeating the installation for the already installed version succeeds and leaves one installation with one contribution to terminal start-up settings. Installing a newer version replaces the previous installation and its environment and leaves no older copy selected or reachable through the installed launchers.
+- **FR-4**: When the environment or a required dependency cannot be prepared, the run ends unsuccessfully, names the failed step and the next action for the owner, and reports no installed version; a previously working installation still works at its previous version, and no partial or competing environment becomes selected.
+- **FR-5**: Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the dependency environment created for it, while preserving the owner's project data and other unrelated files.
+- **FR-6**: When the client is installed together with the engine, the installed client and every launcher placed for either product run with the environment the installation created, and a background service already running at installation or update time moves onto the newly installed copy so that later work is served by that copy.
+- **FR-7**: The client installation guide states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.
+
+## User Stories
+
+- As the owner, I want one self-contained installation action so that I never have to prepare or repair a dependency environment myself.
+- As the owner, I want the installed client and its launchers to use the environment that installation created so that nothing else on the machine can affect the client.
+- As the owner, I want a failed preparation to leave my previously working installation intact so that one bad run does not leave me without a usable client.
+- As the owner, I want removal to clean up the installation and its environment without deleting my project data.
+- As the owner, I want a combined client and engine installation to give me one working pair with a running background service moved onto the new copy.
+
+## Acceptance Criteria
+
+- **AC-1**: After installation, the installed client command and every launcher the installation placed start with the environment created for that installation and never with a runtime or package collection shared elsewhere on the machine; the client still works when the machine's shared package locations are unavailable.
+- **AC-2**: Installing with no runtime dependency present anywhere produces a working client whose dependencies all live in the environment the installation created, and the client is usable from a newly started terminal with no dependency or environment step in between.
+- **AC-3**: Repeating the installation for the installed version succeeds and leaves one installation and one contribution to terminal start-up settings; installing a newer version replaces the installation and its environment and leaves no older copy selected.
+- **AC-4**: When the environment or a required dependency cannot be prepared, the run ends unsuccessfully while naming the failed step and the next action, reports no installed version, and a previously working installation still works at its previous version.
+- **AC-5**: Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, while keeping the owner's project data.
+- **AC-6**: With the engine and the client installed together, the installed client and every launcher placed for either product run with the created environment, and a background service running at installation time serves the newly installed copy afterwards.
+- **AC-7**: By review of the installation guide's text, it states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.
+
+## Work Packages
+
+### 1. Self-contained installation in its own dependency environment
+- Installing or updating the interactive client is one self-contained, unattended action that creates and owns a dedicated dependency environment for that installation, places every runtime dependency the installed products need into it, and makes the installed client command and every launcher the installation places run with that environment. The installed client and its launchers never run from a runtime or package collection supplied elsewhere on the machine. When the engine and the background service are installed together, the capabilities they need at run time — including publishing integration and usage accounting — also live in that environment.
+- After the action finishes, the client is usable at once, including from a newly started terminal, with no manual dependency, environment, activation or configuration step; this holds even when no runtime dependency was present anywhere on the machine beforehand.
+- After installation, the installed client command and every launcher the installation placed start with the environment created for that installation and never with a runtime or package collection shared elsewhere on the machine; the client still works when the machine's shared package locations are unavailable.
+- Installing with no runtime dependency present anywhere produces a working client whose dependencies all live in the environment the installation created, and the client is usable from a newly started terminal with no dependency or environment step in between.
+
+### 2. Repeat and replacement of an installation
+- Repeating the installation for the already installed version succeeds and leaves one installation with one contribution to terminal start-up settings. Installing a newer version replaces the previous installation and its environment and leaves no older copy selected or reachable through the installed launchers.
+- Repeating the installation for the installed version succeeds and leaves one installation and one contribution to terminal start-up settings; installing a newer version replaces the installation and its environment and leaves no older copy selected.
+
+### 3. Failure safety keeps the previous working installation
+- When the environment or a required dependency cannot be prepared, the run ends unsuccessfully, names the failed step and the next action for the owner, and reports no installed version; a previously working installation still works at its previous version, and no partial or competing environment becomes selected.
+- When the environment or a required dependency cannot be prepared, the run ends unsuccessfully while naming the failed step and the next action, reports no installed version, and a previously working installation still works at its previous version.
+
+### 4. Removal cleans up the installation and its environment
+- Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the dependency environment created for it, while preserving the owner's project data and other unrelated files.
+- Removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, while keeping the owner's project data.
+
+### 5. Combined installation and restart of a running background service
+- When the client is installed together with the engine, the installed client and every launcher placed for either product run with the environment the installation created, and a background service already running at installation or update time moves onto the newly installed copy so that later work is served by that copy.
+- With the engine and the client installed together, the installed client and every launcher placed for either product run with the created environment, and a background service running at installation time serves the newly installed copy afterwards.
+
+### 6. Installation guide states the environment and restart behaviour
+- The client installation guide states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.
+- By review of the installation guide's text, it states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.
+
+## End-to-end Scope
+
+—
+
+## Scope Boundaries
+
+- The Forgel Code installation action and its ownership of a dedicated dependency environment.
+- The installed client command and every launcher the installation places.
+- Repeating installation for the installed version, replacing on a newer version, failure safety and removal.
+- Installing the client together with the engine, including moving an already running background service onto the new copy.
+- The statements the client installation guide makes about the created environment, manual steps and the restarted background service.
+- Changing terminal interaction, rendering, commands, questions, streaming or any other client functionality.
+- Changing the client's service-facing contract or the surrounding process beyond what combined installation requires.
+- Preparing dependency environments for unrelated tools or products outside this project.
+- Deciding release version numbers, creating release markers or publishing releases.
+- Adding new clients, user interfaces or additional installation channels.
+
+## Risks
+
+- An environment that only references machine-supplied locations instead of owning its dependencies would fail the requirement that the client works when shared package locations are unavailable.
+- Combined installation spans both products; if the engine's installation data does not let the client installation prepare it, the combined requirement cannot be met from the client side alone.
+- Moving an already running background service onto the new copy depends on the installed copy exposing the behaviour needed to address it; if that behaviour is missing, the restart requirement fails.
+- An update or a failed preparation could leave a partially replaced environment or several contributions to terminal start-up settings unless replacement is handled as a single outcome.
+- Usability from a newly started terminal depends on the start-up configuration of the owner's terminal and may differ between supported environments and platforms.
+- Because documentation correctness cannot be checked automatically, an inaccurate installation guide is caught only by review.
+
+## Open Questions
+
+- None.
+
+## Assumptions
+
+- The dependency environment owns the runtime and the packages used at run time by the installed client and its launchers; it is not a pointer to packages installed elsewhere on the machine.
+- The one-action installation the owner already performs remains the entry point, with the dependency environment created as part of that same action.
+- Installation records and terminal start-up contributions identify the installation, so that repeat, update and removal act on them without disturbing unrelated entries.
+- Owner project data lives outside the installation-owned environment and is therefore preserved by removal.
+- Combined installation is initiated from the client installation and prepares the engine as part of the same owned environment.
+- The client installation guide is user documentation and its correctness is established by reading it.
+
+## Related Documents
+
+- README.md
+- CHANGELOG.md
+
+## Revision History
+
+- 1.0.0 — Initial specification for the self-contained client installer and its dedicated dependency environment.
+- 1.1.0 — Regrouped requirements and acceptance into six cohesive work packages and removed technical detail from the behavioural statements.
+- 1.2.0 — Named every work package and removed remaining references to implementation-level tools.
