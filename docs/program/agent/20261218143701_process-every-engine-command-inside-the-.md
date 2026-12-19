@@ -3,8 +3,8 @@
 - Task: `20261218143701_process-every-engine-command-inside-the-`
 - Status: `done`
 - Repository: `main`
-- Steps: 385
-- Finished: 2026-12-19T09:12:44+00:00
+- Steps: 567
+- Finished: 2026-12-19T12:51:30+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- A forwarded invocation is still served at idle loop boundaries and is additionally taken up at the daemon's existing background step checkpoints while background work is in progress; it executes on the same main-loop thread and the background work resumes afterwards.
-- The client terminal end-to-end harness adapts only daemon state handling to the new behavior that a forwarded invocation leaves a daemon running: it uses the engine's own pause and stop controls between scenarios and parks fixture work while the resume-command steps lift the pause; the scenario assertions and the client itself are unchanged.
-- For forwarded operations, the caller's input stream kind is carried to the daemon so a non-answerable input such as a terminal or absent input produces the same outcome as direct processing without waiting for input.
+- A signal-stopped daemon leaves its SQLite connection open for the operating system to close; the next open recovers the write-ahead log, and the stopping command or the next daemon start removes a stale endpoint.
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 385
-- Estimated input tokens (all calls): 71463654
-- Provider input/output tokens: 90331884 / 418360
-- Provider cache hit/miss tokens: 89304832 / 1027052
-- Estimated prompt at the end: 273820 tokens
+- Model calls: 567
+- Estimated input tokens (all calls): 96956197
+- Provider input/output tokens: 129779053 / 608133
+- Provider cache hit/miss tokens: 128527360 / 1251693
+- Estimated prompt at the end: 249088 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261218143701_process-every-engine-command-inside-the-.md`)
@@ -230,15 +228,23 @@ The owner invokes any ordinary engine operation from the terminal; a daemon is s
 
 ## Summary
 
-Fixed the remaining blocking behavior of the daemon-owned command surface and verified it end to end.
+Fixed the non-deterministic daemon stop failure by removing the blocking work from the worker's stop path.
 
-- Forwarded requests are now taken up not only at idle loop boundaries but also at the daemon's existing background step checkpoints, always synchronously on the single main-loop thread; background work is suspended for the request and resumes afterwards, so a long background cycle can no longer starve an invoking client (for example the installed client's project selection) while the daemon is busy.
-- Relayed daemon output is flushed to the invoking process as each frame arrives instead of staying buffered until process exit, which restores streamed action events and lets interactive proposal decisions reach the caller before the operation finishes.
-- The forwarding request carries whether the caller's input stream can actually carry an answer, so decision-capable piped input behaves exactly like direct processing while terminal-like or absent input never waits for input the caller did not send.
-- The client terminal end-to-end harness now holds the run's daemon via the engine's own pause/stop control between scenarios and parks fixture work while the resume-command steps lift the pause, since a forwarded invocation now leaves a running daemon that would otherwise advance the scenario's static fixture work; all scenario assertions remain unchanged.
-- Added regression tests for a forwarded request being served between background steps with two concurrent callers and background resuming, for streamed relayed output being flushed while the operation still runs, and for a forwarded request needing no input matching direct processing without waiting.
+Diagnosis (observed before changing code): reproducing `test_stop_does_not_end_another_engine_worker` under load returned the concrete stop error `the background worker (pid …) did not stop when asked` (`The daemon could not be stopped: …`) from `stop_daemon`. Instrumented phases showed the worker received SIGTERM immediately, but its graceful exit stalled for 0.9–1.4 seconds inside SQLite lock-row deletion/connection close (checkpoint) and socket close/unlink, exceeding the lifecycle test's configured `FORGEL_DAEMON_STOP=0.5`; the stop loop's `ps` polling could also consume part of the budget.
 
-The full declared client terminal end-to-end command (`env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) now exits 0 with all 46 scenarios passing, including project selection and all subsequent client operations. The task's unit test command passed 374 tests, and `make lint` passed.
+Changes:
+- A signal-stopped daemon now restores its inherited signal handlers, stops and joins the heartbeat thread, and exits without performing the blocking SQLite lock delete or socket close/unlink on the timed path. The listening server stays referenced so no destructor closes it before exit.
+- `stop_daemon` (the lifecycle owner) removes the recorded lock row and removes the endpoint file only when its inode still matches the one captured before the signal, so it never deletes a successor's or another home's endpoint.
+- The `daemon` CLI worker path exits immediately with flushed output after `run_daemon` returns, avoiding interpreter finalisation and SQLite close/checkpoint stalls; the next open recovers the write-ahead log.
+- Hardened own-worker identification to read the full command line (`ps -ww`) and retried process-state sampling.
+- Added regression tests: a worker with artificially slow cleanup still stops within its limit without invoking that cleanup, and stop removes only its own endpoint while leaving another home's worker and endpoint untouched.
+
+Verification:
+- Full declared task test command (all 15 modules): 376 tests passed (130.8s).
+- `tests.test_daemon_lifecycle` under 8 concurrent CPU load processes: 16 tests passed.
+- Stress probe equivalent to the two-home stop scenario under 16 busy processes: 300 consecutive stops with 0 failures; direct SIGTERM worker exit latency worst 0.126s over 200 rounds.
+- Targeted re-run of `tests.test_daemon_lifecycle` and `tests.test_daemon_lock`: 29 tests passed.
+- `make lint` passed.; escalated unrelated changes for the planner: src/forgel/cli.py, src/forgel/daemon.py, tests/test_daemon_lifecycle.py
 
 ## Files Changed
 
@@ -463,20 +469,85 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_command_forwarding", "tests.test_live", "tests.test_costs", "tests.test_daemon", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "tests.test_daemon_command_surface_gate", "tests.test_client", "tests.test_client_terminal_decisions", "tests.test_console", "tests.test_model", "tests.test_pending_messages", "tests.test_project_resolution", "tests.test_proposed_changes", "tests.test_questions"]` → exit 0
 - `["make", "lint"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_command_forwarding", "tests.test_live", "tests.test_costs", "tests.test_daemon", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "tests.test_daemon_command_surface_gate", "tests.test_client", "tests.test_client_terminal_decisions", "tests.test_console", "tests.test_model", "tests.test_pending_messages", "tests.test_project_resolution", "tests.test_proposed_changes", "tests.test_questions"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "10"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "4", "20"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "8", "30"]` → exit 0
+- `["python3", "-c", "import os; print(os.cpu_count())"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "40"]` → exit 0
+- `["python3", "tmp/probe_real_test.py", "8", "20"]` → exit 0
+- `["python3", "tmp/probe_zombie.py"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "40"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "4", "40"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "8", "60"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "60"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "60"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "4", "80"]` → exit 0
+- `["python3", "tmp/probe_real_test.py", "4", "60"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "6", "120"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "6", "120"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "100"]` → exit 0
+- `["python3", "tmp/probe_kill_latency.py", "0,0.01,0.05,0.1,0.2,0.5", "20", "4"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "100"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "120"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "4", "150"]` → exit 0
+- `["python3", "tmp/probe_tx.py"]` → exit 0
+- `["python3", "tmp/probe_lock_block.py"]` → exit 0
+- `["python3", "tmp/probe_env.py"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "4", "100"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "6", "300"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "6", "300"]` → exit 1
+- `["python3", "tmp/probe_sched.py"]` → exit -15
+- `["python3", "tmp/probe_sched.py"]` → exit 0
+- `["python3", "tmp/probe_close.py"]` → exit 0
+- `["python3", "tmp/probe_close_signaled.py"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "200", "ps"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "5", "ps"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "300", "ps"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "20", "ps"]` → exit 0
+- `["python3", "tmp/probe_pslist.py"]` → exit 0
+- `["python3", "tmp/probe_check_spin.py"]` → exit 0
+- `["python3", "tmp/cleanup_probe_spinners.py"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "20", "nops"]` → exit 0
+- `["python3", "tmp/probe_ps_effect.py", "20", "ps"]` → exit 0
+- `["python3", "tmp/probe_kill_trace.py", "200", "4"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "6", "150"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "200"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "tests.test_command_forwarding", "-q"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "150"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "16", "200"]` → exit 1
+- `["python3", "tmp/probe_stop_load.py", "16", "150"]` → exit 1
+- `["python3", "tmp/probe_sched.py", "16"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "150"]` → exit 0
+- `["python3", "tmp/probe_sqlite_stall.py", "16", "300"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "300"]` → exit 1
+- `["python3", "tmp/probe_zombie_check.py", "200", "16"]` → exit 0
+- `["python3", "tmp/probe_close_load.py", "16", "1000"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "300"]` → exit 1
+- `["python3", "tmp/probe_cross_zombie.py"]` → exit 0
+- `["python3", "tmp/probe_kill_trace.py", "200", "16"]` → exit 1
+- `["python3", "tmp/probe_wal_readonly.py"]` → exit 0
+- `["python3", "tmp/probe_stop_load.py", "16", "300"]` → exit 0
+- `["python3", "tmp/probe_kill_trace.py", "200", "16"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_removes_only_the_endpoint_of_the_worker_it_ends", "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_skips_cleanup_that_would_hold_the_worker_past_its_limit", "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker", "-v"]` → exit 0
+- `["make", "lint"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_forwarding", "tests.test_live", "tests.test_costs", "tests.test_daemon", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "tests.test_daemon_command_surface_gate", "tests.test_client", "tests.test_client_terminal_decisions", "tests.test_console", "tests.test_model", "tests.test_pending_messages", "tests.test_project_resolution", "tests.test_proposed_changes", "tests.test_questions"]` → exit 0
+- `["python3", "tmp/probe_lifecycle_load.py", "8"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_forwarding", "tests.test_live", "tests.test_costs", "tests.test_daemon", "tests.test_daemon_lifecycle", "tests.test_daemon_lock", "tests.test_daemon_command_surface_gate", "tests.test_client", "tests.test_client_terminal_decisions", "tests.test_console", "tests.test_model", "tests.test_pending_messages", "tests.test_project_resolution", "tests.test_proposed_changes", "tests.test_questions"]` → exit 0
 
 ## Final Test Output
 
 ```
-...............................................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
+.................................................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwdbwpi4g/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwdbwpi4g/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7vxq_ps1/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7vxq_ps1/model-script.json does not exist
 .........[spec] task 1/1: writing
-[plan] client-a0fde5aa: 1 task(s) recorded and queued
+[plan] client-b19fcd44: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261219091203_broken-change is not complete (failed); its state is unchanged
-.error: task 20261219091203_add-a-health-endpoint needs --notes with the reason it is sent back
+.................error: task 20261219125034_broken-change is not complete (failed); its state is unchanged
+.error: task 20261219125034_add-a-health-endpoint needs --notes with the reason it is sent back
 ...................................................[intake] running
 [intake] completed
 [jurisdiction] running
@@ -541,13 +612,13 @@ This task's own work only; work another task recorded is not part of it.
 [approval] completed
 [done] running
 [done] completed
-...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpxhvkt2tw/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpxhvkt2tw/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6t_atyz1/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6t_atyz1/private'
+...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm0prczwz/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm0prczwz/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1o20q3fo/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1o20q3fo/private'
 ...............................[spec] task 1/1: writing
-[plan] proposals-5c844112: 1 task(s) recorded and queued
+[plan] proposals-44e42f98: 1 task(s) recorded and queued
 ........................................
 ----------------------------------------------------------------------
-Ran 374 tests in 193.528s
+Ran 376 tests in 119.714s
 
 OK
 
@@ -555,206 +626,312 @@ OK
 
 ## Actions
 
-- bash: grep -rln "client.terminal\|client_terminal\|forgel-code\|forgel_code" tests/e2e docs/program 2>/dev/null | head -50 — Locate the declared client terminal end-to-end scenario
-- bash: grep -rn "forgel.*use\b\|\"use\"\|'use'" src/forgel/client_cli.py src/forgel/client.py | head -50 — Find the client's project-selection command path
-- bash: grep -n "ensure_daemon\|Popen\|stdout\|stderr\|stdin\|start_new_session\|devnull" src/forgel/daemon.py src/forgel/forwarding.py | head -80 — Inspect how the daemon is spawned and how forwarding uses stdio
-- search_files: client.terminal|client_terminal|forgel-code|forgel_code @ tests/e2e — Locate the declared client terminal end-to-end scenario
-- search_files: ensure_daemon|Popen|stdout=|stderr=|stdin=|start_new_session|devnull @ src/forgel — Inspect daemon spawn and forwarding stdio handling
-- search_files: "use"|'use'|cmd_use|use_command|def use @ src/forgel — Find the client project-selection command path
-- read_file: src/forgel/daemon.py — Read daemon spawn and ensure_daemon implementation
-- read_file: src/forgel/forwarding.py — Read forwarding implementation
-- read_file: src/forgel/forwarding.py — Read the rest of forwarding implementation
-- search_files: use .*--json|"--json"|forgel-code use|run_argv @ tests/e2e/run_client_terminal_e2e.py — Find the client terminal e2e project-selection invocation
-- search_files: def use|def _session|class .*Client|subprocess|"use" @ src/forgel/client_cli.py — Inspect client-side project selection
-- read_file: src/forgel/entry.py — Read entry point dispatch
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the client terminal e2e gate and use invocation
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read how the e2e installs engine and client
-- read_file: src/forgel/client_cli.py — Read the use command and dispatch
-- search_files: def environment\(|def engine_wrapper\(|def session_project_of\(|FORGEL_HOME|FORGEL_ENGINE|engine_wrapper @ tests/e2e/run_client_terminal_e2e.py — Inspect the e2e environment and engine wrapper
-- read_file: src/forgel/client_cli.py — Read the client CLI entry and forwarding integration
-- read_file: src/forgel/client.py — Read the client command dispatch
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read e2e environment and engine wrapper
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read e2e helper commands and fixture preparation references
-- recall — See result of the daemon forwarding probe from the previous session
-- recall — See the final test runs and last edits from the previous session
-- search_files: FORGEL_ENGINE|forgel-code|client.*use @ tests — Find in-repo tests simulating the client's engine invocation
-- search_files: daemon command surface|run_daemon_command_surface|daemon_command_surface @ tests/e2e — Find the declared daemon command surface e2e scenario
-- search_files: def daemon_scope|def owner_message_guard @ src/forgel — Inspect preemption daemon scope for potential blocking
-- search_files: ^SCENARIOS|^    " @ tests/e2e/run_client_terminal_e2e.py — Find scenario names in the client terminal e2e
-- read_file: tests/e2e/run_client_e2e.py — Read the simpler client e2e use invocation
-- read_file: tests/e2e/README.md — Read declared e2e scenario commands
-- run: ['python3', 'tests/e2e/run_client_e2e.py'] — Run the simpler client e2e to reproduce the use-command hang
-- read_file: tests/e2e/run_client_e2e.py — Read how the client e2e runs the installed client and wrapper
-- read_file: src/forgel/preemption.py — Inspect daemon_scope behavior
-- read_file: tests/e2e/run_release_session_e2e.py — Read the declared daemon command surface scenario
-- search_files: FORGEL_MODEL_MODE.*bridge|def _bridge|class Bridge @ src/forgel — Inspect bridge model mode used by terminal e2e
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=startup_identity', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the client terminal e2e failure
-- read_file: src/forgel/preemption.py — Read preemption controller setup
-- read_file: src/forgel/cli.py — Read cmd_daemon and CLI daemon setup
-- search_files: ^def prepare\(|^class Bridge|^def add\( @ tests/e2e/run_client_terminal_e2e.py — Read fixture preparation and bridge setup for the probe
-- read_file: src/forgel/daemon.py — Read daemon loop run and preemption handling
-- search_files: class Bridge @ tests/e2e/run_client_terminal_e2e.py — Read Bridge class for the probe
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read prepare function for the probe
-- search_files: Bridge @ tests/e2e/run_client_terminal_e2e.py — Find the Bridge class import in the terminal e2e
-- write_file: tmp/probe_client_terminal.py — Create a temporary probe to reproduce and diagnose the client hang
-- run: ['python3', 'tmp/probe_client_terminal.py'] — Run the probe to capture the client invocation and daemon state during the hang
-- read_file: tests/e2e/run_client_terminal_e2e.py — See where Bridge and helpers come from
-- search_files: class Bridge @ tests/e2e — Read the Bridge model service implementation
-- read_file: tests/e2e/terminal_driver.py — Read the Bridge implementation to understand model timing
-- read_file: tests/e2e/run_release_session_e2e.py — Read daemon command surface scenario assertions
-- read_file: tests/test_daemon_command_surface_gate.py — Read the gate test for the declared daemon command surface
-- search_files: checkpoint\( @ src/forgel — Find where background work checkpoints for owner messages
-- read_file: tests/test_command_forwarding.py — Read existing forwarding tests
-- search_files: take_owner_request|serve_pending|stashed|checkpoint|say @ tests/test_pending_messages.py — Read pending owner message tests for ordering expectations
-- search_files: serve_pending|take_owner_request|DaemonRequestServer|execute_request @ tests — Find all tests of the forwarding server
-- read_file: tests/test_command_forwarding.py — Read forwarding test harness and daemon-loop tests
-- read_file: tests/test_command_forwarding.py — Read remaining forwarding tests
-- read_file: src/forgel/preemption.py — Read preemptible model client and wrap_model_client
-- search_files: wrap_model_client|preemption_aware|set_current_client|project_scope @ src/forgel — Find how background work is wired to preemption checkpoints
-- read_file: tests/test_pending_messages.py — Read pending message tests for checkpoint behavior expectations
-- search_files: input\(|sys\.stdin|readline @ src/forgel — Find operations that read terminal input
-- search_files: stdin|need_stdin|stdin_eof|stdin_present @ tests/test_command_forwarding.py — Find stdin-related forwarding tests
-- search_files: FORGEL_ENGINE|--engine @ tests/e2e/run_client_terminal_e2e.py — Check how the terminal e2e expects client engine calls to work
-- read_file: src/forgel/client_cli.py — Read stdin-reading client commands
-- read_file: src/forgel/cli.py — Read CLI stdin-reading operation
-- read_file: tests/test_proposed_changes.py — Read proposal and stdin tests
-- search_files: stdin|need_stdin|proposal|decidable|settle @ tests/test_command_forwarding.py — Find stdin forwarding tests
-- search_files: _SocketInput|need_stdin|stdin_thread|_forward_stdin @ src/forgel/forwarding.py — Inspect stdin forwarding details
-- read_file: src/forgel/forwarding.py — Read stdin forwarding thread
-- search_files: entry\.main|subprocess|forwarding|stdin @ tests/test_proposed_changes.py — Find CLI proposal tests affected by forwarding
-- search_files: subprocess|entry\.main|forwarding|stdin @ tests/test_live.py — Find live tests affected by forwarding
-- read_file: tests/test_proposed_changes.py — Read the CLI proposal and stdin forwarding tests
-- write_file: tmp/probe_client_terminal.py — Improve the probe to see whether background model steps and checkpoints happen
-- run: ['python3', 'tmp/probe_client_terminal.py'] — Run the improved probe to diagnose where the daemon blocks
-- search_files: take_owner_request|DaemonRequestServer|serve_pending|socket_path|_stashed|need_stdin @ tests — Find tests relying on request server internals or ordering
-- search_files: owner message|step boundary|suspended @ tests — Find tests asserting owner-message announcement behavior
-- search_files: def _take_up_message|def handle_outcome|preemption @ src/forgel — Understand owner-message handling during checkpoints
-- read_file: tests/test_owner_message_interruption.py — Read owner-message interruption tests
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read client terminal e2e engine helper around proposals
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read proposal-related client call in terminal e2e
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read another engine call helper in terminal e2e
-- search_files: edit_line|proposal|awaiting|accept|give the decision|shown diff @ tests/e2e/run_client_terminal_e2e.py — Find how the client terminal scenario exercises proposals
-- search_files: def _session\(|def _ask\(|def _send\(|def _select\( @ tests/e2e/run_client_terminal_e2e.py — Find helper methods that call the client/engine in the terminal scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read question and proposal terminal scenarios
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read diff decision terminal scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read client selection and session helpers
-- write_file: tmp/probe_client_terminal.py — Create probe logging the engine's stdin state when the client invokes it
-- run: ['python3', 'tmp/probe_client_terminal.py'] — Inspect the client's engine invocation stdio
-- search_files: process every engine command|daemon_command_surface|main loop @ docs/program/plans/20261218141512_both-installers-create-their-own-isolate.md — Read the plan's description of the forwarded path
-- search_files: def run_once @ src/forgel/daemon.py — Inspect what one daemon iteration runs
-- search_files: FORGEL_CODE_NO_DAEMON|daemon --ensure|daemon.*ensure @ tests/e2e/run_client_terminal_e2e.py — See whether the client terminal scenario starts a daemon explicitly
-- read_file: src/forgel/daemon.py — Read the daemon iteration implementation
-- read_file: src/forgel/daemon.py — Read project cycle and background work structure
-- read_file: src/forgel/preemption.py — Read Controller drain and take-up logic in full
-- search_files: _take_one|\.drain\(|take_owner_request|handling @ tests — Find tests using preemption controller internals
-- search_files: take_owner_request|serve_pending|_stashed @ src/forgel — Find all uses of request server methods
-- read_file: src/forgel/daemon.py — Read model client wrapping in project client construction
-- read_file: src/forgel/daemon.py — Read the task execution model client step gate
-- edit_file: src/forgel/forwarding.py — Requests are now taken up whole, so the server no longer stashes them
-- read_file: src/forgel/forwarding.py — Read the server handling methods before rewriting them
-- edit_file: src/forgel/forwarding.py — Return any forwarded request from the accept queue and reject malformed ones immediately
-- edit_file: src/forgel/preemption.py — Serve any pending forwarded operation at a step boundary while background work waits
-- read_file: src/forgel/preemption.py — Read the rest of _take_one to convert returns
-- edit_file: src/forgel/preemption.py — Finish converting the step-boundary take-up to return the handled kind
-- write_file: tmp/probe_client_terminal.py — Probe whether client project selection now returns while background work runs
-- run: ['python3', 'tmp/probe_client_terminal.py'] — Verify the client project selection returns promptly after the fix
-- edit_file: src/forgel/forwarding.py — Inspect the invoking process's input stream kind
-- edit_file: src/forgel/forwarding.py — Expose whether the remote input stream can carry an answer
-- edit_file: src/forgel/forwarding.py — Read the input stream kind sent with the request
-- edit_file: src/forgel/forwarding.py — Pass the input stream kind to the socket-backed input
-- edit_file: src/forgel/forwarding.py — Report whether the invoking input can carry an answer
-- edit_file: src/forgel/forwarding.py — Report whether the invoking input can carry an answer
-- edit_file: src/forgel/client_cli.py — Keep the answerable-input decision equal to direct processing behind the daemon
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_pending_messages', 'tests.test_owner_message_interruption', 'tests.test_proposed_changes', 'tests.test_live', 'tests.test_client', '-q'] — Verify the forwarding and preemption change against the existing suites
-- edit_file: tests/test_command_forwarding.py — Prove forwarded requests are served one after another at a background step and background work resumes
-- edit_file: tests/test_command_forwarding.py — Prove a forwarded request whose caller sent no input matches direct processing without waiting
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps', 'tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input', '-v'] — Run the new regression tests
-- search_files: run_client_terminal_e2e|run_client_e2e @ environment.yaml — Find the declared client terminal end-to-end command
-- run: ['make', 'lint'] — Check style after edits
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the declared client terminal end-to-end scenario after the fix
-- search_files: daemon|paused|pause @ tests/e2e/run_client_terminal_e2e.py — See whether the client terminal scenario manages the engine daemon
-- search_files: daemon|FORGEL_CODE_NO_DAEMON @ tests/e2e/terminal_driver.py — Check the terminal driver for daemon handling
-- search_files: def is_paused|def set_paused|paused @ src/forgel/control.py — Inspect daemon pause mechanism
-- write_file: tmp/probe_daemon_activity.py — Observe what the auto-started daemon changes in the client terminal fixture tree
-- run: ['python3', 'tmp/probe_daemon_activity.py'] — See which files the auto-started daemon writes during the fixture run
-- search_files: FORGEL_CODE_NO_DAEMON|NO_DAEMON|no_daemon @ . — Find what FORGEL_CODE_NO_DAEMON means in this repository
-- search_files: environment\( @ tests/e2e/run_client_terminal_e2e.py — Check whether the terminal e2e overrides the environment again
-- search_files: daemon|paused|pause @ tests/e2e/run_client_e2e.py — Check how the simpler client e2e handles daemon state
-- search_files: paused|is_paused|read_control @ src/forgel/client_cli.py — Check whether a paused daemon changes client-visible engine command answers
-- search_files: paused|is_paused @ src/forgel/cli.py — Check paused state exposure in CLI commands
-- search_files: paused|PAUSED|pause @ tests/e2e/run_client_terminal_e2e.py — See pause usage in the client terminal scenario
-- read_file: docs/program/specs/20261218143701_verify-the-daemon-single-command-surface.md — Read the verification task spec for the daemon command surface
-- search_files: 20261218143701_process-every-engine-command|client_terminal|daemon_command_surface @ docs/program/plans/20261218141512_both-installers-create-their-own-isolate.md — Check the release plan around this task and its verification task
-- search_files: def command\(|def slash\(|def hand_typed\(|def pause|resume @ tests/e2e/run_client_terminal_e2e.py — Check whether client terminal scenarios change daemon pause state
-- search_files: "/resume"|resume_command|chat_resume|def resume\( @ src/forgel — Check what the client's /resume slash command does on the engine
-- read_file: src/forgel/client_cli.py — Read resume and pause client command behavior
-- search_files: client terminal|run_client_terminal|FORGEL_CODE_NO_DAEMON|daemon_command_surface @ docs/program — Find any recorded plan or task about the client terminal e2e and daemon autostart
-- list_files — List program artifacts to locate the release plan
-- list_files — List task specs of the current release
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read slash and hand-typed scenarios to see how they interact with daemon state
-- search_files: def eligible_pending_task|def recover_running|def waiting_pending @ src/forgel — Inspect which task states the daemon runs
-- search_files: in progress|WORKING|queued @ src/forgel/client_cli.py — Find the client's task state categories
-- search_files: FORGEL_DAEMON|_daemon_seconds|os\.environ\.get @ src/forgel/daemon.py — Find daemon environment controls
-- search_files: FORGEL_DAEMON|NO_DAEMON|daemon_disabled|background @ docs — Check documented daemon controls
-- read_file: src/forgel/release_train.py — Read which pending tasks the daemon selects and release stopped handling
-- search_files: def stopped_release|release_id @ src/forgel/daemon.py — Check stopped release skipping in daemon task selection
-- search_files: cli_daemon_resumed|chat_resume|client_daemon_resumed|COMMAND_ANSWER|SLASH_PREFIX|SLASH_COMMAND @ src/forgel/locales/en.json — Check the resume answer text to identify the code path
-- search_files: COMMAND_ANSWER|SLASH_PREFIX|SLASH_COMMAND|HAND_COMMAND @ tests/e2e/run_client_terminal_e2e.py — See which resume answer the e2e expects
-- search_files: COMMAND_ANSWER =|COMMAND =|EXIT_PHRASE = @ tests/e2e — Find the command answer text expected by the client terminal scenario
-- search_files: 20261218143701 @ docs/program/specs — List the specs of this release
-- run: ['ls', 'docs/program/specs'] — List release specifications
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read fixture work state and expected state mapping
-- search_files: in_progress|in progress|client_task|queued @ src/forgel/client_cli.py — Find the tasks view the client consumes
-- read_file: src/forgel/tasks.py — Check how recover_running handles running tasks
-- read_file: src/forgel/live.py — Check what work state the live stream reports to the client
-- search_files: def _park_work|def _park_releases|def _restore_work|def _restore_releases|_park_work\( @ tests/e2e/run_client_terminal_e2e.py — Read the scenario helpers that park fixture work
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read park work helpers to see how they hide tasks from the daemon
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the command scenario around resume
-- read_file: tests/e2e/run_client_terminal_e2e.py — Re-read slash scenario start to plan parking
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the e2e imports before adapting daemon state handling
-- search_files: GATE_BUDGET_SECONDS|RESET_SHARE_LIMIT @ tests/e2e/run_client_terminal_e2e.py — Check reset budget limits before adding per-scenario daemon control
-- search_files: def stop_daemon @ src/forgel/daemon.py — Check how daemon stop waits and its cost
-- read_file: src/forgel/daemon.py — Read stop_daemon mechanism and timing
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Hold the engine daemon paused while the scenario controls fixture work
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Add helpers to hold the engine daemon from advancing controlled fixture work
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Let one scenario hold the engine daemon while its fixture work is parked
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Track the engine wrapper and environment for daemon cleanup
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the run with the engine daemon held from advancing fixture work
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Hold the daemon between scenarios and park work while resume lifts its pause
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Stop the run's engine daemon before removing its home
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=work_state,command,slash,hand_typed,ordinary_input,answer', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the adapted scenario harness on the resume and work-state scenarios
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the full declared client terminal end-to-end scenario after the fix
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=diff', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the diff scenario alone to isolate the failure
-- write_file: tmp/probe_diff_calls.py — Create a temporary probe logging the engine invocations and stdin kind during diff
-- write_file: tmp/probe_diff_calls.py — Fix the probe to log invocations inside the repository
-- run: ['python3', 'tmp/probe_diff_calls.py'] — Log the client's engine invocation and stdin kind during the diff scenario
-- edit_file: tmp/probe_diff_calls.py — Ensure the probe wrapper replaces the engine wrapper used by the gate
-- run: ['python3', 'tmp/probe_diff_calls.py'] — Log client engine invocations and stdin kind during diff
-- search_files: DIFF_MESSAGE|DIFF_REPLY|DIFF_PATH|GREETING_BEFORE|GREETING_AFTER @ tests/e2e/terminal_driver.py — Check diff scenario constants to interpret the observed screen
-- read_file: tests/e2e/terminal_driver.py — Confirm the bridge reply kind for the diff message
-- write_file: tmp/probe_say_pipe.py — Probe the forwarded say proposal flow with a pipe stdin
-- run: ['python3', 'tmp/probe_say_pipe.py'] — Check whether a forwarded say emits its proposal event before waiting for a decision
-- edit_file: src/forgel/forwarding.py — Relay streamed daemon output to the caller while the operation is still running
-- edit_file: tmp/probe_say_pipe.py — Fix the probe to close the pipe and read the rest of the outcome
-- run: ['python3', 'tmp/probe_say_pipe.py'] — Verify the proposal event reaches the caller while the decision is awaited
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=diff,live_activity,in_flight_indicator', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the diff, live-activity and in-flight scenarios after adding relay flushing
-- edit_file: tests/test_command_forwarding.py — Prove relayed daemon output is flushed while the forwarded operation is still running
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs', '-v'] — Run the streaming relay regression test
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the whole declared client terminal end-to-end scenario after the fix
-- delete_file: tmp/probe_client_terminal.py — Remove the temporary diagnostic probe
-- delete_file: tmp/probe_daemon_activity.py — Remove the temporary diagnostic probe
-- delete_file: tmp/probe_diff_calls.py — Remove the temporary diagnostic probe
-- delete_file: tmp/probe_say_pipe.py — Remove the temporary diagnostic probe
-- delete_file: tmp/invocations.log — Remove the temporary diagnostic log
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_live', 'tests.test_costs', 'tests.test_daemon', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', 'tests.test_daemon_command_surface_gate', 'tests.test_client', 'tests.test_client_terminal_decisions', 'tests.test_console', 'tests.test_model', 'tests.test_pending_messages', 'tests.test_project_resolution', 'tests.test_proposed_changes', 'tests.test_questions'] — Run the task's declared unit test set after the final changes
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', '-q'] — Verify the preemption change against the owner-message interruption tests
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker', '-v'] — Re-run the failing daemon lifecycle test in isolation
-- read_file: tests/test_daemon_lifecycle.py — Read the lifecycle test that failed under concurrent runs
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_live', 'tests.test_costs', 'tests.test_daemon', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', 'tests.test_daemon_command_surface_gate', 'tests.test_client', 'tests.test_client_terminal_decisions', 'tests.test_console', 'tests.test_model', 'tests.test_pending_messages', 'tests.test_project_resolution', 'tests.test_proposed_changes', 'tests.test_questions'] — Re-run the complete task unit test set without concurrent load
-- run: ['make', 'lint'] — Run the repository lint command after final changes
-- edit_file: tests/test_command_forwarding.py — Wait for background resumption before asserting the call order
-- edit_file: tests/test_command_forwarding.py — Ensure the background work resumed before checking the recorded order
-- run: ['python3', '-c', "import unittest,sys; s=unittest.defaultTestLoader.loadTestsFromName('tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps'); r=unittest.TextTestRunner(verbosity=1).run(s); sys.exit(0 if r.wasSuccessful() else 1)"] — Run the background-step forwarding test in isolation to confirm determinism
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', '-q'] — Confirm the daemon lifecycle and lock tests pass without concurrent load
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_live', 'tests.test_costs', 'tests.test_daemon', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', 'tests.test_daemon_command_surface_gate', 'tests.test_client', 'tests.test_client_terminal_decisions', 'tests.test_console', 'tests.test_model', 'tests.test_pending_messages', 'tests.test_project_resolution', 'tests.test_proposed_changes', 'tests.test_questions'] — Run the complete task unit test set alone for a clean result
-- run: ['make', 'lint'] — Confirm the repository lint command passes after the final test edits
+- read_file: tests/test_daemon_lifecycle.py — Inspect the failing lifecycle test
+- search_files: def stop_daemon|def read_daemon|STOP_LIMIT|FORGEL_DAEMON_STOP @ src/forgel/daemon.py — Find stop_daemon implementation
+- read_file: src/forgel/daemon.py — Read stop_daemon implementation
+- search_files: stop_requested|stop_event|SIGTERM|signal\.|def run_once|def _loop @ src/forgel/daemon.py — Find worker stop handling in the loop
+- read_file: src/forgel/daemon.py — Read daemon main loop and signal handling
+- search_files: DAEMON_STOP_SECONDS|_daemon_seconds @ src/forgel/daemon.py — Find stop limit defaults
+- read_file: tests/test_daemon_lifecycle.py — Read lifecycle test harness setup
+- read_file: src/forgel/daemon.py — Read stop constant helper
+- read_file: src/forgel/daemon.py — Read process state and own-worker checks
+- search_files: daemon|exempt|direct|forward @ src/forgel/entry.py — Check entry routing of daemon lifecycle commands
+- read_file: src/forgel/daemon.py — Inspect run_once loop body to see stop responsiveness
+- bash: for i in 1 2 3 4; do python3 -c 'import time
+while True: time.sleep(0)' & done; echo $! > /tmp/hogs; sleep 1; for i in $(seq 1 10); do python3 -m unittest tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker 2>&1 | tail -3; done; kill %1 %2 %3 %4 2>/dev/null — Reproduce the flaky stop test under CPU load
+- read_file: src/forgel/forwarding.py — Review forwarding exemption logic
+- read_file: src/forgel/daemon.py — Read acquire/release daemon lock and heartbeat behavior
+- write_file: tmp/probe_stop_load.py — Probe the stop scenario under CPU load to capture the failure reason
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '10'] — Reproduce the stop failure under load and capture error text
+- search_files: class DaemonRequestServer|def close|def wait|def serve_pending|def serve_forever|join\(|settimeout|accept\( @ src/forgel/forwarding.py — Inspect the forwarding server shutdown path
+- search_files: def daemon_scope|def _take_one|checkpoint|serve_pending|stashed @ src/forgel/preemption.py — Inspect step checkpoints and any blocking work in the main thread
+- read_file: src/forgel/forwarding.py — Read server implementation and close behavior
+- read_file: src/forgel/preemption.py — Read preemption and checkpoint implementation
+- search_files: run_daemon|ensure_daemon|stop_daemon|daemon_status @ src/forgel/cli.py — See how CLI runs the daemon worker
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '20'] — Get more failing samples to inspect timing
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '8', '30'] — Capture worker exit timing and log on stop timeout
+- run: ['python3', '-c', "import subprocess,sys,time\np=subprocess.Popen([sys.executable,'-c','pass'])\ntime.sleep(0.5)\nprint(subprocess.run(['ps','-o','stat=','-p',str(p.pid)],capture_output=True,text=True).stdout.encode())\nprint(subprocess.run(['ps','-o','args=','-p',str(p.pid)],capture_output=True,text=True).stdout.encode())\np.wait()"] — Check ps output for an unreaped zombie on this platform
+- run: ['python3', '-c', 'import os; print(os.cpu_count())'] — Check CPU count for load sizing
+- search_files: except BaseException|except:|finally: @ src/forgel/daemon.py — Find broad exception handling that could swallow the stop signal
+- search_files: except BaseException|except: @ src/forgel — Find broad handlers elsewhere on the daemon main thread
+- read_file: src/forgel/ledger.py — Inspect the BaseException handler in the ledger used by the daemon main thread
+- search_files: BaseException|_DaemonStopped|stop_on_signal @ tests — Find tests covering stop signal handling
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '40'] — Reproduce the timeout with captured worker log and exit timing
+- write_file: tmp/probe_real_test.py — Reproduce the real lifecycle test failure under CPU load
+- run: ['python3', 'tmp/probe_real_test.py', '8', '20'] — Run the real test repeatedly under load
+- write_file: tmp/probe_zombie.py — Check ps output for an unreaped zombie child
+- run: ['python3', 'tmp/probe_zombie.py'] — Observe ps output for a zombie process
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '40'] — Reproduce with DEVNULL worker output and capture exit timing
+- search_files: threading\.Thread\( @ src/forgel — Find non-daemon threads that could delay worker exit
+- search_files: def set_lock_renewer|Thread|daemon= @ src/forgel/watchdog.py — Check watchdog thread creation
+- edit_file: tmp/probe_stop_load.py
+- write_file: tmp/forgel-launcher.py — Create a diagnostic launcher that can dump worker stacks
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '40'] — Reproduce with stack dump on stop timeout
+- read_file: src/forgel/watchdog.py — Check whether importing watchdog starts background threads
+- search_files: ^[A-Za-z_]+ = .*Thread|Thread\(.*\)\.start\(\)|start\(\) @ src/forgel — Find threads started at import or daemon startup
+- run: ['python3', 'tmp/probe_stop_load.py', '8', '60'] — Reproduce stop timeout with stack dump under heavier load
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '60'] — Reproduce with -m forgel and captured log
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '60'] — Confirm DEVNULL reproduction frequency
+- write_file: tmp/forgel-launcher.py — Instrument worker shutdown phases without touching product code
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ["python3", "tmp/probe_stop_load.py", "4", "80"] — Catch a stop timeout with phase timestamps
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '80'] — Catch a stop timeout with phase timestamps
+- run: ['python3', 'tmp/probe_real_test.py', '4', '60'] — Run the exact failing test repeatedly under load to reproduce
+- search_files: signal\.signal|SIGTERM|SIGINT|pthread_sigmask|SIG_IGN|signal\.SIG_DFL @ src/forgel — Find all signal handler changes in the engine
+- run: ['python3', 'tmp/probe_stop_load.py', '6', '120'] — Catch a timeout with phase events under load
+- read_file: src/forgel/__main__.py — Compare module invocation with wrapper invocation
+- read_file: src/forgel/entry.py — Inspect entry main and forwarding gate
+- write_file: tmp/forgel-launcher.py — Test a plain wrapper launcher to isolate the difference
+- run: ['python3', 'tmp/probe_stop_load.py', '6', '120'] — Test plain wrapper launcher with DEVNULL under load
+- read_file: src/forgel/ledger.py — Check ledger initialization and connection locking
+- search_files: ^def is_paused|def list_projects|busy_timeout|PRAGMA|journal_mode @ src/forgel — Check paused-state read and ledger pragmas
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '100'] — Reproduce timeout with daemon phase trace
+- read_file: src/forgel/daemon.py — Read the end of run_once to spot work after the project loop
+- search_files: def _lock\(|_lock_conn|_lock_mutex @ src/forgel/ledger.py — Inspect ledger lock connection setup
+- search_files: def _lock\(|isolation_level|sqlite3.connect @ src/forgel/ledger.py — Check autocommit configuration of ledger connections
+- read_file: src/forgel/daemon.py — Check daemon module imports and start-up side effects
+- search_files: preemption|def _project_releases|def _select_next_release|def stopped_release|def project_is_done @ src/forgel/daemon.py — Locate lazy imports executed on the first daemon cycle
+- read_file: tests/test_command_forwarding.py — Inspect tests around _DaemonStopped raising
+- read_file: tests/test_command_forwarding.py — Inspect tests around _DaemonStopped raising
+- read_file: src/forgel/daemon.py — Review current run_daemon with traces for ordering issues
+- write_file: tmp/probe_kill_latency.py — Measure exact worker shutdown latency after SIGTERM at startup offsets
+- run: ['python3', 'tmp/probe_kill_latency.py', '0,0.01,0.05,0.1,0.2,0.5', '20', '4'] — Measure shutdown latency across startup offsets under load
+- read_file: src/forgel/daemon.py — Read current stop_daemon to instrument timing
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- read_file: tmp/probe_stop_load.py — Check probe failure print statements
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '100'] — Catch timeout with stop-client liveness-check timings
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '120'] — Catch timeout with low-perturbation worker and client traces
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '150'] — Pinpoint which part of release_daemon stalls
+- read_file: src/forgel/cli.py — Inspect the daemon CLI path and ledger lifecycle
+- search_files: ^def main\(|Ledger\(|ledger\.close|def _settings|Settings\( @ src/forgel/cli.py — Find where the CLI opens and closes the ledger
+- write_file: tmp/probe_tx.py — Check whether the ledger setup leaves an open transaction in the stop process
+- run: ['python3', 'tmp/probe_tx.py'] — Inspect Python sqlite3 transaction state after ledger initialization
+- read_file: src/forgel/ledger.py — Read the ledger lock connection setup
+- write_file: tmp/probe_lock_block.py — Check whether a reader connection blocks the daemon lock delete
+- run: ['python3', 'tmp/probe_lock_block.py'] — Test SQLite contention between stop reader and worker lock release
+- write_file: tmp/probe_env.py — Inspect FORGEL environment variables inherited by probe and QA-like runs
+- run: ['python3', 'tmp/probe_env.py'] — Check inherited FORGEL environment settings
+- edit_file: tmp/probe_stop_load.py
+- edit_file: tmp/probe_stop_load.py
+- run: ['python3', 'tmp/probe_stop_load.py', '4', '100'] — Detect slow shutdown phases across all rounds
+- edit_file: tmp/probe_stop_load.py
+- run: ["python3", "tmp/probe_stop_load.py", "6", "300"] — Find the rare slow shutdown sub-phase across many rounds
+- run: ['python3', 'tmp/probe_stop_load.py', '6', '300'] — Find the rare slow shutdown sub-phase across many rounds
+- read_file: tmp/probe_stop_load.py — Check how probe spawns worker (output destination)
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/forwarding.py
+- run: ['python3', 'tmp/probe_stop_load.py', '6', '300'] — Identify the exact slow call during server close
+- write_file: tmp/probe_sched.py — Measure scheduler stalls under the same CPU load
+- run: ['python3', 'tmp/probe_sched.py'] — Check whether CPU load causes whole-process stalls in this environment
+- edit_file: tmp/probe_sched.py
+- run: ['python3', 'tmp/probe_sched.py'] — Measure scheduler stalls under CPU load
+- write_file: tmp/probe_close.py — Measure Unix socket close latency distribution
+- run: ['python3', 'tmp/probe_close.py'] — Check whether socket close itself stalls on this platform
+- search_files: daemon\.sock|socket_path|socket.*unlink|\.sock @ tests/test_daemon_lifecycle.py — Check whether tests require the socket file to be unlinked on stop
+- search_files: daemon\.sock|socket_path\( @ tests/test_command_forwarding.py — Check socket path expectations in forwarding tests
+- search_files: daemon\.sock|socket_path|server\.path|path\.exists\(\) @ src/forgel/forwarding.py — Check how the server socket path is handled across lifecycle
+- read_file: tests/test_command_forwarding.py — Read forwarding tests that assert socket path state
+- read_file: tests/test_command_forwarding.py — Read forwarding tests that assert socket path state
+- search_files: socket_path|daemon\.sock @ tests — Find all socket path assertions after stop
+- read_file: tests/e2e/run_release_session_e2e.py — Check e2e expectation about socket after daemon stop
+- read_file: tests/e2e/run_release_session_e2e.py — Check e2e expectation about socket after daemon stop
+- write_file: tmp/probe_close_signaled.py — Check if closing a socket after an interrupting signal stalls
+- run: ['python3', 'tmp/probe_close_signaled.py'] — Test signal-interrupt then socket-close latency
+- search_files: def _stop_daemon|socket_path.*exists|stop_daemon\( @ tests — Find test helpers that stop daemons and what they assert afterwards
+- search_files: SIGTERM|\.terminate\(\)|send_signal @ tests/test_daemon_lifecycle.py — Check direct signal stop tests and expectations
+- search_files: SIGTERM @ tests — Find tests that signal the daemon directly
+- read_file: tests/test_daemon_lock.py — Read daemon lock signal handling tests
+- write_file: tmp/probe_ps_effect.py — Test whether ps polling during stop causes process shutdown stalls
+- run: ['python3', 'tmp/probe_ps_effect.py', '200', 'ps'] — Measure shutdown latency with ps polling
+- edit_file: tmp/probe_ps_effect.py
+- run: ['python3', 'tmp/probe_ps_effect.py', '5', 'ps'] — Verify child signal handler behaves in the probe
+- run: ['python3', 'tmp/probe_ps_effect.py', '300', 'ps'] — Measure shutdown latency with ps polling over many rounds
+- edit_file: tmp/probe_ps_effect.py
+- run: ['python3', 'tmp/probe_ps_effect.py', '20', 'ps'] — Inspect individual child shutdown latencies
+- write_file: tmp/probe_pslist.py — Check for leftover processes from probes or daemons loading the machine
+- run: ['python3', 'tmp/probe_pslist.py'] — Inspect running processes for leftovers
+- write_file: tmp/probe_check_spin.py — Identify whether leftover spinner processes belong to earlier probes
+- run: ['python3', 'tmp/probe_check_spin.py'] — Check elapsed time and CPU of suspected leftover spinners
+- write_file: tmp/cleanup_probe_spinners.py — Terminate leftover spinner processes created by an earlier probe
+- run: ['python3', 'tmp/cleanup_probe_spinners.py'] — Clean up the probe processes that leaked after a timeout
+- run: ['python3', 'tmp/probe_ps_effect.py', '20', 'nops'] — Compare child shutdown latency without ps polling
+- run: ['python3', 'tmp/probe_ps_effect.py', '20', 'ps'] — Compare child shutdown latency with ps polling
+- write_file: tmp/probe_kill_trace.py — Check whether direct SIGTERM shutdown also shows slow cleanup phases
+- run: ['python3', 'tmp/probe_kill_trace.py', '200', '4'] — Run direct-kill trace probe across many rounds
+- run: ['python3', 'tmp/probe_stop_load.py', '6', '150'] — Re-check stop scenario failures after cleaning leaked load
+- read_file: tests/e2e/run_release_session_e2e.py — See how e2e stops daemons and whether homes are reused
+- read_file: tests/e2e/run_release_session_e2e.py — See direct SIGTERM usage in e2e scenario
+- search_files: start_daemon\(|stop_daemon\(|wait_daemon\( @ tests/e2e/run_release_session_e2e.py — Check daemon restart patterns in e2e scenarios
+- read_file: src/forgel/forwarding.py — Inspect forwarding connect and auto-start behavior for stale socket paths
+- read_file: tests/test_daemon_lock.py — Read how the signal restoration test starts and verifies the daemon
+- read_file: tests/test_command_forwarding.py — Check what the daemon-loop test expects after _DaemonStopped
+- read_file: tests/test_command_forwarding.py — Check post-stop expectations in the step-boundary test
+- search_files: did not stop when asked|not this engine's own daemon|test_stop_does_not_end_another_engine_worker @ docs/program — Find QA failure output for the daemon stop test
+- search_files: did not stop when asked|daemon could not be stopped|not this engine's own daemon @ docs/program/agent/20261218143701_process-every-engine-command-inside-the-.transcript.jsonl — Find any recorded QA error text for the stop failure
+- read_file: tests/test_command_forwarding.py — Read the forwarding test cleanup helper after stopping the daemon
+- search_files: socket_path|daemon\.sock @ tests/e2e/run_client_terminal_e2e.py — Check client terminal e2e expectations about the socket path after stopping the daemon
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '200'] — Reproduce shutdown stalls under heavy CPU load
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/forwarding.py
+- read_file: src/forgel/daemon.py — Review current stop_daemon with leftover instrumentation
+- read_file: src/forgel/daemon.py — Review run_daemon with leftover instrumentation
+- read_file: src/forgel/daemon.py — Review acquire_daemon/release_daemon with leftover instrumentation
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- read_file: src/forgel/daemon.py — Read current run_daemon before editing
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/ledger.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- search_files: _trace_phase|FORGEL_TRACE_FILE|FORGEL_STOP_TRACE|probe_ @ src/forgel — Verify all diagnostic instrumentation is removed from product code
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', 'tests.test_command_forwarding', '-q'] — Run daemon and forwarding tests after the stop changes
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '150'] — Stress the fixed daemon stop under concurrent CPU load
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/cli.py
+- read_file: tmp/probe_stop_load.py — Check probe prints worker trace on failure
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '200'] — Catch the slow exit phase with diagnostics under heavy load
+- edit_file: src/forgel/daemon.py
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '150'] — Subdivide release_daemon to confirm which call stalls
+- edit_file: tmp/probe_sched.py
+- read_file: tmp/probe_sched.py — Review probe_sched after edit
+- write_file: tmp/probe_sched.py — Rewrite scheduling probe cleanly
+- run: ['python3', 'tmp/probe_sched.py', '16'] — Measure process scheduling latency under 16 busy processes
+- edit_file: src/forgel/ledger.py
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '150'] — Pinpoint whether the lock mutex or the SQLite delete itself stalls
+- write_file: tmp/probe_sqlite_stall.py — Measure SQLite daemon-lock delete latency under CPU load
+- run: ['python3', 'tmp/probe_sqlite_stall.py', '16', '300'] — Check whether SQLite delete itself stalls under load
+- search_files: daemon_lock_owner\(|release_daemon_lock|daemon_lock @ tests — Check whether tests require the lock row itself to be deleted rather than stale-detected
+- read_file: tests/test_daemon_lifecycle.py — Inspect lifecycle tests that check lock ownership after stop
+- read_file: tests/test_daemon_lifecycle.py — Inspect stop tests with lock checks
+- read_file: tests/test_install.py — Check install tests that query the daemon lock table
+- search_files: _daemon_pid\( @ tests/test_install.py — Check whether installer tests expect the lock row deleted after stop
+- read_file: tests/test_install.py — Inspect installer test expectation of daemon lock after stop
+- search_files: --stop|daemon --ensure|daemon --status @ src/forgel — Check how installers and clients stop or query the daemon
+- search_files: daemon.*--stop|--stop.*home|send_signal\(signal\.SIGTERM\) @ . — Find all daemon stop invocation paths
+- search_files: release_daemon\( @ src/forgel — Find callers of release_daemon
+- search_files: release_daemon\( @ tests — Check tests calling release_daemon directly
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '300'] — Stress the lean daemon exit under heavy concurrent load
+- write_file: tmp/probe_zombie_check.py — Test whether the liveness check misreads exited zombie workers
+- run: ['python3', 'tmp/probe_zombie_check.py', '200', '16'] — Check zombie liveness detection under load
+- write_file: tmp/probe_close_load.py — Measure Unix socket close latency under CPU load
+- run: ['python3', 'tmp/probe_close_load.py', '16', '1000'] — Check if socket close stalls under CPU load
+- search_files: progress\.|Progress|started_at|Thread\( @ src/forgel/activity.py — Check whether import or startup spawns non-daemon threads
+- search_files: Thread\(target=|daemon=|threading\.Thread @ src/forgel/progress.py — Inspect progress threads and whether they are daemon
+- search_files: ProgressThread|progress\. @ src/forgel — Find progress thread usage in the daemon path
+- search_files: cmd_daemon|cli\.main\(.*daemon|main\(\[.*"daemon" @ tests — Find tests that invoke the daemon CLI loop in-process
+- search_files: os\._exit|os\._exit @ src/forgel — Check existing immediate-exit patterns in the engine
+- read_file: src/forgel/daemon.py — Review current diagnostic helper before adjusting
+- read_file: src/forgel/cli.py — Review cmd_daemon to add immediate daemon exit
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/cli.py
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '300'] — Stress the fast-exit daemon stop under heavy load
+- write_file: tmp/probe_cross_zombie.py — Check whether a separate process sees another process's zombie state
+- run: ['python3', 'tmp/probe_cross_zombie.py'] — Verify cross-process zombie liveness detection
+- run: ['python3', 'tmp/probe_kill_trace.py', '200', '16'] — Measure worker exit latency after fast-exit call under heavy load
+- read_file: tests/test_command_forwarding.py — Read forwarding test fixture and daemon startup helpers
+- read_file: tests/test_command_forwarding.py — Read the read-only report test setup and tree-state assertions
+- read_file: tests/test_command_forwarding.py — Read the fixture helper used by forwarding tests
+- read_file: tests/test_command_forwarding.py — Read the fixture creation helper
+- search_files: _tree_state\( @ tests/test_command_forwarding.py — Find tests comparing home tree state after daemon activity
+- write_file: tmp/probe_wal_readonly.py — Test whether read-only access works after a daemon exits without closing its ledger
+- run: ['python3', 'tmp/probe_wal_readonly.py'] — Verify read-only report behavior with an unclosed WAL database
+- search_files: _diag_phase|_diag_flush_now|_DIAG_ @ src/forgel — Locate all remaining diagnostic hooks to remove
+- read_file: src/forgel/daemon.py — Review release_daemon current state
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/daemon.py
+- edit_file: src/forgel/ledger.py
+- edit_file: src/forgel/cli.py
+- run: ['python3', 'tmp/probe_stop_load.py', '16', '300'] — Verify deterministic daemon stop under heavy concurrent load
+- run: ['python3', 'tmp/probe_kill_trace.py', '200', '16'] — Confirm direct SIGTERM worker exit latency under heavy load
+- search_files: SIGTERM|terminate\(\)|stop_daemon|daemon --stop @ tests/test_owner_message_interruption.py — Check how owner message tests stop their daemon
+- search_files: terminate\(\)|SIGTERM|kill\(\) @ tests/test_command_forwarding.py — Check forwarding tests for direct daemon termination
+- read_file: tests/test_owner_message_interruption.py — Check owner message daemon lifecycle in tests
+- read_file: tests/test_daemon_lock.py — Review existing daemon lock tests before adding regression coverage
+- edit_file: src/forgel/ledger.py
+- search_files: _diag|_trace_phase|FORGEL_TRACE|FORGEL_STOP_TRACE @ src/forgel — Confirm all diagnostic code is gone from the product
+- read_file: src/forgel/daemon.py — Review final stop_daemon implementation
+- read_file: src/forgel/daemon.py — Review final run_daemon implementation
+- search_files: cmd_daemon @ src/forgel — Check all callers of cmd_daemon before relying on immediate exit
+- read_file: src/forgel/cli.py — Review final cmd_daemon implementation
+- read_file: src/forgel/daemon.py — Review liveness helpers after changes
+- search_files: daemon @ src/forgel/installers — Look for installer daemon lifecycle handling
+- search_files: kill|SIGTERM|--stop|daemon_pid|daemon -- @ . *.sh — Find shell installer daemon stopping logic
+- read_file: install.sh — Read installer daemon stop and restart expectations
+- read_file: install.sh — Read installer daemon restart sequence
+- read_file: install.sh — Read installer daemon owner identification and liveness helper
+- read_file: tests/test_daemon_lifecycle.py — Read the end of the lifecycle test class to place new regression tests
+- edit_file: tests/test_daemon_lifecycle.py
+- edit_file: tests/test_daemon_lifecycle.py
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_removes_only_the_endpoint_of_the_worker_it_ends', 'tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_skips_cleanup_that_would_hold_the_worker_past_its_limit', 'tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker', '-v'] — Run the new stop regression tests and the previously failing test
+- run: ['make', 'lint'] — Check style of the changed files
+- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_live', 'tests.test_costs', 'tests.test_daemon', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', 'tests.test_daemon_command_surface_gate', 'tests.test_client', 'tests.test_client_terminal_decisions', 'tests.test_console', 'tests.test_model', 'tests.test_pending_messages', 'tests.test_project_resolution', 'tests.test_proposed_changes', 'tests.test_questions'] — Run the complete declared task test command after the fix
+- write_file: tmp/probe_lifecycle_load.py — Run the real lifecycle test module while concurrent CPU load is active
+- run: ['python3', 'tmp/probe_lifecycle_load.py', '8'] — Confirm lifecycle stop behavior under concurrent load
+- list_files — List temporary diagnostic files to remove before finishing
+- search_files: . @ tmp — List the temporary probe directory contents
+- delete_file: tmp/probe_stop_load.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_real_test.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_zombie.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_tx.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_env.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_kill_latency.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_kill_trace.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_close.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_close_signaled.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_close_load.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_ps_effect.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_lock_block.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_sqlite_stall.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_sched.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_wal_readonly.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_zombie_check.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_cross_zombie.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_lifecycle_load.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_pslist.py — Remove temporary diagnostic probe
+- delete_file: tmp/probe_check_spin.py — Remove temporary diagnostic probe
+- delete_file: tmp/cleanup_probe_spinners.py — Remove temporary diagnostic probe
+- delete_file: tmp/forgel-launcher.py — Remove temporary diagnostic launcher
+- search_files: . @ tmp — Confirm no temporary probe files remain in tmp
+- search_files: signal\.signal\(signal\.SIGTERM, stop_on_signal\) @ src/forgel/daemon.py — Confirm the installer test marker still matches once
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle', 'tests.test_daemon_lock', '-q'] — Final confirmation of the lifecycle and lock modules
