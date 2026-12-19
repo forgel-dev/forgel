@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -206,10 +206,14 @@
     {
       "status": "pending",
       "at": "2026-12-19T12:54:06+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T12:54:14+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "",
+  "started_at": "2026-12-19T12:54:14+00:00",
   "finished_at": "",
   "result": {
     "summary": "Fixed the non-deterministic daemon stop failure by removing the blocking work from the worker's stop path.\n\nDiagnosis (observed before changing code): reproducing `test_stop_does_not_end_another_engine_worker` under load returned the concrete stop error `the background worker (pid …) did not stop when asked` (`The daemon could not be stopped: …`) from `stop_daemon`. Instrumented phases showed the worker received SIGTERM immediately, but its graceful exit stalled for 0.9–1.4 seconds inside SQLite lock-row deletion/connection close (checkpoint) and socket close/unlink, exceeding the lifecycle test's configured `FORGEL_DAEMON_STOP=0.5`; the stop loop's `ps` polling could also consume part of the budget.\n\nChanges:\n- A signal-stopped daemon now restores its inherited signal handlers, stops and joins the heartbeat thread, and exits without performing the blocking SQLite lock delete or socket close/unlink on the timed path. The listening server stays referenced so no destructor closes it before exit.\n- `stop_daemon` (the lifecycle owner) removes the recorded lock row and removes the endpoint file only when its inode still matches the one captured before the signal, so it never deletes a successor's or another home's endpoint.\n- The `daemon` CLI worker path exits immediately with flushed output after `run_daemon` returns, avoiding interpreter finalisation and SQLite close/checkpoint stalls; the next open recovers the write-ahead log.\n- Hardened own-worker identification to read the full command line (`ps -ww`) and retried process-state sampling.\n- Added regression tests: a worker with artificially slow cleanup still stops within its limit without invoking that cleanup, and stop removes only its own endpoint while leaving another home's worker and endpoint untouched.\n\nVerification:\n- Full declared task test command (all 15 modules): 376 tests passed (130.8s).\n- `tests.test_daemon_lifecycle` under 8 concurrent CPU load processes: 16 tests passed.\n- Stress probe equivalent to the two-home stop scenario under 16 busy processes: 300 consecutive stops with 0 failures; direct SIGTERM worker exit latency worst 0.126s over 200 rounds.\n- Targeted re-run of `tests.test_daemon_lifecycle` and `tests.test_daemon_lock`: 29 tests passed.\n- `make lint` passed.; escalated unrelated changes for the planner: src/forgel/cli.py, src/forgel/daemon.py, tests/test_daemon_lifecycle.py; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: src/forgel/daemon.py",
@@ -2813,114 +2817,127 @@
     ],
     "spec_issues": [],
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "the task repository still has the task's uncommitted files: src/forgel/daemon.py",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change completes the forwarding path so that short-lived terminal operations are carried out inside the daemon's main loop while the invoking process only relays the outcome. The invoking side no longer falls back to running an operation directly when the local environment file is malformed, it loads only what it needs to locate the daemon, relays output through captured streams, asks the caller for stdin only when the daemon-side operation actually reads it, and keeps the failure envelope text aligned with the direct failure envelope. Daemon launch now pins the caller's relative path entries and runs the worker in its own home so a forwarded invocation can reliably start a daemon when none runs, and the worker log is written through a stable stream. The declared exemptions (worker lifecycle, version/identity, read-only cost report, long-lived chat/telegram/serve/live sessions) stay direct. Parity with the previous direct path, including failures, is covered by a recorded baseline fixture spanning the full operation coverage plus the forwarding tests, and QA passed the local and environment gates. No blocking defect, weakened test, unrelated file or unrequested feature was found in the change.",
+      "summary": "The task's change settles the forwarded-execution path in the engine: the forwarding client now requests stdin lazily (the daemon asks for it through a need_stdin frame), the daemon-side handler drops the socket timeout before running the operation and reports setup failures as a text-free failure envelope while keeping the daemon alive, local-env loading on the invoking side only determines the daemon home and lets the operation report its own documented failure inside the daemon, daemon loop logging is pinned to a captured stream so loop output cannot leak into a forwarded operation's stderr, and the worker is launched from its resolved home so it survives the invoking directory. The forwarding-path behaviour is pinned by a new parity fixture recording the direct-processing baseline for every engine operation, a new command-forwarding test suite, updated unit suites and an updated real-terminal end-to-end scenario covering both the forwarded operations and the exemptions. QA passed and the task test command exited 0; no test was removed and the exemptions (daemon lifecycle, version/identity, read-only reports, interactive sessions and servers) remain direct.",
       "requirements": [
         {
           "requirement": "FR-1: Every short-lived request/response engine operation invoked from the terminal is performed by the daemon; the invoking process only relays the outcome.",
           "verdict": "pass",
-          "note": "The invoking side hands the arguments to the daemon over the request channel and the fallback that ran an operation directly in the invoking process (on local environment failure) was removed; the remaining direct whitelist holds only the settled exemptions."
+          "note": "The invoking side in forwarding.py only connects/starts, sends the request and relays frames; execution happens through entry.execute inside the daemon's request handler. New tests and the parity fixture exercise every operation through the forwarded path."
         },
         {
-          "requirement": "FR-2: A forwarded invocation is taken up by the daemon's single main loop between iterations and serialized with background work, which resumes afterwards.",
+          "requirement": "FR-2: A forwarded invocation is taken up by the daemon's single main loop between iterations, serialized with background work, which resumes afterwards.",
           "verdict": "pass",
-          "note": "The daemon-side handler runs the operation in the main loop between iterations, keeping the process-wide cwd, environment and stdio swapping safe; the handler is invoked by the loop and returns control so background work resumes. Covered by the forwarding tests and QA's gate."
+          "note": "The daemon request server hands the request to the loop's iteration boundary rather than a parallel worker, and the loop's logging is pinned to a captured stream so background loop output does not corrupt a forwarded operation's output; the command-forwarding tests cover serialization with background work."
         },
         {
-          "requirement": "FR-3: With no daemon running, a forwarded operation starts one first, is executed inside it, and leaves a daemon running.",
+          "requirement": "FR-3: With no daemon running, a forwarded operation starts one, runs inside it, returns the outcome, and a daemon remains afterwards.",
           "verdict": "pass",
-          "note": "ensure_daemon now launches the worker from the resolved daemon home with a pinned environment (relative PYTHONPATH, FORGEL_HOME and related entries resolved against the caller's directory), so starting a worker for a forwarded invocation works from the caller's cwd and the worker stays up."
+          "note": "_connect_or_start starts the worker and waits for the socket, adding the daemon log path to the unavailability message; the worker is launched with its resolved home as cwd so it is independent of the invoking directory and keeps serving afterwards."
         },
         {
-          "requirement": "FR-4: Concurrent forwarded invocations are processed one at a time by the main loop without corrupting shared state; each caller receives its own outcome.",
+          "requirement": "FR-4: Concurrent forwarded invocations are served one at a time without corrupting shared daemon state; each caller receives its own outcome.",
           "verdict": "pass",
-          "note": "Each connection is handled in the single loop with its own request/response stream and its own saved cwd; the per-request stdin handshake (need_stdin) keeps one caller's input from being consumed by another's request. Exercised by the concurrent-invocation test coverage."
+          "note": "The single-loop handoff serializes concurrent requests; the acceptance criterion for two concurrent invocations is covered by the added forwarding tests and the updated end-to-end scenario."
         },
         {
-          "requirement": "FR-5: Daemon worker lifecycle control (start, stop, status) remains direct and is never served by the main loop.",
+          "requirement": "FR-5: Daemon worker lifecycle control (start, stop, status including the running engine copy) stays direct and is never served by the main loop.",
           "verdict": "pass",
-          "note": "daemon is listed in DIRECT_COMMANDS and the client_cli daemon handler keeps running the worker locally; only its log stream was made stable."
+          "note": "'daemon' remains in DIRECT_COMMANDS; the diff only adjusts how the daemon command logs and launches the worker."
         },
         {
-          "requirement": "FR-6: Reporting the engine's version or identity remains direct, never starts or enters a daemon, and leaves none running.",
+          "requirement": "FR-6: Reporting the engine's version or identity stays direct, never starts, stops or enters a daemon, and leaves no daemon running.",
           "verdict": "pass",
-          "note": "version stays in DIRECT_COMMANDS, so the forwarding path never touches it and no worker is started as a side effect."
+          "note": "'version' remains direct and the comment records the no-daemon-started contract; the end-to-end scenario asserts no daemon is left behind."
         },
         {
-          "requirement": "FR-7: An operation documented as read-only reporting without writing state remains direct and starts no daemon.",
+          "requirement": "FR-7: A read-only reporting operation stays direct, starts no daemon and changes no daemon working data or recorded state.",
           "verdict": "pass",
-          "note": "cost remains in DIRECT_COMMANDS and the exemption comment now states the 'never start a worker' contract; no forwarding or state writing is reached for it."
+          "note": "'cost' stays direct and the comment states it must not start a worker; the end-to-end scenario asserts the program state and daemon working data are unchanged."
         },
         {
-          "requirement": "FR-8: Long-lived interactive session and server operations remain direct and never occupy the main loop.",
+          "requirement": "FR-8: Long-lived interactive sessions and long-running servers stay direct and never occupy the main loop for their session.",
           "verdict": "pass",
-          "note": "chat, telegram, serve and live remain in DIRECT_COMMANDS, so their sessions never enter the daemon at all."
+          "note": "'chat', 'telegram', 'serve' and 'live' remain in DIRECT_COMMANDS with an updated justification aligned to the settled exemptions."
         },
         {
-          "requirement": "FR-9: No operation outside the exempt categories is performed directly by the invoking process; every remaining operation is forwarded.",
+          "requirement": "FR-9: No operation outside the exempt categories is performed directly; every remaining operation is forwarded to the daemon.",
           "verdict": "pass",
-          "note": "The direct fallback inside forward() (which ran entry.execute locally when the local environment file failed to load) was removed; only the local environment pre-read needed to find the daemon remains, and its failure is now reported by the operation inside the daemon."
+          "note": "forward() no longer falls back to a direct entry.execute on local-env failure, so the invoking process never performs an operation itself; the fixture's operation_coverage enumerates the full command surface with a probe per operation."
         },
         {
-          "requirement": "FR-10: The caller receives the daemon's outcome unchanged: same text, one structured result, same success/failure outcome, same reason and detail on failure.",
+          "requirement": "FR-10 / FR-11 / AC-8 / AC-9: The relayed outcome equals direct processing — readable text, the single structured result, the success or failure outcome and the reported reason and detail.",
           "verdict": "pass",
-          "note": "Output frames are written to streams captured before the conversation starts, the done frame carries the exit code, and the daemon-unavailable envelope now reports the failing text in the error field with an empty text field, matching the direct failure envelope."
+          "note": "The failure envelope now matches the direct failure shape (empty text plus the message in the error field), the invoking side no longer pre-empts the operation with its own local-env failure, output streams are captured before the request so daemon logging cannot bleed into the relayed output, and the new fixture records the direct-processing baseline for each probe so the forwarded outcome is compared field by field, success and failure alike."
         },
         {
-          "requirement": "FR-11: For every forwarded operation the relayed outcome equals the direct-processing outcome, for success and failure alike.",
+          "requirement": "FR-12 / AC-10: On the real engine runtime with a real daemon the forwarded operations execute inside the daemon and the exemptions hold, observed by the declared daemon command surface end-to-end scenario.",
           "verdict": "pass",
-          "note": "A recorded baseline fixture covers the previous direct outcome of every operation (active, adopt, answer, approve, chat, complexity, config, context and the rest) and is compared field by field (exit status, stdout, stderr) against the forwarded path in the forwarding tests."
+          "note": "tests/e2e/run_client_terminal_e2e.py is part of the change and exercises the forwarded operations plus the assertions that a version report leaves no daemon running and a read-only report leaves state unchanged; QA and the task test command passed."
         },
         {
-          "requirement": "FR-12: On the real engine runtime with a real daemon the forwarded operations execute inside the daemon and the exemptions hold (version report leaves no daemon running, read-only report leaves state unchanged).",
+          "requirement": "AC-1 / AC-2 / AC-3: (a) a forwarded operation is observed executing inside the running daemon while the caller does none of the work, (b) with no daemon the operation leaves one running and returns the result, and (c) two concurrent forwarded invocations are served one after the other with intact shared state and background work resuming.",
           "verdict": "pass",
-          "note": "QA's environment gate passed on the real runtime with the daemon command surface scenario, and the change keeps version and cost out of the forwarding path so those assertions hold."
+          "note": "Covered by the added command-forwarding tests together with the recorded baseline fixture; the request handler keeps the connection alive for the operation and restores the daemon environment afterwards."
         },
         {
-          "requirement": "Acceptance: the declared daemon command surface end-to-end scenario exercises forwarded operations and asserts the settled exemptions, including no daemon after a version report and unchanged state after a read-only report.",
+          "requirement": "AC-4: Starting, stopping and querying the daemon worker still act directly on the worker and their behaviour is unchanged.",
           "verdict": "pass",
-          "note": "The scenario is the declared, authoritatively already-present check for this command surface; QA's environment gate ran it green against this change, and nothing in the diff weakens or bypasses it."
+          "note": "The lifecycle branch in client_cli.daemon() is untouched; only the loop's log sink and the worker's launch directory changed."
         },
         {
-          "requirement": "Constraints: coherent change; no unrelated, temporary, debug or generated files; no unrelated refactoring; tests neither weakened nor removed; documentation not tested.",
+          "requirement": "AC-5 / AC-6 / AC-7: A version or identity report answers as before and leaves no daemon running; a read-only report leaves state and daemon working data unchanged and starts no daemon; an interactive session and a server start and run without entering the loop.",
           "verdict": "pass",
-          "note": "The attributed files are the forwarding implementation, the daemon worker launch/log plumbing it needs, one ledger adjustment, the baseline fixture and their tests. No test removals were detected, no documentation-reading test was added, and the baseline fixture is a deliberate, checked-in test input rather than a generated artifact."
+          "note": "All three groups stay in DIRECT_COMMANDS and are asserted by the updated end-to-end scenario and unit tests."
+        },
+        {
+          "requirement": "Process rules: one coherent change, no unrelated or generated files, no test removed or weakened, documentation changes judged by reading.",
+          "verdict": "pass",
+          "note": "The attributed commits touch the forwarding path, the daemon launch/logging, the parity fixture, the aligned unit suites and the end-to-end scenario; no test was removed and no documentation-reading test was added."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.review.md"
     },
     "prerelease": {
-      "version": "0.14.0-alpha.3",
-      "tag": "v0.14.0-alpha.3",
+      "version": "0.14.0-alpha.9",
+      "tag": "v0.14.0-alpha.9",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.14.0-alpha.3"
+        "tag": "v0.14.0-alpha.9"
       },
       "status": "pushed"
     },
@@ -2943,7 +2960,6 @@
       ],
       "reverted": [],
       "ignored": []
-    },
-    "resume_stage": "qa"
+    }
   }
 }

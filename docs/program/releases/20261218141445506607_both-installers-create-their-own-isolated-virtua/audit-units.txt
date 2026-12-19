@@ -1,268 +1,29 @@
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 ..................................................................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5onhk5bt/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5onhk5bt/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbhdrmwp0/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbhdrmwp0/model-script.json does not exist
 .........[spec] task 1/1: writing
-[plan] client-31240584: 1 task(s) recorded and queued
+[plan] client-f1f3c20e: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261218212504_broken-change is not complete (failed); its state is unchanged
-.error: task 20261218212504_add-a-health-endpoint needs --notes with the reason it is sent back
-.......................................................................................................................................................................................................................................................................................................................................[agent] 20261218212528_inspect-and-finish: context handoff to session 2 (~9510/3072 tokens)
-[agent] 20261218212536_record-the-handoff: context handoff to session 2 (~5754/3072 tokens)
-[agent] 20261218212536_record-the-handoff: context handoff to session 3 (~10011/3072 tokens)
-..............................................................................................................................................................................................................................................................................................................................................................................E.E...E............................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8_zi6d1s/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8_zi6d1s/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphr39cpwb/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphr39cpwb/private'
+.................error: task 20261219013442_broken-change is not complete (failed); its state is unchanged
+.error: task 20261219013442_add-a-health-endpoint needs --notes with the reason it is sent back
+.......................................................................................................................................................................................................................................................................................................................................[agent] 20261219013507_inspect-and-finish: context handoff to session 2 (~9510/3072 tokens)
+[agent] 20261219013515_record-the-handoff: context handoff to session 2 (~5748/3072 tokens)
+[agent] 20261219013515_record-the-handoff: context handoff to session 3 (~10005/3072 tokens)
+.................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2o_roekg/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2o_roekg/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfykhqwli/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfykhqwli/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-98071978: 1 task(s) recorded and queued
-........E.........................................................FF..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-ERROR: test_merge_with_an_absent_credential_is_explained (test_github_flow.GithubFlowTest.test_merge_with_an_absent_credential_is_explained)
+[plan] proposals-9a504ebb: 1 task(s) recorded and queued
+..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
-    with self._opener(
-         ~~~~~~~~~~~~^
-        request, timeout=self.timeout
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ) as response:
-    ^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
-    return opener.open(url, data, timeout)
-           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
-    response = meth(req, response)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
-    response = self.parent.error(
-        'http', request, response, code, msg, hdrs)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
-    return self._call_chain(*args)
-           ~~~~~~~~~~~~~~~~^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
-    result = func(*args)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
-    raise HTTPError(req.full_url, code, msg, hdrs, fp)
-urllib.error.HTTPError: HTTP Error 404: Not Found
+Ran 1931 tests in 1028.842s
 
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_github_flow.py", line 308, in test_merge_with_an_absent_credential_is_explained
-    merge_pr(
-    ~~~~~~~~^
-        self.settings,
-        ^^^^^^^^^^^^^^
-    ...<3 lines>...
-        full_name_override="owner/repo",
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 565, in merge_pr
-    pr = client.get_pull(full_name, number)
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 181, in get_pull
-    return self.request("GET", f"/repos/{full_name}/pulls/{number}")
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
-    raise GithubAPIError(exc.code, message) from exc
-forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
-
-======================================================================
-ERROR: test_merge_without_api_credentials_is_explained (test_github_flow.GithubFlowTest.test_merge_without_api_credentials_is_explained)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
-    with self._opener(
-         ~~~~~~~~~~~~^
-        request, timeout=self.timeout
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ) as response:
-    ^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
-    return opener.open(url, data, timeout)
-           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
-    response = meth(req, response)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
-    response = self.parent.error(
-        'http', request, response, code, msg, hdrs)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
-    return self._call_chain(*args)
-           ~~~~~~~~~~~~~~~~^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
-    result = func(*args)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
-    raise HTTPError(req.full_url, code, msg, hdrs, fp)
-urllib.error.HTTPError: HTTP Error 404: Not Found
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_github_flow.py", line 292, in test_merge_without_api_credentials_is_explained
-    merge_pr(
-    ~~~~~~~~^
-        self.settings,
-        ^^^^^^^^^^^^^^
-    ...<3 lines>...
-        full_name_override="owner/repo",
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 565, in merge_pr
-    pr = client.get_pull(full_name, number)
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 181, in get_pull
-    return self.request("GET", f"/repos/{full_name}/pulls/{number}")
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
-    raise GithubAPIError(exc.code, message) from exc
-forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
-
-======================================================================
-ERROR: test_publish_without_api_credentials_pushes_only (test_github_flow.GithubFlowTest.test_publish_without_api_credentials_pushes_only)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
-    with self._opener(
-         ~~~~~~~~~~~~^
-        request, timeout=self.timeout
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ) as response:
-    ^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
-    return opener.open(url, data, timeout)
-           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
-    response = meth(req, response)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
-    response = self.parent.error(
-        'http', request, response, code, msg, hdrs)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
-    return self._call_chain(*args)
-           ~~~~~~~~~~~~~~~~^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
-    result = func(*args)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
-    raise HTTPError(req.full_url, code, msg, hdrs, fp)
-urllib.error.HTTPError: HTTP Error 404: Not Found
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 424, in publish
-    pr = client.find_open_pull(
-        full_name, head=f"{owner}:{working}", base=base
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 173, in find_open_pull
-    result = self.request(
-        "GET", f"/repos/{full_name}/pulls?{query}"
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
-    raise GithubAPIError(exc.code, message) from exc
-forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_github_flow.py", line 263, in test_publish_without_api_credentials_pushes_only
-    result = publish(
-        self.settings,
-    ...<2 lines>...
-        full_name_override="owner/repo",
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/github_flow.py", line 455, in publish
-    raise GithubFlowError(str(exc)) from exc
-forgel.github_flow.GithubFlowError: GitHub API 404: Not Found
-
-======================================================================
-ERROR: test_a_release_without_a_credential_is_explained (test_providers.ProviderTest.test_a_release_without_a_credential_is_explained)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 85, in request
-    with self._opener(
-         ~~~~~~~~~~~~^
-        request, timeout=self.timeout
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ) as response:
-    ^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 189, in urlopen
-    return opener.open(url, data, timeout)
-           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 495, in open
-    response = meth(req, response)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 604, in http_response
-    response = self.parent.error(
-        'http', request, response, code, msg, hdrs)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 533, in error
-    return self._call_chain(*args)
-           ~~~~~~~~~~~~~~~~^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 466, in _call_chain
-    result = func(*args)
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 613, in http_error_default
-    raise HTTPError(req.full_url, code, msg, hdrs, fp)
-urllib.error.HTTPError: HTTP Error 404: Not Found
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_providers.py", line 141, in test_a_release_without_a_credential_is_explained
-    GithubProvider().release(
-    ~~~~~~~~~~~~~~~~~~~~~~~~^
-        home, "owner/repo", "v1.0.0", "deadbeef"
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github.py", line 120, in release
-    return api.create_release(
-           ~~~~~~~~~~~~~~~~~~^
-        full_name,
-        ^^^^^^^^^^
-    ...<6 lines>...
-        generate_notes=generate_notes,
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 266, in create_release
-    return self.request(
-           ~~~~~~~~~~~~^
-        "POST", f"/repos/{full_name}/releases", payload
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/providers/github_api.py", line 95, in request
-    raise GithubAPIError(exc.code, message) from exc
-forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found
-
-======================================================================
-FAIL: test_a_github_release_with_an_absent_credential_fails_clearly (test_release.ReleaseTest.test_a_github_release_with_an_absent_credential_fails_clearly)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_release.py", line 241, in test_a_github_release_with_an_absent_credential_fails_clearly
-    self.assertEqual(result.status, "failed")
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'tagged' != 'failed'
-- tagged
-+ failed
-
-
-======================================================================
-FAIL: test_a_github_release_without_a_credential_fails_clearly (test_release.ReleaseTest.test_a_github_release_without_a_credential_fails_clearly)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_release.py", line 219, in test_a_github_release_without_a_credential_fails_clearly
-    self.assertEqual(result.status, "failed")
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'tagged' != 'failed'
-- tagged
-+ failed
-
-
-----------------------------------------------------------------------
-Ran 1931 tests in 952.304s
-
-FAILED (failures=2, errors=4)
+OK
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -690,6 +451,7 @@ FAILED (failures=2, errors=4)
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-ce5870d4: no API credentials (the GitHub access credential is missing or not configured: no GitHub token in FORGEL_GITHUB_TOKEN, GITHUB_TOKEN or GH_TOKEN (or the github.token secret), no GitHub App credentials and no GitHub CLI session; set FORGEL_GITHUB_TOKEN or log in with `gh auth login`); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -868,6 +630,6 @@ $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
 ...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1135 tests in 907.773s
+Ran 1135 tests in 1260.202s
 
 OK

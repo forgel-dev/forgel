@@ -33,9 +33,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
+    "rounds": 3,
     "verdict": "fail",
-    "summary": "The audited release is the installer release (self-contained engine and client installers with a dedicated dependency environment). Its scope is delivered and verified: task 6 makes install.sh build and own an isolated environment inside the installed version tree, install every runtime dependency there (including the github and tokens extras), point the installed launcher at that environment, verify the interpreter reports that prefix, roll back launcher and environment on failure, switch the environment atomically on update, remove it on uninstall, and the docs and README state the contract; the audit's e2e run (which drives the delivered client installation against the real installed engine) and the installer unit tests are green and the client repository's unit suite is green. The change set also carries reviewed work belonging to other releases (tasks 0-5: daemon worker status/stop, daemon-owned command forwarding and its documentation, the clear GitHub missing-credential explanation, and owner-message handling inside the daemon); that work is attributed to reviewed tasks, is not reported as missing from this release, and the later roadmap release (daemon API contract and legacy Telegram bot removal) is out of scope. The release fails the audit on one blocking defect: the audit's unit run of the main repository exits nonzero (Ran 1931 tests, FAILED, failures=2, errors=4) because the GitHub credential-absence tests added by task 4 are not hermetic and reach the real hosting API instead of exercising the missing-credential path; a nonzero unit exit is a release defect and leaves the repository gate unverified. Recorded owner questions relevant here are answered (q-8399274988fb settles forwarding and direct lifecycle behaviour) and the installer request matches the owner's real conversation.",
+    "summary": "The installer work of this release is delivered and documented: install.sh builds a private dependency environment holding the declared runtime dependencies including the repository-hosting and token/cost extras, points the installed launcher and the installed engine at it, stages and rolls it back safely, removes it on uninstall and restarts a running daemon onto the new copy, all covered by review and by tests/test_install.py and tests/install_channel.py, and the documentation is judged by reading with no automated documentation check. The other work in the change set (daemon status/stop, the forwarded single command surface, owner-message step preemption in the daemon, and the missing-credential explanation) has task reviews, acceptance and evidence; the audit's own unit runs are green (main: 1931 tests, exit 0; code: 1135 tests, exit 0), and the declared end-to-end scenarios of run_release_session_e2e.py, run_session_e2e.py, run_control_e2e.py, run_self_hosting_e2e.py and run_client_e2e.py pass with state reset between scenarios. However the declared end-to-end command run_client_terminal_e2e.py exits 1 in this audit: the driver crashes after 'forgel-code use <project> --json' times out at 180 seconds against the running engine, which means the installed client's own operations no longer complete through the delivered engine. That is a release defect and blocks the release. Both recorded owner questions (q-f651bc460810 and q-8399274988fb) are answered and the decisions cited in the release documents match the owner's real conversation, so no ambiguity or attribution finding is raised.",
     "report": "docs/program/releases/20261218141445506607_both-installers-create-their-own-isolated-virtua/audit.md",
     "task_ids": [
       "20261218143701_add-daemon-worker-status-and-stop-operat",
@@ -51,13 +51,13 @@
       "20261218143701_document-the-daemon-command-surface-and-": "done|767cca2d371789a45f04d5955ca50e96c7963845|0",
       "20261218143701_process-every-engine-command-inside-the-": "done|5b15df827433f267a1ca29f5198e857946ed580b|2",
       "20261218143701_verify-the-daemon-single-command-surface": "done|e020931cb19ec9a649bef135a59bc8265544ff0a|0",
-      "20261218191549_explain-github-failures-that-happen-with": "done|9f7682badf0742d87ac85b8b2798e6577e31a815|0",
+      "20261218191549_explain-github-failures-that-happen-with": "done|8fcea4c8255a1c09f83fedae699fac6848e954a5|0",
       "20261218191549_handle-owner-messages-inside-the-daemon-": "done|cf63e586a6f557d0165c6313f2932a568380a7e7|0",
       "20261218191549_installers-build-their-own-isolated-depe": "done|19ddd83b202da9b23888d015d5dd8f0091ea943d|0"
     },
-    "at": "2026-12-18T22:09:10+00:00",
+    "at": "2026-12-19T06:00:02+00:00",
     "phase": "done",
-    "calls": 55,
+    "calls": 60,
     "scope": {},
     "errors": 0,
     "findings": [
@@ -65,29 +65,18 @@
         "kind": "code_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The audit's unit run of the repository exits nonzero: six GitHub credential tests added by task 4 are not hermetic and reach the real hosting API instead of exercising the missing-credential path.",
-        "behavior": "The repository's own gate does not pass: a contribution that touches the GitHub credential handling cannot be trusted green, because the tests that are meant to prove the clear missing-credential explanation pass or fail depending on credentials present on the machine rather than on the code.",
-        "task_id": "20261218191549_explain-github-failures-that-happen-with",
-        "evidence": "units pages 1-3: `python3 -m unittest discover -s tests` exit 1, 'Ran 1931 tests ... FAILED (failures=2, errors=4)'. Errors: tests/test_github_flow.py::test_merge_with_an_absent_credential_is_explained, ::test_merge_without_api_credentials_is_explained and ::test_publish_without_api_credentials_pushes_only, and tests/test_providers.py::test_a_release_without_a_credential_is_explained — each ends in 'forgel.providers.github_api.GithubAPIError: GitHub API 404: Not Found' raised from a real urllib call in github_api.request (line 85), i.e. a credential was resolved from ambient machine state (secret store or a configured GitHub credential source) so the code took the credentialed path. Failures: tests/test_release.py::test_a_github_release_with_an_absent_credential_fails_clearly and ::test_a_github_release_without_a_credential_fails_clearly — AssertionError: 'tagged' != 'failed' at tests/test_release.py lines 241 and 219.",
-        "suggestion": "The credential-absence tests should depend only on the test's own fixture state, never on credentials or configuration present in the machine that runs them.",
+        "issue": "The declared end-to-end command run_client_terminal_e2e.py exits 1 because the installed client's 'use <project> --json' call times out against the running engine, so a client operation no longer completes through the delivered command surface.",
+        "behavior": "An installed client issuing a project-selection command against the delivered engine hangs until the end-to-end driver times out, instead of returning its result; the client terminal end-to-end gate fails on regression.",
+        "task_id": "20261218143701_process-every-engine-command-inside-the-",
+        "evidence": "e2e audit run: '$ env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' -> exit 1, 'PASS installed copy', 'PASS identity source' (engine 0.14.0-alpha.8), then 'FAIL driver crashed: TimeoutExpired: Command [.../client/bin/forgel-code, use, terminal-e2e-2d1e2140, --json] timed out after 180 seconds'. The scenario command is declared in environment.yaml, and the engine-side forwarding of every non-exempt command was introduced by task 2 (src/forgel/entry.py, src/forgel/forwarding.py, src/forgel/client_cli.py, src/forgel/daemon.py). The same client installation passes the narrower daemon_command_surface scenario, so the regression is specific to operations the client runs through the engine command surface.",
+        "suggestion": "Check whether a forwarded invocation that runs while the caller waits on the client's captured output leaves the caller waiting — for example because a daemon started for the forwarded command keeps the caller's streams open, or because the operation waits for input that the client never sends — and make the relayed command return its result to the client as it does when no forwarding is involved.",
         "action": "rework",
         "feedback": [
-          "Make the credential-absence tests independent of the machine they run on: no credential source the engine consults may remain able to answer during those tests (not only the environment variables, also the stored secret, the GitHub App credentials and the GitHub CLI session), so the missing-credential path is the one exercised on every machine.",
-          "Ensure those tests never reach the hosting service: a real request to the API must not be made from a test that asserts a missing credential, and the assertion must fail for the reason under test rather than on a network response.",
-          "Confirm afterwards that the repository's complete unit suite finishes green with no failing or skipped test, and that the credential-present merge/publish behaviour and credential-present failure explanations are still covered."
+          "The declared client terminal end-to-end run fails: after installation the installed client's 'use <project> --json' call never returns and the driver times out after 180 seconds while the engine version is reported correctly.",
+          "Make the forwarded engine operation complete and return its outcome to the invoking client process instead of blocking, for the client commands the installed client issues (project selection in particular).",
+          "Confirm that a daemon started by a forwarded client invocation does not keep the invoking process waiting on its output or input pipes, and that no operation forwarded on behalf of the client waits for input the client did not send.",
+          "Re-run the whole declared client terminal end-to-end command after the fix; it must exit 0 with the project-selection and subsequent client operations passing."
         ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The module docstring of src/forgel/release.py still states that without an API token the tag is created and pushed, which contradicts the delivered behaviour and the README.",
-        "behavior": "A reader of the module is told that a GitHub-hosted release without a credential still tags and pushes, while the engine now refuses and reports the missing credential.",
-        "task_id": "20261218191549_explain-github-failures-that-happen-with",
-        "evidence": "Task 4 review note and the README hunk in diff:main page 2 ('When no GitHub access credential is configured, publishing a GitHub-hosted release ... fails ... and no tag is created for that repository'), while the module docstring kept the earlier statement; the release_project hunk in diff:main page 20 shows the new missing-credential branch.",
-        "suggestion": "Bring the module's own description in line with the behaviour it implements.",
-        "action": "none",
-        "feedback": []
       }
     ],
     "coverage": [
@@ -100,7 +89,7 @@
           "A1: After an installation, the installed engine and the daemon work from the runtime and dependency locations that belong to the environment made for that installation and to no shared location on the machine",
           "A5: One installation action on a machine that has none of the engine's runtime dependencies installed anywhere produces a working installation whose dependencies all live in the environment made for it"
         ],
-        "evidence": "Task 6 review (pass): install.sh 'environment' builds versions/<version>-<pid>/venv and pip-installs the project's declared dependencies plus the RUNTIME_EXTRAS ('github', 'tokens'); tests/test_install.py and tests/install_channel.py run in QA and in the task run (Ran 40 tests, OK)"
+        "evidence": "Task 6 review (pass): install.sh 'environment' builds versions/<version>-<pid>/venv and pip-installs the project's declared dependencies plus RUNTIME_EXTRAS ('github', 'tokens'); tests/test_install.py (channel test installs the declared extras and probes tiktoken/cryptography; Ran 40 tests, OK in the task run); audit unit run of main exit 0 (Ran 1931 tests, OK)"
       },
       {
         "requirement": "Installed engine, client executables and daemon launcher start only from that environment, never from system Python or globally installed packages",
@@ -112,7 +101,7 @@
           "A2: With the machine's shared libraries unavailable, the installed engine and the daemon still start and the repository-hosting integration and token accounting still work",
           "A3: In a combined engine and client installation, the installed client and every launcher placed by the installation use the environment made for that installation"
         ],
-        "evidence": "install.sh 'check' fails unless the launched interpreter reports the created environment's prefix; the sh launcher is written with $ROOT/venv/bin/python; task 6 review (pass); tests/test_install.py"
+        "evidence": "install.sh 'check' fails unless the launched interpreter reports the created environment's prefix; the sh launcher is written with $ROOT/venv/bin/python; tests/test_install.py combined-installation test shows forgel-code running from the created environment and not from sys.executable; Task 6 review (pass)"
       },
       {
         "requirement": "Install and update are one unattended self-contained action with no manual dependency or environment step, and the product works at once from a newly started terminal",
@@ -123,7 +112,7 @@
           "A4: The owner performs one installation action and then uses the installed product in a newly started terminal with no dependency, environment or configuration step in between",
           "A16: The installation still honours the existing choice of what to install and where, still makes the installed product reachable by name in a newly started terminal, and still ends unsuccessfully with a named cause and next action when a step fails"
         ],
-        "evidence": "install.sh single-action flow with its start-up-file and newly-started-session reachability check; tests/test_install.py; docs/install.md 'The installation's dependency environment'"
+        "evidence": "install.sh single-action flow with its start-up-file and newly-started-session reachability check; tests/test_install.py; docs/install.md 'The installation's dependency environment'; Task 6 review (pass)"
       },
       {
         "requirement": "Repeating the action is idempotent and an update replaces the installation in place with an environment matching the installed version",
@@ -134,7 +123,7 @@
           "A6: Running the action again for the installed version succeeds, leaves one installation and one contribution to terminal start-up settings, and the environment stays usable",
           "A7: Running the action for a newer version replaces the installation, leaves no older version selected, and the environment corresponds to the installed version"
         ],
-        "evidence": "install.sh env-link switch over $ROOT/venv with restore_venv rollback and cleanup of older version trees; tests/test_install.py"
+        "evidence": "install.sh env-link switch over $ROOT/venv with restore_venv rollback and cleanup of older version trees; tests/test_install.py (repeat and upgrade tests); Task 6 review (pass)"
       },
       {
         "requirement": "When the environment or a dependency cannot be prepared the run fails with the step and next action, reports no version and leaves a previously working installation at its previous version",
@@ -144,7 +133,7 @@
         "acceptance": [
           "A8: When preparation of the environment or of a dependency fails, the run ends unsuccessfully stating the failed step and the next action, reports no version, and a previously working installation still works at its previous version"
         ],
-        "evidence": "install.sh fail() messages for environment/dependency steps plus rollback/restore_venv guarded by MUTATED; tests/test_install.py; task 6 review (pass)"
+        "evidence": "install.sh fail() messages for environment/dependency steps plus rollback/restore_venv guarded by MUTATED; tests/test_install.py broken-environment test; Task 6 review (pass)"
       },
       {
         "requirement": "Removal takes back exactly what the installation added — product, entry point, start-up contribution and the created dependency environment — while keeping the owner's project data",
@@ -154,7 +143,7 @@
         "acceptance": [
           "A13: The version-answering mode leaves the machine untouched; a successful run reports exactly one value separately from its messages; removal removes the installed product, the name it is reached by, its contribution to terminal start-up settings and the created dependency environment, and keeps the owner's project data"
         ],
-        "evidence": "install.sh uninstall branch; docs/install.md and README.md describe the removal of the created environment; tests/test_install.py"
+        "evidence": "install.sh uninstall branch; tests/test_install.py uninstall test; docs/install.md and README.md describe the removal of the created environment; Task 6 review (pass)"
       },
       {
         "requirement": "A daemon running at install time is restarted onto the newly installed copy running from the created environment; an installation with no daemon running starts none",
@@ -167,7 +156,7 @@
           "A11: Work in progress and durable state recorded before a restart caused by an installation are intact and not duplicated",
           "A12: When the running daemon cannot be brought onto the newly installed copy, the run ends unsuccessfully naming that daemon and reports no success"
         ],
-        "evidence": "install.sh daemon restart path plus docs/install.md 'Replacing a running daemon'; tests/test_install.py; declared e2e scenario daemon_command_surface drives the delivered client installation against the real installed engine (e2e run exit 0, client installation exit 0 with 'Worker: running worker replaced on engine 0.14.0-alpha.7.')"
+        "evidence": "install.sh daemon restart path plus docs/install.md 'Replacing a running daemon'; tests/test_install.py daemon-restart tests; declared e2e scenario daemon_command_surface drives the delivered client installation against the real installed engine (PASS in the audit e2e run, client installation exit 0 with 'Worker: running worker replaced on engine 0.14.0-alpha.8.')"
       },
       {
         "requirement": "The installation guide and README state the created dependency environment, the absence of manual dependency steps and the daemon restart",
@@ -188,7 +177,7 @@
         "acceptance": [
           "With a running daemon, status reports that a worker runs and which installed engine copy it runs from; stop ends the worker the engine identifies as its own and reports the outcome; with no worker running, status and stop both answer without starting one"
         ],
-        "evidence": "Task 0 review (pass) of daemon_status/stop_daemon in src/forgel/daemon.py with ownership verification; tests/test_daemon_lifecycle.py (Ran 14 tests, OK in the task run)"
+        "evidence": "Task 0 review (pass) of daemon_status/stop_daemon in src/forgel/daemon.py with ownership verification; tests/test_daemon_lifecycle.py (Ran 14 tests, OK in the task run); audit unit run exit 0"
       },
       {
         "requirement": "Every engine operation invoked from the command line, apart from the direct lifecycle, pure-report and long-lived session operations, is executed inside the daemon's single main loop and the CLI only forwards and relays the outcome; a forwarded command starts a daemon when none runs (owner answer q-8399274988fb)",
@@ -202,7 +191,7 @@
           "With no daemon running, a forwarded operation leaves a daemon running, its work is executed inside that daemon, and its outcome is returned to the caller",
           "For every forwarded operation the relayed readable text, the single structured result under structured output, the success or failure outcome and the reported failure status equal the direct-processing baseline, for success and failure alike"
         ],
-        "evidence": "tests/test_command_forwarding.py against tests/fixtures/daemon_command_baseline.json and tests/test_daemon_command_surface_gate.py (task 2 run: Ran 371 tests, OK); declared e2e scenario daemon_command_surface (PASS in the audit e2e run); task 2 review (pass)"
+        "evidence": "tests/test_command_forwarding.py against tests/fixtures/daemon_command_baseline.json and tests/test_daemon_command_surface_gate.py (task 2 run: Ran 371 tests, OK); declared e2e scenario daemon_command_surface PASS in the audit e2e run; task 2 review (pass); audit unit run exit 0 (Ran 1931 tests, OK)"
       },
       {
         "requirement": "Public engine documentation states the delivered daemon command contract, the direct operations and their reason, as behaviour and stable contracts only",
@@ -223,7 +212,7 @@
           "With no credential configured, attempts to merge and to publish each end in failure whose explanation clearly states that the access credential for the hosting service is missing or unconfigured and names the missing credential",
           "The engine's complete unit suite finishes green with no failing tests"
         ],
-        "evidence": "Task 4 review (pass) of GithubCredentialMissingError and its use in github_flow.py, release.py, release_train.py; BUT the audit's own unit run of the repository exits 1 with six credential tests failing (see finding)"
+        "evidence": "Task 4 review (pass) of GithubCredentialMissingError and its use in github_flow.py, release.py, release_train.py; audit unit run of main exits 0 (Ran 1931 tests, OK), correcting the previous round's claim of six failing credential tests"
       },
       {
         "requirement": "An owner message sent while the daemon works is taken up inside the daemon at the single-step boundary for every agent, handled by the chat agent, and the work resumes from the step it reached",
@@ -235,6 +224,17 @@
           "A request to change a release during work replans confined to that release; a new unrelated request is recorded on the roadmap; with no release active a new request is handed immediately to sizing and planning"
         ],
         "evidence": "Task 5 review (pass); tests/test_owner_message_interruption.py (Ran 21 tests, OK in the task run); declared e2e scenarios owner_message_step_boundary, owner_message_other_agent, owner_message_task_respec, owner_message_confined_replan, owner_message_roadmap_request, owner_message_new_request, owner_message_work_actions all PASS in the audit e2e run"
+      },
+      {
+        "requirement": "Existing client and engine behaviour stays in force: the installed client completes its operations against the delivered engine",
+        "tasks": [
+          2,
+          3
+        ],
+        "acceptance": [
+          "The declared client terminal end-to-end scenarios pass against the installed engine with no regression"
+        ],
+        "evidence": "FAIL: the audit e2e run of tests/e2e/run_client_terminal_e2e.py exits 1 — 'FAIL driver crashed: TimeoutExpired: Command [... client/bin/forgel-code, use, terminal-e2e-2d1e2140, --json] timed out after 180 seconds' (see finding)"
       }
     ]
   },
