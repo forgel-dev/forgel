@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -194,32 +194,29 @@
     {
       "status": "done",
       "at": "2026-12-19T12:51:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T12:51:30+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-19T12:51:30+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T12:54:06+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "2026-12-19T09:17:09+00:00",
-  "finished_at": "2026-12-19T12:51:30+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed the non-deterministic daemon stop failure by removing the blocking work from the worker's stop path.\n\nDiagnosis (observed before changing code): reproducing `test_stop_does_not_end_another_engine_worker` under load returned the concrete stop error `the background worker (pid …) did not stop when asked` (`The daemon could not be stopped: …`) from `stop_daemon`. Instrumented phases showed the worker received SIGTERM immediately, but its graceful exit stalled for 0.9–1.4 seconds inside SQLite lock-row deletion/connection close (checkpoint) and socket close/unlink, exceeding the lifecycle test's configured `FORGEL_DAEMON_STOP=0.5`; the stop loop's `ps` polling could also consume part of the budget.\n\nChanges:\n- A signal-stopped daemon now restores its inherited signal handlers, stops and joins the heartbeat thread, and exits without performing the blocking SQLite lock delete or socket close/unlink on the timed path. The listening server stays referenced so no destructor closes it before exit.\n- `stop_daemon` (the lifecycle owner) removes the recorded lock row and removes the endpoint file only when its inode still matches the one captured before the signal, so it never deletes a successor's or another home's endpoint.\n- The `daemon` CLI worker path exits immediately with flushed output after `run_daemon` returns, avoiding interpreter finalisation and SQLite close/checkpoint stalls; the next open recovers the write-ahead log.\n- Hardened own-worker identification to read the full command line (`ps -ww`) and retried process-state sampling.\n- Added regression tests: a worker with artificially slow cleanup still stops within its limit without invoking that cleanup, and stop removes only its own endpoint while leaving another home's worker and endpoint untouched.\n\nVerification:\n- Full declared task test command (all 15 modules): 376 tests passed (130.8s).\n- `tests.test_daemon_lifecycle` under 8 concurrent CPU load processes: 16 tests passed.\n- Stress probe equivalent to the two-home stop scenario under 16 busy processes: 300 consecutive stops with 0 failures; direct SIGTERM worker exit latency worst 0.126s over 200 rounds.\n- Targeted re-run of `tests.test_daemon_lifecycle` and `tests.test_daemon_lock`: 29 tests passed.\n- `make lint` passed.; escalated unrelated changes for the planner: src/forgel/cli.py, src/forgel/daemon.py, tests/test_daemon_lifecycle.py",
+    "summary": "Fixed the non-deterministic daemon stop failure by removing the blocking work from the worker's stop path.\n\nDiagnosis (observed before changing code): reproducing `test_stop_does_not_end_another_engine_worker` under load returned the concrete stop error `the background worker (pid …) did not stop when asked` (`The daemon could not be stopped: …`) from `stop_daemon`. Instrumented phases showed the worker received SIGTERM immediately, but its graceful exit stalled for 0.9–1.4 seconds inside SQLite lock-row deletion/connection close (checkpoint) and socket close/unlink, exceeding the lifecycle test's configured `FORGEL_DAEMON_STOP=0.5`; the stop loop's `ps` polling could also consume part of the budget.\n\nChanges:\n- A signal-stopped daemon now restores its inherited signal handlers, stops and joins the heartbeat thread, and exits without performing the blocking SQLite lock delete or socket close/unlink on the timed path. The listening server stays referenced so no destructor closes it before exit.\n- `stop_daemon` (the lifecycle owner) removes the recorded lock row and removes the endpoint file only when its inode still matches the one captured before the signal, so it never deletes a successor's or another home's endpoint.\n- The `daemon` CLI worker path exits immediately with flushed output after `run_daemon` returns, avoiding interpreter finalisation and SQLite close/checkpoint stalls; the next open recovers the write-ahead log.\n- Hardened own-worker identification to read the full command line (`ps -ww`) and retried process-state sampling.\n- Added regression tests: a worker with artificially slow cleanup still stops within its limit without invoking that cleanup, and stop removes only its own endpoint while leaving another home's worker and endpoint untouched.\n\nVerification:\n- Full declared task test command (all 15 modules): 376 tests passed (130.8s).\n- `tests.test_daemon_lifecycle` under 8 concurrent CPU load processes: 16 tests passed.\n- Stress probe equivalent to the two-home stop scenario under 16 busy processes: 300 consecutive stops with 0 failures; direct SIGTERM worker exit latency worst 0.126s over 200 rounds.\n- Targeted re-run of `tests.test_daemon_lifecycle` and `tests.test_daemon_lock`: 29 tests passed.\n- `make lint` passed.; escalated unrelated changes for the planner: src/forgel/cli.py, src/forgel/daemon.py, tests/test_daemon_lifecycle.py; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: src/forgel/daemon.py",
     "files_changed": [
-      "src/forgel/client_cli.py",
+      "src/forgel/cli.py",
       "src/forgel/daemon.py",
-      "src/forgel/entry.py",
-      "src/forgel/forwarding.py",
-      "src/forgel/ledger.py",
-      "src/forgel/preemption.py",
-      "tests/e2e/run_client_terminal_e2e.py",
-      "tests/fixtures/daemon_command_baseline.json",
-      "tests/test_client.py",
-      "tests/test_client_terminal_decisions.py",
-      "tests/test_command_forwarding.py",
-      "tests/test_console.py",
-      "tests/test_live.py",
-      "tests/test_model.py",
-      "tests/test_pending_messages.py",
-      "tests/test_project_resolution.py",
-      "tests/test_proposed_changes.py",
-      "tests/test_questions.py"
+      "tests/test_daemon_lifecycle.py"
     ],
     "commands": [
       {
@@ -2786,20 +2783,7 @@
       "state": ""
     },
     "test_removals": [],
-    "escalated": [
-      {
-        "path": "src/forgel/cli.py",
-        "reason": "Uncommitted change makes the daemon worker exit immediately after its loop; this is daemon stop/lifecycle behavior, which is outside this task's forwarding change and belongs to the separate daemon lifecycle work."
-      },
-      {
-        "path": "src/forgel/daemon.py",
-        "reason": "Uncommitted hunks add stop endpoint cleanup, process-detection retries and process-argument formatting; these are daemon stop/lifecycle changes unrelated to forwarding commands into the main loop."
-      },
-      {
-        "path": "tests/test_daemon_lifecycle.py",
-        "reason": "Uncommitted tests cover stop endpoint cleanup and slow cleanup behavior belonging to the separate daemon lifecycle work, not to this task's command-forwarding requirements."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "4d7d93e3cf92b2aa2db4b9b9f5d79c4077fac7df",
       "head": "4d7d93e3cf92b2aa2db4b9b9f5d79c4077fac7df",
@@ -2813,8 +2797,8 @@
     "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.md",
     "attempts": 0,
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: task test command [task main @ /Users/okalistratov/Documents/sites/metaharness]: $ python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions # cwd: /Users/okalistratov/Documents/sites/metaharness ................................................................................................................F..............................................error: The session could not be continued: unknown project 'missing-project' .error: unknown project 'missing-project' ..error: unknown project 'missing-project' ...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_l01k7nm/model-script.json does not exist [model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_l01k7nm/model-script.json does not exist .........[spec] task 1/1: writing [plan] client-c7fdfca5: 1 task(s) recorded and queued .error: say needs text: --text \"...\" or a trailing argument .................error: task 20261219091514_broken-change is not complete (failed); its state is unchanged .error: task 20261219091514_add-a-health-endpoint needs --notes with the reason it is sent back ...................................................[intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed ...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn47ncwbu/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn47ncwbu/no-such-folder' ........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dogas8l/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dogas8l/private' ...............................[spec] task 1/1: writing [plan] proposals-9f403efe: 1 task(s) recorded and queued ........................................ ====================================================================== FAIL: test_stop_does_not_end_another_engine_worker (tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker) ---------------------------------------------------------------------- Traceback (most recent call last): File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon_lifecycle.py\", line 436, in test_stop_does_not_end_another_engine_worker self.assertEqual(code, 0) ~~~~~~~~~~~~~~~~^^^^^^^^^ AssertionError: 1 != 0 ---------------------------------------------------------------------- Ran 374 tests in 168.349s FAILED (failures=1)",
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: src/forgel/daemon.py",
       "retryable": null
     },
     "spec_feedback": [
@@ -2830,32 +2814,24 @@
     "spec_issues": [],
     "qa": {
       "status": "fail",
-      "runtime": "local + environment.yaml",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.qa.md",
-      "commands": [
-        {
-          "command": "python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions",
-          "exit_code": 1,
-          "scope": "task",
-          "repo": "main",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions",
+          "criterion": "the task repository is committed",
+          "command": "",
           "exit_code": 1,
           "verdict": "fail",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "$ python3 -m unittest tests.test_command_forwarding tests.test_live tests.test_costs tests.test_daemon tests.test_daemon_lifecycle tests.test_daemon_lock tests.test_daemon_command_surface_gate tests.test_client tests.test_client_terminal_decisions tests.test_console tests.test_model tests.test_pending_messages tests.test_project_resolution tests.test_proposed_changes tests.test_questions\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n................................................................................................................F..............................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_l01k7nm/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp_l01k7nm/model-script.json does not exist\n.........[spec] task 1/1: writing\n[plan] client-c7fdfca5: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261219091514_broken-change is not complete (failed); its state is unchanged\n.error: task 20261219091514_add-a-health-endpoint needs --notes with the reason it is sent back\n...................................................[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn47ncwbu/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpn47ncwbu/no-such-folder'\n........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dogas8l/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dogas8l/private'\n...............................[spec] task 1/1: writing\n[plan] proposals-9f403efe: 1 task(s) recorded and queued\n........................................\n======================================================================\nFAIL: test_stop_does_not_end_another_engine_worker (tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon_lifecycle.py\", line 436, in test_stop_does_not_end_another_engine_worker\n    self.assertEqual(code, 0)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^\nAssertionError: 1 != 0\n\n----------------------------------------------------------------------\nRan 374 tests in 168.349s\n\nFAILED (failures=1)\n",
-          "failure": "check"
+          "output": "the task repository still has the task's uncommitted files: src/forgel/daemon.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": "code"
     },
     "review": {
       "status": "pass",
@@ -2958,6 +2934,16 @@
       "next_at": ""
     },
     "rework_count": 2,
-    "failure": {}
+    "finalized": {
+      "commit": "999593a5907d6a271f3ca88b571c04c5f426e00d",
+      "committed": [
+        "src/forgel/cli.py",
+        "src/forgel/daemon.py",
+        "tests/test_daemon_lifecycle.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }
