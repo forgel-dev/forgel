@@ -88,7 +88,9 @@
     "tests.test_install_environment",
     "tests.test_install",
     "tests.test_install_fresh_shell_answer",
-    "tests.test_release_audit_installed"
+    "tests.test_release_audit_installed",
+    "tests.test_harness_isolation",
+    "tests.test_release_audit_session"
   ],
   "assumptions": [],
   "plan_id": "",
@@ -138,13 +140,25 @@
     {
       "status": "done",
       "at": "2026-12-19T15:20:46+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T16:30:59+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T16:31:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T17:44:38+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
-  "started_at": "2026-12-19T14:05:33+00:00",
-  "finished_at": "2026-12-19T15:20:46+00:00",
+  "started_at": "2026-12-19T16:31:00+00:00",
+  "finished_at": "2026-12-19T17:44:38+00:00",
   "result": {
-    "summary": "The Forgel Code installer now installs the client into a dependency environment the installation creates and owns, and every launcher it places runs from that environment.\n\nWhat changed in `install.sh`:\n- The client package is built first in a private staging area (`pip install --target`, verified and its declared version and minimum engine version read from there), so a build or environment failure touches nothing on the machine.\n- The engine decision/install runs next and, as its installer creates the engine installation's dependency environment at `$FORGEL_INSTALL_ROOT/venv` (recorded in `docs/engine-contract.md`), the combined installation places the client into that same environment so the client command, the engine command and the background service all start from one dependency set. With `--client-only`, or when no engine environment exists, the client creates and owns its own environment at `$FORGEL_CODE_HOME/venv`.\n- The `forgel-code` launcher now starts the environment's own interpreter in isolated mode (`-I`), so nothing from the machine's shared package locations or `PYTHON*` settings can affect it; the worker helpers and the engine version/worker checks also run from the installed environment.\n- Publishing is atomic with rollback: the previous client files and launcher are saved, and a failure while placing, writing the launcher or verifying restores them; client-owned environments are only created when missing and removed on rollback. A newer version replaces the previous client files and any superseded client-owned environment or legacy prefix files; a repeated install leaves one installation, one environment and one PATH block.\n- Failures of the environment or a dependency end unsuccessfully naming the failed step and the next action, print no installed version, and leave a previously working installation at its previous version; the engine and worker failure reports also name the failed step.\n- `--uninstall` takes the client back out of the shared engine environment (leaving the engine and its environment working), removes a client-owned environment, the launcher and the PATH block, removes a prefix directory only when empty, and never touches owner project data or unrelated files.\n\nTests: added `tests/test_install_environment.py` (21 scenarios against the real `install.sh` and the engine installer stand-in: shared environment, isolation from shared package locations, fresh-terminal usability, engine launcher/environment, repeat/replacement, failure safety with step/next-action and previous install intact, removal keeping owner data, running background service moved onto the new copy in the created environment). Updated `tests/stub_engine/install.sh` to mirror the engine installer's own dependency environment and Python engine, and adapted `tests/test_install.py`, `tests/test_install_fresh_shell_answer.py` and `tests/test_release_audit_installed.py` to the new installation layout. Updated `README.md` installation guide (environment ownership, no manual step, background service moved onto the installed copy, repeat/update/uninstall behaviour) and `docs/engine-contract.md` (engine dependency environment interface).",
+    "summary": "Completed the client installer work and fixed the reviewer-reported unit-suite failure. `wait_for_question_states` now retries a question-state read that fails because the file is empty or not yet written (catching `OSError`/`ValueError`, including `JSONDecodeError`) until a readable state appears within the wait bound, keeping the last readable observation for the failure report. Added regression tests covering an empty file and a not-yet-written file at first read. The Forgel Code installer remains as previously implemented: installation creates and owns a dependency environment, places the client (and combined installation the engine) in it, launches every installed launcher from that environment in isolated mode, handles repeat/replacement, failure safety, removal and moving a running background service onto the new copy, with the installation guide updated. Verification: the full client unit suite (`python3 -m unittest discover -s tests`) exited 0 with 1158 tests passing; the targeted harness/session and installer test selections also passed.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -463,41 +477,112 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "........................................................................................................\n----------------------------------------------------------------------\nRan 104 tests in 379.332s\n\nOK\n",
-    "assumptions": [
-      "The engine installer (sibling repository main, current internal version 0.14.0-alpha.9) creates and owns the installation's dependency environment at $FORGEL_INSTALL_ROOT/venv with its interpreter at venv/bin/python, as its published install documentation and installer do; the client installation joins that environment and records the interface in docs/engine-contract.md.",
-      "A client installed alone with --client-only creates and owns its own dependency environment at $FORGEL_CODE_HOME/venv; in a combined installation the client lives in the shared engine environment, so FORGEL_CODE_HOME is only used by a client-only installation.",
-      "The client package is staged with the base interpreter's pip into a private area and then copied into the target environment's site-packages, because the base interpreter's pip availability is already a documented prerequisite and this keeps the environment free of a dependency on the machine's package locations.",
-      "Removing the client in a combined installation takes the client package back out of the shared engine environment and leaves the engine and its environment in place (the engine's lifecycle belongs to the engine); the dependency environment a client-only installation created is removed."
-    ],
+    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 609.639s\n\nOK\n",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 106,
-      "estimated_input_tokens": 22612335,
-      "provider_input_tokens": 33233491,
-      "provider_output_tokens": 172166,
-      "cache_hit_tokens": 32983040,
-      "cache_miss_tokens": 250451,
-      "estimated_tokens": 276415,
+      "model_calls": 120,
+      "estimated_input_tokens": 23119155,
+      "provider_input_tokens": 33808181,
+      "provider_output_tokens": 178747,
+      "cache_hit_tokens": 33529088,
+      "cache_miss_tokens": 279093,
+      "estimated_tokens": 42680,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": "tests/test_harness_isolation.py",
+        "reason": "Unrelated to this task's installer and dependency-environment change: it adds tests for observing question-state files in the release audit session harness."
+      },
+      {
+        "path": "tests/test_release_audit_session.py",
+        "reason": "Unrelated to this task's installer and dependency-environment change: it changes question-state polling for the release audit session tests."
+      }
+    ],
     "git": {
-      "base": "cb52decf6a3e2626c5eb2fe6bf8bc8bbcca90721",
+      "base": "c9e29ffefec071b5bc0ff065314993044f1231fd",
       "head": "c9e29ffefec071b5bc0ff065314993044f1231fd",
-      "commit": "c9e29ffefec071b5bc0ff065314993044f1231fd",
+      "commit": "",
       "commits": [
         "c9e29ffefec071b5bc0ff065314993044f1231fd"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261219140531_client-installer-creates-and-uses-its-ow.md",
     "qa": {
       "status": "pass",
@@ -588,7 +673,15 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "The client repository `code` unit suite fails with a JSONDecodeError in test_harness_isolation.QuestionStateWaitTest.test_the_state_that_arrives_after_a_delay_is_observed: the question-state file is read while it is still empty.",
+      "Make the wait for question state robust to a state file that is empty or not yet written when first read, so the delayed state is observed deterministically, and confirm the client repository unit suite exits 0.",
+      "Re-run the client repository's unit suite and the client installer checks after the fix."
+    ],
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   },
   "request": ""
 }
