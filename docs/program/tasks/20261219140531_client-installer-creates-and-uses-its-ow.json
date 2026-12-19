@@ -200,13 +200,25 @@
     {
       "status": "done",
       "at": "2026-12-19T18:58:04+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T18:58:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T18:58:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T19:17:43+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
-  "started_at": "2026-12-19T18:27:36+00:00",
-  "finished_at": "2026-12-19T18:58:04+00:00",
+  "started_at": "2026-12-19T18:58:30+00:00",
+  "finished_at": "2026-12-19T19:17:43+00:00",
   "result": {
-    "summary": "The installer work for this task was already complete in the previous attempts and still meets the specification: install.sh creates and owns a dedicated dependency environment per installation, installs every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), makes forgel-code and every placed launcher run from that environment in isolated mode, supports idempotent repeat, in-place replacement on a newer version, failure-safe preparation that keeps the previous working installation, removal that preserves owner project data, and moves an already running background service onto the newly installed copy; README.md and docs/engine-contract.md describe the behaviour. This retry re-verified the tree: the task test selection passed, 125 tests OK. The only remaining gap from the earlier reviewer-reported harness flakiness was that two question-state assertions in tests/test_release_audit_session.py still read the engine's question state file directly instead of through the bounded wait helper that tolerates an empty or not-yet-written file; both now use wait_for_question_states, matching the other assertion in the same module. Re-ran the two affected whole-session tests and tests.test_harness_isolation, all passing. The external stop reported in the reviewer feedback is a release-train condition, not a code defect in this repository.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
+    "summary": "The installer work for this task was already complete in the previous attempts and remains intact. Re-verification in this session: install.sh parses cleanly (sh -n) and the task test selection (tests.test_install_environment, tests.test_install, tests.test_install_fresh_shell_answer, tests.test_release_audit_installed, tests.test_harness_isolation, tests.test_release_audit_session) passed with 125 tests. The installer creates and owns a dedicated dependency environment per installation, places every runtime dependency the installed products need into it (including the engine's publishing integration and usage accounting in a combined installation), makes forgel-code and every placed launcher run from that environment in isolated mode, supports idempotent repeat, in-place replacement on a newer version, failure-safe preparation that preserves the previous working installation, removal that preserves owner project data, and moving an already running background service onto the newly installed copy. README.md states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy. The external \"the release stopped\" note is a release-train condition, not a code defect in this repository.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -736,24 +748,62 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 582.288s\n\nOK\n",
+    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 538.504s\n\nOK\n",
     "assumptions": [
-      "The external release-train stop recorded in the reviewer feedback requires no code change in this repository; all task acceptance criteria were already satisfied and verified by the task test selection."
+      "The external 'the release stopped' stop is a release-train condition, not a code defect; no code change was needed in this retry beyond preserving the already completed installer work.",
+      "Documentation correctness is established by review of the text, not by automated tests, per the project rules; the guide statements were verified by reading README.md."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 134,
-      "estimated_input_tokens": 23637579,
-      "provider_input_tokens": 34405939,
-      "provider_output_tokens": 188119,
-      "cache_hit_tokens": 34069888,
-      "cache_miss_tokens": 336051,
-      "estimated_tokens": 41345,
+      "model_calls": 138,
+      "estimated_input_tokens": 23761867,
+      "provider_input_tokens": 34542368,
+      "provider_output_tokens": 190016,
+      "cache_hit_tokens": 34187008,
+      "cache_miss_tokens": 355360,
+      "estimated_tokens": 33158,
       "state": ""
     },
     "test_removals": [],
@@ -761,11 +811,11 @@
     "escalated": [
       {
         "path": "tests/test_harness_isolation.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: adds tests observing question-state files in the release audit session harness."
+        "reason": "Unrelated to this task's installer and dependency-environment change: adds tests observing question-state files in the release audit session harness, which this task's requirements do not touch. Leave uncommitted for the planner to route to the task that owns the release audit session harness."
       },
       {
         "path": "tests/test_release_audit_session.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: alters question-state polling for the release audit session tests."
+        "reason": "Unrelated to this task's installer and dependency-environment change: alters question-state polling in the release audit session harness. Not needed by any requirement of this task, so it stays uncommitted for the planner to route to the owning task."
       }
     ],
     "git": {
@@ -868,7 +918,7 @@
       "next_at": ""
     },
     "feedback": [
-      "Every task of release 20261218141445506607 is done with a green review and the release stopped without a recorded error, so the train can continue to its audit and finalization."
+      "Every task in the release is now done (the last one, 20261219140531_client-installer-creates-and-uses-its-ow, reports done with only an external \"the release stopped\" note), so the release train can advance to the release audit."
     ],
     "attempts": 0,
     "rework_count": 1,
