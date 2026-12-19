@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -210,11 +210,15 @@
     {
       "status": "running",
       "at": "2026-12-19T12:54:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T12:57:08+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
   "started_at": "2026-12-19T12:54:14+00:00",
-  "finished_at": "",
+  "finished_at": "2026-12-19T12:57:08+00:00",
   "result": {
     "summary": "Fixed the non-deterministic daemon stop failure by removing the blocking work from the worker's stop path.\n\nDiagnosis (observed before changing code): reproducing `test_stop_does_not_end_another_engine_worker` under load returned the concrete stop error `the background worker (pid …) did not stop when asked` (`The daemon could not be stopped: …`) from `stop_daemon`. Instrumented phases showed the worker received SIGTERM immediately, but its graceful exit stalled for 0.9–1.4 seconds inside SQLite lock-row deletion/connection close (checkpoint) and socket close/unlink, exceeding the lifecycle test's configured `FORGEL_DAEMON_STOP=0.5`; the stop loop's `ps` polling could also consume part of the budget.\n\nChanges:\n- A signal-stopped daemon now restores its inherited signal handlers, stops and joins the heartbeat thread, and exits without performing the blocking SQLite lock delete or socket close/unlink on the timed path. The listening server stays referenced so no destructor closes it before exit.\n- `stop_daemon` (the lifecycle owner) removes the recorded lock row and removes the endpoint file only when its inode still matches the one captured before the signal, so it never deletes a successor's or another home's endpoint.\n- The `daemon` CLI worker path exits immediately with flushed output after `run_daemon` returns, avoiding interpreter finalisation and SQLite close/checkpoint stalls; the next open recovers the write-ahead log.\n- Hardened own-worker identification to read the full command line (`ps -ww`) and retried process-state sampling.\n- Added regression tests: a worker with artificially slow cleanup still stops within its limit without invoking that cleanup, and stop removes only its own endpoint while leaving another home's worker and endpoint untouched.\n\nVerification:\n- Full declared task test command (all 15 modules): 376 tests passed (130.8s).\n- `tests.test_daemon_lifecycle` under 8 concurrent CPU load processes: 16 tests passed.\n- Stress probe equivalent to the two-home stop scenario under 16 busy processes: 300 consecutive stops with 0 failures; direct SIGTERM worker exit latency worst 0.126s over 200 rounds.\n- Targeted re-run of `tests.test_daemon_lifecycle` and `tests.test_daemon_lock`: 29 tests passed.\n- `make lint` passed.; escalated unrelated changes for the planner: src/forgel/cli.py, src/forgel/daemon.py, tests/test_daemon_lifecycle.py; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: src/forgel/daemon.py",
     "files_changed": [
@@ -2947,7 +2951,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "rework_count": 2,
