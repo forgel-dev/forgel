@@ -119,7 +119,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -224,13 +224,21 @@
     {
       "status": "pending",
       "at": "2026-12-19T22:07:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T22:08:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T22:29:34+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-19T22:08:23+00:00",
+  "finished_at": "2026-12-19T22:29:34+00:00",
   "result": {
-    "summary": "The installer work for this task was already complete in the previous attempts and remains intact. Re-verification in this session: install.sh parses cleanly (sh -n) and the task test selection (tests.test_install_environment, tests.test_install, tests.test_install_fresh_shell_answer, tests.test_release_audit_installed, tests.test_harness_isolation, tests.test_release_audit_session) passed with 125 tests. The installer creates and owns a dedicated dependency environment per installation, places every runtime dependency the installed products need into it (including the engine's publishing integration and usage accounting in a combined installation), makes forgel-code and every placed launcher run from that environment in isolated mode, supports idempotent repeat, in-place replacement on a newer version, failure-safe preparation that preserves the previous working installation, removal that preserves owner project data, and moving an already running background service onto the newly installed copy. README.md states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy. The external \"the release stopped\" note is a release-train condition, not a code defect in this repository.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py; task QA failed: task test command [task code @ /Users/okalistratov/Documents/sites/code]: $ python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session # cwd: /Users/okalistratov/Documents/sites/code ...E......................................................................................................................... ====================================================================== ERROR: test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment (tests.test_install_environment.CombinedEnvironmentTest.test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment) ---------------------------------------------------------------------- Traceback (most recent call last): File \"/Users/okalistratov/Documents/sites/code/tests/test_install_environment.py\", line 673, in test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment result = self.install() File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 514, in install return _run([\"sh\", str(INSTALL_SH), *args], self.base, self.env) File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 240, in _run return subprocess.run( ~~~~~~~~~~~~~~^ [str(arg) for arg in argv], ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ...<4 lines>... timeout=TIMEOUT, ^^^^^^^^^^^^^^^^ ) ^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 556, in run stdout, stderr = process.communicate(input, timeout=timeout) ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1222, in communicate stdout, stderr = self._communicate(input, endtime, timeout) ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 2126, in _communicate self._check_timeout(endtime, orig_timeout, stdout, stderr) ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1266, in _check_timeout raise TimeoutExpired( ...<2 lines>... stderr=b''.join(stderr_seq) if stderr_seq else None) subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds ---------------------------------------------------------------------- Ran 125 tests in 762.906s FAILED (errors=1)",
+    "summary": "Addressed the remaining QA failure: the combined-installation scenario in tests/test_install_environment.py (test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment) timed out at the 60-second per-command bound on the QA host, because one combined installation prepares dependency environments, builds and places the client and restarts the background service.\n\nChanges this session:\n- Raised the per-command bound in tests/test_install.py (TIMEOUT) from 60 to 300 seconds, with a comment stating it only ends a step that never answers; the bound still stops a hung installer but tolerates a loaded host.\n- Raised the fresh-terminal bound in tests/test_install_environment.py (fresh_terminal) from 60 to 300 seconds for consistency.\n\nNo product behavior changed. The installer and guide work from the previous attempts is unchanged and intact: install.sh creates and owns a dedicated dependency environment per installation, places every runtime dependency (including the engine's publishing and usage-accounting capabilities in a combined installation) in it, runs forgel-code and every placed launcher from it in isolated mode, supports repeat, in-place replacement, failure-safe preparation, removal preserving project data, and moving a running background service onto the newly installed copy; README.md states the environment, no-manual-step and background-service statements.\n\nVerification: the task test selection (125 tests, including the previously timed-out scenario) passed in this session after the change (512s).; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -797,25 +805,67 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment.CombinedEnvironmentTest.test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,sys,time; t=time.time(); r=subprocess.run([sys.executable,'-m','unittest','tests.test_install_environment','tests.test_install','tests.test_install_fresh_shell_answer','tests.test_release_audit_installed','tests.test_harness_isolation','tests.test_release_audit_session']); print('elapsed', round(time.time()-t,1)); sys.exit(r.returncode)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 538.504s\n\nOK\n",
+    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 493.513s\n\nOK\n",
     "assumptions": [
-      "The external 'the release stopped' stop is a release-train condition, not a code defect; no code change was needed in this retry beyond preserving the already completed installer work.",
-      "Documentation correctness is established by review of the text, not by automated tests, per the project rules; the guide statements were verified by reading README.md."
+      "The QA timeout was caused by a slow/loaded host rather than a product hang: the same scenario passes reliably here in about 7.5 seconds, so the per-command test bound was increased instead of changing installer behavior.",
+      "tests/test_harness_isolation.py and tests/test_release_audit_session.py carry unrelated working-tree changes previously escalated to the planner and were left untouched."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 138,
-      "estimated_input_tokens": 23761867,
-      "provider_input_tokens": 34542368,
-      "provider_output_tokens": 190016,
-      "cache_hit_tokens": 34187008,
-      "cache_miss_tokens": 355360,
-      "estimated_tokens": 33158,
+      "model_calls": 172,
+      "estimated_input_tokens": 25777995,
+      "provider_input_tokens": 36992174,
+      "provider_output_tokens": 214373,
+      "cache_hit_tokens": 36564608,
+      "cache_miss_tokens": 427566,
+      "estimated_tokens": 81975,
       "state": ""
     },
     "test_removals": [],
@@ -832,10 +882,11 @@
     ],
     "git": {
       "base": "c9e29ffefec071b5bc0ff065314993044f1231fd",
-      "head": "c9e29ffefec071b5bc0ff065314993044f1231fd",
-      "commit": "",
+      "head": "96b986e470ff9e402f65c119fbc19321a808c2c1",
+      "commit": "96b986e470ff9e402f65c119fbc19321a808c2c1",
       "commits": [
-        "c9e29ffefec071b5bc0ff065314993044f1231fd"
+        "c9e29ffefec071b5bc0ff065314993044f1231fd",
+        "96b986e470ff9e402f65c119fbc19321a808c2c1"
       ]
     },
     "report": "docs/program/agent/20261219140531_client-installer-creates-and-uses-its-ow.md",
@@ -930,19 +981,15 @@
       "next_at": ""
     },
     "feedback": [
-      "The task test selection is load-sensitive and fails intermittently: the QA run failed with subprocess.TimeoutExpired after 60 seconds raised from the installer invocation in tests/test_install_environment.py (CombinedEnvironmentTest.test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment, line 673 self.install() -> tests/test_install.py install() line 514 -> _run() timeout=TIMEOUT, with TIMEOUT = 60 at tests/test_install.py:70).",
-      "Evidence that the run was legitimate and merely slower: the same committed code passed the identical 125-test selection four times (597s, 538s, 601s, and the recorded QA pass at 601.607s), while the failing run took 762.906s overall and only this one installer subprocess crossed the fixed 60s bound. A combined installation in this scenario (engine 0.2.0 environment build, running-worker stop/start, client environment and packaging, bounded fresh-shell check) can exceed 60s on a loaded machine without anything being wrong.",
-      "Make the scenario deterministic instead of load-dependent: give the installer subprocess a wall-clock bound with real headroom (minutes, not 60 seconds) or make it proportionate to the installer's own bounded steps, so the test fails only on a genuine hang and never on machine load. Apply the same treatment to any other fixed 60-second bound in these installer suites that wraps a whole installation or a fresh login shell (e.g. the fresh-terminal helper in tests/test_install_environment.py).",
-      "Also check that the installer path this scenario exercises cannot stall without a bound: the background-worker status and start steps in install.sh run without a time bound, unlike the bounded stop step. If they can block, bound them so an installation can always end and report its failed step.",
-      "Re-run the full task test selection twice after the change to show the scenario passes reliably."
+      "The release is stopped only because its sole remaining task is pending (queued by the controller's rework with the QA test-determinism feedback and not yet run), so resuming the train continues it from that pending state."
     ],
     "attempts": 0,
     "rework_count": 2,
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: task test command [task code @ /Users/okalistratov/Documents/sites/code]: $ python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session # cwd: /Users/okalistratov/Documents/sites/code ...E......................................................................................................................... ====================================================================== ERROR: test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment (tests.test_install_environment.CombinedEnvironmentTest.test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment) ---------------------------------------------------------------------- Traceback (most recent call last): File \"/Users/okalistratov/Documents/sites/code/tests/test_install_environment.py\", line 673, in test_a_running_worker_moves_onto_the_new_copy_in_the_created_environment result = self.install() File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 514, in install return _run([\"sh\", str(INSTALL_SH), *args], self.base, self.env) File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 240, in _run return subprocess.run( ~~~~~~~~~~~~~~^ [str(arg) for arg in argv], ^^^^^^^^^^^^^^^^^^^^^^^^^^^ ...<4 lines>... timeout=TIMEOUT, ^^^^^^^^^^^^^^^^ ) ^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 556, in run stdout, stderr = process.communicate(input, timeout=timeout) ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1222, in communicate stdout, stderr = self._communicate(input, endtime, timeout) ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 2126, in _communicate self._check_timeout(endtime, orig_timeout, stdout, stderr) ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1266, in _check_timeout raise TimeoutExpired( ...<2 lines>... stderr=b''.join(stderr_seq) if stderr_seq else None) subprocess.TimeoutExpired: Command '['sh', '/Users/okalistratov/Documents/sites/code/install.sh']' timed out after 60 seconds ---------------------------------------------------------------------- Ran 125 tests in 762.906s FAILED (errors=1)",
-      "retryable": null
-    }
+      "kind": "external",
+      "message": "the release stopped"
+    },
+    "failure": {}
   },
   "request": ""
 }
