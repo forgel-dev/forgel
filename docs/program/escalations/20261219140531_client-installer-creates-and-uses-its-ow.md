@@ -7,5 +7,5 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 
 | Path | Reason |
 |---|---|
-| `tests/test_harness_isolation.py` | Unrelated to this task's installer and dependency-environment change: adds tests for observing question-state files in the release audit session harness. |
-| `tests/test_release_audit_session.py` | Unrelated to this task's installer and dependency-environment change: changes question-state polling for the release audit session tests. |
+| `tests/test_harness_isolation.py` | Unrelated to this task's installer and dependency-environment change: adds tests observing question-state files in the release audit session harness. |
+| `tests/test_release_audit_session.py` | Unrelated to this task's installer and dependency-environment change: alters question-state polling for the release audit session tests. |
