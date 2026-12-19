@@ -7,5 +7,5 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 
 | Path | Reason |
 |---|---|
-| `tests/test_harness_isolation.py` | Unrelated to this task's installer and dependency-environment change: adds tests observing question-state files in the release audit session harness, which this task's requirements do not touch. Leave uncommitted for the planner to route to the task that owns the release audit session harness. |
-| `tests/test_release_audit_session.py` | Unrelated to this task's installer and dependency-environment change: alters question-state polling in the release audit session harness. Not needed by any requirement of this task, so it stays uncommitted for the planner to route to the owning task. |
+| `tests/test_harness_isolation.py` | Unrelated to this task's client installer and isolated dependency environment change: adds tests observing empty or not-yet-written question-state files in the release audit session harness, which no requirement of this task touches. Belongs to the task that owns the release audit session harness. |
+| `tests/test_release_audit_session.py` | Unrelated to this task's client installer and isolated dependency environment change: alters question-state polling in the release audit session harness (treating unreadable or empty state files as retryable), which no requirement of this task needs. Belongs to the task that owns the release audit session harness. |

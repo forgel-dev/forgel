@@ -252,11 +252,19 @@
     {
       "status": "done",
       "at": "2026-12-19T22:57:26+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T22:57:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T23:06:29+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
   "started_at": "2026-12-19T22:40:27+00:00",
-  "finished_at": "2026-12-19T22:57:26+00:00",
+  "finished_at": "2026-12-19T23:06:29+00:00",
   "result": {
     "summary": "The task's change set is complete and committed in this repository, and the task test selection passes. The installer (install.sh) now creates and owns a dedicated dependency environment per installation, places every runtime dependency the installed products need into it (including the engine's publishing and usage-accounting capabilities in a combined installation), and makes forgel-code and every placed launcher run from that environment; it also handles repeat installs of the same version, replacement on a newer version, failure-safe preparation that preserves a previously working installation, combined engine+client installation, moving a running background service onto the newly installed copy, and removal that cleans the installation, its launchers, its terminal start-up contribution and its environment while preserving project data. The stub engine installer mirrors the combined-install contract, and README.md (the client installation guide) states the created dependency environment, the absence of any manual dependency or environment step, and the background-service move. No documentation-reading tests were added.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
@@ -1014,52 +1022,47 @@
     },
     "review": {
       "status": "pass",
-      "summary": "This task changes the Forgel Code installer so that every installation owns and runs from a dedicated dependency environment: the client launcher and every launcher the installer places use that environment's interpreter in isolated mode, a combined installation joins the environment the engine installation creates (reached under the engine install root) while a client-only installation creates its own under the client prefix, the package is staged privately and placed into the environment only after it has been verified there so a failed preparation leaves a previous installation intact, and uninstall takes the client, launcher, PATH block and client-owned environment back without touching project data. The change is internally consistent across install.sh, the stand-in engine installer that mirrors the recorded engine contract, the new environment test suite and the existing installer tests that needed updating for the new installed layout; the README installation guide now states, accurately and in English, that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy. No test was removed, no test reads a documentation file, no unrelated, temporary or generated file appears in the attributed diff, the task's declared test command and QA pass, and the documentation criterion is verified by reading the text.",
+      "summary": "The change turns the Forgel Code installer into a self-contained, unattended installation that creates and owns a dedicated dependency environment, installs the client into it, and points the `forgel-code` launcher at that environment's own interpreter in isolated mode so nothing from the machine's shared runtime or package locations can leak in. Repeat installation keeps one installation, one environment and one PATH block, a newer version replaces both the installation and its environment, a failed preparation leaves the previous working installation intact and reports no installed version, and uninstall removes the client, its launcher, its PATH contribution and the client-owned environment while preserving owner data. In a combined installation the client joins the engine's own environment and an already running background worker is moved onto the newly installed copy. The installation guide (README.md) states, in reviewable prose, that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy; docs/engine-contract.md records the engine-side environment contract the shared installation relies on. New tests cover the environment, fresh-terminal usability, failure safety and replacement; no tests were removed and no unrelated or generated files were committed. The QA verdict and the task test command both pass.",
       "requirements": [
         {
-          "requirement": "FR-1/AC-1: installing or updating the client is one self-contained unattended action that creates and owns a dedicated dependency environment, places every runtime dependency of the installed products in it, and makes the installed client command and every launcher the installation places run with that environment and never with a runtime or package collection supplied elsewhere.",
+          "requirement": "FR-1: Installing or updating the client is one self-contained, unattended action that creates and owns a dedicated dependency environment, places every runtime dependency in it, and makes the installed client and every launcher run from it; a combined install with the engine and background service puts the capabilities they need (publishing integration, usage accounting) in that environment too.",
           "verdict": "pass",
-          "note": "install.sh creates the environment (own environment under the client prefix for a client-only run, the engine installation's environment for a combined run) and the placed launcher starts the environment's interpreter in isolated mode, so nothing outside the environment can change what it imports; the declared timeout/verdict and environment tests exercise exactly this, including a run with the machine's shared package locations poisoned."
+          "note": "install.sh creates and owns the environment, installs the client into it and launches the environment's own interpreter in isolated mode; the combined path joins the engine-created environment documented in docs/engine-contract.md section 2a."
         },
         {
-          "requirement": "FR-1/AC-6 (first half): when the engine and the background service are installed together, the runtime capabilities they need — including publishing integration and usage accounting — live in that same created environment, and the installed commands and launchers of both products run with it.",
+          "requirement": "FR-2: After the action the client is usable at once, including from a newly started terminal, with no manual dependency or environment step, even with no runtime dependency previously present.",
           "verdict": "pass",
-          "note": "The engine installation reached at FORGEL_INSTALL_ROOT creates and owns the environment that carries the engine's runtime extras; the client joins that environment for a combined run. docs/engine-contract.md records the guarantee the client relies on (the interpreter under the engine install root's environment) and matches the engine side's documented installation guide, which now describes the same dedicated environment and extras."
+          "note": "README states this explicitly and the installer keeps the fresh-login-shell check; tests/test_install_environment.py and tests/test_install_fresh_shell_answer.py exercise a zero-preinstalled-dependency install and fresh shell resolution."
         },
         {
-          "requirement": "FR-2/AC-2: after the action the client is usable at once, including from a newly started terminal, with no dependency or environment step, even when no runtime dependency was present beforehand.",
+          "requirement": "FR-3: Repeating the installation for the installed version succeeds and leaves one installation and one terminal start-up contribution; a newer version replaces the installation and its environment and leaves no older copy selected.",
           "verdict": "pass",
-          "note": "The installation places the launcher and its PATH block itself and the fresh-login-shell check the installer performs is exercised by the attributed tests; the guide states the no-manual-step behaviour without contradiction."
+          "note": "The installer keeps a single marked PATH block and replaces the environment on a newer version; the README documents both behaviours and the attributed tests cover repeat and upgrade."
         },
         {
-          "requirement": "FR-3/AC-3: repeating the installation for the installed version succeeds and leaves one installation with one contribution to terminal start-up settings; a newer version replaces the previous installation and its environment with no older copy selected.",
+          "requirement": "FR-4: A preparation failure ends unsuccessfully, names the failed step and the next action, reports no installed version, keeps the previous working installation at its previous version, and selects no partial or competing environment.",
           "verdict": "pass",
-          "note": "The installer writes a single marked block guarded so sourcing it again yields one entry, and re-running reuses the one environment; the guide describes repeat and replacement in the same terms."
+          "note": "The client package is built in a private area and placed into the environment only after it is checked there, so a failed preparation leaves the prior installation and environment selected; README describes the failure reporting."
         },
         {
-          "requirement": "FR-4/AC-4: when the environment or a required dependency cannot be prepared, the run ends unsuccessfully naming the failed step and next action, reports no installed version, and leaves a previously working installation working at its previous version with no partial or competing environment selected.",
+          "requirement": "FR-5: Removing the client takes back the installed client, its command name, its start-up contribution and the dependency environment it created, while preserving owner project data and unrelated files.",
           "verdict": "pass",
-          "note": "The client package is built in a private area and placed into the environment only after it was checked there, so a failure never selects a partial environment; the failure paths print the failed step and the next action and withhold the success line. The guide states the same behaviour."
+          "note": "The uninstall path removes the client-owned environment and marked PATH blocks and leaves a shared engine environment and unrelated files in place; README documents the ownership boundary."
         },
         {
-          "requirement": "FR-5/AC-5: removing the client takes back the installed client, the name it is reached by, its contribution to terminal start-up settings and the dependency environment created for it, while preserving the owner's project data and unrelated files.",
+          "requirement": "FR-6: With engine and client installed together, the installed client and every launcher placed for either product run with the created environment, and a background service already running moves onto the newly installed copy.",
           "verdict": "pass",
-          "note": "Uninstall removes the client, the launcher, the marked block from the candidate profiles and a client-owned environment, and for a shared engine environment removes only the client's own package; the guide documents this and the preservation of files the installer did not create."
+          "note": "docs/engine-contract.md section 2a fixes the shared environment contract the client installer relies on and the README plus installer handle restarting a running worker onto the new copy."
         },
         {
-          "requirement": "FR-6 (second half)/AC-6 (second half): a background service already running at installation or update time moves onto the newly installed copy so later work is served by it, running from the created environment.",
+          "requirement": "FR-7 / AC-7: By review of the installation guide text, it states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.",
           "verdict": "pass",
-          "note": "The run ends a running worker and starts one from the engine copy it installed (including a client-only change over a kept engine), reports that replacement together with the engine version, and leaves exactly one worker; the stand-in engine exposes the recorded daemon status/stop/ensure interface so the worker tests exercise the real installer path."
+          "note": "README.md states all three points directly: 'The installer creates and uses a dependency environment of its own', 'No dependency, environment, activation or configuration step is needed before or after the installation', and that a running worker is ended and restarted from the installed copy. No automated test reads the documentation."
         },
         {
-          "requirement": "FR-7/AC-7 (review-only): by review of the installation guide's text, it states that installation creates and uses its own dependency environment, that no manual dependency or environment step is needed, and that a running background service moves onto the installed copy.",
+          "requirement": "Change hygiene: one coherent change in the client repository, no unrelated, temporary, debug or generated files, and no deleted or weakened tests.",
           "verdict": "pass",
-          "note": "README.md states all three: the installer creates and owns its own dependency environment that the installed client and launchers start from; no dependency, environment, activation or configuration step is needed before or after, including from a newly started terminal; and a running background service moves onto the newly installed copy. The surrounding text (combined vs client-only, uninstall, variables table) is consistent with it, and no automated test reads the guide."
-        },
-        {
-          "requirement": "Process constraints: English artifacts, no documentation-reading tests, no removed tests, no unrelated/temporary/debug/generated files in the attributed change, coherent change that includes every file it needs.",
-          "verdict": "pass",
-          "note": "All attributed text is English; the attributed test files exercise the installer and the installed launcher, not documentation; no test removal was recorded; the attributed set (installer, the stand-in engine installer that mirrors the recorded contract, the environment suite, the installer/installed-copy tests and the two documents) is internally consistent, and the uncommitted main-repository test changes were correctly left out as escalated. QA and the task test command pass."
+          "note": "The attributed change touches only the installer, the installation guide, the engine-contract document, the stub engine installer and the installer test suite; the two uncommitted harness files are explicitly escalated and outside this diff, and no tests were removed."
         }
       ],
       "blocking": [],
