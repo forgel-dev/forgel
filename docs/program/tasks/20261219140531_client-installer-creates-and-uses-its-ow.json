@@ -180,13 +180,25 @@
     {
       "status": "done",
       "at": "2026-12-19T18:26:52+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T18:27:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T18:27:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T18:48:25+00:00"
     }
   ],
   "created_at": "2026-12-19T14:05:31+00:00",
-  "started_at": "2026-12-19T17:56:39+00:00",
-  "finished_at": "2026-12-19T18:26:52+00:00",
+  "started_at": "2026-12-19T18:27:36+00:00",
+  "finished_at": "2026-12-19T18:48:25+00:00",
   "result": {
-    "summary": "The task is complete: the Forgel Code installer now creates and owns a dedicated dependency environment for the installation, places every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), and makes the installed `forgel-code` command and every launcher the installation places run from that environment in isolated mode rather than from a runtime or package collection supplied elsewhere on the machine. Installation is one unattended action that leaves a client usable at once, including from a newly started login shell; repeating it for the installed version leaves one installation and one terminal start-up contribution; a newer version replaces the previous installation and its environment; a failure while preparing the environment or a dependency ends unsuccessfully, names the failed step and next action, reports no installed version, and keeps the previously working installation usable; removal takes back the client, its launcher, its terminal start-up contribution and its dependency environment while preserving owner project data; combined installation with the engine runs every launcher from the created environment and moves an already running background service onto the newly installed copy. The installation guide describes the created environment, the absence of manual dependency or environment steps, and the moved background service, and the engine contract document records the engine-side contract the client relies on. This retry verified the existing completed tree: the task's test selection (`python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session`) exited 0 with 125 tests passing, including the earlier reviewer-reported harness fix where a question-state read that finds an empty or not-yet-written file is retried until a readable state appears. No further code change was required.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
+    "summary": "The installer work for this task was already complete in the previous attempts and still meets the specification: install.sh creates and owns a dedicated dependency environment per installation, installs every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), makes forgel-code and every placed launcher run from that environment in isolated mode, supports idempotent repeat, in-place replacement on a newer version, failure-safe preparation that keeps the previous working installation, removal that preserves owner project data, and moves an already running background service onto the newly installed copy; README.md and docs/engine-contract.md describe the behaviour. This retry re-verified the tree: the task test selection passed, 125 tests OK. The only remaining gap from the earlier reviewer-reported harness flakiness was that two question-state assertions in tests/test_release_audit_session.py still read the engine's question state file directly instead of through the bounded wait helper that tolerates an empty or not-yet-written file; both now use wait_for_question_states, matching the other assertion in the same module. Re-ran the two affected whole-session tests and tests.test_harness_isolation, all passing. The external stop reported in the reviewer feedback is a release-train condition, not a code defect in this repository.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -602,26 +614,138 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "question",
+          "tests/test_harness_isolation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "question",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "questions_state.read_text\\|wait_for_question_states\\|question_states()",
+          "tests/test_release_audit_session.py",
+          "tests/test_harness_isolation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "answered\\|questions.json\\|state",
+          "forgel_code/session.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "answered",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class ",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "an answered question stayed on the screen\\|the typed answer was not delivered as exactly the owner's words",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_release_audit_installed",
+          "tests.test_harness_isolation",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 563.784s\n\nOK\n",
+    "test_output": ".............................................................................................................................\n----------------------------------------------------------------------\nRan 125 tests in 582.288s\n\nOK\n",
     "assumptions": [
-      "Installation records and terminal start-up contributions are identified by the existing installation prefix and marked profile block, so repeat, update and removal act on the task's own entries only.",
-      "Owner project data lives outside the installation prefix and the created dependency environment, so removal preserves it.",
-      "A combined installation is initiated from the client installer and prepares the engine and its runtime dependencies inside the same owned environment."
+      "The external release-train stop recorded in the reviewer feedback requires no code change in this repository; all task acceptance criteria were already satisfied and verified by the task test selection."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 122,
-      "estimated_input_tokens": 23190935,
-      "provider_input_tokens": 33885456,
-      "provider_output_tokens": 180427,
-      "cache_hit_tokens": 33577344,
-      "cache_miss_tokens": 308112,
-      "estimated_tokens": 43170,
+      "model_calls": 134,
+      "estimated_input_tokens": 23637579,
+      "provider_input_tokens": 34405939,
+      "provider_output_tokens": 188119,
+      "cache_hit_tokens": 34069888,
+      "cache_miss_tokens": 336051,
+      "estimated_tokens": 41345,
       "state": ""
     },
     "test_removals": [],
@@ -629,11 +753,11 @@
     "escalated": [
       {
         "path": "tests/test_harness_isolation.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: adds tests for observing question-state files in the release audit session harness."
+        "reason": "Unrelated to this task's installer and dependency-environment change: adds tests observing question-state files in the release audit session harness."
       },
       {
         "path": "tests/test_release_audit_session.py",
-        "reason": "Unrelated to this task's installer and dependency-environment change: changes question-state polling for the release audit session tests."
+        "reason": "Unrelated to this task's installer and dependency-environment change: alters question-state polling for the release audit session tests."
       }
     ],
     "git": {
@@ -736,7 +860,7 @@
       "next_at": ""
     },
     "feedback": [
-      "The stopped task 20261219140531_client-installer-creates-and-uses-its-ow is now done with a green review, and every task of the release is done, so the release train can continue from its audit/finalization stage."
+      "Every task of release 20261218141445506607 is done with a green review and the release stopped without a recorded error, so the train can continue to its audit and finalization."
     ],
     "attempts": 0,
     "rework_count": 1,

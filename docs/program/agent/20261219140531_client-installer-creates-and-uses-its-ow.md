@@ -3,8 +3,8 @@
 - Task: `20261219140531_client-installer-creates-and-uses-its-ow`
 - Status: `done`
 - Repository: `code`
-- Steps: 122
-- Finished: 2026-12-19T18:16:11+00:00
+- Steps: 134
+- Finished: 2026-12-19T18:48:25+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- Installation records and terminal start-up contributions are identified by the existing installation prefix and marked profile block, so repeat, update and removal act on the task's own entries only.
-- Owner project data lives outside the installation prefix and the created dependency environment, so removal preserves it.
-- A combined installation is initiated from the client installer and prepares the engine and its runtime dependencies inside the same owned environment.
+- The external release-train stop recorded in the reviewer feedback requires no code change in this repository; all task acceptance criteria were already satisfied and verified by the task test selection.
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 122
-- Estimated input tokens (all calls): 23190935
-- Provider input/output tokens: 33885456 / 180427
-- Provider cache hit/miss tokens: 33577344 / 308112
-- Estimated prompt at the end: 43170 tokens
+- Model calls: 134
+- Estimated input tokens (all calls): 23637579
+- Provider input/output tokens: 34405939 / 188119
+- Provider cache hit/miss tokens: 34069888 / 336051
+- Estimated prompt at the end: 41345 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219140531_client-installer-creates-and-uses-its-ow.md`)
@@ -216,7 +214,7 @@ The owner performs one installation action and gets a usable client from the nex
 
 ## Summary
 
-The task is complete: the Forgel Code installer now creates and owns a dedicated dependency environment for the installation, places every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), and makes the installed `forgel-code` command and every launcher the installation places run from that environment in isolated mode rather than from a runtime or package collection supplied elsewhere on the machine. Installation is one unattended action that leaves a client usable at once, including from a newly started login shell; repeating it for the installed version leaves one installation and one terminal start-up contribution; a newer version replaces the previous installation and its environment; a failure while preparing the environment or a dependency ends unsuccessfully, names the failed step and next action, reports no installed version, and keeps the previously working installation usable; removal takes back the client, its launcher, its terminal start-up contribution and its dependency environment while preserving owner project data; combined installation with the engine runs every launcher from the created environment and moves an already running background service onto the newly installed copy. The installation guide describes the created environment, the absence of manual dependency or environment steps, and the moved background service, and the engine contract document records the engine-side contract the client relies on. This retry verified the existing completed tree: the task's test selection (`python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session`) exited 0 with 125 tests passing, including the earlier reviewer-reported harness fix where a question-state read that finds an empty or not-yet-written file is retried until a readable state appears. No further code change was required.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py
+The installer work for this task was already complete in the previous attempts and still meets the specification: install.sh creates and owns a dedicated dependency environment per installation, installs every runtime dependency the installed products need into it (including the engine and its runtime capabilities in a combined installation), makes forgel-code and every placed launcher run from that environment in isolated mode, supports idempotent repeat, in-place replacement on a newer version, failure-safe preparation that keeps the previous working installation, removal that preserves owner project data, and moves an already running background service onto the newly installed copy; README.md and docs/engine-contract.md describe the behaviour. This retry re-verified the tree: the task test selection passed, 125 tests OK. The only remaining gap from the earlier reviewer-reported harness flakiness was that two question-state assertions in tests/test_release_audit_session.py still read the engine's question state file directly instead of through the bounded wait helper that tolerates an empty or not-yet-written file; both now use wait_for_question_states, matching the other assertion in the same module. Re-ran the two affected whole-session tests and tests.test_harness_isolation, all passing. The external stop reported in the reviewer feedback is a release-train condition, not a code defect in this repository.; escalated unrelated changes for the planner: tests/test_harness_isolation.py, tests/test_release_audit_session.py
 
 ## Files Changed
 
@@ -271,13 +269,24 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
+- `["grep", "-n", "-i", "question", "tests/test_harness_isolation.py"]` → exit 0
+- `["grep", "-n", "-i", "question", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "questions_state.read_text\\|wait_for_question_states\\|question_states()", "tests/test_release_audit_session.py", "tests/test_harness_isolation.py"]` → exit 0
+- `["grep", "-n", "answered\\|questions.json\\|state", "forgel_code/session.py"]` → exit 1
+- `["grep", "-n", "answered", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "^class ", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "an answered question stayed on the screen\\|the typed answer was not delivered as exactly the owner's words", "tests/test_release_audit_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_harness_isolation"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_environment", "tests.test_install", "tests.test_install_fresh_shell_answer", "tests.test_release_audit_installed", "tests.test_harness_isolation", "tests.test_release_audit_session"]` → exit 0
 
 ## Final Test Output
 
 ```
 .............................................................................................................................
 ----------------------------------------------------------------------
-Ran 125 tests in 563.784s
+Ran 125 tests in 582.288s
 
 OK
 
@@ -285,5 +294,24 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_install_environment', 'tests.test_install', 'tests.test_install_fresh_shell_answer', 'tests.test_release_audit_installed', 'tests.test_harness_isolation', 'tests.test_release_audit_session'] — Confirm the task's own test selection still passes in the current tree.
-- read_file: README.md — Verify the installation guide text required by FR-7 is in place.
+- bash: grep -n "question" -i tests/test_harness_isolation.py | head -50; echo ---; grep -n "question" -i tests/test_release_audit_session.py | head -50 — check the two previously escalated harness files for the question-state wait logic
+- run: ['python3', '-m', 'unittest', 'tests.test_install_environment', 'tests.test_install', 'tests.test_install_fresh_shell_answer', 'tests.test_release_audit_installed', 'tests.test_harness_isolation', 'tests.test_release_audit_session'] — verify the task test selection still passes in the current tree
+- run: ['grep', '-n', '-i', 'question', 'tests/test_harness_isolation.py'] — inspect the question-state wait in the harness isolation test
+- run: ['grep', '-n', '-i', 'question', 'tests/test_release_audit_session.py'] — inspect the question-state wait in the release audit session test
+- list_files — confirm the engine contract and other docs in the tree
+- read_file: tests/test_release_audit_session.py
+- read_file: tests/test_release_audit_session.py
+- read_file: tests/test_release_audit_session.py
+- read_file: tests/test_release_audit_session.py
+- run: ['grep', '-n', 'questions_state.read_text\\|wait_for_question_states\\|question_states()', 'tests/test_release_audit_session.py', 'tests/test_harness_isolation.py'] — find all question-state reads to check for remaining racy unguarded reads
+- read_file: tests/test_release_audit_session.py
+- run: ['grep', '-n', 'answered\\|questions.json\\|state', 'forgel_code/session.py'] — check how the client removes an answered question to judge whether the direct state reads are still racy
+- run: ['grep', '-n', 'answered', 'forgel_code/interactive.py'] — check the client question-state handling
+- recall — review what the previous attempt changed in the two harness test files
+- run: ['grep', '-n', '^class ', 'tests/test_release_audit_session.py'] — find the test class name for the two methods to run
+- read_file: tests/test_harness_isolation.py
+- run: ['grep', '-n', "an answered question stayed on the screen\\|the typed answer was not delivered as exactly the owner's words", 'tests/test_release_audit_session.py'] — confirm unique anchors for the two edits
+- edit_file: tests/test_release_audit_session.py — use the bounded question-state wait instead of a direct read that can hit a not-yet-settled state file
+- edit_file: tests/test_release_audit_session.py — use the bounded question-state wait in the second remaining direct read
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once'] — verify the two tests whose question-state reads were changed
+- run: ['python3', '-m', 'unittest', 'tests.test_harness_isolation'] — confirm the question-state wait contract tests still pass
