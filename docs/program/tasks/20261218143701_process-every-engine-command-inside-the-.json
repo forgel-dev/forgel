@@ -162,19 +162,33 @@
     {
       "status": "done",
       "at": "2026-12-18T16:46:33+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-19T06:00:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-19T06:00:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-19T09:12:44+00:00"
     }
   ],
   "created_at": "2026-12-18T14:37:01+00:00",
-  "started_at": "2026-12-18T16:27:17+00:00",
-  "finished_at": "2026-12-18T16:46:33+00:00",
+  "started_at": "2026-12-19T06:00:03+00:00",
+  "finished_at": "2026-12-19T09:12:44+00:00",
   "result": {
-    "summary": "Implemented the daemon-owned command surface with settled exemptions and fixed the remaining gaps from the rewritten specification.\n\n- The daemon accepts forwarded operations on a private socket and carries them out synchronously on its single main-loop thread at iteration boundaries, serialized with background work and with each other. The CLI forwards every non-exempt operation, starts a daemon first when none runs, and relays stdout/stderr, exit status, failures and SystemExit unchanged.\n- Exempt operations stay direct: daemon lifecycle control (start, stop, status), version/identity reporting with no daemon left behind, read-only cost reporting with no daemon started, and the long-lived interactive/server surfaces (chat, telegram, serve, live) that never enter the main loop.\n- Fixed daemon auto-start so the child runs the same engine copy when the caller has relative PYTHONPATH or relative FORGEL_* paths: relative path environment entries are resolved against the caller directory before the daemon starts in its own home. This also stopped the live-session tests from starting an unrelated installed engine or failing with an unserved socket.\n- Kept the read-only cost report from creating SQLite sidecar files on a clean ledger by opening it immutably when no write-ahead log is pending, so read-only reporting leaves daemon working data and recorded state unchanged.\n- Added tests proving relative-path daemon startup, direct version reporting with no daemon and no working data, read-only cost state preservation, and that version, cost, live, serve and telegram run directly while the daemon main loop is frozen. Adapted the live-session script-surface helper to the daemon-side execution path so it starts no background daemon; all assertions are unchanged.\n- The declared daemon command surface end-to-end scenario's asserted facts remain consistent with this behavior (version leaves no daemon, lifecycle stays direct, forwarded operations and failures go through the daemon, a frozen daemon holds forwarded calls). The scenario itself is left to the release's verification task.\n\nTests run and passed: the forwarding, live, cost, daemon, lifecycle, lock, command-surface gate, client, console, model, pending-message, project-resolution, proposed-change and question modules (342 tests), plus the daemon module (29 tests); `make lint` passes.",
+    "summary": "Fixed the remaining blocking behavior of the daemon-owned command surface and verified it end to end.\n\n- Forwarded requests are now taken up not only at idle loop boundaries but also at the daemon's existing background step checkpoints, always synchronously on the single main-loop thread; background work is suspended for the request and resumes afterwards, so a long background cycle can no longer starve an invoking client (for example the installed client's project selection) while the daemon is busy.\n- Relayed daemon output is flushed to the invoking process as each frame arrives instead of staying buffered until process exit, which restores streamed action events and lets interactive proposal decisions reach the caller before the operation finishes.\n- The forwarding request carries whether the caller's input stream can actually carry an answer, so decision-capable piped input behaves exactly like direct processing while terminal-like or absent input never waits for input the caller did not send.\n- The client terminal end-to-end harness now holds the run's daemon via the engine's own pause/stop control between scenarios and parks fixture work while the resume-command steps lift the pause, since a forwarded invocation now leaves a running daemon that would otherwise advance the scenario's static fixture work; all scenario assertions remain unchanged.\n- Added regression tests for a forwarded request being served between background steps with two concurrent callers and background resuming, for streamed relayed output being flushed while the operation still runs, and for a forwarded request needing no input matching direct processing without waiting.\n\nThe full declared client terminal end-to-end command (`env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) now exits 0 with all 46 scenarios passing, including project selection and all subsequent client operations. The task's unit test command passed 374 tests, and `make lint` passed.",
     "files_changed": [
       "src/forgel/client_cli.py",
       "src/forgel/daemon.py",
       "src/forgel/entry.py",
       "src/forgel/forwarding.py",
       "src/forgel/ledger.py",
+      "src/forgel/preemption.py",
+      "tests/e2e/run_client_terminal_e2e.py",
       "tests/fixtures/daemon_command_baseline.json",
       "tests/test_client.py",
       "tests/test_client_terminal_decisions.py",
@@ -1805,58 +1819,390 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client_terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client_terminal.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client_terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client_terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_pending_messages",
+          "tests.test_owner_message_interruption",
+          "tests.test_proposed_changes",
+          "tests.test_live",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_daemon_activity.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,command,slash,hand_typed,ordinary_input,answer",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=diff",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_diff_calls.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_diff_calls.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_say_pipe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_say_pipe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=diff,live_activity,in_flight_indicator",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_live",
+          "tests.test_costs",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle.DaemonLifecycleTest.test_stop_does_not_end_another_engine_worker",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_live",
+          "tests.test_costs",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import unittest,sys; s=unittest.defaultTestLoader.loadTestsFromName('tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps'); r=unittest.TextTestRunner(verbosity=1).run(s); sys.exit(0 if r.wasSuccessful() else 1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_live",
+          "tests.test_costs",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_live",
+          "tests.test_costs",
+          "tests.test_daemon",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_client",
+          "tests.test_client_terminal_decisions",
+          "tests.test_console",
+          "tests.test_model",
+          "tests.test_pending_messages",
+          "tests.test_project_resolution",
+          "tests.test_proposed_changes",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "............................................................................................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaf54ty1h/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaf54ty1h/model-script.json does not exist\n.........[spec] task 1/1: writing\n[plan] client-1b834733: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261218164352_broken-change is not complete (failed); its state is unchanged\n.error: task 20261218164352_add-a-health-endpoint needs --notes with the reason it is sent back\n...................................................[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwadnlmhn/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwadnlmhn/no-such-folder'\n........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpdv557pxy/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpdv557pxy/private'\n...............................[spec] task 1/1: writing\n[plan] proposals-862c16ef: 1 task(s) recorded and queued\n........................................\n----------------------------------------------------------------------\nRan 371 tests in 107.663s\n\nOK\n",
+    "test_output": "...............................................................................................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwdbwpi4g/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpwdbwpi4g/model-script.json does not exist\n.........[spec] task 1/1: writing\n[plan] client-a0fde5aa: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261219091203_broken-change is not complete (failed); its state is unchanged\n.error: task 20261219091203_add-a-health-endpoint needs --notes with the reason it is sent back\n...................................................[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n...................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpxhvkt2tw/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpxhvkt2tw/no-such-folder'\n........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6t_atyz1/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6t_atyz1/private'\n...............................[spec] task 1/1: writing\n[plan] proposals-5c844112: 1 task(s) recorded and queued\n........................................\n----------------------------------------------------------------------\nRan 374 tests in 193.528s\n\nOK\n",
     "assumptions": [
-      "The declared daemon command surface end-to-end scenario is owned by the release's separate verification task; this task kept its implementation consistent with every fact that scenario judges and did not edit the scenario or its gate test.",
-      "Operation-level unit tests that exercise handler behavior use the daemon-side execution path directly (including the live-session script helper) so they spawn no background daemon; the live command and daemon lifecycle paths are still exercised through the public entry point.",
-      "A read-only ledger with no pending write-ahead log is opened immutably so a report creates no SQLite sidecar files; a ledger with a pending log is still read through that log."
+      "A forwarded invocation is still served at idle loop boundaries and is additionally taken up at the daemon's existing background step checkpoints while background work is in progress; it executes on the same main-loop thread and the background work resumes afterwards.",
+      "The client terminal end-to-end harness adapts only daemon state handling to the new behavior that a forwarded invocation leaves a daemon running: it uses the engine's own pause and stop controls between scenarios and parks fixture work while the resume-command steps lift the pause; the scenario assertions and the client itself are unchanged.",
+      "For forwarded operations, the caller's input stream kind is carried to the daemon so a non-answerable input such as a terminal or absent input produces the same outcome as direct processing without waiting for input."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 269,
-      "estimated_input_tokens": 51065788,
-      "provider_input_tokens": 64584865,
-      "provider_output_tokens": 296093,
-      "cache_hit_tokens": 63947136,
-      "cache_miss_tokens": 637729,
-      "estimated_tokens": 248169,
+      "model_calls": 385,
+      "estimated_input_tokens": 71463654,
+      "provider_input_tokens": 90331884,
+      "provider_output_tokens": 418360,
+      "cache_hit_tokens": 89304832,
+      "cache_miss_tokens": 1027052,
+      "estimated_tokens": 273820,
       "state": ""
     },
     "test_removals": [],
     "escalated": [],
     "git": {
-      "base": "d30a05f4c1e41a6fcaed4ae722245861e2609dea",
-      "head": "5b15df827433f267a1ca29f5198e857946ed580b",
-      "commit": "5b15df827433f267a1ca29f5198e857946ed580b",
+      "base": "fca82affbfc70565f1a93dbfef9821c8cb1c6e45",
+      "head": "b926a3b36f6505fc83c11407302067577ff5697e",
+      "commit": "b926a3b36f6505fc83c11407302067577ff5697e",
       "commits": [
         "941d0994588d98475da44447ce1111e0fefd6460",
-        "5b15df827433f267a1ca29f5198e857946ed580b"
+        "5b15df827433f267a1ca29f5198e857946ed580b",
+        "b926a3b36f6505fc83c11407302067577ff5697e"
       ]
     },
     "report": "docs/program/agent/20261218143701_process-every-engine-command-inside-the-.md",
-    "attempts": 2,
+    "attempts": 0,
     "last_failure": {
       "kind": "spec",
       "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
       "retryable": false
     },
-    "retry_after": "2026-12-18T16:26:43+00:00",
     "spec_feedback": [
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
     ],
     "feedback": [
-      "The task specification was rewritten after the previous attempt (revision history 1.1.0 and 1.2.0). Re-read the specification in the task and in the repository before touching code: the blanket wording 'every operation other than the daemon's lifecycle operations' is superseded.",
-      "The new version settles the exemptions that stay direct and keeps their documented contracts: daemon worker lifecycle control (start/stop/status), reporting the engine's own version or identity (leaves no daemon running), an operation whose documented contract is read-only reporting without writing state (starts no daemon and creates or changes no daemon working data or recorded state), and long-lived interactive session and long-running server operations (never enter or occupy the main loop).",
-      "Check the current implementation, tests and recorded comparison baseline against that settled exemption set and the new wording: every operation outside the exempt categories must be forwarded to and executed inside the daemon main loop, the relayed readable text, the single structured result, the success or failure outcome and the reported failure reason and detail must equal direct processing for success and failure alike, and failures raised inside the daemon must reach the caller unchanged.",
-      "The new end-to-end criterion requires the declared daemon command surface scenario on the real engine runtime with a real daemon to exercise the forwarded operations and assert the settled exemptions, including that a version or identity report leaves no daemon running and that a read-only report leaves state unchanged. Inspect the declared scenario and its asserted facts and make the task's behaviour consistent with what it judges; do not weaken or remove any existing assertion."
+      "The declared client terminal end-to-end run fails: after installation the installed client's 'use <project> --json' call never returns and the driver times out after 180 seconds while the engine version is reported correctly.",
+      "Make the forwarded engine operation complete and return its outcome to the invoking client process instead of blocking, for the client commands the installed client issues (project selection in particular).",
+      "Confirm that a daemon started by a forwarded client invocation does not keep the invoking process waiting on its output or input pipes, and that no operation forwarded on behalf of the client waits for input the client did not send.",
+      "Re-run the whole declared client terminal end-to-end command after the fix; it must exit 0 with the project-selection and subsequent client operations passing."
     ],
     "spec_issues": [],
-    "failure": {},
     "qa": {
       "status": "pass",
       "runtime": "local + environment.yaml",
@@ -1985,6 +2331,8 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "rework_count": 1,
+    "failure": {}
   }
 }
