@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-19T15:19:09+00:00
+- Finished: 2026-12-19T17:54:17+00:00
 
 ## Checks
 
@@ -14,11 +14,11 @@
 ## Output
 
 ```
-$ python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed
+$ python3 -m unittest tests.test_install_environment tests.test_install tests.test_install_fresh_shell_answer tests.test_release_audit_installed tests.test_harness_isolation tests.test_release_audit_session
 # cwd: /Users/okalistratov/Documents/sites/code
-........................................................................................................
+.............................................................................................................................
 ----------------------------------------------------------------------
-Ran 104 tests in 424.557s
+Ran 125 tests in 577.594s
 
 OK
 
