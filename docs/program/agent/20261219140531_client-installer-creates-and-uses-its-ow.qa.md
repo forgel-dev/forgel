@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-19T17:54:17+00:00
+- Finished: 2026-12-19T18:25:43+00:00
 
 ## Checks
 
@@ -18,7 +18,7 @@ $ python3 -m unittest tests.test_install_environment tests.test_install tests.te
 # cwd: /Users/okalistratov/Documents/sites/code
 .............................................................................................................................
 ----------------------------------------------------------------------
-Ran 125 tests in 577.594s
+Ran 125 tests in 571.426s
 
 OK
 
