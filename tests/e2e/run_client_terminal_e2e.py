@@ -72,6 +72,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel.artifacts import write_text  # noqa: E402
 from forgel.config import Settings  # noqa: E402
+from forgel.control import set_paused  # noqa: E402
 from forgel.i18n import t as translate  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
@@ -1856,6 +1857,33 @@ def engine_wrapper(home: Path) -> Path:
     return path
 
 
+def stop_engine_daemon(engine: Path, values: dict[str, str]) -> None:
+    """End the engine's background worker for the run's own home."""
+
+    subprocess.run(
+        [str(engine), "daemon", "--stop", "--json"],
+        env=values,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def hold_engine_daemon(home: Path, engine: Path, values: dict[str, str]) -> None:
+    """Keep the daemon serving forwarded commands without advancing fixtures.
+
+    A forwarded invocation leaves a daemon running, and that daemon advances
+    the work recorded in the fixture projects. The scenario controls that work
+    itself, so between scenarios and while it displays static fixture work it
+    holds the daemon paused through the engine's own control state; forwarded
+    operations are still carried out by that daemon.
+    """
+
+    stop_engine_daemon(engine, values)
+    set_paused(home, True)
+
+
 def display_number() -> str:
     # A display of its own, in a high range so two runs and earlier runs never
     # share a server or a selection.
@@ -2936,6 +2964,12 @@ class Steps:
                 self._shown(rows) or "no such row",
             ),
         )
+
+    def _hold_daemon(self) -> None:
+        """End the run's daemon and keep a later one from advancing fixtures."""
+
+        engine = Path(self.values["FORGEL_ENGINE"])
+        hold_engine_daemon(engine.parent, engine, self.values)
 
     # -- parked fixture work for the project scenarios --------------------
     def _park_work(self) -> list[tuple[ProjectLayout, str, str]]:
@@ -6951,6 +6985,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     root = client_root()
     bridge: Bridge | None = None
     fixture: Fixture | None = None
+    engine: Path | None = None
+    values: dict[str, str] | None = None
     try:
         requested = scenario_selection(
             os.environ.get("FORGEL_E2E_SCENARIOS", "")
@@ -6972,6 +7008,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         bridge.start()
         engine = engine_wrapper(home)
         values = environment(home, engine, launcher)
+        hold_engine_daemon(home, engine, values)
         engine_version = engine_version_of(engine, values)
         add(
             checks,
@@ -7039,6 +7076,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         reset_seconds = 0.0
         for name in requested:
             reset_started = time.monotonic()
+            hold_engine_daemon(home, engine, values)
             restore_projects(snapshot, projects_dir)
             restore_projects(client_snapshot, client_home)
             if work_home.exists():
@@ -7059,6 +7097,13 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 client_version,
                 engine_version,
             )
+            parked_work: list[tuple[ProjectLayout, str, str]] = []
+            parked_releases: list[tuple[ProjectLayout, dict[str, Any], str]] = []
+            if name in {"command", "slash", "hand_typed"}:
+                # These steps send the resume command, which lifts the daemon
+                # pause; no fixture work may remain for the daemon to advance.
+                parked_work = steps._park_work()
+                parked_releases = steps._park_releases()
             reported = len(checks)
             try:
                 getattr(steps, name)()
@@ -7071,6 +7116,10 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                     % (type(exc).__name__, exc),
                 )
             finally:
+                if name in {"command", "slash", "hand_typed"}:
+                    steps._hold_daemon()
+                    steps._restore_releases(parked_releases)
+                    steps._restore_work(parked_work)
                 steps.close()
             if not [item for item in checks[reported:] if item[2].strip()]:
                 add(
@@ -7098,6 +7147,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ),
         )
     finally:
+        if engine is not None and values is not None:
+            stop_engine_daemon(engine, values)
         if bridge is not None:
             bridge.stop()
         if fixture is not None:

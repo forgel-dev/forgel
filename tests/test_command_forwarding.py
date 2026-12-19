@@ -772,6 +772,180 @@ class ForwardingProtocolTest(unittest.TestCase):
                     loop.join(15)
         self.assertFalse(loop.is_alive())
 
+    def test_relayed_output_reaches_the_caller_while_the_operation_runs(
+        self,
+    ) -> None:
+        server, _thread, stop = _start_loop_server(self.home)
+        self.addCleanup(stop.set)
+        self.addCleanup(server.close)
+        release = threading.Event()
+        started = threading.Event()
+
+        def execute(_argv: list[str]) -> int:
+            print("first")
+            started.set()
+            release.wait(10)
+            print("second")
+            return 0
+
+        class Relay:
+            def __init__(self) -> None:
+                self.parts: list[str] = []
+                self.written = threading.Event()
+                self.flushed = threading.Event()
+
+            def write(self, data: str) -> int:
+                self.parts.append(data)
+                self.written.set()
+                return len(data)
+
+            def flush(self) -> None:
+                self.flushed.set()
+
+        relay = Relay()
+        result: list[int] = []
+        env = dict(os.environ)
+        with mock.patch.dict(os.environ, {"FORGEL_HOME": str(self.home)}):
+            with mock.patch("forgel.entry.execute", side_effect=execute):
+                with mock.patch("sys.stdout", relay):
+                    caller = threading.Thread(
+                        target=lambda: result.append(
+                            forwarding.forward(
+                                [
+                                    "projects",
+                                    "--json",
+                                    "--home",
+                                    str(self.home),
+                                ]
+                            )
+                        ),
+                        name="forgel-caller",
+                        daemon=True,
+                    )
+                    caller.start()
+                    try:
+                        self.assertTrue(started.wait(10))
+                        self.assertTrue(relay.written.wait(10))
+                        self.assertTrue(
+                            relay.flushed.wait(10),
+                            "relayed output stayed buffered while the "
+                            "operation waited",
+                        )
+                        self.assertIn("first", "".join(relay.parts))
+                        self.assertTrue(caller.is_alive())
+                    finally:
+                        release.set()
+                    caller.join(10)
+        self.assertFalse(caller.is_alive())
+        self.assertEqual(result, [0])
+        self.assertEqual("".join(relay.parts), "first\nsecond\n")
+
+    def test_forwarded_requests_are_served_between_background_steps(
+        self,
+    ) -> None:
+        settings = _settings(self.home)
+        background_started = threading.Event()
+        background_resumed = threading.Event()
+        allow_checkpoint = threading.Event()
+        stop_flag = threading.Event()
+        calls: list[tuple[str, int]] = []
+
+        def run_once(
+            _settings: Settings,
+            _ledger: Ledger,
+            _log: Any,
+            _client: Any = None,
+        ) -> list[Any]:
+            if stop_flag.is_set():
+                raise daemon_module._DaemonStopped()
+            calls.append(("background:start", threading.get_ident()))
+            background_started.set()
+            allow_checkpoint.wait(10)
+            from forgel import preemption
+
+            preemption.checkpoint()
+            calls.append(("background:resume", threading.get_ident()))
+            background_resumed.set()
+            return []
+
+        def execute(argv: list[str]) -> int:
+            calls.append(("request:" + argv[0], threading.get_ident()))
+            print("handled:" + argv[0])
+            return 0
+
+        def daemon_thread() -> None:
+            ledger = Ledger(settings.db_path)
+            try:
+                run_daemon(
+                    settings,
+                    ledger,
+                    interval=0.05,
+                    log=lambda _m: None,
+                )
+            finally:
+                ledger.close()
+
+        env = dict(os.environ)
+        with mock.patch("forgel.daemon.run_once", side_effect=run_once):
+            with mock.patch("forgel.entry.execute", side_effect=execute):
+                loop = threading.Thread(
+                    target=daemon_thread,
+                    name="forgel-daemon-thread",
+                    daemon=True,
+                )
+                loop.start()
+                first: socket.socket | None = None
+                second: socket.socket | None = None
+                try:
+                    self.assertTrue(background_started.wait(15))
+                    path = forwarding.socket_path(self.home)
+                    deadline = time.monotonic() + 10
+                    while not path.exists() and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertTrue(path.exists())
+                    first = _open_request(
+                        path,
+                        ["projects", "--json", "--home", str(self.home)],
+                        env,
+                        self.work,
+                    )
+                    second = _open_request(
+                        path,
+                        ["active", "--json", "--home", str(self.home)],
+                        env,
+                        self.work,
+                    )
+                    allow_checkpoint.set()
+                    first_reply = _read_reply(first)
+                    first = None
+                    second_reply = _read_reply(second)
+                    second = None
+                    self.assertTrue(background_resumed.wait(10))
+                    self.assertEqual(
+                        calls,
+                        [
+                            ("background:start", loop.ident),
+                            ("request:projects", loop.ident),
+                            ("request:active", loop.ident),
+                            ("background:resume", loop.ident),
+                        ],
+                    )
+                    self.assertEqual(
+                        first_reply, (0, "handled:projects\n", "")
+                    )
+                    self.assertEqual(
+                        second_reply, (0, "handled:active\n", "")
+                    )
+                    self.assertNotEqual(loop.ident, threading.get_ident())
+                finally:
+                    allow_checkpoint.set()
+                    stop_flag.set()
+                    for connection in (first, second):
+                        if connection is not None:
+                            connection.close()
+                    loop.join(15)
+        self.assertFalse(loop.is_alive())
+
     def test_concurrent_forwarded_operations_leave_sequential_state(
         self,
     ) -> None:
@@ -1193,6 +1367,106 @@ class ForwardingEntryTest(unittest.TestCase):
             ledger.release_daemon_lock(pid, host)
         finally:
             ledger.close()
+
+    def test_a_forwarded_request_needing_no_answer_does_not_wait_for_input(
+        self,
+    ) -> None:
+        from forgel.layout import ProjectLayout
+        from forgel.program_manifest import set_entries
+
+        home, work, userhome = _fixture(self.root / "no-input")
+        self.addCleanup(_stop_daemon, home, userhome)
+        project = _project_id(home)
+        ledger = Ledger(home / "ledger.sqlite3")
+        try:
+            stored = ledger.get_project(project)
+        finally:
+            ledger.close()
+        assert stored is not None
+        layout = ProjectLayout.detect(stored["workspace"])
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "README.md").write_text("# app\n", encoding="utf-8")
+        response = json.dumps(
+            {
+                "kind": "file_changes",
+                "reply": "Change the readme.",
+                "repo_id": "main",
+                "files": [{"path": "README.md", "content": "# app\n\nchanged\n"}],
+            }
+        )
+        argv = [
+            "say",
+            "--project",
+            project,
+            "--text",
+            "hello",
+            "--json",
+            "--home",
+            str(home),
+        ]
+        env = {
+            **_base_env(home, userhome),
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+
+        def model_script() -> None:
+            (home / "model-script.json").write_text(
+                json.dumps({"responses": [response]}), encoding="utf-8"
+            )
+
+        model_script()
+        direct_out, direct_err = io.StringIO(), io.StringIO()
+        old_cwd = os.getcwd()
+        with mock.patch.dict(os.environ, env, clear=True):
+            with open(os.devnull, encoding="utf-8") as no_input:
+                with mock.patch("sys.stdin", no_input):
+                    with redirect_stdout(direct_out), redirect_stderr(
+                        direct_err
+                    ):
+                        os.chdir(work)
+                        try:
+                            direct_code = entry.execute(argv)
+                        finally:
+                            os.chdir(old_cwd)
+        model_script()
+        completed = subprocess.run(
+            [sys.executable, "-m", "forgel", *argv],
+            cwd=str(work),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, direct_code)
+        self.assertEqual(
+            _normalize(completed.stdout, self.root, home, work, project),
+            _normalize(direct_out.getvalue(), self.root, home, work, project),
+        )
+        self.assertEqual(
+            _normalize(completed.stderr, self.root, home, work, project),
+            _normalize(direct_err.getvalue(), self.root, home, work, project),
+        )
+        lines = [line for line in completed.stdout.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, completed.stdout)
+        payload = json.loads(lines[0])
+        self.assertEqual(payload["kind"], "answer")
+        self.assertNotIn("proposal", payload)
 
     def test_a_failure_inside_the_daemon_is_handed_back_unchanged(self) -> None:
         home, work, userhome = _fixture(self.root / "failure")

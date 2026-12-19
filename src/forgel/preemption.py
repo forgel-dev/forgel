@@ -94,31 +94,42 @@ class Controller:
 
     def drain(self) -> None:
         handled = False
+        message = False
         slot: ProjectSlot | None = None
         while True:
             current = self.current_slot()
-            if not self._take_one():
+            kind = self._take_one()
+            if not kind:
                 break
             handled = True
+            if kind == "message":
+                message = True
             if current is not None:
                 slot = current
-        if handled:
+        if handled and message:
             self._announce(
                 slot,
                 "background work resumes from the step it reached",
             )
 
-    def _take_one(self) -> bool:
+    def _take_one(self) -> str:
         slot = self.current_slot()
         if self.server is not None:
-            item = self.server.take_owner_request()
+            item = self.server.take_pending_request()
             if item is not None:
                 connection, reader, request = item
-                self._announce(
-                    slot,
-                    "an owner message was taken up at a step boundary; "
-                    "background work is suspended",
+                arguments = request.get("argv")
+                owner_message = (
+                    isinstance(arguments, list)
+                    and bool(arguments)
+                    and arguments[0] == "say"
                 )
+                if owner_message:
+                    self._announce(
+                        slot,
+                        "an owner message was taken up at a step boundary; "
+                        "background work is suspended",
+                    )
                 self.handling += 1
                 try:
                     self.server.execute_request(connection, reader, request)
@@ -130,14 +141,14 @@ class Controller:
                         connection.close()
                     except OSError:
                         pass
-                return True
+                return "message" if owner_message else "request"
         if slot is None:
-            return False
+            return ""
         from . import pending
 
         waiting = pending.waiting(slot.layout)
         if not waiting:
-            return False
+            return ""
         path, message = waiting[0]
         client = slot.client or self.client
         if client is None:
@@ -150,7 +161,7 @@ class Controller:
             except Exception:  # noqa: BLE001 - keep the message waiting
                 client = None
         if client is None:
-            return False
+            return ""
         try:
             from . import model_adapters
             from .model import answers_supplied_locally, project_model_name
@@ -163,9 +174,9 @@ class Controller:
             if not answers_supplied_locally(
                 client
             ) and adapter.defer(policy, slot.settings.peak_hours):
-                return False
+                return ""
         except Exception:  # noqa: BLE001 - keep the message for later
-            return False
+            return ""
         slot.set_client(client)
         self._announce(
             slot,
@@ -191,7 +202,7 @@ class Controller:
             taken = False
         finally:
             self.handling -= 1
-        return bool(taken)
+        return "message" if taken else ""
 
 
 def _controller() -> Controller | None:

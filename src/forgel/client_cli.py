@@ -334,6 +334,9 @@ def _answer_stream() -> bool:
     try:
         mode = os.fstat(stream.fileno()).st_mode
     except (AttributeError, OSError, ValueError):
+        answerable = getattr(stream, "answerable", None)
+        if answerable is not None:
+            return bool(answerable)
         # An input without a descriptor is a buffer the caller filled.
         return True
     return not stat.S_ISCHR(mode)

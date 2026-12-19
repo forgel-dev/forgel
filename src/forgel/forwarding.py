@@ -17,6 +17,7 @@ import json
 import os
 import select
 import socket
+import stat
 import sys
 import tempfile
 import threading
@@ -165,12 +166,14 @@ class _SocketInput(io.TextIOBase):
         sender: _Sender,
         isatty: bool,
         present: bool = True,
+        answerable: bool = True,
     ) -> None:
         super().__init__()
         self._reader = reader
         self._sender = sender
         self._isatty = bool(isatty)
         self._present = bool(present)
+        self.answerable = bool(answerable)
         self._buffer = ""
         self._eof = False
         self._asked = False
@@ -269,14 +272,6 @@ class DaemonRequestServer:
             pass
         self.socket.listen(128)
         self.socket.setblocking(False)
-        self._stashed: list[
-            tuple[
-                socket.socket,
-                FrameReader,
-                dict[str, Any] | None,
-                str,
-            ]
-        ] = []
 
     def fileno(self) -> int:
         return self.socket.fileno()
@@ -318,18 +313,11 @@ class DaemonRequestServer:
             }
         )
 
-    def _finish_stashed(
-        self,
-        connection: socket.socket,
-        reader: FrameReader,
-        request: dict[str, Any] | None,
-        error: str,
+    def _reject_invalid(
+        self, connection: socket.socket, error: str
     ) -> None:
         try:
-            if request is None:
-                self._send_request_error(connection, error)
-            else:
-                self._execute_request(connection, reader, request)
+            self._send_request_error(connection, error)
         except OSError:
             pass
         finally:
@@ -341,9 +329,6 @@ class DaemonRequestServer:
     def serve_pending(self) -> None:
         """Carry out every operation waiting at this loop boundary."""
 
-        while self._stashed:
-            connection, reader, request, error = self._stashed.pop(0)
-            self._finish_stashed(connection, reader, request, error)
         while True:
             try:
                 connection, _address = self.socket.accept()
@@ -367,14 +352,10 @@ class DaemonRequestServer:
                 except OSError:
                     pass
 
-    def take_owner_request(
+    def take_pending_request(
         self,
     ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
-        """Accept connections until one carries an owner message.
-
-        Other operations already accepted are kept whole for the next loop
-        boundary, so an owner message never reorders or drops them.
-        """
+        """Accept the next waiting operation, reporting a malformed one."""
 
         while True:
             try:
@@ -394,16 +375,9 @@ class DaemonRequestServer:
                     pass
                 continue
             if request is None:
-                self._stashed.append((connection, reader, None, error))
+                self._reject_invalid(connection, error)
                 continue
-            arguments = request.get("argv")
-            if (
-                isinstance(arguments, list)
-                and arguments
-                and arguments[0] == "say"
-            ):
-                return connection, reader, request
-            self._stashed.append((connection, reader, request, ""))
+            return connection, reader, request
 
     def execute_request(
         self,
@@ -437,6 +411,7 @@ class DaemonRequestServer:
             environment = None
         isatty = bool(request.get("stdin_isatty", False))
         present = bool(request.get("stdin_present", True))
+        answerable = bool(request.get("stdin_answerable", True))
 
         old_cwd = os.getcwd()
         old_env = dict(os.environ)
@@ -464,7 +439,9 @@ class DaemonRequestServer:
                             }
                         )
                     sys.stdin = (
-                        _SocketInput(reader, sender, isatty, present)
+                        _SocketInput(
+                            reader, sender, isatty, present, answerable
+                        )
                         if present
                         else None
                     )
@@ -737,6 +714,14 @@ def forward(arguments: Sequence[str]) -> int:
             stdin_isatty = bool(sys.stdin.isatty()) if stdin_present else False
         except (AttributeError, OSError, ValueError):
             stdin_isatty = False
+        stdin_answerable = False
+        if stdin_present and not stdin_isatty:
+            try:
+                mode = os.fstat(sys.stdin.fileno()).st_mode
+            except (AttributeError, OSError, ValueError):
+                stdin_answerable = True
+            else:
+                stdin_answerable = not stat.S_ISCHR(mode)
         sender.send(
             {
                 "type": "request",
@@ -745,6 +730,7 @@ def forward(arguments: Sequence[str]) -> int:
                 "env": dict(os.environ),
                 "stdin_isatty": stdin_isatty,
                 "stdin_present": stdin_present,
+                "stdin_answerable": stdin_answerable,
             }
         )
         while True:
@@ -771,10 +757,13 @@ def forward(arguments: Sequence[str]) -> int:
                 continue
             if kind == "output":
                 data = str(frame.get("data") or "")
-                if frame.get("stream") == "stderr":
-                    err_stream.write(data)
-                else:
-                    out_stream.write(data)
+                target = (
+                    err_stream
+                    if frame.get("stream") == "stderr"
+                    else out_stream
+                )
+                target.write(data)
+                target.flush()
                 continue
             if kind == "done":
                 code = int(frame.get("code") or 0)
