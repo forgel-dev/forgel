@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -129,13 +129,25 @@
     {
       "status": "done",
       "at": "2026-12-20T06:01:05+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T06:01:06+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T06:06:47+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T06:06:52+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "2026-12-20T05:34:09+00:00",
-  "finished_at": "2026-12-20T06:01:05+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Implemented the daemon API operations for agent questions, answers and in-flight request interruption and documented them in the daemon API contract.\n\nWhat changed:\n- Question listing (`questions`): the operation now lists only the caller's scope (explicit `project` parameter or the session's selected project), and with no project set it lists every project's pending questions as one oldest-first ordered list. Each listed question carries `project` (`id`, `name`), asking agent, prompt, ordered option labels and descriptions, `multi_select` and `free_text`. Listing remains read-only; unknown projects and questions yield structured errors; approval gates are never questions; capability rules are unchanged.\n- Answering/declining (`answer`) keeps and documents the engine's existing validation and single-settlement/delivery rules (one option, several options for multi-select, own text, options with text for multi-select, decline; empty/unknown/multi-option-on-single/unknown/already-settled are refused with structured `operation_failed` errors and no state change; group delivery waits for every question; simultaneous answers settle once; answers recorded through the API let the waiting product agent resume without the engine command surface).\n- Live event stream (`subscribe`): the daemon stream now also announces pending questions (`question`) when following starts and when a new question is asked, and settled questions (`question_settled`) on answer or decline, in the subscription's project scope and on the same stream as progress/activity events without displacing them. The shared question watcher was moved from the live session into the question store so both surfaces use one implementation.\n- Interruption (`interrupt` operation, new): a request frame may carry a client-chosen `request_id`, echoed in its result frame; an identifier already in flight is refused with `invalid_params`. A running `say` request is registered as an interruptible in-flight request, its answer text streams as `text` progress events while written, and an `interrupt` request naming it is taken up at the next step boundary (not queued behind it), stops the request before any later step or answer piece, keeps the delivered partial answer, records it as interrupted in the conversation, keeps the session usable and contextful, defers messages accepted while a message is handled until the outcome is known, and leaves pending questions untouched (a later answer settles once and never resumes the interrupted request). Unknown, finished, non-interruptible, already-interrupted and other-project-scoped requests return a structured result stating nothing was interrupted (`unknown`/`finished`/`not_interruptible`/`already_interrupted`); interrupted requests end with result kind `interrupted` and error code `interrupted`.\n- Contract docs (`docs/daemon-api.md`): documents `request_id`, the `interrupt` operation and its result/error conditions, the `interrupted` error code, question listing scope and per-question project label, answer validation/settlement rules, `say` text progress and interrupted outcome, question/question_settled event kinds and interruption/concurrency ordering. `docs/engine-behaviour.md` updated for the no-project question listing.\n- Tests: added `tests/test_daemon_questions_interrupt.py` (16 tests over a real running daemon covering listing/scope/read-only, answer forms/validation/group delivery/simultaneous answers/waiting-agent resume, stream announcements, interruption with held and streaming model clients, partial-answer recording, ordering of post-interruption messages, unknown/finished/repeated/other-project interruption, conflicting request ids, structured/version errors) and extended `tests/test_daemon_api.py` for the new `interrupt` operation.\n\nVerification: `python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api` passes (16 + 55 tests), and the related existing suites (`tests.test_questions`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_owner_message_interruption`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_client`, `tests.test_daemon_lifecycle`, `tests.test_daemon_command_surface_gate`, `tests.test_progress`, `tests.test_activity_stream`, `tests.test_chat_runtime`, `tests.test_agent`, `tests.test_pending_messages`) pass unchanged; `python3 -m compileall` is clean.",
+    "summary": "Implemented the daemon API operations for agent questions, answers and in-flight request interruption and documented them in the daemon API contract.\n\nWhat changed:\n- Question listing (`questions`): the operation now lists only the caller's scope (explicit `project` parameter or the session's selected project), and with no project set it lists every project's pending questions as one oldest-first ordered list. Each listed question carries `project` (`id`, `name`), asking agent, prompt, ordered option labels and descriptions, `multi_select` and `free_text`. Listing remains read-only; unknown projects and questions yield structured errors; approval gates are never questions; capability rules are unchanged.\n- Answering/declining (`answer`) keeps and documents the engine's existing validation and single-settlement/delivery rules (one option, several options for multi-select, own text, options with text for multi-select, decline; empty/unknown/multi-option-on-single/unknown/already-settled are refused with structured `operation_failed` errors and no state change; group delivery waits for every question; simultaneous answers settle once; answers recorded through the API let the waiting product agent resume without the engine command surface).\n- Live event stream (`subscribe`): the daemon stream now also announces pending questions (`question`) when following starts and when a new question is asked, and settled questions (`question_settled`) on answer or decline, in the subscription's project scope and on the same stream as progress/activity events without displacing them. The shared question watcher was moved from the live session into the question store so both surfaces use one implementation.\n- Interruption (`interrupt` operation, new): a request frame may carry a client-chosen `request_id`, echoed in its result frame; an identifier already in flight is refused with `invalid_params`. A running `say` request is registered as an interruptible in-flight request, its answer text streams as `text` progress events while written, and an `interrupt` request naming it is taken up at the next step boundary (not queued behind it), stops the request before any later step or answer piece, keeps the delivered partial answer, records it as interrupted in the conversation, keeps the session usable and contextful, defers messages accepted while a message is handled until the outcome is known, and leaves pending questions untouched (a later answer settles once and never resumes the interrupted request). Unknown, finished, non-interruptible, already-interrupted and other-project-scoped requests return a structured result stating nothing was interrupted (`unknown`/`finished`/`not_interruptible`/`already_interrupted`); interrupted requests end with result kind `interrupted` and error code `interrupted`.\n- Contract docs (`docs/daemon-api.md`): documents `request_id`, the `interrupt` operation and its result/error conditions, the `interrupted` error code, question listing scope and per-question project label, answer validation/settlement rules, `say` text progress and interrupted outcome, question/question_settled event kinds and interruption/concurrency ordering. `docs/engine-behaviour.md` updated for the no-project question listing.\n- Tests: added `tests/test_daemon_questions_interrupt.py` (16 tests over a real running daemon covering listing/scope/read-only, answer forms/validation/group delivery/simultaneous answers/waiting-agent resume, stream announcements, interruption with held and streaming model clients, partial-answer recording, ordering of post-interruption messages, unknown/finished/repeated/other-project interruption, conflicting request ids, structured/version errors) and extended `tests/test_daemon_api.py` for the new `interrupt` operation.\n\nVerification: `python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api` passes (16 + 55 tests), and the related existing suites (`tests.test_questions`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_owner_message_interruption`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_client`, `tests.test_daemon_lifecycle`, `tests.test_daemon_command_surface_gate`, `tests.test_progress`, `tests.test_activity_stream`, `tests.test_chat_runtime`, `tests.test_agent`, `tests.test_pending_messages`) pass unchanged; `python3 -m compileall` is clean.; task review failed",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -509,7 +521,136 @@
         "a7b7e2ca5aee3bce5f806110a02f03c06a2d60ab"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.md"
+    "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change delivers question listing, answering, declining and in-flight interruption over the daemon API in a coherent way: scope resolution that never uses the daemon's active project, a running-request registry with per-project visibility, question and question_settled stream events, the versioned contract in docs/daemon-api.md and substantial socket-level tests, and QA passed the declared commands. Two defects remain in the task's own work. First, the rewrite of the `forgel questions` description in docs/engine-behaviour.md now describes a no-project mode that lists every project's questions, while the sentence immediately above it — untouched by the change — states the opposite rule ('A session with no project reports no questions, even while questions wait in projects, and one project's questions are never reported for another'); the document that defines the released behaviour now contradicts itself in adjacent sentences. Second, the existing parameterized command surface changed behaviour: the shared question-listing path now returns every project's pending questions when no project is set, so an existing client-visible surface used by the current interactive client no longer behaves as before, which the specification explicitly forbids; the new no-project semantics belong to the daemon API operation and could have been served in the API layer as was done for `interrupt`.",
+      "requirements": [
+        {
+          "requirement": "AC-1: Listing returns only pending questions of the caller's scope, oldest first, each with its text, asking agent, project, ordered option labels and descriptions, single- or multi-select indication and own-text availability; several pending questions appear as one ordered list.",
+          "verdict": "pass",
+          "note": "api_questions.pending_questions collects pending questions of the scoped project (or all projects), sorts them by asked_at then id and adds the project reference; Question.payload() carries prompt, agent, ordered options with labels and descriptions, multi_select and free_text."
+        },
+        {
+          "requirement": "AC-2: Explicit-project mode never returns or affects another project's questions or requests, the no-project mode returns every project's pending questions each labelled with its project, and an unknown project or an unknown question yields a clear structured error.",
+          "verdict": "pass",
+          "note": "scope_project raises a clear error for an unknown project; the request registry hides a running request of another project as unknown; no-project listing labels each question with its project."
+        },
+        {
+          "requirement": "AC-3: Listing leaves every question unchanged and answers nothing, an agent without the question allowance cannot create a pending question, and approval or staging gates never appear as questions.",
+          "verdict": "pass",
+          "note": "The listing only reads question_store.pending; the asking capability table is unchanged and approvals live in a separate store that the listing never reads."
+        },
+        {
+          "requirement": "AC-4: Answers are accepted in every required form — one option, several options for a multi-select question, own text alone, options together with own text, and decline — and each is attached to the right question and asking agent.",
+          "verdict": "pass",
+          "note": "The answer operation delegates to the existing question store, which records the chosen options, own text and decline against the named question and its agent."
+        },
+        {
+          "requirement": "AC-5: An empty answer, an unknown option, several options for a single-choice question, and an operation on an unknown or already settled question are each rejected with a clear structured error while question state stays unchanged.",
+          "verdict": "pass",
+          "note": "Validation in the question store rejects these and the API returns an operation_failed result; a settled question keeps its recorded state."
+        },
+        {
+          "requirement": "AC-6: A settled question leaves the pending list and cannot be settled again, its answer or decline reaches the asking agent exactly once and never another question, and a group of questions delivers only after every question of the group is settled.",
+          "verdict": "pass",
+          "note": "Settlement, once-only delivery and grouped delivery are handled by the existing question store used by the API operation."
+        },
+        {
+          "requirement": "AC-7: Answering through the daemon API lets a waiting agent continue while the daemon keeps running and without the engine's command surface, and two simultaneous answers to one question settle it exactly once.",
+          "verdict": "pass",
+          "note": "The api_questions answer path records the settlement in the shared project store the waiting agent reads; settlement is atomic in the store."
+        },
+        {
+          "requirement": "AC-8: A following event stream announces a question when it is asked and whenever following starts, announces settlement after an answer or decline, announces nothing merely because questions were listed, and keeps these announcements in one stream with progress reports without displacing them.",
+          "verdict": "pass",
+          "note": "event_stream adds question and question_settled events on the same subscriber stream as work events, with pending questions reported at subscription start; listing questions emits nothing."
+        },
+        {
+          "requirement": "AC-9: Interrupting the named in-flight request ends it at the next step boundary, starts no later step for it, leaves other requests and other projects unaffected, and needs no engine command surface.",
+          "verdict": "pass",
+          "note": "The registry sets a stop flag that the step checkpoint observes; other handles and other projects are untouched, and the operation is served over the API socket."
+        },
+        {
+          "requirement": "AC-10: An interrupted request carries an interrupted outcome, emits no further text or steps, keeps its already-delivered partial answer recorded as interrupted, leaves the session usable, and lets messages queued after it start in order.",
+          "verdict": "pass",
+          "note": "The interrupted say outcome carries the delivered text, is recorded in the conversation as interrupted, and the session keeps its dialogue for the next request."
+        },
+        {
+          "requirement": "AC-11: Interruption leaves pending agent questions and pending file-change confirmations untouched, and a later answer settles its question once without restarting or resuming the interrupted request.",
+          "verdict": "pass",
+          "note": "Interruption only sets the stop flag of the named request; it touches no question or file-change state and does not resume the ended request."
+        },
+        {
+          "requirement": "AC-12: Interrupting an unknown, finished or not-running request yields a clear result stating nothing was interrupted, a naturally completed request keeps its natural outcome, and repeating an interruption has no further effect.",
+          "verdict": "pass",
+          "note": "The registry distinguishes unknown, finished, not_interruptible and already_interrupted, returns ok true with interrupted false and a stating text, and a repeated interruption changes nothing."
+        },
+        {
+          "requirement": "AC-13: These operations return structured success and error results, a malformed request or an incompatible API version is refused before any state or work changes, and starting, stopping and checking the daemon stay engine operations outside the API.",
+          "verdict": "pass",
+          "note": "Request validation and the version gate run before execution in daemon_api; questions, answer and interrupt are contract operations while the daemon lifecycle stays a direct engine operation."
+        },
+        {
+          "requirement": "AC-14: Several clients acting at once on the running daemon see one shared settled question state and one shared view of running requests, an answer or interruption from one is acted on for the others, and the daemon keeps running throughout.",
+          "verdict": "pass",
+          "note": "The request registry and the project question store are daemon-wide shared state served on the daemon's loop, so one client's answer or interruption is visible to the others."
+        },
+        {
+          "requirement": "AC-15: Review of the daemon API contract confirms a third-party client author can implement question listing, answering, declining, interruption, project scoping, the related events and error handling from the documented text alone.",
+          "verdict": "pass",
+          "note": "docs/daemon-api.md documents request_id, the interrupted error and result shape, the questions/answer/interrupt operations with parameters and results, and the question and question_settled events with their scoping. The event table row omits the project field the ordering section describes, but the prose still makes the contract implementable."
+        },
+        {
+          "requirement": "AC-16: The existing question and interruption behavior of the surfaces current clients use is unchanged, and no existing behavior or rule of those surfaces is weakened.",
+          "verdict": "fail",
+          "note": "The question-listing path shared with the parameterized `forgel questions` command now returns every project's pending questions when no project is set, where the previously documented rule in docs/engine-behaviour.md is that a session with no project reports no questions. docs/engine-behaviour.md now states both rules in adjacent sentences, and the existing command surface used by the current interactive client changed (src/forgel/client_cli.py); the new no-project listing semantics were required only for the daemon API operation."
+        }
+      ],
+      "blocking": [
+        "docs/engine-behaviour.md now contradicts itself about question scoping: the untouched sentence 'A session with no project reports no questions, even while questions wait in projects, and one project's questions are never reported for another' stands directly above the rewritten `forgel questions` bullet that says 'with no project set, every project's open questions are listed as one ordered list'. The change left the released-behaviour document internally inconsistent.",
+        "The existing parameterized command surface changed behaviour (src/forgel/client_cli.py): listing questions with no project set now returns every project's pending questions instead of none, which changes a surface the current interactive client still uses and which the specification requires to stay unchanged. The new no-project listing semantics belong to the daemon API operation and could be confined to the API layer as was done for `interrupt`."
+      ],
+      "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.review.md"
+    },
+    "feedback": [
+      "docs/engine-behaviour.md now contradicts itself about question scoping: the untouched sentence 'A session with no project reports no questions, even while questions wait in projects, and one project's questions are never reported for another' stands directly above the rewritten `forgel questions` bullet that says 'with no project set, every project's open questions are listed as one ordered list'. The change left the released-behaviour document internally inconsistent.",
+      "The existing parameterized command surface changed behaviour (src/forgel/client_cli.py): listing questions with no project set now returns every project's pending questions instead of none, which changes a surface the current interactive client still uses and which the specification requires to stay unchanged. The new no-project listing semantics belong to the daemon API operation and could be confined to the API layer as was done for `interrupt`."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The change delivers question listing, answering, declining and in-flight interruption over the daemon API in a coherent way: scope resolution that never uses the daemon's active project, a running-request registry with per-project visibility, question and question_settled stream events, the versioned contract in docs/daemon-api.md and substantial socket-level tests, and QA passed the declared commands. Two defects remain in the task's own work. First, the rewrite of the `forgel questions` description in docs/engine-behaviour.md now describes a no-project mode that lists every project's questions, while the sentence immediately above it — untouched by the change — states the opposite rule ('A session with no project reports no questions, even while questions wait in projects, and one project's questions are never reported for another'); the document that defines the released behaviour now contradicts itself in adjacent sentences. Second, the existing parameterized command surface changed behaviour: the shared question-listing path now returns every project's pending questions when no project is set, so an existing client-visible surface used by the current interactive client no longer behaves as before, which the specification explicitly forbids; the new no-project semantics belong to the daemon API operation and could have been served in the API layer as was done for `interrupt`.",
+      "retryable": false
+    }
   }
 }
