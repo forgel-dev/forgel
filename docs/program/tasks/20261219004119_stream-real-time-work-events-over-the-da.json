@@ -55,7 +55,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_event_stream"
+  ],
   "assumptions": [],
   "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
   "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
@@ -66,18 +71,161 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-19T00:41:19+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T05:23:54+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T05:33:36+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T05:23:54+00:00",
+  "finished_at": "2026-12-20T05:33:36+00:00",
   "result": {
-    "summary": "plan note: the release review correction returned no respec changes",
-    "plan_note": "the release review correction returned no respec changes"
+    "summary": "Implemented the daemon's live work-event stream as part of the versioned daemon API. The contract now defines a `subscribe` operation that acknowledges a subscriber with a `subscribed` frame and streams `event` frames carrying project, release, task and work-stage attribution. Events cover snapshots of current work, runtime/model/tool activities, continuing activity progress, task status and release stage transitions, and idle state. A late subscriber receives a snapshot of current state and recent recorded actions before live events; each subscriber has its own bounded queue and watcher so concurrent clients, disconnections and slow readers never block the daemon or running work. Client requests, commands and owner messages processed by the daemon main loop are recorded as runtime activities and appear in the stream. Version-incompatible subscriptions receive the structured `version_mismatch` result without disturbing the daemon or its work. Updated the standalone daemon API document to describe subscribing, event contents, ordering, snapshot-first delivery, disconnection behaviour and version compatibility.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "src/forgel/daemon_api.py",
+      "src/forgel/event_stream.py",
+      "src/forgel/forwarding.py",
+      "src/forgel/preemption.py",
+      "tests/test_daemon_event_stream.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "src/forgel",
+          "tests",
+          "docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/event_stream.py",
+          "src/forgel/daemon_api.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py",
+          "tests/test_daemon_event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 2.968s\n\nOK\n",
+    "assumptions": [
+      "The stream is exposed on the existing daemon socket as the contract operation `subscribe`, with an optional `project` filter and no separate endpoint.",
+      "A subscriber acknowledges with a `subscribed` frame followed by `event` frames; a subscription has no terminal result frame until the client disconnects.",
+      "Delivery to a slow subscriber is best-effort: its oldest pending events are dropped rather than delaying the daemon or other subscribers.",
+      "Main-loop client requests, owner messages and commands are recorded as runtime activity events so they appear in the stream in the same order as other work."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 65,
+      "estimated_input_tokens": 9608932,
+      "provider_input_tokens": 11918039,
+      "provider_output_tokens": 84221,
+      "cache_hit_tokens": 11739264,
+      "cache_miss_tokens": 178775,
+      "estimated_tokens": 197719,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "48ad4af4743f5874a9435c97fbfc07f600b55cd3",
+      "head": "e72f93d9c465633c0925a854996195116cc9842e",
+      "commit": "e72f93d9c465633c0925a854996195116cc9842e",
+      "commits": [
+        "e72f93d9c465633c0925a854996195116cc9842e"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.md"
   }
 }
