@@ -1,0 +1,142 @@
+{
+  "id": "20261220155441_sdk-for-the-documented-daemon-api-in-its",
+  "title": "SDK for the documented daemon API in its own new repository",
+  "spec": "docs/program/specs/20261220155441_sdk-for-the-documented-daemon-api-in-its.md",
+  "summary": "Provide a client SDK for the documented daemon API as a library in its own new repository of the project. It must talk to a running daemon only through the documented contract, depend on nothing inside the engine, and cover every client operation the contract defines: sending a message, receiving streamed replies and live progress, answering agent questions that offer options, multi-select and free text, interrupting an in-flight request, selecting and inspecting projects, and reading task and release state.",
+  "requirements": [
+    "The SDK is a standalone library project unit of the project family: its sources, its distribution metadata, its version, its tests and its documentation form a complete unit that can be placed into a new project repository without change.",
+    "The SDK declares its own dependencies and none of them belongs to the engine; it neither imports nor otherwise leans on engine internals.",
+    "The SDK's public surface covers every client operation the documented daemon API contract defines: sending a message and receiving the reply, receiving streamed replies and live work-progress events, answering agent questions (several questions at once as a list, each offering options, a multi-select variant where offered, and a free-text answer), interrupting an in-flight request, selecting and inspecting projects, and reading task and release state.",
+    "The SDK reaches a running daemon only through the documented contract: it never drives the engine's command surface, never parses command output and never reads engine state directly.",
+    "The SDK does not start, stop or report the daemon's life cycle; those remain direct command-line operations of the engine.",
+    "A consumer using the SDK receives reply text and live work-progress events while the operation is still in flight, not only after it completes.",
+    "A consumer can interrupt an in-flight request through the SDK and observes the interrupted outcome.",
+    "A consumer can answer agent questions through the SDK: a list of several questions presented at once, choosing one offered option, choosing several options where the multi-select variant is offered, and answering with free text.",
+    "The SDK reports failures plainly to its caller: an incompatible protocol version between SDK and daemon is reported as a version incompatibility naming the mismatch; a daemon that cannot be reached is reported as such; an error the daemon returns for a client operation reaches the caller with the failure information the contract carries.",
+    "The SDK is installable on its own from its own project unit with no engine sources present and no manual environment preparation, and carries its own version independent of the engine and client versions.",
+    "Every supported operation is covered by a test that drives a genuinely running daemon of the product reached only through the documented contract; a stand-in, fake or recorded daemon is never evidence, and the suite fails when no daemon is reachable.",
+    "The SDK's tests yield the same outcome regardless of the order in which they run, resetting the daemon state they depend on between scenarios or related groups while keeping the reset cost proportionate to the goal.",
+    "The SDK's test run reports structured test progress as it happens through the project's single test-progress wrapper, after an adapter for the SDK's own test environment has been created first; progress is exposed as it happens, never as an accumulated buffer.",
+    "The SDK ships its own documentation of installation, the use of each supported operation, version expectations and failure reporting, sufficient for a third-party developer to build a client without engine code; its correctness is established by review of the text and no automated check reads it."
+  ],
+  "acceptance": [
+    "Operation coverage: every client operation the documented contract defines — message sending and reply, streamed replies and live progress, questions with options, multi-select and free text, interruption, project selection and inspection, task and release state — is reachable through the SDK and exercised against a real daemon. Judged by the repository test gate and by review.",
+    "Independence: the SDK installs and works on its own with no engine sources present, and its declared dependencies contain nothing belonging to the engine. Judged by the repository test gate and by review, which confirms no engine internals are imported.",
+    "Contract-only access: no SDK operation drives the engine's command surface or parses command output, and daemon start, stop and status are not part of the SDK. Judged by review and by the repository test gate.",
+    "Clear failures: an incompatible protocol version produces a report naming the incompatibility; an unreachable daemon and a daemon-returned operation error reach the caller with the information the contract carries. Judged by the repository test gate and by review of the wording.",
+    "Live delivery: a test against a genuinely running daemon shows reply text and work-progress events arriving before the operation completes. Judged by the repository test gate.",
+    "Questions: a test against a genuinely running daemon exercises several questions presented at once, the choice of one offered option, the multi-select variant and a free-text answer. Judged by the repository test gate.",
+    "Interruption: a test against a genuinely running daemon interrupts an in-flight request and observes the interrupted outcome. Judged by the repository test gate.",
+    "Projects and state: a test against a genuinely running daemon lists and selects projects and reads task and release state through the SDK. Judged by the repository test gate.",
+    "Real daemon only: every SDK test drives the real product daemon; no fake or recorded daemon serves as evidence, and the suite fails when no daemon is reachable. Judged by the repository test gate and by review.",
+    "Order independence: the SDK's tests give the same outcome whatever order they run in, with state reset between scenarios or related groups at a cost proportionate to the goal. Judged by the repository test gate and by review.",
+    "Test progress: the SDK's test run emits structured test progress as it happens through the project's single test-progress wrapper via an adapter created for its test environment, with no buffered accumulation and no ready-made preset relied on. Judged by the repository test gate and by review.",
+    "Documentation: the SDK's documentation is sufficient for a third-party developer to build a client without engine code and is accepted or returned by review of its text; no acceptance run includes an automated check that reads documentation text. Judged by review."
+  ],
+  "work_packages": [
+    {
+      "title": "Standalone, independently installable library",
+      "requirements": [
+        0,
+        1,
+        9
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Contract-only surface covering every client operation",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Live conversation: streamed replies and progress, questions, interruption, projects and state",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Clear failure and version reporting",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Proof against a genuinely running daemon",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Documentation verified by review",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T15:54:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T16:21:50+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T16:25:21+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T15:54:41+00:00",
+  "started_at": "2026-12-20T16:21:50+00:00",
+  "finished_at": "2026-12-20T16:25:21+00:00",
+  "result": {
+    "summary": "cancelled by the user",
+    "cancelled_at": "2026-12-20T16:25:21+00:00"
+  },
+  "request": ""
+}
