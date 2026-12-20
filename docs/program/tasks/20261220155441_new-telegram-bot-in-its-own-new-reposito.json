@@ -1,0 +1,71 @@
+{
+  "id": "20261220155441_new-telegram-bot-in-its-own-new-reposito",
+  "title": "New Telegram bot in its own new repository",
+  "spec": "docs/program/specs/20261220155441_new-telegram-bot-in-its-own-new-reposito.md",
+  "summary": "Deliver a new Telegram bot in its own new repository of the project: a simple process the owner starts explicitly that polls the external Telegram service, forwards user messages and commands to the daemon only through the SDK, and streams the daemon's answers and live progress back into the Telegram chat. It contains no engine logic and depends only on the SDK and the external Telegram service.",
+  "requirements": [
+    "[Scope integrity] The engine repository must gain no Telegram bot capability: no Telegram update fetching, message or command relay, bot configuration, bot startup path or embedded bot behavior is added, and the legacy embedded bot stays removed.",
+    "[Scope integrity] No engine change may claim or stand in for the standalone bot's required outcomes — explicit owner startup as a separate process, periodic fetching of Telegram updates, forwarding user messages and commands to the daemon, streamed answers and live progress in the chat, and dependence only on the project's public client contract and Telegram — because that bot belongs to its own new project repository.",
+    "[Scope integrity] The task must leave the engine's existing product behavior and test expectations unchanged and must not introduce a nested repository or an additional startable component that presents itself as the new bot repository."
+  ],
+  "acceptance": [
+    "[Scope integrity] Review confirms the engine repository contains no added Telegram bot behavior, bot configuration, bot startup path or bot runtime path, and the legacy embedded bot remains absent.",
+    "[Scope integrity] Review of the task and release records confirms the standalone bot's required outcomes, including explicit separate-process startup, periodic fetching of Telegram updates, relay of messages and commands, streamed answers and live progress, and its real-daemon end-to-end verification with only Telegram stubbed, remain marked undelivered and are not satisfied by any engine change.",
+    "[Scope integrity] The engine repository's existing test gate passes with no existing test removed, skipped or weakened.",
+    "[Scope integrity] Review confirms no nested repository and no additional startable component in the engine repository presents itself as the new bot repository."
+  ],
+  "work_packages": [
+    {
+      "title": "Scope integrity of the standalone Telegram bot",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Telegram Bot API",
+      "interface": "The bot process polls the bot's HTTPS endpoint `https://api.telegram.org/bot<token>/<method>` for incoming updates and publishes to the chat. The calls used are the documented Bot API methods over HTTPS with JSON bodies: `getUpdates` (long polling with an `offset` cursor that acknowledges already-consumed updates and returns `update_id`-ordered updates carrying `message.chat.id`, `message.text` and bot commands), `sendMessage` (post a new message to `chat_id`, returning a `Message` with its `message_id`) and `editMessageText` (replace the text of an existing message by `chat_id` and `message_id` so live progress and streamed answers are rewritten in place). Every call returns the Telegram envelope `{\"ok\": true, \"result\": ...}` or `{\"ok\": false, \"error_code\": ..., \"description\": ...}`. It is the only external call in the product and the only thing the end-to-end verification replaces; the daemon side stays real.",
+      "docs": "https://core.telegram.org/bots/api (cited by the task as the dependency's documentation)",
+      "mode": "stub",
+      "evidence": "The task's dependency entry declares: \"Telegram Bot API: interface: Periodic fetching of incoming updates and sending or editing messages over HTTPS; only this external service may be stubbed in the future bot's end-to-end verification.; docs: https://core.telegram.org/bots/api\". It is genuinely external and has no local or project-local interface: the project repositories are only `main` and `code` (application repositories, no Telegram service), the directory listing of `src/forgel/` contains no Telegram module, and `environment.yaml` line 61 states \"No command touches the network, Docker or cloud resources.\" so no local Telegram service or credential is declared by the environment contract. AGENTS.md / FORGEL.md 'End-to-End Verification Rules' (and D-112) permit stubs \"only for genuinely external calls — an external API or service outside the product\", which this is. The stub below is therefore the deterministic stand-in used by unit tests and by the bot's end-to-end run against the real local daemon.",
+      "stub": "import itertools\nimport threading\n\n\nclass TelegramError(Exception):\n    def __init__(self, code, description):\n        super().__init__(\"%s: %s\" % (code, description))\n        self.code = code\n        self.description = description\n\n\nclass FakeTelegramBotApi:\n    \"\"\"Deterministic in-process stand-in for the Telegram Bot API.\n\n    Implements only the documented methods the bot calls, with the documented\n    JSON shapes (snake_case fields): getUpdates, sendMessage, editMessageText.\n    The bot's HTTP client is pointed at `base_url` instead of\n    https://api.telegram.org, so the real request/response envelope is exercised.\n    \"\"\"\n\n    def __init__(self, token=\"TEST-TOKEN\"):\n        self.token = token\n        self.base_url = \"http://127.0.0.1:0/bot%s\" % token\n        self._lock = threading.RLock()\n        self._updates = []            # pending inbound updates, ordered\n        self._next_update_id = itertools.count(1)\n        self._next_message_id = itertools.count(1)\n        self.messages = {}            # (chat_id, message_id) -> text, in order\n        self.sent = []                # ordered log: (method, params)\n        self._consumed = 0\n\n    # ---- test drivers -------------------------------------------------\n\n    def enqueue_text(self, chat_id, text, message_id=None):\n        \"\"\"Queue one inbound user message as a getUpdates Update.\"\"\"\n        with self._lock:\n            self._updates.append({\n                \"update_id\": next(self._next_update_id),\n                \"message\": {\n                    \"message_id\": message_id or next(self._next_message_id),\n                    \"chat\": {\"id\": chat_id, \"type\": \"private\"},\n                    \"from\": {\"id\": chat_id, \"is_bot\": False, \"first_name\": \"owner\"},\n                    \"text\": text,\n                },\n            })\n\n    def enqueue_command(self, chat_id, command, args=\"\"):\n        \"\"\"Queue one inbound bot command such as /status or /cancel.\"\"\"\n        text = command if not args else \"%s %s\" % (command, args)\n        with self._lock:\n            update = {\n                \"update_id\": next(self._next_update_id),\n                \"message\": {\n                    \"message_id\": next(self._next_message_id),\n                    \"chat\": {\"id\": chat_id, \"type\": \"private\"},\n                    \"from\": {\"id\": chat_id, \"is_bot\": False, \"first_name\": \"owner\"},\n                    \"text\": text,\n                    \"entities\": [{\n                        \"type\": \"bot_command\",\n                        \"offset\": 0,\n                        \"length\": len(command),\n                    }],\n                },\n            }\n            self._updates.append(update)\n\n    def chat_text(self, chat_id):\n        \"\"\"Return the ordered list of message texts currently visible.\"\"\"\n        with self._lock:\n            return [text for (cid, _mid), text in self.messages.items() if cid == chat_id]\n\n    # ---- Bot API methods ----------------------------------------------\n\n    def call(self, method, params=None):\n        \"\"\"Dispatch a Bot API call, returning the documented envelope.\"\"\"\n        params = dict(params or {})\n        handler = getattr(self, method, None)\n        if handler is None:\n            return {\"ok\": False, \"error_code\": 404,\n                    \"description\": \"Not Found: method %s\" % method}\n        try:\n            return {\"ok\": True, \"result\": handler(params)}\n        except TelegramError as exc:\n            return {\"ok\": False, \"error_code\": exc.code, \"description\": exc.description}\n\n    def getUpdates(self, params):\n        \"\"\"Poll for updates; returns only updates with update_id >= offset.\n\n        The stub never blocks: if no update is pending it returns an empty list\n        immediately, exactly what the real API returns when its timeout elapses.\n        \"\"\"\n        with self._lock:\n            offset = params.get(\"offset\")\n            incoming = [u for u in self._updates\n                        if offset is None or u[\"update_id\"] >= offset]\n            return list(incoming)\n\n    def sendMessage(self, params):\n        chat_id = params.get(\"chat_id\")\n        text = params.get(\"text\")\n        if chat_id is None or text is None:\n            raise TelegramError(400, \"Bad Request: chat_id and text are required\")\n        with self._lock:\n            message_id = next(self._next_message_id)\n            self.messages[(chat_id, message_id)] = text\n            self.sent.append((\"sendMessage\", dict(params)))\n            return {\n                \"message_id\": message_id,\n                \"chat\": {\"id\": chat_id, \"type\": \"private\"},\n                \"text\": text,\n                \"date\": 0,\n            }\n\n    def editMessageText(self, params):\n        chat_id = params.get(\"chat_id\")\n        message_id = params.get(\"message_id\")\n        text = params.get(\"text\")\n        if chat_id is None or message_id is None or text is None:\n            raise TelegramError(\n                400,\n                \"Bad Request: chat_id, message_id and text are required\",\n            )\n        with self._lock:\n            key = (chat_id, message_id)\n            if key not in self.messages:\n                raise TelegramError(\n                    400,\n                    \"Bad Request: message to edit not found\",\n                )\n            self.messages[key] = text\n            self.sent.append((\"editMessageText\", dict(params)))\n            return {\n                \"message_id\": message_id,\n                \"chat\": {\"id\": chat_id, \"type\": \"private\"},\n                \"text\": text,\n                \"date\": 0,\n            }"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T15:54:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T16:16:23+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T15:54:41+00:00",
+  "started_at": "2026-12-20T16:16:23+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
