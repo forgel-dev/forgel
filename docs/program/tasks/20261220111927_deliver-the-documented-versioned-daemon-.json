@@ -65,7 +65,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -82,11 +82,15 @@
     {
       "status": "running",
       "at": "2026-12-20T11:43:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T11:45:02+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-20T11:35:21+00:00",
-  "finished_at": "2026-12-20T11:43:34+00:00",
+  "finished_at": "2026-12-20T11:45:02+00:00",
   "result": {
     "summary": "The repository already contained the standalone daemon API contract (docs/daemon-api.md), the versioned contract module, the daemon request/forwarding service, and serving of every client operation through it. This attempt aligned request/reply validation with the documented contract and strengthened the contract tests:\n\n- Non-object `params` now produces the documented `malformed_request` failure category instead of `invalid_params` (contract error table).\n- `api_version` must now be a real integer on both requests and daemon replies, so a non-integer value such as `1.0` is refused as `version_mismatch` instead of being accepted by Python equality.\n- Added tests in tests/test_daemon_api.py for: malformed non-object params; fractional `api_version` mismatch; `internal_error` structured failure with the daemon continuing to serve; a reply frame naming an unsupported version being reported as a mismatch and not relayed; and the text surface writing the human-readable rendering while still returning the structured result.\n\nVerification: `python3 -m unittest tests.test_daemon_api` (24 tests passed), and re-ran `tests.test_command_forwarding` and `tests.test_daemon_questions_interrupt` (36 tests passed) to confirm parity and question/interruption behaviour. No end-to-end scenario is claimed, per the specification.",
     "files_changed": [
@@ -329,6 +333,15 @@
         "tag": "v0.15.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
