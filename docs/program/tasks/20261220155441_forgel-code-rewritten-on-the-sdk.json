@@ -122,7 +122,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "blocked",
   "state_history": [
     {
       "status": "pending",
@@ -135,13 +135,17 @@
     {
       "status": "failed",
       "at": "2026-12-20T16:14:50+00:00"
+    },
+    {
+      "status": "blocked",
+      "at": "2026-12-20T16:16:21+00:00"
     }
   ],
   "created_at": "2026-12-20T15:54:41+00:00",
   "started_at": "2026-12-20T15:54:41+00:00",
   "finished_at": "2026-12-20T16:14:50+00:00",
   "result": {
-    "summary": "The task cannot be satisfied in this repository: the interactive terminal client Forgel Code that the gate must verify does not perform any operation through the daemon's documented interface.\n\nEvidence gathered in this sandbox (engine main at 0.15.0-alpha.12, client `forgel-code 0.13.0` installed from the sibling `code` repository exactly as the declared real-terminal gate installs it):\n1. A real daemon was started in a fresh engine home through its direct life-cycle operation (`forgel daemon --ensure`), and its standard endpoint `daemon.sock` was present and listening.\n2. With that daemon running and `FORGEL_HOME` pointing at the engine home, the installed client's `projects --json`, `status --json` and the interactive session still invoked the engine command line: its process log shows `forgel version --json`, `forgel projects --json`, `forgel status --json`. When the engine command line was made unavailable, the client failed with \"engine .../forgel: exited with code 127\" instead of reaching the daemon.\n3. The installed client package contains no daemon-interface code at all (no socket transport, no `api_version`, no `subscribe`, no event-stream or question/interrupt frames). Its only daemon-related code calls `forgel daemon --ensure` through the command line; every client operation is a `forgel <command> --json` invocation whose JSON output the client parses.\n\nConsequences for the requirements: FR-1/AC-1 (\"the client no longer invokes the engine's command line or interprets its text output\" and \"no observation shows the client invoking the engine's command line\") cannot hold for the delivered client; the acceptance criteria require the declared real-terminal run to finish green, so a gate that observes the real client is necessarily red, and a green variant would have to accept the engine-command path and contradict FR-1. The task is in repository `main` only, and the specification lists \"Delivering or changing the client software layer over the daemon interface\" as a non-goal and states that the client \"is not edited here\"; the specification's own Risk section says this exact situation \"must be routed back to the work that owns it instead of being worked around here\".\n\nExact decision needed: either (a) deliver the client rewrite (and the SDK it needs) in the `code` repository first, so that this engine-side real-terminal gate has a client that actually speaks the documented daemon interface, or (b) the owner narrows this task's scope to the engine-side declaration of the real-terminal gate against a running daemon while explicitly accepting that the delivered client still reaches the daemon through the engine command line until the client rewrite lands.",
+    "summary": "needs the owner: Задача «Forgel Code rewritten on the SDK» в текущем (движковом) релизе невыполнима: поставляемый клиент Forgel Code по-прежнему обращается к движку через командную строку, а его перевод на документированный интерфейс демона вместе с SDK — это отдельные репозитории и более поздние релизы дорожной карты, которые задача из своего состава исключает, так что сквозная проверка в реальном терминале либо красная, либо должна принимать путь через командную строку. Как поступить: (а) сохранить записанный порядок — завершить этот релиз движковой частью, а SDK и переписывание Forgel Code выполнять в их собственных репозиториях и более поздних релизах, и только после этого возвращаться к сквозной проверке в реальном терминале; или (б) сузить эту задачу до объявления проверки в реальном терминале против работающего демона, явно приняв, что до переписывания клиент обращается к демону через командную строку движка (это меняет ранее записанное решение о том, что все клиентские операции идут только через интерфейс демона)?",
     "files_changed": [
       "probe_client_daemon.py"
     ],
@@ -315,7 +319,8 @@
       "kind": "agent",
       "message": "The task cannot be satisfied in this repository: the interactive terminal client Forgel Code that the gate must verify does not perform any operation through the daemon's documented interface.\n\nEvidence gathered in this sandbox (engine main at 0.15.0-alpha.12, client `forgel-code 0.13.0` installed from the sibling `code` repository exactly as the declared real-terminal gate installs it):\n1. A real daemon was started in a fresh engine home through its direct life-cycle operation (`forgel daemon --ensure`), and its standard endpoint `daemon.sock` was present and listening.\n2. With that daemon running and `FORGEL_HOME` pointing at the engine home, the installed client's `projects --json`, `status --json` and the interactive session still invoked the engine command line: its process log shows `forgel version --json`, `forgel projects --json`, `forgel status --json`. When the engine command line was made unavailable, the client failed with \"engine .../forgel: exited with code 127\" instead of reaching the daemon.\n3. The installed client package contains no daemon-interface code at all (no socket transport, no `api_version`, no `subscribe`, no event-stream or question/interrupt frames). Its only daemon-related code calls `forgel daemon --ensure` through the command line; every client operation is a `forgel <command> --json` invocation whose JSON output the client parses.\n\nConsequences for the requirements: FR-1/AC-1 (\"the client no longer invokes the engine's command line or interprets its text output\" and \"no observation shows the client invoking the engine's command line\") cannot hold for the delivered client; the acceptance criteria require the declared real-terminal run to finish green, so a gate that observes the real client is necessarily red, and a green variant would have to accept the engine-command path and contradict FR-1. The task is in repository `main` only, and the specification lists \"Delivering or changing the client software layer over the daemon interface\" as a non-goal and states that the client \"is not edited here\"; the specification's own Risk section says this exact situation \"must be routed back to the work that owns it instead of being worked around here\".\n\nExact decision needed: either (a) deliver the client rewrite (and the SDK it needs) in the `code` repository first, so that this engine-side real-terminal gate has a client that actually speaks the documented daemon interface, or (b) the owner narrows this task's scope to the engine-side declaration of the real-terminal gate against a running daemon while explicitly accepting that the delivered client still reaches the daemon through the engine command line until the client rewrite lands."
     },
-    "report": "docs/program/agent/20261220155441_forgel-code-rewritten-on-the-sdk.md"
+    "report": "docs/program/agent/20261220155441_forgel-code-rewritten-on-the-sdk.md",
+    "blocked_by": "owner"
   },
   "request": ""
 }
