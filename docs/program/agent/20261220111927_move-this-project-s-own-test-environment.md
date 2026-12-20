@@ -3,8 +3,8 @@
 - Task: `20261220111927_move-this-project-s-own-test-environment`
 - Status: `done`
 - Repository: `main`
-- Steps: 94
-- Finished: 2026-12-20T11:52:35+00:00
+- Steps: 127
+- Finished: 2026-12-20T14:23:05+00:00
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Assumptions
 
-- none
+- The daemon command surface scenario supplies the engine's runtime dependencies from a local wheel directory using the existing test package-index helper, keeping the scenario deterministic and offline without changing its checks or the declared scenario set.
 
 ## Test Removals
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 94
-- Estimated input tokens (all calls): 17643903
-- Provider input/output tokens: 20565947 / 111510
-- Provider cache hit/miss tokens: 20054272 / 511675
-- Estimated prompt at the end: 270963 tokens
+- Model calls: 127
+- Estimated input tokens (all calls): 22382853
+- Provider input/output tokens: 25909634 / 139147
+- Provider cache hit/miss tokens: 25159936 / 749698
+- Estimated prompt at the end: 235458 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md`)
@@ -227,17 +227,17 @@ A developer or the owner running the project's tests sees each test and each nam
 
 ## Summary
 
-Brought the project's own test environments cleanly onto the single test-progress wrapper in line with the rewritten specification, closing the remaining gaps from the previous attempt.
+Fixed the failing daemon command surface scenario and verified the declared release-session end-to-end run and the task tests through the wrapper.
 
 Changes:
-- Restored one adapter per project environment (`UnittestAdapter` for the unit suite, `ForgelE2EAdapter` for the declared end-to-end scenario scripts) instead of a single shared adapter object, and restored direct environment detection.
-- Removed the non-spec `order` field from emitted progress events so the wrapper's public event shape stays exactly as fixed by the preceding work.
-- Kept the previous attempt's translation fixes: env-prefix preservation for unit commands, an internal runner event prefix isolated from the public stream, adapter failure reporting as a failed run, and reliable stdout closure.
-- Strengthened tests to cover human-readable start/finish lines for passed, failed and skipped tests, live scenario start/finish reporting before the run ends, closing summary agreement with per-test and per-scenario reports, a failing declared driver reported through the wrapper, `live_progress` showing running before the summary and finished only after it, and the declared e2e run set remaining unchanged and wrapped with its own adapter.
+- Imported the `tail` diagnostic helper from `gate_report` in `tests/e2e/run_release_session_e2e.py` so installer failure paths raise their real diagnostic instead of `NameError`.
+- Made the daemon command surface scenario deterministic and offline: it now serves the engine's runtime dependencies from the local wheel directory of the existing test package-index helper (`tests.install_channel.DistributionChannel`) and pins `PIP_NO_INDEX`, `PIP_FIND_LINKS` and `PIP_CONFIG_FILE`, while filtering host `PIP_*` variables. This removes the intermittent PyPI dependency that caused the first run to fail and the repeated run to pass.
+- Added regression tests in `tests/test_project_test_environment.py` covering the offline dependency environment and the installer failure diagnostic.
 
 Verification:
-- `python3 -m unittest tests.test_project_test_environment tests.test_test_progress` passed (36 tests).
-- Ran the declared `tests/e2e/run_control_e2e.py` run whole and its `acceptance_e2e` selection through `forgel.test_wrapper --adapter forgel-e2e`, observing live scenario start/finish reports and passing summaries whose counts matched the per-scenario reports.
+- Ran `daemon_command_surface` through the wrapper in both first and repeated order: passed in 29.56s and 28.82s with matching signatures.
+- Ran the full declared release-session end-to-end command through the wrapper: green, 41 passed / 0 failed, including `daemon_command_surface` on both orders.
+- Ran the task test command through the wrapper: 38 passed, 0 failed.; escalated unrelated changes for the planner: tests/e2e/run_release_session_e2e.py, tests/test_project_test_environment.py
 
 ## Files Changed
 
@@ -284,6 +284,18 @@ This task's own work only; work another task recorded is not part of it.
 - `["env", "PYTHONPATH=src", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_control_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["wc", "-l", "src/forgel/test_wrapper.py", "tests/test_project_test_environment.py", "tests/e2e/run_release_session_e2e.py"]` → exit 2
+- `["ls", "docs/program/agent"]` → exit 0
+- `["python3", "-c", "import importlib.util; print(importlib.util.find_spec('cryptography')); print(importlib.util.find_spec('tiktoken'))"]` → exit 0
+- `["python3", "-m", "pip", "--version"]` → exit 0
+- `["ls", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_command_surface_gate"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=daemon_command_surface", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "unittest", "--", "python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "src/forgel/test_wrapper.py", "tests/test_project_test_environment.py", "tests/e2e/run_release_session_e2e.py"]` → exit 2
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
 
 ## Final Test Output
 
@@ -291,258 +303,255 @@ This task's own work only; work another task recorded is not part of it.
 running tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_start"}
 passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run (0.000s)
-running tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child
-FORGEL_TEST_EVENT {"duration": 0.000355, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000442, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_start"}
-passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child (0.057s)
-FORGEL_TEST_EVENT {"duration": 0.057328, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000118, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_finish"}
+running tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child
+passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child (0.059s)
 running tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter
+FORGEL_TEST_EVENT {"duration": 0.059226, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 7.9e-05, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_an_installer_failure_reports_its_real_diagnostic", "type": "test_start"}
 passed tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter (0.000s)
-running tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter
+running tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_an_installer_failure_reports_its_real_diagnostic
+passed tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_an_installer_failure_reports_its_real_diagnostic (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.061994, "status": "passed", "test": "tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_an_installer_failure_reports_its_real_diagnostic", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_the_scenario_installs_runtime_dependencies_without_network", "type": "test_start"}
+running tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_the_scenario_installs_runtime_dependencies_without_network
+passed tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_the_scenario_installs_runtime_dependencies_without_network (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.007989, "status": "passed", "test": "tests.test_project_test_environment.DaemonSurfaceDeterminismTest.test_the_scenario_installs_runtime_dependencies_without_network", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter", "type": "test_start"}
+running tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter
 passed tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter (0.002s)
-running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper
-FORGEL_TEST_EVENT {"duration": 0.002192, "status": "passed", "test": "tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002312, "status": "passed", "test": "tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper", "type": "test_start"}
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper (0.405s)
-FORGEL_TEST_EVENT {"duration": 0.405162, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper", "type": "test_finish"}
+running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper (0.506s)
+FORGEL_TEST_EVENT {"duration": 0.505884, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper (1.214s)
-FORGEL_TEST_EVENT {"duration": 1.213964, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_finish"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper (1.264s)
+FORGEL_TEST_EVENT {"duration": 1.264018, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000639, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation (0.000s)
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end (1.921s)
-FORGEL_TEST_EVENT {"duration": 1.921391, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000431, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end (1.906s)
+FORGEL_TEST_EVENT {"duration": 1.905985, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated (0.143s)
-FORGEL_TEST_EVENT {"duration": 0.142866, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated (0.132s)
+FORGEL_TEST_EVENT {"duration": 0.131947, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none (1.680s)
-FORGEL_TEST_EVENT {"duration": 1.680314, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_finish"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none (1.687s)
+FORGEL_TEST_EVENT {"duration": 1.687147, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events (0.978s)
-FORGEL_TEST_EVENT {"duration": 0.978402, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_finish"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events (0.933s)
+FORGEL_TEST_EVENT {"duration": 0.932977, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario (0.036s)
-FORGEL_TEST_EVENT {"duration": 0.036304, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_finish"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.015051, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay (0.015s)
-FORGEL_TEST_EVENT {"duration": 0.014811, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_finish"}
-running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000364, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_start"}
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own (0.139s)
-FORGEL_TEST_EVENT {"duration": 0.13889, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_finish"}
+running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own (0.135s)
+FORGEL_TEST_EVENT {"duration": 0.13468, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_finish"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_start"}
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail (0.183s)
-FORGEL_TEST_EVENT {"duration": 0.183268, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_start"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail (0.189s)
+FORGEL_TEST_EVENT {"duration": 0.189224, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_finish"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress (1.028s)
-FORGEL_TEST_EVENT {"duration": 1.028353, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_start"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress (0.977s)
+FORGEL_TEST_EVENT {"duration": 0.97741, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner (0.188s)
-FORGEL_TEST_EVENT {"duration": 0.187684, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_finish"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner (0.253s)
+FORGEL_TEST_EVENT {"duration": 0.252785, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary (0.986s)
-FORGEL_TEST_EVENT {"duration": 0.985615, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary", "type": "test_finish"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary (1.030s)
+FORGEL_TEST_EVENT {"duration": 1.029788, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result (0.187s)
-FORGEL_TEST_EVENT {"duration": 0.186959, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_finish"}
-running tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result (0.199s)
+FORGEL_TEST_EVENT {"duration": 0.198538, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_start"}
+running tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule
 passed tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule (0.003s)
-running tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role
-FORGEL_TEST_EVENT {"duration": 0.002927, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.003172, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_start"}
+running tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role
 passed tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role (0.011s)
 running tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example
-FORGEL_TEST_EVENT {"duration": 0.010512, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_finish"}
-passed tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.010989, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.7e-05, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_start"}
+passed tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example (0.000s)
 running tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests
-passed tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001802, "status": "passed", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_finish"}
+passed tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002693, "status": "passed", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper (0.202s)
-FORGEL_TEST_EVENT {"duration": 0.202276, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_finish"}
-running tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper
+passed tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper (0.335s)
+FORGEL_TEST_EVENT {"duration": 0.335409, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_start"}
-passed tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper (0.239s)
-FORGEL_TEST_EVENT {"duration": 0.239306, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_start"}
+running tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper
+passed tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper (0.265s)
+FORGEL_TEST_EVENT {"duration": 0.265295, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_finish"}
 running tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper (0.250s)
-FORGEL_TEST_EVENT {"duration": 0.250055, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper (0.242s)
+FORGEL_TEST_EVENT {"duration": 0.242492, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_finish"}
 running tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper (0.191s)
-FORGEL_TEST_EVENT {"duration": 0.190724, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper (0.260s)
+FORGEL_TEST_EVENT {"duration": 0.259737, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper (0.244s)
-FORGEL_TEST_EVENT {"duration": 0.244117, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_finish"}
+passed tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper (0.263s)
+FORGEL_TEST_EVENT {"duration": 0.263158, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_finish"}
 running tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_start"}
-passed tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test (0.185s)
-FORGEL_TEST_EVENT {"duration": 0.185284, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_start"}
+passed tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test (0.265s)
+FORGEL_TEST_EVENT {"duration": 0.265011, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_finish"}
 running tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status
-passed tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status (0.533s)
-FORGEL_TEST_EVENT {"duration": 0.533354, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_start"}
+passed tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status (0.577s)
+FORGEL_TEST_EVENT {"duration": 0.577183, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_start"}
 running tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going
-passed tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going (1.415s)
-FORGEL_TEST_EVENT {"duration": 1.415217, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_finish"}
+passed tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going (1.418s)
+FORGEL_TEST_EVENT {"duration": 1.417578, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_start"}
 running tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape
-passed tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape (0.458s)
-FORGEL_TEST_EVENT {"duration": 0.457546, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_finish"}
+passed tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape (0.467s)
+FORGEL_TEST_EVENT {"duration": 0.467252, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_finish"}
 running tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
-passed tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end (2.215s)
-FORGEL_TEST_EVENT {"duration": 2.215421, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end (2.291s)
+FORGEL_TEST_EVENT {"duration": 2.290568, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
 running tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue
-passed tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue (0.575s)
-FORGEL_TEST_EVENT {"duration": 0.575454, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue (0.622s)
 running tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained
-passed tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained (0.199s)
-FORGEL_TEST_EVENT {"duration": 0.199394, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.622201, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained (0.230s)
+FORGEL_TEST_EVENT {"duration": 0.229838, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_finish"}
 running tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue
-passed tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue (1.556s)
-FORGEL_TEST_EVENT {"duration": 1.55603, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue (1.537s)
+FORGEL_TEST_EVENT {"duration": 1.537184, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 36 tests in 17.449s
+Ran 38 tests in 18.154s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 36, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 38, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_file: src/forgel/test_wrapper.py — Inspect the existing wrapper implementation from the previous attempt.
-- read_file: tests/test_project_test_environment.py — Inspect the existing project test environment tests.
-- read_file: tests/test_test_progress.py — Inspect the wrapper progress contract tests.
-- read_file: environment.yaml — Check the declared e2e runs and unit test command wiring.
-- read_file: tests/e2e/scenario_progress.py — Inspect the e2e scenario progress helper.
-- read_file: docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md — Read the current rewritten specification.
-- read_file: Makefile — Check how the project starts its unit suite.
-- search_files: unittest discover|python3? -m unittest|forgel\.test_wrapper @ . !docs/** — Find all invocations of the unit suite and wrapper across the project.
-- search_files: test_wrapper|live_progress|test_progress @ src/forgel/watchdog.py — Check how the liveness judgement consumes progress.
-- run: ['grep', '-rn', '-E', 'forgel\\.test_wrapper|python3? -m unittest|unittest discover|pytest|run_blog_e2e', '--exclude-dir=.git', '--exclude-dir=docs', '--exclude-dir=__pycache__', '--exclude-dir=.pytest_cache', '.'] — Find every test invocation in code and configuration outside docs.
-- read_file: .github/workflows/image.yml — Check CI test invocation.
-- list_files — List declared e2e scripts and helpers.
-- read_file: program.yaml — Check declared project repositories and test commands.
-- run: ['grep', '-rn', '-E', 'forgel\\.test_wrapper|python3? -m unittest|unittest discover', 'Makefile', 'program.yaml', 'environment.yaml', 'tests/e2e', 'src/forgel', '--exclude-dir=__pycache__'] — Find test invocations in the active code and config only.
-- run: ['ls', 'tests/e2e'] — List e2e scripts and helpers.
-- run: ['grep', '-rn', 'scenario_progress', 'tests/e2e'] — Check that every declared e2e scenario script reports each scenario through the helper.
-- run: ['ls', 'sandbox_tests'] — See whether the scenario-test target runs a real test suite.
-- read_file: src/forgel/watchdog.py — Inspect how watchdog liveness evidence includes test progress.
-- run: ['grep', '-rn', '-E', 'scenario-test|e2e-blog|sandbox_tests|Makefile', 'tests', 'src/forgel'] — See if tests assert on Makefile targets or sandbox suite.
-- read_file: tests/e2e/run_control_e2e.py — Check the declared scenario driver reports each scenario and failing outcome.
-- read_file: tests/e2e/gate_report.py — Check how declared e2e runs summarize scenarios.
-- read_file: tests/e2e/run_self_hosting_e2e.py — Check self-hosting scenario reporting.
-- read_file: tests/e2e/run_client_e2e.py — Check client e2e scenario reporting.
-- read_file: tests/e2e/run_session_e2e.py — Check session e2e scenario reporting.
-- read_file: tests/e2e/run_release_session_e2e.py — Check release session e2e scenario reporting.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check client terminal e2e scenario reporting.
-- run: ['grep', '-rn', '-E', 'wrap_command|wrap_local|sandbox_argv|is_test_command|is_wrapped', 'src/forgel'] — Check every engine path that runs tests goes through the wrapper.
-- run: ['grep', '-rn', '-E', 'e2e|test', 'src/forgel/environment.py'] — Check how declared e2e and test commands are parsed and used.
-- run: ['grep', '-rn', 'test_wrapper', 'src/forgel'] — List files integrating the test wrapper.
-- run: ['grep', '-rn', '-E', '"order"|order field|seq|event shape|test_start|summary', 'docs/program/specs/20261220111927_add-the-structured-test-progress-stream-.md', 'docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.review.md'] — Check the fixed progress contract from the preceding task for the order field.
-- run: ['ls', 'docs/program/agent'] — Locate prior review/report for this task to see baseline.
-- run: ['grep', '-n', '"order"', 'docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'] — Check whether the order field was added during this task's previous attempt.
-- read_file: docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.md — Read previous task report to see the fixed wrapper contract and baseline adapters.
+- run: wc -l src/forgel/test_wrapper.py tests/test_project_test_environment.py tests/e2e/run_release_session_e2e.py — Gauge the size of the files involved.
+- run: grep -n "tail" tests/e2e/gate_report.py | head -30 — Find the tail helper definition in gate_report.
+- search_files: tail\( @ tests/e2e/run_release_session_e2e.py — Locate tail usage in the failing e2e module.
+- search_files: def tail @ tests/e2e/gate_report.py — Find the tail helper implementation.
+- search_files: daemon_command_surface @ tests/e2e/run_release_session_e2e.py — Find the daemon_command_surface scenario definition.
+- read_file: tests/e2e/gate_report.py — Read the tail helper and module header.
+- read_file: tests/e2e/run_release_session_e2e.py — Read DaemonCommandSurfaceRun.install_engine and its failure paths.
+- read_file: tests/e2e/run_release_session_e2e.py — Read the daemon_command_surface scenario implementation.
+- read_file: tests/e2e/run_release_session_e2e.py — Check imports at top of the release session e2e module.
+- read_file: install.sh — Inspect installer output lines to find the source of variable output.
+- search_files: def _daemon_surface_environment @ tests/e2e/run_release_session_e2e.py — Check the environment variables provided to install.sh.
+- read_file: tests/e2e/run_release_session_e2e.py — Read daemon surface environment and helpers.
+- read_file: src/forgel/test_wrapper.py — Review the existing wrapper implementation.
+- search_files: gate_report|from scenario_progress @ tests/e2e/run_release_session_e2e.py — Check whether gate_report helpers are imported.
+- search_files: _result\(|scenario_progress @ tests/e2e/run_release_session_e2e.py — See how results and scenario progress are reported.
+- read_file: tests/e2e/scenario_progress.py — Check the scenario progress reporting contract.
+- search_files: from gate_report import|import gate_report @ tests/e2e — Match how sibling e2e scripts import gate_report helpers.
+- read_file: tests/e2e/run_release_session_e2e.py — Read scenario selection and main entry point.
+- read_file: tests/e2e/run_release_session_e2e.py — Read _result helper.
+- read_file: pyproject.toml — Check engine runtime dependencies installed by install.sh.
+- search_files: install_engine|install\.sh|FORGEL_SOURCE @ tests/e2e — Check other e2e scripts installing the engine and how they handle output.
+- bash: TMPHOME=$(mktemp -d); env -i HOME="$TMPHOME" PATH="$(dirname "$(command -v python3)"):/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" SHELL=/bin/sh LC_ALL=C LANG=C PYTHONIOENCODING=utf-8 FORGEL_SOURCE="$PWD" FORGEL_REF=latest FORGEL_PYTHON="$(command -v python3)" /bin/sh "$PWD/install.sh" >"$TMPHOME/out.txt" 2>"$TMPHOME/err.txt"; rc=$?; echo "RC=$rc"; echo "---STDOUT---"; cat "$TMPHOME/out.txt"; echo "---STDERR tail---"; tail -n 40 "$TMPHOME/err.txt"; echo "HOME=$TMPHOME" — Reproduce install.sh behavior in an isolated home to see the failure mode.
+- run: ['python3', '-c', "import os,subprocess,sys,tempfile,pathlib\nhome=tempfile.mkdtemp(prefix='forgel-install-probe-')\nenv={k:v for k,v in os.environ.items() if not k.startswith(('FORGEL_','GITHUB_')) and k not in {'PYTHONPATH','DISPLAY','TERM','VIRTUAL_ENV'}}\nenv.update({'HOME':home,'PATH':os.pathsep.join([str(pathlib.Path(sys.executable).parent),'/usr/local/bin','/usr/bin','/bin','/usr/sbin','/sbin']),'SHELL':'/bin/sh','LC_ALL':'C','LANG':'C','PYTHONIOENCODING':'utf-8','FORGEL_SOURCE':os.getcwd(),'FORGEL_REF':'latest','FORGEL_PYTHON':sys.executable})\np=subprocess.run(['/bin/sh',os.path.join(os.getcwd(),'install.sh')],cwd=os.getcwd(),env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=900,check=False)\nprint('RC',p.returncode)\nprint('STDOUT',repr(p.stdout))\nprint('STDERR_TAIL',repr(p.stderr[-3000:]))"] — Reproduce install.sh in an isolated home to observe returncode and stdout.
+- search_files: daemon_command_surface @ docs/program/agent — Find the QA report describing the daemon_command_surface failure.
 - bash: python3 - <<'PY'
-import json
-path='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'
-for i,line in enumerate(open(path),1):
-    try: obj=json.loads(line)
-    except Exception: continue
-    s=json.dumps(obj)
-    if '"tool"' in s and ('edit_file' in s or 'write_file' in s):
-        # print compact info
-        print(i, obj.get('tool'), obj.get('path'), 'old_len', len(obj.get('old','')), 'new_len', len(obj.get('new','')))
-        if obj.get('path','').endswith('test_wrapper.py'):
-            print('  OLD:', repr(obj.get('old','')[:200]))
-            print('  NEW:', repr(obj.get('new','')[:400]))
-PY — Inspect the previous attempt's edits to distinguish baseline from changes.
-- run: ['python3', '-c', "import json\np='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'\nfor i,line in enumerate(open(p),1):\n try: o=json.loads(line)\n except Exception: continue\n if o.get('tool') in ('edit_file','write_file'):\n  print(i,o.get('tool'),o.get('path'),'old',len(o.get('old','')),'new',len(o.get('new','')))\n  if str(o.get('path','')).endswith('test_wrapper.py'):\n   print(' OLD',repr(o.get('old','')[:160]))\n   print(' NEW',repr(o.get('new','')[:300]))"] — Inspect the previous attempt's edits to distinguish baseline from changes.
-- bash: python3 -c "
-import json
-p='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'
-for i,line in enumerate(open(p),1):
-    try: o=json.loads(line)
-    except Exception: continue
-    if o.get('tool') in ('edit_file','write_file'):
-        print(i,o.get('tool'),o.get('path'),'old',len(o.get('old','')),'new',len(o.get('new','')))
-" — List the previous attempt's edits to identify baseline changes.
-- search_files: payload\["order"\]|"order" @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Check whether the previous attempt's transcript records adding the order field.
-- search_files: ForgelAdapter|UnittestAdapter|FORGEL_RUNNER_EVENT @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Check previous attempt edits around adapters.
-- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Inspect transcript structure to locate prior attempts.
-- search_files: test_wrapper\.py: lines|class UnittestAdapter|class ForgelE2EAdapter|class ForgelAdapter|ADAPTER_OBJECTS @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Locate the baseline wrapper content recorded in the previous attempt.
-- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Inspect the baseline wrapper observation from the previous attempt.
-- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Read the baseline wrapper source recorded before previous edits.
-- run: ['grep', '-rn', '-E', 'ForgelAdapter|UnittestAdapter|ForgelE2EAdapter|FORGEL_ADAPTER', '--exclude-dir=__pycache__', '--exclude-dir=.forgel', '--exclude-dir=docs', '.'] — Find all references to adapter classes before restoring separate adapters.
-- edit_file: src/forgel/test_wrapper.py — Keep the wrapper's fixed event shape unchanged by removing the added order field.
-- edit_file: src/forgel/test_wrapper.py — Restore a separate adapter for each of the project's two test environments.
-- edit_file: src/forgel/test_wrapper.py — Map each environment label to its own adapter instance.
-- edit_file: src/forgel/test_wrapper.py — Detect each environment's own adapter without a shared adapter object.
-- edit_file: tests/test_project_test_environment.py — Assert stream ordering without changing the wrapper event shape.
-- edit_file: tests/test_project_test_environment.py — Verify human-readable start and finish lines for every test outcome.
-- edit_file: tests/test_project_test_environment.py — Reflect the requirement that each test environment uses its own adapter.
-- read_file: tests/test_project_test_environment.py — Locate scenario live progress test assertions to extend.
-- read_file: tests/test_project_test_environment.py — Locate the declared driver wrapper test to update and extend.
-- read_file: tests/test_project_test_environment.py — Locate the environment switch test to strengthen declared set checks.
-- edit_file: tests/test_project_test_environment.py — Check readable scenario finish lines alongside the structured events.
-- edit_file: tests/test_project_test_environment.py — Verify a failing declared scenario yields a failed report and failing run without the order field.
-- edit_file: tests/test_project_test_environment.py — Cover live progress semantics for in-flight runs and closing summaries.
-- edit_file: tests/test_project_test_environment.py — Check the declared e2e run set was not reduced or changed.
-- read_file: tests/test_project_test_environment.py — Read the environment switch test to apply the remaining edit.
-- read_file: tests/test_project_test_environment.py — Find the declared environment test snippet for the edit.
-- search_files: class ProjectEnvironmentSwitchTest|assertIn\(name, scripts\) @ tests/test_project_test_environment.py — Locate the environment switch test lines.
-- run: ['grep', '-n', 'ProjectEnvironmentSwitchTest\\|scripts\\|e2e_scenarios', 'tests/test_project_test_environment.py'] — Locate the environment switch test in the file.
-- search_files: ProjectEnvironmentSwitch|e2e_scenarios|PROJECT_E2E_SCRIPTS @ tests/test_project_test_environment.py — Find the environment test after edits.
-- read_file: tests/test_project_test_environment.py — Inspect the tail of the test file.
-- edit_file: tests/test_project_test_environment.py — Load the declared project environment for the coverage checks.
-- edit_file: tests/test_project_test_environment.py — Assert the declared e2e runs and named scenario selections stay unchanged and wrapped.
-- edit_file: tests/test_project_test_environment.py — Parse the declared command strings with shell splitting.
-- edit_file: tests/test_project_test_environment.py — Use shell splitting consistently for declared commands.
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress', '-v'] — Run the task tests after restoring separate adapters and the fixed event shape.
-- search_files: order @ tests/test_project_test_environment.py — Find any remaining order field assertions.
-- search_files: order @ src/forgel/test_wrapper.py — Find any remaining order field in the wrapper.
-- read_file: tests/test_project_test_environment.py — Read the broken adapter test snippet.
-- edit_file: tests/test_project_test_environment.py — Drop the last assertion on the removed order field.
-- edit_file: tests/test_project_test_environment.py — Prove scenario start and finish reports arrive while the declared run is still going.
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Run the task tests after the final test updates.
-- read_file: src/forgel/environment.py — Check how declared scenario selection commands are materialized.
-- search_files: e2e_scenarios|FORGEL_E2E_SCENARIOS|scenarios_for @ src/forgel — Find how declared scenario selections turn into env values.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=acceptance_e2e', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Exercise a declared end-to-end scenario through the wrapper to verify live progress and passing summary.
-- read_file: src/forgel/test_wrapper.py — Review the restored per-environment adapters and detection.
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/test_wrapper.py', 'tests/test_project_test_environment.py'] — Check the changed files compile cleanly.
-- edit_file: src/forgel/test_wrapper.py — Remove a leftover adapter method left from the shared-adapter experiment.
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Run the declared control end-to-end run whole through the wrapper to verify per-scenario progress and summary.
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Final run of the task tests after the last wrapper edit.
+import os, subprocess, sys, tempfile, pathlib
+home = tempfile.mkdtemp(prefix='forgel-install-probe-')
+env = {k: v for k, v in os.environ.items() if not k.startswith(('FORGEL_', 'GITHUB_')) and k not in {'PYTHONPATH', 'DISPLAY', 'TERM', 'VIRTUAL_ENV'}}
+env.update({
+    'HOME': home,
+    'PATH': os.pathsep.join([str(pathlib.Path(sys.executable).parent), '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin']),
+    'SHELL': '/bin/sh',
+    'LC_ALL': 'C',
+    'LANG': 'C',
+    'PYTHONIOENCODING': 'utf-8',
+    'FORGEL_SOURCE': os.getcwd(),
+    'FORGEL_REF': 'latest',
+    'FORGEL_PYTHON': sys.executable,
+})
+p = subprocess.run(['/bin/sh', os.path.join(os.getcwd(), 'install.sh')], cwd=os.getcwd(), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900, check=False)
+print('RC', p.returncode)
+print('STDOUT', repr(p.stdout))
+print('STDERR_TAIL', p.stderr[-3000:])
+PY — Reproduce install.sh in an isolated home to observe its outcome.
+- run: ['ls', 'docs/program/agent'] — List agent artifacts to find the QA report for this task.
+- search_files: NameError: name 'tail' @ docs/program — Find QA evidence describing the tail NameError.
+- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.qa.md — Read QA findings from the previous attempt.
+- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.md — Read the task report from the previous attempt.
+- search_files: the installed engine could not be installed|tail' is not defined @ . — Find any recorded failure detail or log of the install failure.
+- search_files: daemon_command_surface @ docs/program — Look for QA or task artifacts mentioning the scenario failure details.
+- search_files: PIP_|wheelhouse|\.whl|tiktoken|cryptography @ tests — Check whether tests already avoid network dependency installation or use local wheels.
+- search_files: PIP_|wheelhouse|tiktoken|cryptography @ Makefile — Check project setup for dependency caching.
+- search_files: PIP_|wheelhouse|tiktoken|cryptography @ environment.yaml — Check environment contract for dependency installation settings.
+- read_file: tests/install_channel.py — Inspect the local distribution channel helper used by installer tests.
+- read_file: tests/test_install.py — See how installer tests supply runtime dependencies deterministically.
+- run: ['python3', '-c', "import importlib.util; print(importlib.util.find_spec('cryptography')); print(importlib.util.find_spec('tiktoken'))"] — Check whether runtime dependencies are already available locally.
+- search_files: import cryptography|from cryptography|import tiktoken|from tiktoken @ src/forgel — Check how the engine uses runtime dependencies during the daemon scenario.
+- search_files: PIP_INDEX_URL|PIP_CONFIG_FILE @ tests/e2e — Check whether e2e scripts already pin package index determines.
+- run: ['python3', '-m', 'pip', '--version'] — Check available pip for potential local wheelhouse approach.
+- run: ['ls', 'tests'] — Check whether tests is a package and what helpers exist.
+- search_files: from tests\.|import tests\. @ tests/e2e — See if e2e scripts already reuse package-level test helpers.
+- search_files: install_channel|publish_runtime_dependencies @ tests — Find all uses of the local distribution channel helper.
+- read_file: tests/test_daemon_command_surface_gate.py — Check the daemon command surface gate and how it sets up installs.
+- read_file: environment.yaml — Review declared test commands and e2e runs after the previous attempt.
+- read_file: Makefile — Review how the unit suite is started.
+- search_files: from forgel import.*tokens|from forgel\.tokens|import forgel\.tokens|from forgel\.providers\.github_auth|import github_auth @ src/forgel — Check whether daemon commands import runtime dependency modules eagerly.
+- search_files: tokens\.|github_auth\. @ src/forgel — Check runtime dependency usage during daemon startup and command handling.
+- read_file: src/forgel/tokens.py — Inspect token counting import behavior to choose stub fidelity.
+- read_file: tests/e2e/run_release_session_e2e.py — Read the rest of DaemonCommandSurfaceRun including close and spawn_decoy.
+- search_files: def daemon_command_facts|def _daemon_command_detail @ tests/e2e/run_release_session_e2e.py — Read the fact checks for daemon_command_surface to ensure no changes needed.
+- read_file: tests/__init__.py — Check tests package init before importing its helper from e2e.
+- read_file: tests/e2e/run_release_session_e2e.py — Re-read DaemonCommandSurfaceRun init and environment methods for editing.
+- read_file: tests/e2e/run_release_session_e2e.py — Read install_engine and install_client surrounding lines for local channel wiring.
+- read_file: tests/test_project_test_environment.py — Inspect structure and imports of the task test file before adding a regression test.
+- read_file: tests/test_project_test_environment.py — Read the rest of the task test file to see existing helpers and patterns.
+- edit_file: tests/e2e/run_release_session_e2e.py — Make the repository root importable for the shared installer channel helper and Gate report helper.
+- edit_file: tests/e2e/run_release_session_e2e.py — Import the diagnostic tail helper and the deterministic local distribution channel.
+- edit_file: tests/e2e/run_release_session_e2e.py — Keep the scenario isolated from the host's package index configuration.
+- edit_file: tests/e2e/run_release_session_e2e.py — Serve the installer's runtime dependencies from a deterministic local index in the daemon command surface scenario.
+- edit_file: tests/e2e/run_release_session_e2e.py — Close the local package index when the scenario run ends.
+- edit_file: tests/e2e/run_release_session_e2e.py — Use files on disk instead of a local server so the installer needs no network at all.
+- edit_file: tests/e2e/run_release_session_e2e.py — Direct pip to the local wheel directory and disable remote index lookups.
+- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Run the task test command after the e2e scenario fix.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_command_surface_gate'] — Run the existing daemon command surface gate tests after touching the scenario module.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=daemon_command_surface', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Exercise daemon_command_surface on both the first and repeated pass through the wrapper.
+- edit_file: tests/test_project_test_environment.py — Add regression tests for offline dependency installation and the installer failure diagnostic.
+- edit_file: tests/test_project_test_environment.py — Type the regression helper cleanly.
+- edit_file: tests/test_project_test_environment.py — Type the regression helper cleanly.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'unittest', '--', 'python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Run the task test command through the wrapper after adding regression tests.
+- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/test_wrapper.py', 'tests/test_project_test_environment.py', 'tests/e2e/run_release_session_e2e.py'] — Check changed files compile cleanly.
+- read_file: environment.yaml — Copy the exact declared release-session e2e command for verification.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Run the complete declared release-session end-to-end run through the wrapper to prove every scenario passes.
