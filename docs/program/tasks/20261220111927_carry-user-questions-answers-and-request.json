@@ -123,7 +123,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -156,11 +156,15 @@
     {
       "status": "running",
       "at": "2026-12-20T12:49:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T12:50:53+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-20T12:44:48+00:00",
-  "finished_at": "2026-12-20T12:49:02+00:00",
+  "finished_at": "2026-12-20T12:50:53+00:00",
   "result": {
     "summary": "Re-verified the question, answer, decline and interruption daemon API behaviour against the rewritten specification (R1–R18, A1–A16) and closed the remaining gaps. The engine already served these capabilities; this attempt (a) made the daemon API list every pending question with its project label in both scoped and unfiltered readings, (b) reconciled the standalone daemon API document with the rewritten semantics (empty-scope plain-words outcome, unresolvable project as a failed reading rather than an empty list, and the explicit decline/closed-question rules), and (c) extended the daemon API tests to prove the criteria that were not yet exercised: an empty reading succeeding with plain words (A4), a decline recording no decision and leaving the pending list while a later answer still settles it and resumes a declined planning question (A7), declines of unknown or out-of-scope questions failing without changing another project's question (A8), an identifier being reusable after its earlier request ended (A11), and the version-mismatch error naming the client version and the supported versions (A14). All 21 tests in the task module pass, and the related daemon API, question and command-forwarding suites (99 tests) remain green. No test reads documentation.; escalated unrelated changes for the planner: .env.deploy.example, .env.example, CONTRIBUTING.md, Makefile, PLAN.md, README.md, compose.yaml, deploy/compose.yaml, docs/deploy.md, docs/engine-behaviour.md",
     "files_changed": [
@@ -612,6 +616,15 @@
         "tag": "v0.15.0-alpha.8"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
