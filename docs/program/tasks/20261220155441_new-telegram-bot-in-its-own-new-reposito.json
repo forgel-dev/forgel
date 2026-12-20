@@ -52,7 +52,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -61,11 +61,141 @@
     {
       "status": "running",
       "at": "2026-12-20T16:16:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T16:20:02+00:00"
     }
   ],
   "created_at": "2026-12-20T15:54:41+00:00",
   "started_at": "2026-12-20T16:16:23+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-20T16:20:02+00:00",
+  "result": {
+    "summary": "Scope-integrity task for the standalone Telegram bot. The engine repository gains no Telegram capability: no update fetching, message or command relay, bot configuration, bot startup path, bot runtime path, embedded bot behavior, nested repository or additional startable component was added, and the legacy embedded bot stays absent (no Telegram module exists in the engine source; the existing guards in tests/test_cli_entry.py and tests/test_doctor.py still prove the removed bot operation is unknown and Telegram settings are ignored). The only change is a documentation record that surfaces the scope mismatch: it states that the standalone Telegram bot is undelivered, belongs to a new project repository of its own, and requires the project's public client contract for the daemon; it also lists the intended bot outcomes (explicit separate-process startup, periodic fetching of Telegram updates, relay of messages and commands through the daemon's public client contract, streamed answers and live progress in the chat, no engine logic, and end-to-end verification against a real locally running daemon with only the external Telegram service stubbed) as still open. The release records already list the Telegram bot as a later, out-of-scope release and mark it not delivered, and this task's record now records the same undelivered status. No product code, configuration, test or startable component changed, and no test was added, removed, skipped or weakened (documentation is review-only per D-106).",
+    "files_changed": [],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_cli_entry.py",
+          "-v"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [
+      "The task's deliverable is the absence of any engine-side Telegram bot capability plus an explicit in-repository record of the scope mismatch and undelivered status; that record lives in the control layer at docs/program/telegram-bot-scope.md.",
+      "No automated test was added for the new document because documentation files are verified by review only (D-106/D-123).",
+      "Only the existing targeted Telegram-absence guard tests were run through the project's test wrapper; the repository-wide suite is owned by the release audit."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 20,
+      "estimated_input_tokens": 1710996,
+      "provider_input_tokens": 1892999,
+      "provider_output_tokens": 13520,
+      "cache_hit_tokens": 1763968,
+      "cache_miss_tokens": 129031,
+      "estimated_tokens": 134635,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "d63332a74da96eaff250a608d5018d717df27bd2",
+      "head": "d63332a74da96eaff250a608d5018d717df27bd2",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261220155441_new-telegram-bot-in-its-own-new-reposito.md"
+  },
   "request": ""
 }
