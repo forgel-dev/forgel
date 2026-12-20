@@ -778,6 +778,7 @@ class ProjectEnvironmentSwitchTest(unittest.TestCase):
             "run_control_e2e.py",
             "run_release_session_e2e.py",
             "run_client_terminal_e2e.py",
+            "run_daemon_api_e2e.py",
         ):
             self.assertIn(name, scripts)
         for command, names in environment.e2e_scenarios:

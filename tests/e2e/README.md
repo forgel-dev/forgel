@@ -1,6 +1,6 @@
 # Forgel E2E
 
-Six end-to-end drivers live here:
+Seven end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
@@ -12,6 +12,9 @@ Six end-to-end drivers live here:
   interactive session, declared in `environment.yaml`.
 - `run_client_terminal_e2e.py` — the installed client on a real interactive
   terminal, declared in `environment.yaml`.
+- `run_daemon_api_e2e.py` — the documented daemon API contract and test
+  progress reporting against a real local daemon, declared in
+  `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
 
 ## Self-hosting gate
@@ -422,6 +425,35 @@ before it drives anything. The driver loads the library the machine has, so a
 host needs no package for it beyond the one the terminal emulator already uses.
 A capability the environment cannot supply is reported as a failure of the run
 and named, because a terminal run that cannot be made is not a pass.
+
+## Daemon API gate
+
+```bash
+python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py
+```
+
+The declared entry starts a real local daemon with its own direct life-cycle
+operations (`forgel daemon --ensure`, `--status`, `--stop`) and stops it the same
+way. The real daemon keeps its real storage and services; only the external
+model provider is answered by a deterministic stand-in outside the product. A
+client built from the documented contract alone talks to the running daemon over
+its socket endpoint and exercises the documented client operations: the project
+and session operations, reading task and release state, a message whose reply is
+streamed with live progress while it is written, the live work-event stream with
+its snapshot and ordered delivery, agent questions with options — a
+single-select question, a multi-select question answered with several choices
+and free text, several questions listed as one ordered list — the agent
+continuing with the recorded answer, interruption of an in-flight request with
+the part already delivered recorded in the conversation, and the clear
+incompatibility statement for a protocol version the daemon does not support.
+
+Every scenario starts from its own fresh engine home, so a scenario run alone
+reports the same outcome as inside the whole set, and the run repeats the set in
+another order to show it. One scenario proves that the structured progress
+events of the scenarios reach the watchdog while the run is still going and that
+a run without them, or one that loses them, is red. Correctness of the API
+documentation itself is judged by reviewing its text; no check of this gate
+reads documentation.
 
 ## Where the e2e lives
 

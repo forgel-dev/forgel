@@ -83,6 +83,7 @@ class DeclaredE2ETest(unittest.TestCase):
             "run_release_session_e2e.py",
             "run_terminal_e2e.py",
             "run_client_terminal_e2e.py",
+            "run_daemon_api_e2e.py",
         ):
             if name == "run_terminal_e2e.py":
                 continue

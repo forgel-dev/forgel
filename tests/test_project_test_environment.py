@@ -591,7 +591,7 @@ class DeclaredProjectEnvironmentTest(unittest.TestCase):
             if item.endswith(".py")
         }
         self.assertEqual(scripts, set(test_wrapper.PROJECT_E2E_SCRIPTS))
-        self.assertEqual(len(environment.e2e_scenarios), 3)
+        self.assertEqual(len(environment.e2e_scenarios), 4)
         for command, names in environment.e2e_scenarios:
             self.assertIn(command, environment.e2e)
             self.assertTrue(names)
