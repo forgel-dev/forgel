@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -141,13 +141,21 @@
     {
       "status": "pending",
       "at": "2026-12-20T06:06:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T06:06:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T06:19:25+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T06:06:59+00:00",
+  "finished_at": "2026-12-20T06:19:25+00:00",
   "result": {
-    "summary": "Implemented the daemon API operations for agent questions, answers and in-flight request interruption and documented them in the daemon API contract.\n\nWhat changed:\n- Question listing (`questions`): the operation now lists only the caller's scope (explicit `project` parameter or the session's selected project), and with no project set it lists every project's pending questions as one oldest-first ordered list. Each listed question carries `project` (`id`, `name`), asking agent, prompt, ordered option labels and descriptions, `multi_select` and `free_text`. Listing remains read-only; unknown projects and questions yield structured errors; approval gates are never questions; capability rules are unchanged.\n- Answering/declining (`answer`) keeps and documents the engine's existing validation and single-settlement/delivery rules (one option, several options for multi-select, own text, options with text for multi-select, decline; empty/unknown/multi-option-on-single/unknown/already-settled are refused with structured `operation_failed` errors and no state change; group delivery waits for every question; simultaneous answers settle once; answers recorded through the API let the waiting product agent resume without the engine command surface).\n- Live event stream (`subscribe`): the daemon stream now also announces pending questions (`question`) when following starts and when a new question is asked, and settled questions (`question_settled`) on answer or decline, in the subscription's project scope and on the same stream as progress/activity events without displacing them. The shared question watcher was moved from the live session into the question store so both surfaces use one implementation.\n- Interruption (`interrupt` operation, new): a request frame may carry a client-chosen `request_id`, echoed in its result frame; an identifier already in flight is refused with `invalid_params`. A running `say` request is registered as an interruptible in-flight request, its answer text streams as `text` progress events while written, and an `interrupt` request naming it is taken up at the next step boundary (not queued behind it), stops the request before any later step or answer piece, keeps the delivered partial answer, records it as interrupted in the conversation, keeps the session usable and contextful, defers messages accepted while a message is handled until the outcome is known, and leaves pending questions untouched (a later answer settles once and never resumes the interrupted request). Unknown, finished, non-interruptible, already-interrupted and other-project-scoped requests return a structured result stating nothing was interrupted (`unknown`/`finished`/`not_interruptible`/`already_interrupted`); interrupted requests end with result kind `interrupted` and error code `interrupted`.\n- Contract docs (`docs/daemon-api.md`): documents `request_id`, the `interrupt` operation and its result/error conditions, the `interrupted` error code, question listing scope and per-question project label, answer validation/settlement rules, `say` text progress and interrupted outcome, question/question_settled event kinds and interruption/concurrency ordering. `docs/engine-behaviour.md` updated for the no-project question listing.\n- Tests: added `tests/test_daemon_questions_interrupt.py` (16 tests over a real running daemon covering listing/scope/read-only, answer forms/validation/group delivery/simultaneous answers/waiting-agent resume, stream announcements, interruption with held and streaming model clients, partial-answer recording, ordering of post-interruption messages, unknown/finished/repeated/other-project interruption, conflicting request ids, structured/version errors) and extended `tests/test_daemon_api.py` for the new `interrupt` operation.\n\nVerification: `python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api` passes (16 + 55 tests), and the related existing suites (`tests.test_questions`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_owner_message_interruption`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_client`, `tests.test_daemon_lifecycle`, `tests.test_daemon_command_surface_gate`, `tests.test_progress`, `tests.test_activity_stream`, `tests.test_chat_runtime`, `tests.test_agent`, `tests.test_pending_messages`) pass unchanged; `python3 -m compileall` is clean.; task review failed",
+    "summary": "Addressed both review defects from the previous attempt.\n\n- Restored the parameterized `forgel questions` command (`src/forgel/client_cli.py`) to its original project-scoped behavior: it resolves the explicit project or the session's project, fails with the existing no-project error when none is set, and returns the original question entry shape. The daemon API `questions` operation is now served by the API layer (`src/forgel/api_questions.py`, added to `HANDLED_OPERATIONS`) with the documented scope: explicit project or session project confines the listing, no project lists every project's pending questions oldest first with the per-question project label, and structured errors are returned without changing state. Forwarding (`src/forgel/forwarding.py`) sends the CLI `questions` command through the daemon's command passthrough so the existing client-visible command behavior and recorded direct baseline stay byte-for-byte identical through the daemon.\n- Restored the released-behaviour description of `forgel questions` in `docs/engine-behaviour.md` so it no longer contradicts the adjacent no-project rule stated for `forgel session`.\n- Added a regression test (`QuestionCommandSurfaceTest` in `tests/test_daemon_questions_interrupt.py`) proving the parameterized `questions` command through the daemon still reports the no-project error, lists only the selected project's questions, and keeps its original entry shape.\n\nVerification: `tests.test_daemon_questions_interrupt`, `tests.test_daemon_api`, `tests.test_questions`, `tests.test_client`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_daemon_command_surface_gate`, `tests.test_owner_message_interruption`, `tests.test_pending_messages`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_progress`, `tests.test_activity_stream` all pass; compileall is clean.",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -486,39 +494,268 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "def questions(settings",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "def questions(settings.\\{0,1200\\}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "def questions\\(settings.{0,1500}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "def questions\\(settings.{0,100}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "096[0-9]\\|.{0,140}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "0966\\|.{0,250}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "def questions\\(settings.*client_questions_none.{0,250}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "`forgel questions`.{0,250}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "1171\\|   `forgel questions`.{0,250}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "the open questions of a project in the order they were.{0,250}",
+          "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_question",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_questions",
+          "tests.test_client"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "8",
+          "\"answer-failure-json\"",
+          "tests/fixtures/daemon_command_baseline.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_no_project",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_questions",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_daemon_event_stream",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src/forgel",
+          "tests/test_daemon_questions_interrupt.py",
+          "tests/test_daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_progress",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".....................................\n----------------------------------------------------------------------\nRan 37 tests in 41.146s\n\nOK\n",
+    "test_output": "......................................\n----------------------------------------------------------------------\nRan 38 tests in 43.123s\n\nOK\n",
     "assumptions": [
-      "A client names an in-flight request with a client-chosen request_id in its request frame; the identifier is echoed in the result frame and required only for interruption.",
-      "Interruption targets the message-answering (say) request, whose work is stepped and whose partial answer and session context are preserved; other long non-message operations report not_interruptible.",
-      "The engine's existing question rules are preserved unchanged: a single-select answer takes one option or own text (never both), while a multi-select answer takes any offered options optionally with own text; the existing surface behavior and tests are not weakened.",
-      "Question announcements on the daemon event stream reuse the interactive session's question and question_settled event kinds and payload fields.",
-      "With an explicit project scope, a running request of another project is reported as unknown so one project never exposes another project's running request."
+      "The parameterized `forgel questions` command remains a project-scoped engine command and is forwarded through the daemon's command passthrough so its client-visible behavior is unchanged; the new no-project unfiltered listing and per-question project label apply only to the documented daemon API `questions` operation served by the running daemon."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 178,
-      "estimated_input_tokens": 35034247,
-      "provider_input_tokens": 47613489,
-      "provider_output_tokens": 180758,
-      "cache_hit_tokens": 47352576,
-      "cache_miss_tokens": 260913,
-      "estimated_tokens": 292181,
+      "model_calls": 240,
+      "estimated_input_tokens": 40772639,
+      "provider_input_tokens": 54594684,
+      "provider_output_tokens": 221612,
+      "cache_hit_tokens": 54224000,
+      "cache_miss_tokens": 370684,
+      "estimated_tokens": 124191,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "0c57039f8c26cd84c88a2ab4ab80e290f2e87ac3",
-      "head": "a7b7e2ca5aee3bce5f806110a02f03c06a2d60ab",
-      "commit": "a7b7e2ca5aee3bce5f806110a02f03c06a2d60ab",
+      "base": "da81c1081f751d83843e7812130cf6fd08d027a5",
+      "head": "4998bb5274ba3602215d69e84dec85f24e420a5a",
+      "commit": "4998bb5274ba3602215d69e84dec85f24e420a5a",
       "commits": [
-        "a7b7e2ca5aee3bce5f806110a02f03c06a2d60ab"
+        "a7b7e2ca5aee3bce5f806110a02f03c06a2d60ab",
+        "4998bb5274ba3602215d69e84dec85f24e420a5a"
       ]
     },
     "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.md",
@@ -651,6 +888,7 @@
       "kind": "review",
       "message": "The change delivers question listing, answering, declining and in-flight interruption over the daemon API in a coherent way: scope resolution that never uses the daemon's active project, a running-request registry with per-project visibility, question and question_settled stream events, the versioned contract in docs/daemon-api.md and substantial socket-level tests, and QA passed the declared commands. Two defects remain in the task's own work. First, the rewrite of the `forgel questions` description in docs/engine-behaviour.md now describes a no-project mode that lists every project's questions, while the sentence immediately above it — untouched by the change — states the opposite rule ('A session with no project reports no questions, even while questions wait in projects, and one project's questions are never reported for another'); the document that defines the released behaviour now contradicts itself in adjacent sentences. Second, the existing parameterized command surface changed behaviour: the shared question-listing path now returns every project's pending questions when no project is set, so an existing client-visible surface used by the current interactive client no longer behaves as before, which the specification explicitly forbids; the new no-project semantics belong to the daemon API operation and could have been served in the API layer as was done for `interrupt`.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }

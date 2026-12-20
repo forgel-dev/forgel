@@ -3,8 +3,8 @@
 - Task: `20261219004119_carry-user-questions-answers-and-in-flig`
 - Status: `done`
 - Repository: `main`
-- Steps: 178
-- Finished: 2026-12-20T06:01:05+00:00
+- Steps: 240
+- Finished: 2026-12-20T06:19:25+00:00
 
 ## Requirements
 
@@ -20,11 +20,7 @@
 
 ## Assumptions
 
-- A client names an in-flight request with a client-chosen request_id in its request frame; the identifier is echoed in the result frame and required only for interruption.
-- Interruption targets the message-answering (say) request, whose work is stepped and whose partial answer and session context are preserved; other long non-message operations report not_interruptible.
-- The engine's existing question rules are preserved unchanged: a single-select answer takes one option or own text (never both), while a multi-select answer takes any offered options optionally with own text; the existing surface behavior and tests are not weakened.
-- Question announcements on the daemon event stream reuse the interactive session's question and question_settled event kinds and payload fields.
-- With an explicit project scope, a running request of another project is reported as unknown so one project never exposes another project's running request.
+- The parameterized `forgel questions` command remains a project-scoped engine command and is forwarded through the daemon's command passthrough so its client-visible behavior is unchanged; the new no-project unfiltered listing and per-question project label apply only to the documented daemon API `questions` operation served by the running daemon.
 
 ## Test Removals
 
@@ -35,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 178
-- Estimated input tokens (all calls): 35034247
-- Provider input/output tokens: 47613489 / 180758
-- Provider cache hit/miss tokens: 47352576 / 260913
-- Estimated prompt at the end: 292181 tokens
+- Model calls: 240
+- Estimated input tokens (all calls): 40772639
+- Provider input/output tokens: 54594684 / 221612
+- Provider cache hit/miss tokens: 54224000 / 370684
+- Estimated prompt at the end: 124191 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219004119_carry-user-questions-answers-and-in-flig.md`)
@@ -297,17 +293,13 @@ An owner using a client built on the daemon API sees the agents' pending questio
 
 ## Summary
 
-Implemented the daemon API operations for agent questions, answers and in-flight request interruption and documented them in the daemon API contract.
+Addressed both review defects from the previous attempt.
 
-What changed:
-- Question listing (`questions`): the operation now lists only the caller's scope (explicit `project` parameter or the session's selected project), and with no project set it lists every project's pending questions as one oldest-first ordered list. Each listed question carries `project` (`id`, `name`), asking agent, prompt, ordered option labels and descriptions, `multi_select` and `free_text`. Listing remains read-only; unknown projects and questions yield structured errors; approval gates are never questions; capability rules are unchanged.
-- Answering/declining (`answer`) keeps and documents the engine's existing validation and single-settlement/delivery rules (one option, several options for multi-select, own text, options with text for multi-select, decline; empty/unknown/multi-option-on-single/unknown/already-settled are refused with structured `operation_failed` errors and no state change; group delivery waits for every question; simultaneous answers settle once; answers recorded through the API let the waiting product agent resume without the engine command surface).
-- Live event stream (`subscribe`): the daemon stream now also announces pending questions (`question`) when following starts and when a new question is asked, and settled questions (`question_settled`) on answer or decline, in the subscription's project scope and on the same stream as progress/activity events without displacing them. The shared question watcher was moved from the live session into the question store so both surfaces use one implementation.
-- Interruption (`interrupt` operation, new): a request frame may carry a client-chosen `request_id`, echoed in its result frame; an identifier already in flight is refused with `invalid_params`. A running `say` request is registered as an interruptible in-flight request, its answer text streams as `text` progress events while written, and an `interrupt` request naming it is taken up at the next step boundary (not queued behind it), stops the request before any later step or answer piece, keeps the delivered partial answer, records it as interrupted in the conversation, keeps the session usable and contextful, defers messages accepted while a message is handled until the outcome is known, and leaves pending questions untouched (a later answer settles once and never resumes the interrupted request). Unknown, finished, non-interruptible, already-interrupted and other-project-scoped requests return a structured result stating nothing was interrupted (`unknown`/`finished`/`not_interruptible`/`already_interrupted`); interrupted requests end with result kind `interrupted` and error code `interrupted`.
-- Contract docs (`docs/daemon-api.md`): documents `request_id`, the `interrupt` operation and its result/error conditions, the `interrupted` error code, question listing scope and per-question project label, answer validation/settlement rules, `say` text progress and interrupted outcome, question/question_settled event kinds and interruption/concurrency ordering. `docs/engine-behaviour.md` updated for the no-project question listing.
-- Tests: added `tests/test_daemon_questions_interrupt.py` (16 tests over a real running daemon covering listing/scope/read-only, answer forms/validation/group delivery/simultaneous answers/waiting-agent resume, stream announcements, interruption with held and streaming model clients, partial-answer recording, ordering of post-interruption messages, unknown/finished/repeated/other-project interruption, conflicting request ids, structured/version errors) and extended `tests/test_daemon_api.py` for the new `interrupt` operation.
+- Restored the parameterized `forgel questions` command (`src/forgel/client_cli.py`) to its original project-scoped behavior: it resolves the explicit project or the session's project, fails with the existing no-project error when none is set, and returns the original question entry shape. The daemon API `questions` operation is now served by the API layer (`src/forgel/api_questions.py`, added to `HANDLED_OPERATIONS`) with the documented scope: explicit project or session project confines the listing, no project lists every project's pending questions oldest first with the per-question project label, and structured errors are returned without changing state. Forwarding (`src/forgel/forwarding.py`) sends the CLI `questions` command through the daemon's command passthrough so the existing client-visible command behavior and recorded direct baseline stay byte-for-byte identical through the daemon.
+- Restored the released-behaviour description of `forgel questions` in `docs/engine-behaviour.md` so it no longer contradicts the adjacent no-project rule stated for `forgel session`.
+- Added a regression test (`QuestionCommandSurfaceTest` in `tests/test_daemon_questions_interrupt.py`) proving the parameterized `questions` command through the daemon still reports the no-project error, lists only the selected project's questions, and keeps its original entry shape.
 
-Verification: `python3 -m unittest tests.test_daemon_questions_interrupt tests.test_daemon_api` passes (16 + 55 tests), and the related existing suites (`tests.test_questions`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_owner_message_interruption`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_client`, `tests.test_daemon_lifecycle`, `tests.test_daemon_command_surface_gate`, `tests.test_progress`, `tests.test_activity_stream`, `tests.test_chat_runtime`, `tests.test_agent`, `tests.test_pending_messages`) pass unchanged; `python3 -m compileall` is clean.
+Verification: `tests.test_daemon_questions_interrupt`, `tests.test_daemon_api`, `tests.test_questions`, `tests.test_client`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_daemon_command_surface_gate`, `tests.test_owner_message_interruption`, `tests.test_pending_messages`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_progress`, `tests.test_activity_stream` all pass; compileall is clean.
 
 ## Files Changed
 
@@ -363,13 +355,36 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src/forgel", "tests/test_daemon_questions_interrupt.py", "tests/test_daemon_api.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api", "tests.test_questions", "tests.test_live", "tests.test_daemon_event_stream", "tests.test_owner_message_interruption"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
+- `["grep", "-c", "def questions(settings", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-o", "def questions(settings.\\{0,1200\\}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 2
+- `["grep", "-oE", "def questions\\(settings.{0,1500}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 2
+- `["grep", "-oE", "def questions\\(settings.{0,100}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "096[0-9]\\|.{0,140}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "0966\\|.{0,250}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "def questions\\(settings.*client_questions_none.{0,250}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "`forgel questions`.{0,250}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "1171\\|   `forgel questions`.{0,250}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 1
+- `["grep", "-oE", "the open questions of a project in the order they were.{0,250}", "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "client_question", "src/forgel/locales/en.json"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_questions", "tests.test_client"]` → exit 1
+- `["grep", "-n", "-A", "8", "\"answer-failure-json\"", "tests/fixtures/daemon_command_baseline.json"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["grep", "-n", "client_no_project", "src/forgel/locales/en.json"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api", "tests.test_questions", "tests.test_client"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live", "tests.test_daemon_event_stream", "tests.test_daemon_command_surface_gate", "tests.test_owner_message_interruption", "tests.test_pending_messages"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_forwarding"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src/forgel", "tests/test_daemon_questions_interrupt.py", "tests/test_daemon_api.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon", "tests.test_progress", "tests.test_activity_stream"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
 
 ## Final Test Output
 
 ```
-.....................................
+......................................
 ----------------------------------------------------------------------
-Ran 37 tests in 41.146s
+Ran 38 tests in 43.123s
 
 OK
 
@@ -377,269 +392,95 @@ OK
 
 ## Actions
 
-- recall — See what the previous attempt already did on this task
-- list_files — Locate the task spec and related files
-- bash: ls -la docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig* 2>/dev/null; wc -l docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl — Check the transcript of the previous attempt
-- bash: ls docs/program/specs/ | head -50 — List spec files to locate this task's spec
-- run: ['sh', '-c', 'wc -l docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl; tail -5 docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Inspect the previous attempt's transcript tail
-- run: ['sh', '-c', 'ls docs/program/specs/ | grep 20261219004119'] — Locate the task spec file
-- search_files: daemon_api|daemon-api @ src — Find the daemon API implementation
-- search_files: daemon_api|daemon-api @ tests — Find daemon API tests
-- read_file: docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl — Inspect the transcript structure
-- read_file: src/forgel/daemon_api.py — Read the daemon API module header and operation list
-- search_files: interrupt @ src/forgel — Find existing interruption implementation
-- search_files: questions|answer @ src/forgel/daemon_api.py — See question/answer handling in the daemon API
-- search_files: interrupt @ tests/test_daemon_api.py — Check if interruption API tests already exist
-- search_files: question_asked|question_settled|questions @ src/forgel/event_stream.py — Check event stream question announcements
-- search_files: def .*question|class .*Question|QUESTIONS|pending_question @ src/forgel — Locate the question store and logic
-- read_file: docs/daemon-api.md — Read the documented daemon API contract
-- read_file: docs/daemon-api.md — Read the rest of the daemon API contract
-- read_file: src/forgel/daemon_api.py — Read daemon_api validation and mapping logic
-- search_files: "questions"|"answer"|questions\(|def answer @ src/forgel/client_cli.py — Find the CLI handlers for questions and answer
-- read_file: src/forgel/questions.py — Read question store, validation and settlement logic
-- read_file: src/forgel/client_cli.py — Read questions and answer CLI handlers
-- list_files — List test files to find question/interruption API tests
-- read_file: src/forgel/questions.py — Read remaining question settlement and decision code
-- search_files: not both|one thing|own text|own_text @ tests — Check existing tests on single-select plus text behavior
-- search_files: def target|def project_ref|questions|answer @ src/forgel/client_cli.py — Find project target resolution and CLI wiring
-- search_files: questions|answer @ tests/test_daemon_api.py — See daemon API question tests already present
-- read_file: src/forgel/client_cli.py — Read project target resolution in client CLI
-- read_file: src/forgel/forwarding.py — Read daemon request handling and operation dispatch
-- read_file: src/forgel/event_stream.py — Read event stream implementation
-- read_file: src/forgel/event_stream.py — Read event stream subscribe and event publishing
-- read_file: src/forgel/forwarding.py — Read operation execution and client request handling
-- read_file: src/forgel/live.py — Read live session request lifecycle and interruption
-- search_files: take_pending_request|serve_pending|live\.|Session\(|sessions|interrupt @ src/forgel/daemon.py — See how the daemon runs requests and live sessions
-- search_files: LiveSession|QuestionWatch|live\. @ src/forgel — Find where live sessions and question watch are used
-- read_file: src/forgel/live.py — Read QuestionWatch implementation
-- read_file: src/forgel/client_cli.py — Read say command and live session CLI wiring
-- search_files: ^def say|^def _say\b|def _send|handle_outcome|ProjectAgent @ src/forgel/client_cli.py — Locate the say handler
-- search_files: live|interrupt @ tests/test_daemon_event_stream.py — See event stream tests for interruption/live
-- read_file: src/forgel/client_cli.py — Read the say handler
-- read_file: src/forgel/daemon.py — Read daemon main loop and request servicing
-- read_file: src/forgel/preemption.py — Read step-level preemption and interruption mechanism
-- search_files: checkpoint|RequestInterrupted|_stop|stop_event|interrupt @ src/forgel/agent.py — See how the agent steps and interruption are implemented
-- search_files: checkpoint\( @ src/forgel — Find all step boundary checkpoints
-- search_files: should_stop|stop @ src/forgel/live.py — See how interruption is wired into the agent in live sessions
-- search_files: should_stop|RequestInterrupted|interrupt @ src/forgel/outcome.py — Check how outcome handling deals with interrupted requests
-- run: ['ls', 'tests'] — List the test files
-- search_files: question @ tests — Find tests covering questions
-- read_file: tests/test_daemon_api.py — Read daemon API test harness and operation list
-- read_file: tests/test_daemon_api.py — Read daemon API test fixtures and daemon exchange
-- read_file: src/forgel/daemon_api.py — Read argv mapping and operation extraction
-- search_files: questions|answer|interrupt|live @ src/forgel/client.py — See CLI parser commands for questions, answer, live
-- run: ['ls', 'docs/program/specs'] — Find all specs in the current release
-- run: ['ls', 'docs/program'] — Locate plan and state artifacts
-- read_file: docs/program/specs/20261218200154_support-interrupting-an-in-flight-reques.md — Read the earlier interruption spec
-- run: ['ls', 'docs/program/plans'] — List plan artifacts
-- run: ['ls', 'docs/program/tasks'] — List task artifacts and statuses
-- read_file: docs/program/plans/20261218232316_daemon-api-contract-in-the-engine-and-re.md — Read the plan of the active release
-- read_file: docs/program/tasks/20261219004119_carry-user-questions-answers-and-in-flig.json — Read this task's record
-- run: ['grep', '-H', '"status"', 'docs/program/tasks/20261219004119_deliver-the-documented-versioned-daemon-.json', 'docs/program/tasks/20261219004119_stream-real-time-work-events-over-the-da.json', 'docs/program/tasks/20261219004119_carry-user-questions-answers-and-in-flig.json'] — Check status of the neighbouring daemon API tasks
-- read_file: docs/program/specs/20261219004119_deliver-the-documented-versioned-daemon-.md — Read the previous task spec to know the base operations contract
-- run: ['grep', '-n', '"request"', 'src/forgel/outcome.py', 'src/forgel/chat.py'] — Find request identity in say outcome
-- read_file: src/forgel/outcome.py — Read outcome handling
-- run: ['grep', '-rn', 'request_id', 'src/forgel', 'tests/test_daemon_api.py', 'tests/test_daemon_event_stream.py', 'docs/daemon-api.md'] — Find any request identifier in the daemon API
-- run: ['grep', '-n', '"request"', 'tests/test_owner_message_interruption.py'] — See how existing interruption tests identify requests
-- read_file: tests/test_owner_message_interruption.py — Read owner message interruption test to understand nested request execution
-- read_file: tests/test_owner_message_interruption.py — Read owner message test flow
-- run: ['grep', '-n', 'class StepEvents', '-A', '60', 'src/forgel/client_cli.py'] — Read StepEvents progress streaming
-- read_file: docs/program/specs/20261219004119_stream-real-time-work-events-over-the-da.md — Read the event stream task spec to see what surface exists
-- read_file: tests/test_questions.py — Read existing question tests for validation expectations
-- read_file: docs/program/specs/20261219004119_verify-the-daemon-api-contract-and-test-.md — Read the verification task spec to align the interruption contract
-- run: ['grep', '-n', 'on_text\\|_text_taken\\|stream\\|should_stop', 'src/forgel/agent.py'] — Check streaming text and stop hooks in ProjectAgent
-- run: ["grep", "-n", "on_step\\|on_text\\|text_delta\\|delta", "src/forgel/client_cli.py"] — Check how the CLI streams answer text
-- search_files: on_text|on_step|delta|text_taken @ src/forgel/client_cli.py — Check how the CLI streams answer text
-- read_file: src/forgel/agent.py — Read ProjectAgent streaming text and interruption handling
-- read_file: src/forgel/live.py — Read live session request execution and interruption recording
-- search_files: RequestInterrupted|interrupted|record_answer|append_history @ src/forgel/agent.py — See how interrupted answers are recorded
-- read_file: src/forgel/agent.py — Read ProjectAgent.handle conversation recording
-- search_files: append_history @ src/forgel — Find where the conversation records the assistant answer
-- read_file: src/forgel/chat.py — Read where the router records the answer in conversation
-- read_file: src/forgel/chat.py — Read other conversation recording in router
-- search_files: agent\.handle|agent\.inspect|Assistant|assistant @ src/forgel/chat.py — Find the router call into the project agent
-- read_file: src/forgel/chat.py — Read the plain message path through the agent
-- run: ['grep', '-n', '"assistant"', 'src/forgel/agent.py'] — Find where ProjectAgent records its answer in conversation
-- read_file: src/forgel/agent.py — Read ProjectAgent answer recording and interruption path
-- read_file: tests/test_daemon_api.py — Read say operation tests in the daemon API suite
-- search_files: question_settled @ docs — Find existing documentation of question events
-- search_files: question_settled|QUESTION_SETTLED|QUESTION\b @ tests — Find tests for question events in live sessions
-- read_file: tests/test_questions.py — Read live-session question announcement tests
-- search_files: kind.*tool|kind.*text|StepEvents|progress event @ docs — Find documented say progress event shapes
-- search_files: "kind": "text"|'kind': 'text'|kind.*"text" @ src/forgel — Find existing text progress event emission
-- search_files: tool_result|say\.\d|"kind": "tool" @ tests — Find existing tests on say progress output
-- run: ['grep', '-n', 'kind.*tool\\|tool_result\\|progress\\|interrupt\\|question', 'docs/engine-behaviour.md'] — Inspect engine behaviour documentation on progress and interruption
-- read_file: docs/engine-behaviour.md — Read documented live session and interruption behavior
-- run: ["grep", "-n", "text\\|say\\|question\\|interrupt", "tests/test_daemon_event_stream.py"] — Inspect event stream tests for text and interruption coverage
-- search_files: text|say|question|interrupt @ tests/test_daemon_event_stream.py — Inspect event stream tests for text and interruption coverage
-- read_file: src/forgel/client_cli.py — Read envelope and emit helpers
-- read_file: src/forgel/forwarding.py — Read forwarding module header and frame reader
-- search_files: client_no_project|select a project|no project @ tests — Check tests expecting no-project errors for questions
-- search_files: questions @ tests/test_command_forwarding.py — Check forwarded questions/answer tests
-- read_file: tests/test_daemon_command_surface_gate.py — Read the command surface baseline gate test
-- search_files: daemon_command_baseline @ tests — Find what compares the command baseline fixture
-- run: ['grep', '-n', 'questions', 'tests/fixtures/daemon_command_baseline.json'] — Inspect questions entries in the command baseline
-- read_file: docs/engine-behaviour.md — Read documented question answering rules
-- search_files: questions\.deliver|deliveries\( @ src/forgel — See where asking agents receive their answers
-- run: ["grep", "-n", "^from \\|^import ", "src/forgel/progress.py"] — Check progress module imports for cycles
-- run: ["grep", "-n", "event_stream\\|daemon_api", "src/forgel/live.py"] — Check whether live imports event_stream
-- search_files: ^from \.|^import |event_stream|daemon_api @ src/forgel/progress.py — Check progress module imports for cycles
-- search_files: event_stream|daemon_api @ src/forgel/live.py — Check whether live imports event_stream
-- read_file: src/forgel/live.py — Read live outcome event shape including interrupted
-- search_files: def _finish|OUTCOME @ src/forgel/live.py — Find live outcome event emission
-- read_file: src/forgel/live.py — Read live outcome event fields
-- read_file: tests/test_command_forwarding.py — Read forwarded command probes including say
-- read_file: src/forgel/client_cli.py — Read _answer_stream definition
-- search_files: owner_message_guard|handling_owner_message|handling @ tests — Find tests on the owner-message guard
-- search_files: handling @ src/forgel — Find all uses of Controller.handling
-- search_files: handling_owner_message @ src/forgel — Find uses of handling_owner_message
-- read_file: src/forgel/planner.py — Read planner question wait and delivery handling
-- search_files: client_questions|client_question|client_answer|client_no_project @ src/forgel/i18n.py — Find i18n keys for question text
-- search_files: client_questions_header @ src/forgel — Locate localization strings
-- run: ['grep', '-n', 'client_question\\|client_answer\\|client_no_project', 'src/forgel/locales/en.json'] — Find locale keys for question rendering
-- search_files: ^INTERVAL|INTERVAL = @ src/forgel/progress.py — Find progress polling interval value
-- search_files: from \.questions|import questions|from \. import questions @ src/forgel — Check importers of questions module for cycles
-- search_files: def answers_supplied_locally|answers_local @ src/forgel/model.py — Read answers_supplied_locally helper
-- read_file: src/forgel/model.py — Read ScriptedModelClient implementation
-- search_files: supports_tools|supports_stream @ src/forgel/agent.py — See how the agent chooses native tools and streaming
-- read_file: src/forgel/session.py — Read session conversation view for interrupted answers
-- read_file: tests/test_daemon_api.py — Read argv round-trip tests
-- read_file: src/forgel/client.py — Read client command definitions and parser
-- read_file: tests/test_daemon_event_stream.py — Read event stream test harness for reuse
-- read_file: src/forgel/model.py — Read build_model_client
-- search_files: set_current_client|current_client|preemption\. @ src/forgel/daemon.py — See how the daemon supplies wrapped clients to work
-- read_file: src/forgel/daemon.py — Read daemon project client wrapping
-- read_file: src/forgel/daemon.py — Read daemon client setup for project work
-- search_files: ^from \.|^import |native_tools|preemption @ src/forgel/agent.py — Check agent module imports for cycle with preemption
-- search_files: RequestInterrupted @ src/forgel — Find all users of RequestInterrupted
-- read_file: src/forgel/native_tools.py — Read native tool execution checkpoints
-- read_file: src/forgel/session.py — Read session helpers
-- read_file: src/forgel/forwarding.py — Read forwarding client side for completeness
-- search_files: validate_request @ tests — Find tests asserting normalized request shape
-- read_file: tests/test_daemon_api.py — Read request validation tests
-- search_files: CLIENT_OPERATIONS|daemon_api\.OPERATIONS|BASE_CLIENT_OPERATIONS @ tests — Find tests constraining the operation set
-- read_file: src/forgel/ledger.py — Check Ledger construction behavior
-- read_file: src/forgel/client.py — Re-read common parser options
-- read_file: src/forgel/client_cli.py — Re-read target helper
-- search_files: project_flag @ src/forgel — Find how project_flag is normalized
-- read_file: src/forgel/client.py — Read project_flag normalization in dispatch
-- write_file: src/forgel/api_requests.py — Add the daemon request registry used for interruption
-- search_files: ^def t\(|^def has\( @ src/forgel/i18n.py — Check i18n function signature
-- write_file: src/forgel/api_questions.py — Add the API question listing and interruption operations
-- edit_file: src/forgel/questions.py — Add threading and Callable imports for the shared question watcher
-- edit_file: src/forgel/questions.py — Define the question event names and follower cadence
-- edit_file: src/forgel/questions.py — Move the shared question watcher into the question store module
-- edit_file: src/forgel/live.py — Import the shared question watcher from the question store
-- edit_file: src/forgel/live.py — Use the shared event names from the question store
-- edit_file: src/forgel/live.py — Pass the session cadence to the shared watcher
-- read_file: src/forgel/live.py — Locate the duplicated QuestionWatch class in live.py
-- read_file: src/forgel/live.py — Read tail of QuestionWatch class
-- edit_file: src/forgel/live.py — Remove the duplicated watcher now shared from the question store
-- search_files: Reader|Iterable @ src/forgel/live.py — Check for now-unused imports in live.py
-- search_files: QUESTION\b|QUESTION_SETTLED @ src/forgel — Check remaining references to the moved question event constants
-- search_files: Question\b @ src/forgel/live.py — Check Question usage in live.py
-- edit_file: src/forgel/live.py — Keep only the imports live.py uses
-- read_file: src/forgel/questions.py — Verify insertion point of QuestionWatch in questions.py
-- edit_file: src/forgel/event_stream.py — Let one subscriber own the watches whose events share its stream
-- edit_file: src/forgel/event_stream.py — Start every watch of the subscriber
-- edit_file: src/forgel/event_stream.py — Stop every watch when the subscriber closes
-- edit_file: src/forgel/event_stream.py — Announce pending questions and settlements on the live event stream
-- edit_file: src/forgel/event_stream.py — Import the question watcher for the event stream
-- edit_file: src/forgel/preemption.py — Define the shared interruption exception and import the request registry
-- edit_file: src/forgel/preemption.py — Accept non-message requests at step boundaries and defer messages while a message is handled
-- edit_file: src/forgel/preemption.py — Drain non-message requests at step boundaries and expose interruption checks
-- edit_file: src/forgel/preemption.py — Check interruption around every model step
-- edit_file: src/forgel/preemption.py — Check interruption around every model step
-- read_file: src/forgel/agent.py — Read the RequestInterrupted definition
-- edit_file: src/forgel/agent.py — Use the shared interruption exception defined by the preemption layer
-- read_file: src/forgel/agent.py — Read agent imports to place the preemption import properly
-- edit_file: src/forgel/agent.py — Place the interruption exception import with the other imports
-- edit_file: src/forgel/agent.py — Remove the duplicate mid-file import
-- edit_file: src/forgel/daemon_api.py — Add the interrupted error code to the contract
-- edit_file: src/forgel/daemon_api.py — Make interruption a base client operation of the contract
-- edit_file: src/forgel/daemon_api.py — Declare the interruption operation parameters
-- edit_file: src/forgel/daemon_api.py — Accept and validate the optional client-chosen request identifier
-- edit_file: src/forgel/daemon_api.py — Echo the request identifier on the result frame of a named request
-- edit_file: src/forgel/daemon_api.py — Carry the request identifier on a rejected named request
-- edit_file: src/forgel/daemon_api.py — Report an interrupted request as its own outcome and error code
-- edit_file: src/forgel/daemon_api.py — Pass the request identifier through both terminal frame shapes
-- edit_file: src/forgel/forwarding.py — Import the API request registry and question/interruption operations
-- edit_file: src/forgel/forwarding.py — Give each daemon its own request registry and deferred request queue
-- edit_file: src/forgel/forwarding.py — Carry the request identifier on rejected named requests
-- edit_file: src/forgel/forwarding.py — Serve deferred requests in order and factor connection handling
-- read_file: src/forgel/forwarding.py — Read the current _execute_request exact text before rewriting it
-- edit_file: src/forgel/forwarding.py — Register named requests, serve question and interruption operations, and finish requests atomically
-- read_file: src/forgel/client_cli.py — Read client_cli imports
-- edit_file: src/forgel/client_cli.py — Import the API question helpers and interruption types
-- edit_file: src/forgel/client_cli.py — Wire interruption and partial-answer streaming to a named API request
-- read_file: src/forgel/client_cli.py — Read the say outcome handling after the edit
-- read_file: src/forgel/agent.py — Read append_history signature
-- edit_file: src/forgel/client_cli.py — Report an interrupted request and keep the partial answer it delivered
-- edit_file: src/forgel/client_cli.py — List pending questions with project labels and support the no-project scope
-- run: ['python3', '-c', "import forgel.forwarding, forgel.api_questions, forgel.api_requests, forgel.preemption, forgel.agent, forgel.client_cli, forgel.event_stream; print('ok')"] — Verify the changed modules import without cycles
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_daemon_api'] — Run existing question and daemon API tests against the changes
-- edit_file: tests/test_daemon_api.py — Include interruption in the contract operations test list
-- edit_file: tests/test_daemon_api.py — Exercise the interruption operation in the contract operations test
-- edit_file: tests/test_daemon_api.py — Account for the API-only interruption operation in the schema invariant
-- read_file: tests/test_questions.py — Read planner question flow test helpers
-- read_file: tests/test_questions.py — Read planner test setup helpers
-- read_file: tests/test_questions.py — Read planner plan and spec fixture JSON
-- read_file: tests/test_questions.py — Read product-agent question test helpers
-- read_file: tests/__init__.py — See shared test helpers
-- edit_file: src/forgel/preemption.py — Allow interruption of an answer while its pieces are still arriving
-- search_files: You classify the owner's message|def _classify|classification = @ src/forgel/agent.py — Check the classification model call path
-- read_file: src/forgel/agent.py — Read the classification call
-- search_files: def append|def history|def load_history|session @ src/forgel/conversation.py — Check session normalization in conversation storage
-- search_files: class _ReplyStream @ src/forgel/agent.py — Read _ReplyStream feeding logic
-- read_file: src/forgel/agent.py — Read _ReplyStream logic for streamed plain text
-- write_file: tests/test_daemon_questions_interrupt.py — Add tests covering question listing, answers, events and interruption over the daemon API
-- edit_file: tests/test_daemon_questions_interrupt.py — Assert the approval gate keeps its own record untouched
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt'] — Run the new daemon API question and interruption tests
-- edit_file: src/forgel/preemption.py — Do not deliver the next streamed piece after an accepted interruption
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt'] — Re-run the new daemon API question and interruption tests
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_daemon_api', 'tests.test_live'] — Run existing question, daemon API and live session tests
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream', 'tests.test_owner_message_interruption', 'tests.test_pending_messages'] — Run event stream and preemption tests
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Verify forwarded client commands still match the recorded baseline
-- run: ['python3', '-m', 'unittest', 'tests.test_progress', 'tests.test_activity_stream', 'tests.test_chat_runtime', 'tests.test_agent'] — Run related progress, activity, chat and agent tests
-- read_file: tests/test_command_forwarding.py — Read the daemon loop forwarding test
-- edit_file: src/forgel/api_questions.py — Serve question listing through the engine operation and keep only interruption in the API handler
-- edit_file: src/forgel/api_questions.py — Remove the duplicate question listing implementation
-- edit_file: src/forgel/api_questions.py — Keep the API handler limited to interruption
-- edit_file: src/forgel/forwarding.py — Render the interruption outcome for a text-surface caller
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Re-run the command forwarding suite
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_questions'] — Verify the API question listing still passes through the engine path
-- search_files: ^def create_proposals|^def save_proposals|^def load_proposals|^def describe @ src/forgel/file_changes.py — Check proposal persistence API
-- read_file: src/forgel/file_changes.py — Read create_proposals signature
-- read_file: src/forgel/file_changes.py — Read save/load proposal helpers
-- edit_file: docs/daemon-api.md — Document the client-chosen request identifier in the request frame
-- edit_file: docs/daemon-api.md — Document the echoed request identifier on the result frame
-- edit_file: docs/daemon-api.md — Add the interrupted error code to the contract errors
-- edit_file: docs/daemon-api.md — Document text progress and the interrupted outcome of a named say request
-- edit_file: docs/daemon-api.md — Document question listing, answering and the interruption operation
-- edit_file: docs/daemon-api.md — Document interruption timing and shared state in the concurrency rules
-- edit_file: docs/daemon-api.md — Add the question and settlement event kinds to the stream contract
-- edit_file: docs/daemon-api.md — Document shared question announcements in the stream section
-- edit_file: docs/daemon-api.md — Document question event scoping and ordering in the stream section
-- edit_file: docs/engine-behaviour.md — Keep the engine behavior document accurate for question listing
-- read_file: docs/daemon-api.md — Review the edited contract sections for consistency
-- edit_file: src/forgel/forwarding.py — Close connections still waiting when the daemon stops
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_questions', 'tests.test_live', 'tests.test_daemon_event_stream'] — Run the changed and related tests after the final edits
-- search_files: kind.*questions|\"questions\"\]|questions.*--json @ tests — Find other tests relying on the questions command output shape
-- search_files: question @ tests/test_client.py — Check client tests involving questions
-- search_files: terminal_frame|error_frame\(|result_frame\( @ src/forgel — Check all frame builder call sites
-- search_files: terminal_frame|error_frame\(|result_frame\( @ tests — Check tests calling frame builders
-- search_files: preemption @ tests — Find tests using the preemption module directly
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_daemon_lifecycle', 'tests.test_daemon_command_surface_gate'] — Run client and daemon surface tests that read question and daemon behavior
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon'] — Run the daemon suite
-- read_file: src/forgel/api_questions.py — Review the final API question and interruption module
-- read_file: src/forgel/preemption.py — Review the updated preemption controller
-- read_file: src/forgel/daemon_api.py — Review the contract validation and frame builders
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover the conflicting in-flight request identifier case
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt'] — Run the new tests including the conflict case
-- edit_file: docs/daemon-api.md — Clarify the request identifier named in the interrupt result
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover messages accepted after an interrupted request
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt'] — Run the tests including the post-interruption ordering case
-- read_file: Makefile — Check the repository lint and test targets
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src/forgel', 'tests/test_daemon_questions_interrupt.py', 'tests/test_daemon_api.py'] — Compile the changed sources as the project lint target does
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_questions', 'tests.test_live', 'tests.test_daemon_event_stream', 'tests.test_owner_message_interruption'] — Run all tests touched by or directly related to this change
-- edit_file: docs/daemon-api.md — Keep the result envelope description consistent with the interrupted outcome
+- read_file: src/forgel/api_questions.py — Inspect how question listing scope is resolved for the daemon API.
+- read_file: src/forgel/questions.py — Inspect shared question listing path and its scope handling.
+- search_files: questions|no_project|scope_project|pending_questions @ src/forgel/client_cli.py — Locate the parameterized questions command implementation.
+- search_files: questions|no_project|scope_project|pending_questions @ src/forgel/forwarding.py — Locate how the forwarded questions operation is served.
+- search_files: no project|questions @ docs/engine-behaviour.md — Inspect the contradictory question-scoping sentences.
+- read_file: src/forgel/client_cli.py — Read the questions command implementation in the client CLI.
+- read_file: docs/engine-behaviour.md — Read the question-scoping rules in the released-behaviour document.
+- read_file: src/forgel/forwarding.py — Read how the forwarding layer serves the questions operation.
+- read_file: src/forgel/client_cli.py — Read the target/project resolution helper used by CLI commands.
+- search_files: questions @ tests — Find tests that pin the existing parameterized questions command behavior.
+- recall — See what the original questions command looked like before the previous attempt changed it.
+- read_file: tests/test_client.py — Check existing tests for the parameterized questions command and session questions.
+- bash: grep -o "def questions(settings[^\"]*" docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl | head -5 — Recover the original questions command implementation from the recorded transcript.
+- run: ['grep', '-c', 'def questions(settings', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Check whether the original questions command body is recorded in the transcript.
+- read_file: tests/test_daemon_questions_interrupt.py — Review the tests added for question listing scope before restoring the CLI behavior.
+- run: ['python3', '-c', "import json,re\np='docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'\nfor line in open(p):\n    if 'def questions(settings' not in line: continue\n    d=json.loads(line)\n    s=json.dumps(d)\n    for m in re.finditer('def questions\\\\(settings', s):\n        seg=s[m.start():m.start()+2200].encode().decode('unicode_escape')\n        if '_question_text' in seg:\n            print(seg[:1800]); print('======'); break\n"] — Extract the pre-change questions command body from the transcript.
+- run: ['grep', '-o', 'def questions(settings.\\{0,1200\\}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Recover the original questions command body recorded in the transcript.
+- run: ['grep', '-oE', 'def questions\\(settings.{0,1500}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Recover the original questions command body recorded in the transcript.
+- recall — See the pre-change questions command from the earlier read of client_cli.py.
+- run: ['grep', '-oE', 'def questions\\(settings.{0,100}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Try a smaller extraction window for the original questions command.
+- run: ['grep', '-oE', '096[0-9]\\|.{0,140}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Extract the original questions command lines from the recorded read.
+- run: ['grep', '-oE', '0966\\|.{0,250}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Extract original questions command body from the transcript with a wider window.
+- run: ['grep', '-oE', 'def questions\\(settings.*client_questions_none.{0,250}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Locate the original questions function text in the transcript.
+- search_files: questions|answer|interrupt @ docs/daemon-api.md — Read the documented daemon API contract for questions, answers and interruption.
+- read_file: src/forgel/daemon_api.py — Inspect operation definitions, params and result envelopes of the daemon API.
+- read_file: docs/daemon-api.md — Read the documented questions, answer and interrupt operations in full.
+- search_files: "questions"|operation.*questions|list_questions|pending_questions @ tests/test_daemon_questions_interrupt.py — Check the daemon API tests for the questions operation result expectations.
+- search_files: "questions"|questions @ tests/test_daemon_api.py — Check the daemon API contract tests for the questions operation.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the question listing scope tests over the daemon API.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the API version and malformed request tests for the questions operation.
+- run: ['grep', '-oE', '`forgel questions`.{0,250}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Recover the original engine-behaviour wording for the questions command.
+- search_files: "questions"|'questions'|questions\s+--|client_no_project @ tests/test_client.py — Check client tests for no-project behavior of the questions command.
+- run: ['grep', '-oE', '1171\\|   `forgel questions`.{0,250}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Extract the original questions bullet wording from the transcript.
+- run: ['grep', '-oE', 'the open questions of a project in the order they were.{0,250}', 'docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.transcript.jsonl'] — Extract the original questions bullet wording from the transcript.
+- search_files: request_from_argv|forward|daemon_connect|socket|surface|COMMAND_OPERATION @ src/forgel/client.py — Inspect how the CLI forwards client commands to the daemon API.
+- search_files: forwarding|send_request|daemon|socket @ src/forgel/client.py — Find how CLI commands are sent to the daemon.
+- search_files: request_from_argv|def forward|surface|COMMAND_OPERATION @ src/forgel — Locate the client forwarding entry points.
+- read_file: src/forgel/client.py — Read how CLI commands and forwarding are classified.
+- read_file: src/forgel/forwarding.py — Read forwarding request construction and result handling for CLI commands.
+- read_file: src/forgel/client.py — Read CLI dispatch to understand when commands are forwarded to the daemon.
+- search_files: forwarding\.forward|forward\(|should_forward|forwardable|maybe_forward @ src/forgel — Find where CLI commands are routed through the forwarding layer.
+- read_file: src/forgel/forwarding.py — Read the forwarding eligibility rules for CLI commands.
+- search_files: no project|no-project|questions.*no project|client_no_project @ tests/e2e/run_client_terminal_e2e.py — Check whether the real client exercises question listing without a project.
+- search_files: questions @ docs/engine-behaviour.md — Review all question scoping statements in engine-behaviour.md.
+- read_file: tests/test_daemon_questions_interrupt.py — See what context the daemon API tests send for questions requests.
+- search_files: def _say|def emit|def envelope|client_questions_header|client_questions_none|_question_text @ src/forgel/client_cli.py — Read the CLI text envelope helpers to render API questions consistently.
+- read_file: src/forgel/client_cli.py — Read envelope and localisation helpers used by client CLI commands.
+- run: ['grep', '-n', 'client_question', 'src/forgel/locales/en.json'] — Read the locale strings used for question rendering.
+- read_file: src/forgel/i18n.py — Check the i18n translate helper signature before using it in the API layer.
+- read_file: src/forgel/forwarding.py — Read how forwarding completes a handled operation and its result frame.
+- read_file: src/forgel/event_stream.py — Check how the event stream labels the questions operation.
+- search_files: api_questions @ src/forgel/client_cli.py — Check all uses of the api_questions import in the client CLI before restoring it.
+- edit_file: src/forgel/api_questions.py — Serve the questions API operation in the API layer with its documented scope.
+- edit_file: src/forgel/api_questions.py — Add the API questions listing handler with structured envelope and readable text.
+- edit_file: src/forgel/api_questions.py — Dispatch the questions operation to the API layer handler.
+- read_file: src/forgel/client_cli.py — Read the import block of the client CLI before removing the API import.
+- edit_file: src/forgel/client_cli.py — Remove the client CLI's dependency on the daemon API question listing.
+- edit_file: src/forgel/client_cli.py — Restore the existing parameterized questions command to its original project-scoped behavior.
+- edit_file: docs/engine-behaviour.md — Restore the released-behaviour description of the questions command so the document is consistent.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_questions', 'tests.test_client'] — Verify the API questions handler and the restored command surface against existing tests.
+- run: ['grep', '-n', '-A', '8', '"answer-failure-json"', 'tests/fixtures/daemon_command_baseline.json'] — Check the expected stdout and stderr shape of a failed client command.
+- read_file: tests/test_command_forwarding.py — Read the forwarding protocol test expecting a daemon-side exit code for the questions operation.
+- search_files: request_from_argv|client_operation\( @ tests — Check tests pinning the structured mapping of CLI questions invocations.
+- search_files: request_from_argv|client_operation\( @ src/forgel — Find all callers of request_from_argv.
+- read_file: tests/test_daemon_api.py — Check how tests pin the CLI-to-contract operation mapping.
+- read_file: tests/test_command_forwarding.py — Check the forwarding comparison helpers and recorded baseline usage.
+- search_files: command|passthrough|CLI|command line|parameterized|base client @ docs/daemon-api.md — Review how the contract documents the CLI command passthrough and base operations.
+- search_files: CLIENT_OPERATIONS|OPERATIONS|argv_for_operation|client_operation @ tests — Check for tests that require the CLI questions command to map to the structured questions operation.
+- read_file: tests/test_command_forwarding.py — Read how forwarded probes are compared with the recorded direct baseline.
+- read_file: tests/test_daemon_api.py — Read the base client operations list used by the contract tests.
+- read_file: docs/daemon-api.md — Read the contract's description of base client operations and command mapping.
+- read_file: tests/test_daemon_api.py — Read contract parameter tests to see how the questions operation is exercised.
+- search_files: serve the client operation|run the command @ tests — Check tests pinning the activity label of forwarded CLI commands.
+- search_files: request_from_argv @ tests/test_daemon_api.py — Check contract tests around request_from_argv beyond the task example.
+- read_file: src/forgel/forwarding.py — Read the forwarding request construction site before routing the command path.
+- edit_file: src/forgel/forwarding.py — Keep the CLI questions command executed by the daemon's command surface while the API operation serves its documented scope.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_questions'] — Verify API questions, answers and interruption tests after routing the CLI command path.
+- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — Verify the forwarded CLI baseline and in-daemon execution tests now pass.
+- read_file: tests/test_client.py — See how existing client tests invoke the parameterized CLI command directly.
+- read_file: src/forgel/entry.py — Check the direct and forwarded entry points used to invoke the CLI command.
+- run: ['grep', '-n', 'client_no_project', 'src/forgel/locales/en.json'] — Check the exact no-project error text asserted by the test.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the end of the new test file to place the preserved-command test.
+- edit_file: tests/test_daemon_questions_interrupt.py — Import io for capturing the forwarded command output in the new test.
+- edit_file: tests/test_daemon_questions_interrupt.py — Add a regression test proving the parameterized questions command keeps its existing behavior through the daemon.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest'] — Run the new regression test for the preserved questions command.
+- search_files: daemon API|question @ docs/engine-behaviour.md — Check for remaining inconsistencies about question scoping in the released-behaviour document.
+- search_files: questions` command|forgel questions|parameterized command|command surface @ docs/daemon-api.md — Check the API contract for references to the CLI questions command.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_questions', 'tests.test_client'] — Verify the API, question and client command suites after the final changes.
+- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_daemon_event_stream', 'tests.test_daemon_command_surface_gate', 'tests.test_owner_message_interruption', 'tests.test_pending_messages'] — Verify live, event stream, command gate and interruption suites still pass.
+- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Verify the complete forwarding suite after routing the CLI questions command.
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src/forgel', 'tests/test_daemon_questions_interrupt.py', 'tests/test_daemon_api.py'] — Confirm the changed modules compile cleanly.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon', 'tests.test_progress', 'tests.test_activity_stream'] — Check daemon and progress suites after the forwarding change.
