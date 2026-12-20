@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from forgel import watchdog
-from forgel.model import ModelError, ModelMessage
+from forgel.model import ModelError, ModelMessage, ModelUnavailable
 from forgel.watchdog import (
     CallContext,
     Diagnoser,
@@ -58,14 +58,13 @@ class WatchedCommandTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cwd = Path(self.tmp.name)
 
-    def run_watched(self, argv, judge, log=None):
-        with mock.patch.dict(
-            os.environ,
-            {
-                "FORGEL_WATCHDOG_AFTER": "0.2",
-                "FORGEL_WATCHDOG_INTERVAL": "0.2",
-            },
-        ):
+    def run_watched(self, argv, judge, log=None, env=None):
+        settings = {
+            "FORGEL_WATCHDOG_AFTER": "0.2",
+            "FORGEL_WATCHDOG_INTERVAL": "0.2",
+        }
+        settings.update(env or {})
+        with mock.patch.dict(os.environ, settings):
             return watchdog.run_command(
                 argv,
                 cwd=self.cwd,
@@ -173,6 +172,110 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("the watchdog stopped the command", output)
         self.assertIn("did not answer", output)
         self.assertLess(time.monotonic() - started, 10.0)
+
+    def test_five_calls_without_an_answer_stop_the_command_as_unavailable(
+        self,
+    ) -> None:
+        judge = FakeJudge([], delay=0.01)
+        code, output = self.run_watched(
+            _python("import time; time.sleep(30.0)"),
+            judge=judge,
+            env={
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        )
+        self.assertEqual(code, 137)
+        self.assertIn("the watchdog stopped the command", output)
+        self.assertIn("model is unavailable", output)
+        self.assertIn("did not answer", output)
+        self.assertNotIn("the watchdog stopped the command: hung", output)
+        self.assertEqual(len(judge.calls), 5)
+
+    def test_answers_without_a_verdict_are_asked_again_and_never_counted(
+        self,
+    ) -> None:
+        judge = FakeJudge(
+            [
+                watchdog.UnusableVerdict(f"bad answer {index}")
+                for index in range(8)
+            ]
+            + [Verdict(hung=True, reason="truly hung")]
+        )
+        started = time.monotonic()
+        code, output = self.run_watched(
+            _python("import time; time.sleep(30.0)"),
+            judge=judge,
+            env={
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        )
+        self.assertEqual(code, 137)
+        self.assertIn("truly hung", output)
+        self.assertNotIn("did not answer", output)
+        self.assertEqual(len(judge.calls), 9)
+        self.assertLess(time.monotonic() - started, 5.0)
+
+    def test_repeated_answers_without_a_verdict_never_stop_a_running_command(
+        self,
+    ) -> None:
+        judge = FakeJudge(
+            [watchdog.UnusableVerdict("still no verdict")] * 2000,
+            delay=0.01,
+        )
+        code, output = self.run_watched(
+            _python("import time; time.sleep(1.0); print('done')"),
+            judge=judge,
+            env={
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+        self.assertGreater(len(judge.calls), 5, len(judge.calls))
+
+    def test_a_valid_verdict_clears_the_count_of_unanswered_calls(
+        self,
+    ) -> None:
+        gate = self.cwd / "unanswered-sequence-done"
+        outcomes = (
+            [None] * 4
+            + [Verdict(hung=False, reason="alive again")]
+            + [None] * 4
+        )
+
+        class SequenceJudge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                index = min(self.calls - 1, len(outcomes) - 1)
+                if self.calls == 9:
+                    gate.write_text("done", encoding="utf-8")
+                return outcomes[index]
+
+        judge = SequenceJudge()
+        code, output = self.run_watched(
+            _python(
+                "import pathlib, time\n"
+                f"gate = pathlib.Path({str(gate)!r})\n"
+                "deadline = time.monotonic() + 30\n"
+                "while not gate.exists() and time.monotonic() < deadline:\n"
+                "    time.sleep(0.02)\n"
+                "print('done')\n"
+            ),
+            judge=judge,
+            env={
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+        self.assertEqual(judge.calls, 9)
 
     def test_a_verdict_is_written_to_the_log(self) -> None:
         judge = FakeJudge([Verdict(hung=False, reason="still working")])
@@ -660,6 +763,117 @@ class WatchedModelClientTest(unittest.TestCase):
             )
         self.assertGreaterEqual(inner.renewed, 1)
 
+    def test_answers_without_a_verdict_are_asked_again_on_the_model_path(
+        self,
+    ) -> None:
+        valid = threading.Event()
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                if self.calls <= 8:
+                    return watchdog.UnusableVerdict(f"bad answer {self.calls}")
+                valid.set()
+                return Verdict(hung=False, reason="alive")
+
+        judge = Judge()
+        client = WatchedModelClient(
+            SlowClient(0.0, until=valid), diagnoser=judge
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            answer = client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(answer, "answer")
+        self.assertEqual(judge.calls, 9)
+
+    def test_repeated_answers_without_a_verdict_never_stop_a_model_call(
+        self,
+    ) -> None:
+        judge = FakeJudge(
+            [watchdog.UnusableVerdict("still no verdict")] * 2000,
+            delay=0.01,
+        )
+        client = WatchedModelClient(
+            SlowClient(0.3, answer="finished"), diagnoser=judge
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            answer = client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(answer, "finished")
+        self.assertGreater(len(judge.calls), 5)
+
+    def test_five_calls_without_an_answer_stop_the_model_call_as_unavailable(
+        self,
+    ) -> None:
+        release = threading.Event()
+        self.addCleanup(release.set)
+        judge = FakeJudge([], delay=0.01)
+        client = WatchedModelClient(
+            SlowClient(0.0, until=release), diagnoser=judge
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            with self.assertRaises(ModelUnavailable) as caught:
+                client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(len(judge.calls), 5)
+        self.assertIn("model is unavailable", str(caught.exception))
+        self.assertIn("did not answer", str(caught.exception))
+        self.assertNotIsInstance(caught.exception, ModelError)
+
+    def test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls(
+        self,
+    ) -> None:
+        finished = threading.Event()
+        outcomes = (
+            [None] * 4
+            + [Verdict(hung=False, reason="alive again")]
+            + [None] * 4
+        )
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                if self.calls == 9:
+                    finished.set()
+                index = min(self.calls - 1, len(outcomes) - 1)
+                return outcomes[index]
+
+        judge = Judge()
+        client = WatchedModelClient(
+            SlowClient(0.0, until=finished), diagnoser=judge
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            answer = client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(answer, "answer")
+        self.assertGreaterEqual(judge.calls, 9)
+
     def test_the_step_gate_is_asked_before_every_call(self) -> None:
         events: list[str] = []
 
@@ -709,12 +923,37 @@ class DiagnoserTest(unittest.TestCase):
         self.assertIn("sleep", client.messages[1].content)
         self.assertIn("elapsed_seconds", client.messages[1].content)
 
-    def test_a_judge_that_answers_nothing_returns_no_verdict(self) -> None:
+    def test_an_answer_without_a_verdict_is_not_a_verdict(self) -> None:
+        answers = [
+            "",
+            "I cannot decide.",
+            '{"verdict": "maybe", "reason": "unclear"}',
+            '{"reason": "missing verdict"}',
+            "<tool_call>not json</tool_call>",
+        ]
+
+        for text in answers:
+
+            class Client:
+                supports_tools = False
+
+                def complete(self, messages, model=None):
+                    return text
+
+            judge = Diagnoser(Client())
+            outcome = judge(
+                CallContext(kind="command", caller="t", detail="d"), {}
+            )
+            self.assertIsInstance(
+                outcome, watchdog.UnusableVerdict, text
+            )
+
+    def test_a_judge_call_that_fails_returns_no_answer(self) -> None:
         class Client:
             supports_tools = False
 
             def complete(self, messages, model=None):
-                return "I cannot decide."
+                raise RuntimeError("the judge endpoint is down")
 
         judge = Diagnoser(Client())
         self.assertIsNone(

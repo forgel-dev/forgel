@@ -54,25 +54,39 @@ finish keeps running. A call judged hung is stopped with its process group,
 and the caller receives a normal failure naming the judge's reason, so the
 surrounding work reports a failed step instead of waiting forever.
 
+An answer from the judge that carries no usable verdict — malformed content,
+a missing or unrecognised verdict, or prose or markup instead of a verdict — is
+not a verdict: the runtime asks the judge again at once on the same call and
+never counts that answer. The call under it keeps running meanwhile, and
+asking repeats until a valid verdict arrives; no limit or retry counter exists
+for answers without a verdict.
+
+A judge call that receives no answer at all — the model is unavailable, the
+call fails, or it does not answer before its own bounded lifetime ends — is
+counted as one call without an answer. The call under it keeps running until
+five consecutive judge calls receive no answer; a valid verdict before the
+fifth clears the count, and an answer without a valid verdict breaks the run
+without being counted. After five consecutive calls without any answer the
+runtime stops the call and reports the model as unavailable, not as a hung
+call. The command path and the model path apply the same rule.
+
 The judge's own call may not outlive the interval: a judge call that has not
 answered when the next verdict is due is terminated, and a fresh judge is
-asked. A judge that cannot answer is not a verdict, and the call under it
-keeps running.
+asked. Each fresh ask is bounded by the interval in the same way.
 
 The ten-minute threshold and interval can be changed for an environment with
 `FORGEL_WATCHDOG_AFTER` and `FORGEL_WATCHDOG_INTERVAL` (seconds).
 
 ## Model call budget
 
-A model call has a sixty-minute budget that the judge renews after every
-verdict. While the judge keeps answering, the call has no deadline of its own;
-the budget only ends a call that no verdict has reached for sixty minutes —
-when the call and every liveness check in that window got no answer from the
-same unresponsive endpoint. A stream renews its budget on every piece it
-produces.
+A model call has a sixty-minute budget that the watchdog renews at every judge
+check, so a missing or invalid verdict never ends the call; a stream renews its
+budget on every piece it produces. While the watchdog keeps checking, the call
+has no deadline of its own; unavailability is decided by the five consecutive
+judge calls without any answer described above, identically to a command.
 
 A verdict that stops one call as hung is a normal step failure: the runtime
-records it and carries on with the next step. Only the absence of any verdict
-for the whole budget means the model is unavailable, and then the runtime
+records it and carries on with the next step. Only the absence of five
+consecutive judge answers means the model is unavailable, and then the runtime
 stops the process with that reason instead of turning it into a failed step
 for the next step to retry.

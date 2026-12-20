@@ -50,14 +50,14 @@ class _UnusableAnswer(ModelError):
 
 
 class ModelUnavailable(BaseException):
-    """The model did not answer for its whole budget and no judge did either.
+    """The model is unavailable: no answer came through.
 
-    The call spent its entire sixty-minute budget while every liveness check
-    in that window also failed to produce a verdict. Calling it again cannot
-    help: the provider accepts requests and never answers, and the judge that
-    would decide liveness is stuck on the same provider. This is not a failed
-    call to retry, so it is not a ``ModelError`` and no ordinary handler
-    catches it: the process stops with its reason.
+    The liveness judge received no answer at all on five consecutive calls, or
+    the call spent its whole budget without a check reaching the model. Calling
+    it again cannot help: the provider accepts requests and never answers, and
+    the judge that would decide liveness is stuck on the same provider. This is
+    not a failed call to retry, so it is not a ``ModelError`` and no ordinary
+    handler catches it: the process stops with its reason.
 
     A verdict of "hung" is not this case: that is a normal stop of one call
     and the runtime carries on with the next step.
@@ -215,19 +215,20 @@ def _answer_message(body: Mapping[str, Any]) -> dict[str, Any] | None:
     }
 
 
-# The longest one model call may run without a successful liveness check.
-# The watchdog's judge renews it after every verdict, so this bound only fires
-# when both the call and the judge are stuck: an endpoint that accepts the
-# connection and never answers.
+# The longest one model call may run without a watchdog check reaching the
+# endpoint. The watchdog renews it at every judge check, so a missing or
+# invalid verdict never ends the call; the five-unanswered-call rule decides
+# unavailability. The budget still bounds a call when no check reaches it.
 MODEL_BUDGET_SECONDS = 3_600.0
 
 
 class CallBudget:
-    """The time one model call may use without a successful liveness check.
+    """The time one call may use without a watchdog check reaching the model.
 
-    The watchdog renews the budget after every verdict it gets. A call that a
-    working judge keeps calling alive therefore has no deadline of its own;
-    the budget only ends a call that no verdict has reached for an hour.
+    The watchdog renews the budget at every judge check. A watched call
+    therefore has no deadline of its own: a missing or invalid verdict never
+    ends it, and the judge's five consecutive unanswered calls decide
+    unavailability instead.
     """
 
     def __init__(self, seconds: float) -> None:

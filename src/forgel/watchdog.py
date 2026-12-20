@@ -31,9 +31,9 @@ from . import test_wrapper
 
 AFTER_SECONDS = 600.0
 INTERVAL_SECONDS = 600.0
-# A command cannot be judged when the model that judges it is unavailable.
-# After this many consecutive checks without a verdict the command stops, the
-# same way a model call stops when its whole budget passes without one.
+# A call cannot be judged when the model that judges it gives no answer at all.
+# After this many consecutive judge calls without any answer the call stops;
+# an answer that carries no valid verdict is asked again and never counted.
 NO_VERDICT_CHECKS = 5
 MAX_OUTPUT = 262_144
 MAX_LOG_BYTES = 8_000_000
@@ -72,7 +72,7 @@ def diagnosis_seconds() -> float:
 
 
 def no_verdict_checks() -> int:
-    """How many checks without a verdict a command may survive."""
+    """How many consecutive judge calls without any answer a call may survive."""
 
     try:
         value = int(os.environ.get("FORGEL_WATCHDOG_NO_VERDICT", ""))
@@ -194,6 +194,26 @@ class CallContext:
 class Verdict:
     hung: bool
     reason: str
+
+
+@dataclass(frozen=True)
+class UnusableVerdict:
+    """The judge answered, but its answer carried no usable verdict.
+
+    Such an answer is neither a verdict nor a call without an answer: the
+    watchdog asks the judge again at once and never counts it.
+    """
+
+    text: str = ""
+
+
+def _judge_unavailable_reason(count: int) -> str:
+    """The unavailability reason shared by the command and model paths."""
+
+    return (
+        "the model is unavailable: the judge did not answer for "
+        f"{count} consecutive calls, so the call could not be judged"
+    )
 
 
 # --------------------------------------------------------------------------
@@ -873,7 +893,7 @@ class Diagnoser:
 
     def __call__(
         self, context: CallContext, evidence: Mapping[str, Any]
-    ) -> Verdict | None:
+    ) -> Verdict | UnusableVerdict | None:
         if self.client is None:
             return None
         from .model import ModelMessage
@@ -886,18 +906,21 @@ class Diagnoser:
         deadline = time.monotonic() + diagnosis_seconds()
         supports_tools = bool(getattr(self.client, "supports_tools", False))
         if supports_tools:
-            verdict = self._with_tools(
+            outcome = self._with_tools(
                 list(messages), evidence, deadline
             )
-            if verdict is not None:
-                return verdict
+            if outcome is not None:
+                return outcome
         raw = _bounded(
             lambda: self.client.complete(messages, model=self.model),
             max(1.0, deadline - time.monotonic()),
         )
         if not isinstance(raw, str):
             return None
-        return self._verdict(raw)
+        verdict = self._verdict(raw)
+        if verdict is not None:
+            return verdict
+        return UnusableVerdict(raw)
 
     def _prompt(
         self, context: CallContext, evidence: Mapping[str, Any]
@@ -935,7 +958,7 @@ class Diagnoser:
         messages: list[Any],
         evidence: Mapping[str, Any],
         deadline: float,
-    ) -> Verdict | None:
+    ) -> Verdict | UnusableVerdict | None:
         from .model import ModelMessage
 
         rounds = 4
@@ -951,7 +974,11 @@ class Diagnoser:
             if reply is None:
                 return None
             if not reply.tool_calls:
-                return self._verdict(reply.text)
+                text = str(getattr(reply, "text", "") or "")
+                verdict = self._verdict(text)
+                if verdict is not None:
+                    return verdict
+                return UnusableVerdict(text)
             messages.append(
                 ModelMessage(
                     "assistant",
@@ -967,7 +994,7 @@ class Diagnoser:
                         tool_call_id=call.id,
                     )
                 )
-        return None
+        return UnusableVerdict("tool calls without a verdict")
 
     def _tool_result(self, call: Any, evidence: Mapping[str, Any]) -> str:
         from .model_output import first_object
@@ -1234,61 +1261,69 @@ def watch_process(
     after = after_seconds()
     interval = interval_seconds()
     next_check = started + after
-    no_verdict_limit = no_verdict_checks()
-    no_verdict = 0
+    no_answer_limit = no_verdict_checks()
+    no_answer = 0
     previous_size = 0
     previous_at = started
+    evidence: dict[str, Any] | None = None
+    check_started = started
+    reask = False
     code: int
     try:
         while True:
-            try:
-                code = proc.wait(timeout=0.25)
-                break
-            except subprocess.TimeoutExpired:
-                pass
+            if reask:
+                code = proc.poll()
+                if code is not None:
+                    break
+            else:
+                try:
+                    code = proc.wait(timeout=0.25)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
             now = time.monotonic()
-            if diagnoser is None or now < next_check:
+            if diagnoser is None:
                 continue
-            check_started = now
-            # The whole evidence of one judgement is collected inside a single
-            # check cycle, so a slow inspection cannot carry the judgement past
-            # its next scheduled check.
-            deadline = check_started + diagnosis_seconds()
-            size, text = capture.snapshot()
-            evidence = {
-                "elapsed_seconds": round(now - started, 1),
-                "log_path": str(capture.log),
-                "pid": proc.pid,
-                "output_growth_bytes": size - previous_size,
-                "output_growth_seconds": round(now - previous_at, 1),
-                "output_tail": text[-EVIDENCE_TAIL:],
-                "since_last_check": round(now - previous_at, 1),
-                "process_tree": observer.summary(),
-                "pids": observer.pids(),
-            }
-            progress = test_wrapper.live_progress(text)
-            if progress is not None:
-                evidence["test_progress"] = progress
-            evidence.update(process_state(proc.pid, _remaining(deadline)))
-            evidence.update(_busy_process(observer, _remaining(deadline)))
+            if not reask and now < next_check:
+                continue
+            if evidence is None:
+                check_started = now
+                # The whole evidence of one judgement is collected inside a
+                # single check cycle, so a slow inspection cannot carry the
+                # judgement past its next scheduled check.
+                deadline = check_started + diagnosis_seconds()
+                size, text = capture.snapshot()
+                evidence = {
+                    "elapsed_seconds": round(now - started, 1),
+                    "log_path": str(capture.log),
+                    "pid": proc.pid,
+                    "output_growth_bytes": size - previous_size,
+                    "output_growth_seconds": round(now - previous_at, 1),
+                    "output_tail": text[-EVIDENCE_TAIL:],
+                    "since_last_check": round(now - previous_at, 1),
+                    "process_tree": observer.summary(),
+                    "pids": observer.pids(),
+                }
+                progress = test_wrapper.live_progress(text)
+                if progress is not None:
+                    evidence["test_progress"] = progress
+                evidence.update(process_state(proc.pid, _remaining(deadline)))
+                evidence.update(_busy_process(observer, _remaining(deadline)))
+                previous_size = size
+                previous_at = now
             renew_lock()
             verdict = diagnoser(context, evidence)
-            previous_size = size
-            previous_at = now
             if verdict is None:
-                no_verdict += 1
-                if no_verdict >= no_verdict_limit:
+                reask = False
+                no_answer += 1
+                if no_answer >= no_answer_limit:
                     _stop(proc)
                     reader.join(timeout=5)
-                    reason = (
-                        "the judge did not answer for "
-                        f"{no_verdict} consecutive checks; the model was "
-                        "unavailable, so the command could not be judged"
-                    )
+                    reason = _judge_unavailable_reason(no_answer)
                     if log is not None:
                         log(
-                            "[watchdog] stopped after %s checks without a "
-                            "verdict: %s" % (no_verdict, reason)
+                            "[watchdog] stopped after %s calls without an "
+                            "answer: %s" % (no_answer, reason)
                         )
                     diagnostic = {
                         "reason": reason,
@@ -1298,7 +1333,7 @@ def watch_process(
                         "pids": evidence.get("pids"),
                         "busy_process": evidence.get("busy_process"),
                         "process_tree": evidence.get("process_tree"),
-                        "checks_without_verdict": no_verdict,
+                        "calls_without_answer": no_answer,
                     }
                     return 137, (
                         "the watchdog stopped the command: "
@@ -1310,9 +1345,23 @@ def watch_process(
                         + "\n\n"
                         + capture.text()
                     )
-            else:
-                no_verdict = 0
-            if verdict is not None and log is not None:
+                next_check = check_started + interval
+                evidence = None
+                continue
+            if not isinstance(verdict, Verdict):
+                # An answer without a usable verdict is asked again at once:
+                # it is never counted and never stops the call.
+                no_answer = 0
+                reask = True
+                if log is not None:
+                    log(
+                        "[watchdog] answer without a verdict after %ss; "
+                        "asking again" % evidence.get("elapsed_seconds")
+                    )
+                continue
+            no_answer = 0
+            reask = False
+            if log is not None:
                 log(
                     "[watchdog] %s after %ss: %s"
                     % (
@@ -1321,7 +1370,7 @@ def watch_process(
                         verdict.reason or "no reason given",
                     )
                 )
-            if verdict is not None and verdict.hung:
+            if verdict.hung:
                 _stop(proc)
                 reader.join(timeout=5)
                 diagnostic = {
@@ -1344,6 +1393,7 @@ def watch_process(
                     + capture.text()
                 )
             next_check = check_started + interval
+            evidence = None
         reader.join(timeout=5)
         return code, capture.text()
     finally:
@@ -1383,6 +1433,8 @@ def guard_call(
         finally:
             _CALL_PROGRESS.value = None
 
+    from .model import ModelUnavailable
+
     worker = threading.Thread(target=run, daemon=True)
     worker.start()
     observer = ProcessObserver(os.getpid())
@@ -1392,7 +1444,12 @@ def guard_call(
     after = after_seconds()
     interval = interval_seconds()
     next_check = started + after
+    no_answer_limit = no_verdict_checks()
+    no_answer = 0
+    evidence: dict[str, Any] | None = None
+    check_started = started
     previous = started
+    reask = False
     try:
         while True:
             if diagnoser is None:
@@ -1401,33 +1458,60 @@ def guard_call(
                 if "error" in box:
                     raise box["error"]
                 return box.get("value")
-            remaining = max(0.05, next_check - time.monotonic())
-            worker.join(remaining)
+            if reask:
+                worker.join(0)
+            else:
+                remaining = max(0.05, next_check - time.monotonic())
+                worker.join(remaining)
             if not worker.is_alive():
                 if "error" in box:
                     raise box["error"]
                 return box.get("value")
             now = time.monotonic()
-            if now < next_check:
+            if not reask and now < next_check:
                 continue
-            check_started = now
-            deadline = check_started + diagnosis_seconds()
-            evidence: dict[str, Any] = {
-                "elapsed_seconds": round(now - started, 1),
-                "since_last_check": round(now - previous, 1),
-                "call_progress": progress.snapshot(),
-                "process_tree": observer.summary(),
-                "pids": observer.pids(),
-            }
-            evidence.update(_busy_process(observer, _remaining(deadline)))
+            if evidence is None:
+                check_started = now
+                deadline = check_started + diagnosis_seconds()
+                evidence = {
+                    "elapsed_seconds": round(now - started, 1),
+                    "since_last_check": round(now - previous, 1),
+                    "call_progress": progress.snapshot(),
+                    "process_tree": observer.summary(),
+                    "pids": observer.pids(),
+                }
+                evidence.update(_busy_process(observer, _remaining(deadline)))
+                previous = now
             renew_lock()
-            verdict = diagnoser(context, evidence)
-            if verdict is not None and renew is not None:
-                # A working judge renews the call's own budget: the model call
-                # keeps running as long as a verdict keeps arriving.
+            if renew is not None:
+                # The call's own budget is renewed at every judge check, so a
+                # missing or invalid verdict never ends the watched call.
                 renew()
-            previous = now
-            if verdict is not None and log is not None:
+            verdict = diagnoser(context, evidence)
+            if verdict is None:
+                reask = False
+                no_answer += 1
+                if no_answer >= no_answer_limit:
+                    raise ModelUnavailable(
+                        _judge_unavailable_reason(no_answer)
+                    )
+                next_check = check_started + interval
+                evidence = None
+                continue
+            if not isinstance(verdict, Verdict):
+                # An answer without a usable verdict is asked again at once:
+                # it is never counted and never stops the call.
+                no_answer = 0
+                reask = True
+                if log is not None:
+                    log(
+                        "[watchdog] answer without a verdict after %ss; "
+                        "asking again" % evidence.get("elapsed_seconds")
+                    )
+                continue
+            no_answer = 0
+            reask = False
+            if log is not None:
                 log(
                     "[watchdog] %s after %ss: %s"
                     % (
@@ -1436,9 +1520,10 @@ def guard_call(
                         verdict.reason or "no reason given",
                     )
                 )
-            if verdict is not None and verdict.hung:
+            if verdict.hung:
                 raise WatchdogStopped(verdict.reason)
             next_check = check_started + interval
+            evidence = None
     finally:
         observer.stop()
 
