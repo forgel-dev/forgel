@@ -1,0 +1,63 @@
+{
+  "id": "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss",
+  "title": "Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process",
+  "spec": "docs/program/specs/20261220111927_fix-the-watchdog-verdict-logic-so-a-miss.md",
+  "summary": "When the model returns an answer that carries no valid verdict, the runtime asks again until a valid verdict arrives, never counting that answer as an attempt and never stopping the development loop because of it; when there is no answer from the model at all — unavailable or hanging — the existing attempt counter applies and the process stops only after five calls that received no answer; both the command path and the model path behave identically, so on either path an invalid answer without a verdict is asked again and a stop happens only after five calls with no answer at all. No hard limit or retry counter that interrupts the development loop on a missing verdict is introduced.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "Model completion service used by the liveness judge",
+      "interface": "A single completion call injected into the liveness judge. It returns a model answer string, which may carry no valid verdict, or produces no answer through None, an exception, or a bounded call that does not return. The judge validates the answer and asks again when no valid verdict is present without consuming the no-answer counter; only five calls with no answer stop the process.",
+      "docs": "FORGEL.md D-124 (A silent judge stops the command); AGENTS.md Guardrails (scenario replays use the configured real model and spend tokens, are outside make test; make scenario-test is the scripted, token-free sandbox suite).",
+      "mode": "stub",
+      "evidence": "FORGEL.md D-124: \"A silent judge stops the command (D-124): a command the liveness judge cannot judge, because the model is unavailable, stops after five consecutive checks without a verdict. Every verdict on a command is written to the run log.\" AGENTS.md Guardrails: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" No local model completion service is declared for unit tests; tests must therefore inject a deterministic completion callable.",
+      "stub": "from collections import deque\nfrom typing import Any, Deque, Iterable, Optional\n\n_NO_ANSWER = object()\n\n\nclass CompletionServiceStub:\n    \"\"\"Deterministic stub for the liveness judge's single completion call.\n\n    Script entries may be:\n      * str: a model answer (the judge parses and validates its verdict);\n      * None or _NO_ANSWER: no answer (model unavailable);\n      * an Exception instance: raised, representing a failed call;\n      * TimeoutError(): raised, representing a call that hit its bound.\n\n    Once the script is exhausted, every call returns None (no answer).\n    \"\"\"\n\n    def __init__(self, script: Iterable[Any] = ()):\n        self._script: Deque[Any] = deque(script)\n        self.calls = 0\n\n    def complete(self, *args: Any, **kwargs: Any) -> Optional[str]:\n        self.calls += 1\n        if not self._script:\n            return None\n        item = self._script.popleft()\n        if isinstance(item, BaseException):\n            raise item\n        if item is None or item is _NO_ANSWER:\n            return None\n        return str(item)\n\n    __call__ = complete"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T11:19:27+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T11:19:27+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
