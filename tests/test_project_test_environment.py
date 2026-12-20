@@ -12,6 +12,7 @@ import io
 import os
 import re
 import select
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,8 @@ from pathlib import Path
 from unittest import mock
 
 from forgel import test_wrapper
+from forgel.environment import load_environment
+from forgel.layout import ProjectLayout
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -290,10 +293,15 @@ class UnitSuiteProgressTest(_ProcessTest):
             ]
             self.assertEqual(len(starts), 3)
             self.assertEqual(len(finishes), 3)
-            self.assertEqual(
-                [event["order"] for event in events],
-                list(range(1, len(events) + 1)),
-            )
+            for index, event in enumerate(events):
+                if event["type"] == "test_finish":
+                    earlier = [
+                        item
+                        for item in events[:index]
+                        if item["type"] == "test_start"
+                        and item["test"] == event["test"]
+                    ]
+                    self.assertEqual(len(earlier), 1)
             self.assertEqual(
                 [event["test"] for event in starts],
                 [event["test"] for event in finishes],
@@ -324,7 +332,21 @@ class UnitSuiteProgressTest(_ProcessTest):
             self.assertEqual(summary["passed"], 1)
             self.assertEqual(summary["failed"], 1)
             self.assertEqual(summary["skipped"], 1)
-            self.assertEqual(summary["order"], len(events))
+            for key in (
+                "tests.test_order.Order.test_first",
+                "tests.test_order.Order.test_second",
+                "tests.test_order.Order.test_third",
+            ):
+                self.assertIn(f"running {key}", result.stderr)
+            self.assertIn(
+                "passed tests.test_order.Order.test_first", result.stderr
+            )
+            self.assertIn(
+                "failed tests.test_order.Order.test_second", result.stderr
+            )
+            self.assertIn(
+                "skipped tests.test_order.Order.test_third", result.stderr
+            )
             ran = re.search(r"Ran (\d+) tests?", result.stderr)
             self.assertIsNotNone(ran)
             assert ran is not None
@@ -378,16 +400,115 @@ class UnitSuiteProgressTest(_ProcessTest):
                 _events(result.stdout.splitlines())[-1]["status"], "passed"
             )
 
+    def test_live_progress_lists_finished_tests_before_the_summary(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_module(
+                root,
+                "test_live",
+                "import time, unittest\n"
+                "\n"
+                "class Live(unittest.TestCase):\n"
+                "    def test_alpha(self):\n"
+                "        self.assertTrue(True)\n"
+                "\n"
+                "    def test_beta(self):\n"
+                "        time.sleep(0.8)\n"
+                "        self.assertTrue(True)\n",
+            )
+            proc = _start_wrapper(
+                root,
+                [
+                    sys.executable,
+                    "-m",
+                    "unittest",
+                    "tests.test_live",
+                ],
+                test_wrapper.ADAPTER_UNITTEST,
+            )
+            reader = _LiveReader(proc)
+            first = "tests.test_live.Live.test_alpha"
+            second = "tests.test_live.Live.test_beta"
+            first_finished = False
+            second_started = False
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and not (
+                first_finished and second_started
+            ):
+                line = reader.next_line(timeout=2.0)
+                if line is None:
+                    break
+                event = test_wrapper.parse_event(line)
+                if event is None:
+                    continue
+                if (
+                    event["type"] == "test_finish"
+                    and event["test"] == first
+                ):
+                    first_finished = True
+                if (
+                    event["type"] == "test_start"
+                    and event["test"] == second
+                ):
+                    second_started = True
+            self.assertTrue(first_finished)
+            self.assertTrue(second_started)
+            self.assertIsNone(
+                proc.poll(),
+                "the progress reports arrived only after the run ended",
+            )
+            live = test_wrapper.live_progress("\n".join(reader.lines))
+            self.assertIsNotNone(live)
+            assert live is not None
+            self.assertEqual(live["status"], "running")
+            self.assertIsNone(live["summary"])
+            self.assertEqual(live["finished"], 1)
+            recent = [event["test"] for event in live["recent"]]
+            self.assertIn(first, recent)
+            self.assertIn(second, recent)
+            while reader.next_line(timeout=5.0) is not None:
+                pass
+            self.assertEqual(proc.wait(timeout=10), 0)
+            self._close(proc)
+            final = test_wrapper.live_progress("\n".join(reader.lines))
+            self.assertIsNotNone(final)
+            assert final is not None
+            self.assertEqual(final["status"], "finished")
+            summary = final["summary"]
+            self.assertIsNotNone(summary)
+            assert summary is not None
+            self.assertEqual(summary["status"], "passed")
+            self.assertEqual(summary["passed"], 2)
+            self.assertEqual(summary["failed"], 0)
+            self.assertEqual(summary["skipped"], 0)
+
 
 class AdapterFidelityTest(unittest.TestCase):
-    def test_the_project_reports_through_one_adapter(self) -> None:
-        self.assertIs(
-            test_wrapper.adapter_for(test_wrapper.ADAPTER_UNITTEST),
-            test_wrapper.adapter_for(test_wrapper.ADAPTER_FORGEL_E2E),
+    def test_each_project_environment_reports_through_its_own_adapter(
+        self,
+    ) -> None:
+        unit_adapter = test_wrapper.adapter_for(
+            test_wrapper.ADAPTER_UNITTEST
         )
-        self.assertIsInstance(
-            test_wrapper.adapter_for(test_wrapper.ADAPTER_UNITTEST),
-            test_wrapper.ForgelAdapter,
+        e2e_adapter = test_wrapper.adapter_for(
+            test_wrapper.ADAPTER_FORGEL_E2E
+        )
+        self.assertIsInstance(unit_adapter, test_wrapper.UnittestAdapter)
+        self.assertIsInstance(e2e_adapter, test_wrapper.ForgelE2EAdapter)
+        self.assertIsNot(unit_adapter, e2e_adapter)
+        self.assertEqual(unit_adapter.name, test_wrapper.ADAPTER_UNITTEST)
+        self.assertEqual(e2e_adapter.name, test_wrapper.ADAPTER_FORGEL_E2E)
+        self.assertIsNone(
+            unit_adapter.collect_line("FORGEL_SCENARIO_START probe.py::one")
+        )
+        self.assertIsNone(
+            e2e_adapter.collect_line(
+                "FORGEL_TEST_EVENT "
+                '{"type": "test_start", "test": "inner", '
+                '"status": "running", "duration": 0.0}'
+            )
         )
 
     def test_a_broken_adapter_start_fails_the_run(self) -> None:
@@ -412,7 +533,6 @@ class AdapterFidelityTest(unittest.TestCase):
         self.assertNotEqual(code, 0)
         events = _events(out.getvalue().splitlines())
         self.assertEqual(events[0]["type"], "test_start")
-        self.assertEqual(events[0]["order"], 1)
         self.assertEqual(events[-1]["type"], "summary")
         self.assertEqual(events[-1]["status"], "failed")
         self.assertIn("adapter failure", err.getvalue())
@@ -450,6 +570,33 @@ class AdapterFidelityTest(unittest.TestCase):
         self.assertIn("adapter failure", err.getvalue())
 
 
+class DeclaredProjectEnvironmentTest(unittest.TestCase):
+    def test_the_declared_runs_use_the_wrapper_and_their_own_adapter(
+        self,
+    ) -> None:
+        environment = load_environment(ProjectLayout.detect(REPO_ROOT))
+        self.assertIsNotNone(environment)
+        assert environment is not None
+        self.assertEqual(
+            len(environment.e2e), len(test_wrapper.PROJECT_E2E_SCRIPTS)
+        )
+        for command in environment.e2e:
+            self.assertIn("forgel.test_wrapper", command)
+            self.assertIn("--adapter", command)
+            self.assertIn(test_wrapper.ADAPTER_FORGEL_E2E, command)
+        scripts = {
+            Path(item).name
+            for command in environment.e2e
+            for item in shlex.split(command)
+            if item.endswith(".py")
+        }
+        self.assertEqual(scripts, set(test_wrapper.PROJECT_E2E_SCRIPTS))
+        self.assertEqual(len(environment.e2e_scenarios), 3)
+        for command, names in environment.e2e_scenarios:
+            self.assertIn(command, environment.e2e)
+            self.assertTrue(names)
+
+
 class ProjectE2ETranslationTest(_ProcessTest):
     def _probe(self, root: Path, source: str) -> Path:
         probe = root / "probe_e2e.py"
@@ -465,9 +612,9 @@ class ProjectE2ETranslationTest(_ProcessTest):
                 f"sys.path.insert(0, {str(E2E_ROOT)!r})\n"
                 "import scenario_progress\n"
                 "scenario_progress.start('probe_e2e.py::first')\n"
-                "time.sleep(0.8)\n"
                 "scenario_progress.finish('probe_e2e.py::first', True)\n"
                 "scenario_progress.start('probe_e2e.py::second')\n"
+                "time.sleep(0.8)\n"
                 "scenario_progress.finish('probe_e2e.py::second', False)\n",
             )
             proc = _start_wrapper(
@@ -475,30 +622,39 @@ class ProjectE2ETranslationTest(_ProcessTest):
             )
             reader = _LiveReader(proc)
             first = "probe_e2e.py::first"
-            human_seen = False
-            start_seen = False
+            human_finish_seen = False
+            finish_seen = False
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline and not (
-                human_seen and start_seen
+                human_finish_seen and finish_seen
             ):
                 line = reader.next_line(timeout=2.0)
                 if line is None:
                     break
-                if line == f"SCENARIO {first} ... started":
-                    human_seen = True
-                    self.assertIsNone(proc.poll())
+                if line.startswith(f"SCENARIO {first} ... passed in"):
+                    human_finish_seen = True
+                    self.assertIsNone(
+                        proc.poll(),
+                        "the readable scenario finish arrived only after the "
+                        "run ended",
+                    )
                 event = test_wrapper.parse_event(line)
                 if (
                     event is not None
-                    and event["type"] == "test_start"
+                    and event["type"] == "test_finish"
                     and event["test"] == first
                 ):
-                    start_seen = True
-            self.assertTrue(human_seen, "no readable scenario progress")
-            self.assertTrue(start_seen, "no structured scenario start")
-            self.assertIsNone(
-                proc.poll(),
-                "the scenario progress arrived only after the run ended",
+                    finish_seen = True
+                    self.assertIsNone(
+                        proc.poll(),
+                        "the structured scenario finish arrived only after the "
+                        "run ended",
+                    )
+            self.assertTrue(
+                human_finish_seen, "no readable scenario finish while running"
+            )
+            self.assertTrue(
+                finish_seen, "no structured scenario finish while running"
             )
             while reader.next_line(timeout=5.0) is not None:
                 pass
@@ -511,13 +667,17 @@ class ProjectE2ETranslationTest(_ProcessTest):
                 if event["type"] == "test_finish"
             }
             self.assertEqual(finishes[first]["status"], "passed")
-            self.assertEqual(
-                finishes["probe_e2e.py::second"]["status"], "failed"
-            )
-            self.assertGreaterEqual(finishes[first]["duration"], 0.5)
+            second = "probe_e2e.py::second"
+            self.assertEqual(finishes[second]["status"], "failed")
+            self.assertGreaterEqual(finishes[second]["duration"], 0.5)
             self.assertEqual(events[-1]["status"], "failed")
             self.assertEqual(events[-1]["passed"], 1)
             self.assertEqual(events[-1]["failed"], 1)
+            combined = "\n".join(reader.lines)
+            self.assertIn(f"SCENARIO {first} ... started", combined)
+            self.assertIn(f"SCENARIO {first} ... passed in", combined)
+            self.assertIn(f"SCENARIO {second} ... started", combined)
+            self.assertIn(f"SCENARIO {second} ... failed in", combined)
 
     def test_nested_wrapper_events_in_scenario_output_are_not_translated(
         self,
@@ -797,11 +957,74 @@ class ProjectE2ETranslationTest(_ProcessTest):
             self.assertGreaterEqual(finishes[0]["duration"], 0.5)
             self.assertEqual(events[-1]["type"], "summary")
             self.assertEqual(events[-1]["status"], "passed")
-            self.assertEqual(
-                [event["order"] for event in events],
-                list(range(1, len(events) + 1)),
+            self.assertLess(
+                next(
+                    index
+                    for index, event in enumerate(events)
+                    if event["type"] == "test_start"
+                ),
+                next(
+                    index
+                    for index, event in enumerate(events)
+                    if event["type"] == "test_finish"
+                ),
             )
-            self.assertEqual(events[-1]["order"], len(events))
+
+    def test_a_declared_driver_failure_is_reported_through_the_wrapper(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            code = (
+                "import sys, tempfile\n"
+                f"sys.path.insert(0, {str(E2E_ROOT)!r})\n"
+                "import run_control_e2e as driver\n"
+                f"base = {str(root)!r}\n"
+                "real_mkdtemp = tempfile.mkdtemp\n"
+                "driver.tempfile.mkdtemp = lambda **kw: real_mkdtemp(\n"
+                "    dir=base, prefix='control-'\n"
+                ")\n"
+                "driver.SCENARIO_RUNNERS = {\n"
+                "    'acceptance_e2e': lambda _root: [\n"
+                "        ('the scenario fails', False, 'red')\n"
+                "    ]\n"
+                "}\n"
+                "raise SystemExit(driver.main())\n"
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel.test_wrapper",
+                    "--adapter",
+                    "forgel-e2e",
+                    "--",
+                    sys.executable,
+                    "-c",
+                    code,
+                ],
+                cwd=root,
+                env=_env({"FORGEL_E2E_SCENARIOS": "acceptance_e2e"}),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 1)
+            events = _events(result.stdout.splitlines())
+            test = "run_control_e2e.py::acceptance_e2e"
+            finish = next(
+                event
+                for event in events
+                if event["type"] == "test_finish" and event["test"] == test
+            )
+            self.assertEqual(finish["status"], "failed")
+            self.assertGreaterEqual(finish["duration"], 0.0)
+            summary = events[-1]
+            self.assertEqual(summary["type"], "summary")
+            self.assertEqual(summary["status"], "failed")
+            self.assertEqual(summary["passed"], 0)
+            self.assertEqual(summary["failed"], 1)
 
     def test_the_control_driver_reports_each_selected_scenario(self) -> None:
         import run_control_e2e as driver

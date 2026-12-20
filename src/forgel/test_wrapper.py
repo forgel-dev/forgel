@@ -138,14 +138,10 @@ class EventStream:
     def __init__(self, stream: Any = None) -> None:
         self.stream = stream or sys.stdout
         self._lock = threading.Lock()
-        self._order = 0
 
     def emit(self, event: dict[str, Any]) -> None:
+        line = event_line(event)
         with self._lock:
-            self._order += 1
-            payload = dict(event)
-            payload["order"] = self._order
-            line = event_line(payload)
             self.stream.write(line + "\n")
             self.stream.flush()
 
@@ -376,25 +372,14 @@ PROJECT_E2E_SCRIPTS = (
 )
 
 
-class ForgelAdapter:
-    """The single adapter for Forgel's own test environment.
+class UnittestAdapter:
+    """Forgel's own unit-suite adapter.
 
-    It translates both of this project's own reporting surfaces into the
-    structured progress events: the unit-suite runner's per-test lifecycle and
-    the end-to-end scenario scripts' native start and finish reports. The
-    adapter starts no test on its own: the wrapper launches the command and
-    the adapter only translates what the environment reports.
+    It runs the same Python standard test runner the project's suite runs and
+    translates its per-test lifecycle into the structured progress events.
     """
 
-    name = "forgel"
-    names = (ADAPTER_UNITTEST, ADAPTER_FORGEL_E2E)
-
-    def detects(self, argv: Sequence[str]) -> str | None:
-        if unittest_arguments(argv) is not None:
-            return ADAPTER_UNITTEST
-        if _is_project_e2e_command(argv):
-            return ADAPTER_FORGEL_E2E
-        return None
+    name = ADAPTER_UNITTEST
 
     def child_command(
         self, argv: Sequence[str]
@@ -409,10 +394,28 @@ class ForgelAdapter:
         return runner, True
 
     def collect_line(self, line: str) -> dict[str, Any] | None:
+        return _parse_event_with_prefix(
+            line.rstrip("\n"), UNITTEST_EVENT_PREFIX
+        )
+
+
+class ForgelE2EAdapter:
+    """Forgel's own end-to-end scenario adapter.
+
+    It runs the script unchanged and translates the scenario reports the
+    script prints while it runs into the structured progress events. The
+    adapter itself starts no test.
+    """
+
+    name = ADAPTER_FORGEL_E2E
+
+    def child_command(
+        self, argv: Sequence[str]
+    ) -> tuple[list[str], bool]:
+        return list(argv), True
+
+    def collect_line(self, line: str) -> dict[str, Any] | None:
         line = line.rstrip("\n")
-        event = _parse_event_with_prefix(line, UNITTEST_EVENT_PREFIX)
-        if event is not None:
-            return event
         if line.startswith(E2E_START_PREFIX):
             test = line[len(E2E_START_PREFIX):].strip()
             return start_event(test) if test else None
@@ -440,12 +443,6 @@ class ForgelAdapter:
         return None
 
 
-# Kept as aliases of the single project adapter for callers that named the
-# two reporting surfaces separately.
-UnittestAdapter = ForgelAdapter
-ForgelE2EAdapter = ForgelAdapter
-
-
 class OverallAdapter:
     """Minimal adapter for an environment reporting only an overall result.
 
@@ -454,9 +451,6 @@ class OverallAdapter:
     """
 
     name = ADAPTER_OVERALL
-
-    def detects(self, argv: Sequence[str]) -> str | None:
-        return None
 
     def child_command(
         self, argv: Sequence[str]
@@ -467,11 +461,10 @@ class OverallAdapter:
         return None
 
 
-FORGEL_ADAPTER = ForgelAdapter()
 ADAPTER_OBJECTS: dict[str, Any] = {
-    ADAPTER_UNITTEST: FORGEL_ADAPTER,
+    ADAPTER_UNITTEST: UnittestAdapter(),
     ADAPTER_OVERALL: OverallAdapter(),
-    ADAPTER_FORGEL_E2E: FORGEL_ADAPTER,
+    ADAPTER_FORGEL_E2E: ForgelE2EAdapter(),
 }
 
 
@@ -488,7 +481,11 @@ def _is_project_e2e_command(argv: Sequence[str]) -> bool:
 
 
 def detect_adapter(argv: Sequence[str]) -> str:
-    return FORGEL_ADAPTER.detects(argv) or ADAPTER_OVERALL
+    if unittest_arguments(argv) is not None:
+        return ADAPTER_UNITTEST
+    if _is_project_e2e_command(argv):
+        return ADAPTER_FORGEL_E2E
+    return ADAPTER_OVERALL
 
 
 # --------------------------------------------------------------------------
