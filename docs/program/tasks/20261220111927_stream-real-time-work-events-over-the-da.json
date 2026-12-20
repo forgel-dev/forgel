@@ -1,0 +1,229 @@
+{
+  "id": "20261220111927_stream-real-time-work-events-over-the-da",
+  "title": "Stream real-time work events over the daemon API",
+  "spec": "docs/program/specs/20261220111927_stream-real-time-work-events-over-the-da.md",
+  "summary": "The daemon API carries a live work-event stream so clients see model, runtime and state-transition activity as it happens instead of polling for it, with the event kinds, ordering and reconnection behaviour documented and tested.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live reporting of work activity and state transitions",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Joining, order, project scope and version refusal",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Decoupled delivery, bounded events and joining again",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Documented contract of the stream, judged by review",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_event_stream",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T11:19:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T12:14:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T12:18:03+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T11:19:27+00:00",
+  "started_at": "2026-12-20T12:14:10+00:00",
+  "finished_at": "2026-12-20T12:18:03+00:00",
+  "result": {
+    "summary": "The live work-event stream implementation was already present in the repository (subscribe operation, attributed snapshot/activity/activity_progress/progress/idle events, bounded per-client queues, project filtering, version refusal, and main-loop runtime activity). This attempt added the missing verification for the current acceptance criteria and clarified the written contract: project-scoped versus all-project subscriptions and idle attribution, bounded per-client delivery that drops the oldest pending events and keeps the newest, a returning client receiving the current state then new events, version mismatch delivering no events, main-loop client operations reported as runtime activity in order, and full production-order assertions for live events. The daemon contract now explicitly states that missed events are not replayed (seen as a gap) and that a client joins again by opening a new connection and sending a new subscribe request, receiving the current snapshot first. All 9 tests in the event stream module pass.",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "tests/test_daemon_event_stream.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "5",
+          "docs/program/agent/20261220111927_stream-real-time-work-events-over-the-da.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "\"action\": \"[a-z_]*\"",
+          "docs/program/agent/20261220111927_stream-real-time-work-events-over-the-da.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002048, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\npassed tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion (0.493s)\nrunning tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\nFORGEL_TEST_EVENT {\"duration\": 0.492876, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every (0.888s)\nrunning tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\nFORGEL_TEST_EVENT {\"duration\": 0.887735, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events (0.328s)\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\nFORGEL_TEST_EVENT {\"duration\": 0.328044, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events (0.330s)\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\nFORGEL_TEST_EVENT {\"duration\": 0.33036, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.535099, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client (0.535s)\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running (0.470s)\nrunning tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\nFORGEL_TEST_EVENT {\"duration\": 0.469946, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly (0.214s)\nFORGEL_TEST_EVENT {\"duration\": 0.213783, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\npassed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream (0.725s)\nFORGEL_TEST_EVENT {\"duration\": 0.724877, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 9 tests in 3.986s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 9, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "No product code change was needed because the stream implementation was already present in the repository base; the task change is verification and documentation only."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 34,
+      "estimated_input_tokens": 5162015,
+      "provider_input_tokens": 5717083,
+      "provider_output_tokens": 34444,
+      "cache_hit_tokens": 5539328,
+      "cache_miss_tokens": 177755,
+      "estimated_tokens": 190805,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "eb1a4aab4c7c154e0282eb89ccba707821c8f940",
+      "head": "c704be18c4e4a9beabd69c67e88f0a706cee5f64",
+      "commit": "c704be18c4e4a9beabd69c67e88f0a706cee5f64",
+      "commits": [
+        "c704be18c4e4a9beabd69c67e88f0a706cee5f64"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261220111927_stream-real-time-work-events-over-the-da.md"
+  }
+}
