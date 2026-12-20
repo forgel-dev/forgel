@@ -124,6 +124,21 @@ class _StreamClient:
             timeout=timeout,
         )
 
+    def drain(self, seconds: float) -> list[dict[str, Any]]:
+        """Collect every frame that arrives within a short window."""
+
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            try:
+                item = self.reader.read()
+            except TimeoutError:
+                continue
+            if item is None:
+                break
+            if isinstance(item, dict):
+                self.frames.append(item)
+        return self.frames
+
     def close(self) -> None:
         try:
             self.connection.close()
@@ -212,6 +227,61 @@ class _EventStreamTest(unittest.TestCase):
                 "repos": {},
             },
         )
+
+    def _second_project(
+        self,
+    ) -> tuple[str, ProjectLayout, str, str]:
+        ledger = Ledger(self.settings.db_path)
+        try:
+            project_id = create_project(
+                self.settings,
+                ledger,
+                "other",
+                "Another demo project.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+        finally:
+            ledger.close()
+        layout = ProjectLayout.detect(project["workspace"])
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        release_id = "20261219000001_other_release"
+        task = tasks.create_task(
+            layout,
+            "Add a metrics endpoint",
+            ["The metrics endpoint answers"],
+            ["It is observable"],
+            repo_id="main",
+            task_id="20261219000002_other",
+            release_id=release_id,
+        )
+        task_id = str(task["id"])
+        release_train.save_release(
+            layout,
+            {
+                "id": release_id,
+                "title": "The other release",
+                "status": "planned",
+                "project": project_id,
+                "request": "Stream work events",
+                "release_class": "minor",
+                "tasks": [task_id],
+                "repos": {},
+            },
+        )
+        return project_id, layout, task_id, release_id
 
     def _save_release(self, status: str) -> None:
         release = release_train.load_release(
@@ -526,6 +596,24 @@ class LiveDeliveryTest(_EventStreamTest):
             order[id(release_running)], order[id(release_ready)]
         )
         self.assertLess(order[id(model_running)], order[id(model_done)])
+        produced_order = [
+            task_running,
+            model_running,
+            release_running,
+            tool_action,
+            runtime_action,
+            model_done,
+            release_ready,
+            task_done,
+        ]
+        for earlier, later in zip(
+            produced_order, produced_order[1:]
+        ):
+            self.assertLess(
+                order[id(earlier)],
+                order[id(later)],
+                f"{earlier} did not precede {later} in {events}",
+            )
 
 
 class SubscriberLifecycleTest(_EventStreamTest):
@@ -798,6 +886,339 @@ class SubscriberLifecycleTest(_EventStreamTest):
             self.assertTrue(reply["ok"], reply)
 
 
+class RejoinTest(_EventStreamTest):
+    def test_a_returning_client_receives_current_state_then_new_events(
+        self,
+    ) -> None:
+        started = threading.Event()
+        advance = threading.Event()
+        finish = threading.Event()
+        steps = {"one": False, "two": False, "three": False}
+
+        def run_once(
+            _settings: Settings,
+            _ledger: Ledger,
+            _log: Any,
+            _client: Any = None,
+        ) -> list[Any]:
+            if not started.is_set():
+                return []
+            if not steps["one"]:
+                steps["one"] = True
+                tasks.update_task(
+                    self.layout, self.task_id, status="running"
+                )
+                self._save_release("running")
+                return []
+            if advance.is_set() and not steps["two"]:
+                steps["two"] = True
+                activity.step(
+                    self.layout,
+                    actor="coding agent",
+                    stage="execution",
+                    action="work missed while disconnected",
+                    target="app.py",
+                    work="task",
+                    work_id=self.task_id,
+                    title="Add a health endpoint",
+                )
+                tasks.update_task(
+                    self.layout, self.task_id, status="review"
+                )
+                return []
+            if finish.is_set() and not steps["three"]:
+                steps["three"] = True
+                activity.step(
+                    self.layout,
+                    actor="coding agent",
+                    stage="execution",
+                    action="work after joining again",
+                    target="app.py",
+                    work="task",
+                    work_id=self.task_id,
+                    title="Add a health endpoint",
+                )
+                self._save_release("ready")
+                tasks.update_task(
+                    self.layout, self.task_id, status="done"
+                )
+            return []
+
+        with self._daemon(run_once) as path:
+            started.set()
+            self._wait_status("running")
+            first = _StreamClient(path, project=self.project_id)
+            self._register(first)
+            first.read_until_event("snapshot")
+            first.close()
+
+            advance.set()
+            self._wait_status("review")
+
+            returning = _StreamClient(path, project=self.project_id)
+            frames = self._register(returning)
+            frames = returning.read_until_event("snapshot")
+            first_event = _events(frames)[0]
+            self.assertEqual(first_event["event"], "snapshot")
+            snapshot = _find_event(frames, event="snapshot")
+            assert snapshot is not None
+            self.assertEqual(snapshot["project"], self.project_id)
+            self.assertEqual(snapshot["task"], self.task_id)
+            self.assertEqual(snapshot["release"], self.release_id)
+            self.assertEqual(snapshot["work"], "task")
+            self.assertEqual(snapshot["stage"], "review")
+            statuses = {
+                item["id"]: item["status"]
+                for item in snapshot["tasks"]
+            }
+            self.assertEqual(statuses.get(self.task_id), "review")
+
+            finish.set()
+            frames = returning.read_until(
+                lambda seen: _find_event(
+                    seen,
+                    event="activity",
+                    action="work after joining again",
+                )
+                is not None
+                and any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("stage") == "done"
+                    for frame in seen
+                ),
+                timeout=20,
+            )
+
+        events = _events(frames)
+        self.assertEqual(events[0]["event"], "snapshot")
+        after = _find_event(
+            events,
+            event="activity",
+            action="work after joining again",
+        )
+        done = _find_event(
+            events,
+            event="progress",
+            work="task",
+            stage="done",
+            task=self.task_id,
+        )
+        self.assertIsNotNone(after, events)
+        self.assertIsNotNone(done, events)
+        assert after and done
+        self.assertNotIn("history", after)
+        order = {id(item): index for index, item in enumerate(events)}
+        self.assertGreater(order[id(after)], 0)
+        self.assertLess(order[id(after)], order[id(done)])
+
+
+class ProjectScopeTest(_EventStreamTest):
+    def test_one_project_scope_sees_only_that_project_and_all_sees_every(
+        self,
+    ) -> None:
+        other_id, other_layout, other_task, _other_release = (
+            self._second_project()
+        )
+        work_ready = threading.Event()
+        emitted: list[bool] = []
+
+        def run_once(
+            _settings: Settings,
+            _ledger: Ledger,
+            _log: Any,
+            _client: Any = None,
+        ) -> list[Any]:
+            if not work_ready.is_set() or emitted:
+                return []
+            emitted.append(True)
+            tasks.update_task(
+                self.layout, self.task_id, status="running"
+            )
+            tasks.update_task(
+                other_layout, other_task, status="running"
+            )
+            activity.step(
+                self.layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="execution",
+                action="work in the first project",
+                target="first",
+                work="task",
+                work_id=self.task_id,
+                title="Add a health endpoint",
+            )
+            activity.step(
+                other_layout,
+                actor=activity.ACTOR_RUNTIME,
+                stage="execution",
+                action="work in the second project",
+                target="second",
+                work="task",
+                work_id=other_task,
+                title="Add a metrics endpoint",
+            )
+            return []
+
+        with self._daemon(run_once) as path:
+            scoped = _StreamClient(path, project=self.project_id)
+            every = _StreamClient(path)
+            self._register(scoped)
+            self._register(every)
+            scoped_frames = scoped.read_until(
+                lambda seen: any(
+                    frame.get("event") == "snapshot"
+                    for frame in seen
+                )
+            )
+            every_frames = every.read_until(
+                lambda seen: sum(
+                    1
+                    for frame in seen
+                    if frame.get("event") == "snapshot"
+                )
+                >= 2
+            )
+            scoped_snapshots = [
+                frame
+                for frame in _events(scoped_frames)
+                if frame.get("event") == "snapshot"
+            ]
+            self.assertEqual(
+                [frame["project"] for frame in scoped_snapshots],
+                [self.project_id],
+            )
+            every_snapshots = {
+                frame["project"]
+                for frame in _events(every_frames)
+                if frame.get("event") == "snapshot"
+            }
+            self.assertEqual(
+                every_snapshots, {self.project_id, other_id}
+            )
+            scoped_idle = scoped.read_until_event("idle")
+            every_idle = every.read_until_event("idle")
+            scoped_idle_event = _find_event(
+                scoped_idle, event="idle"
+            )
+            every_idle_event = _find_event(
+                every_idle, event="idle"
+            )
+            assert scoped_idle_event is not None
+            assert every_idle_event is not None
+            self.assertEqual(
+                scoped_idle_event["project"], self.project_id
+            )
+            self.assertEqual(every_idle_event["project"], "")
+
+            work_ready.set()
+            scoped.read_until(
+                lambda seen: _find_event(
+                    seen,
+                    event="activity",
+                    action="work in the first project",
+                )
+                is not None
+            )
+            every.read_until(
+                lambda seen: _find_event(
+                    seen,
+                    event="activity",
+                    action="work in the first project",
+                )
+                is not None
+                and _find_event(
+                    seen,
+                    event="activity",
+                    action="work in the second project",
+                )
+                is not None
+            )
+            scoped.drain(0.6)
+
+        scoped_events = _events(scoped.frames)
+        self.assertTrue(
+            _find_event(
+                scoped_events,
+                event="activity",
+                action="work in the first project",
+            )
+        )
+        self.assertEqual(
+            {frame["project"] for frame in scoped_events},
+            {self.project_id},
+        )
+        every_events = _events(every.frames)
+        for action in (
+            "work in the first project",
+            "work in the second project",
+        ):
+            self.assertTrue(
+                _find_event(
+                    every_events, event="activity", action=action
+                ),
+                every_events,
+            )
+        self.assertTrue(
+            {self.project_id, other_id}.issubset(
+                {frame["project"] for frame in every_events}
+            )
+        )
+
+
+class BoundedDeliveryTest(unittest.TestCase):
+    def test_events_held_for_a_client_are_bounded_and_keep_the_newest(
+        self,
+    ) -> None:
+        from forgel import event_stream
+
+        with tempfile.TemporaryDirectory() as tmp:
+            server, client = socket.socketpair(
+                socket.AF_UNIX, socket.SOCK_STREAM
+            )
+            self.addCleanup(server.close)
+            self.addCleanup(client.close)
+            hub = event_stream.DaemonEventStream(
+                Path(tmp), lambda _message: None
+            )
+            self.addCleanup(hub.close)
+
+            class _QuietWatch:
+                def start(self) -> None:
+                    pass
+
+                def stop(self) -> None:
+                    pass
+
+            with mock.patch.object(event_stream, "QUEUED_EVENTS", 4):
+                subscriber = event_stream._Subscriber(
+                    hub, server, "", _QuietWatch()
+                )
+                for index in range(20):
+                    subscriber.enqueue(
+                        daemon_api.event_frame(
+                            "activity",
+                            project="demo",
+                            id=f"action-{index}",
+                        )
+                    )
+                self.assertEqual(subscriber._events.qsize(), 4)
+                subscriber.start()
+                reader = forwarding.FrameReader(client)
+                client.settimeout(5)
+                received = [reader.read() for _ in range(4)]
+                subscriber.close()
+                self.assertIsNone(reader.read())
+
+        self.assertTrue(
+            all(isinstance(item, dict) for item in received)
+        )
+        self.assertEqual(
+            [item["id"] for item in received],
+            ["action-16", "action-17", "action-18", "action-19"],
+        )
+
+
 class VersionAndMainLoopTest(_EventStreamTest):
     def test_an_incompatible_version_on_the_stream_is_reported_clearly(
         self,
@@ -844,6 +1265,20 @@ class VersionAndMainLoopTest(_EventStreamTest):
             self.assertIn(
                 "daemon API version mismatch",
                 frame["error"]["message"],
+            )
+            deadline = time.monotonic() + 5
+            extra: list[dict[str, Any]] = []
+            while time.monotonic() < deadline:
+                try:
+                    item = client.reader.read()
+                except TimeoutError:
+                    continue
+                if item is None:
+                    break
+                if isinstance(item, dict):
+                    extra.append(item)
+            self.assertFalse(
+                any(item.get("event") for item in extra), extra
             )
             # The daemon and the running work continue unaffected.
             reply, _output = _request_once(
@@ -936,6 +1371,23 @@ class VersionAndMainLoopTest(_EventStreamTest):
             assert command is not None
             self.assertTrue(command["ok"], command)
 
+            listed, _output = _request_once(
+                path,
+                {
+                    "api_version": daemon_api.API_VERSION,
+                    "type": "request",
+                    "operation": "tasks",
+                    "params": {"project": self.project_id},
+                    "context": {
+                        "cwd": str(self.layout.control),
+                        "env": environment,
+                        "surface": "json",
+                    },
+                },
+            )
+            assert listed is not None
+            self.assertTrue(listed["ok"], listed)
+
             frames = client.read_until(
                 lambda seen: any(
                     frame.get("event") == "activity"
@@ -956,6 +1408,15 @@ class VersionAndMainLoopTest(_EventStreamTest):
                     frame.get("event") == "activity"
                     and frame.get("actor") == "runtime"
                     and frame.get("action") == "run the command"
+                    and frame.get("state") == "completed"
+                    for frame in seen
+                )
+                and any(
+                    frame.get("event") == "activity"
+                    and frame.get("actor") == "runtime"
+                    and frame.get("action")
+                    == "serve the client operation"
+                    and frame.get("target") == "tasks"
                     and frame.get("state") == "completed"
                     for frame in seen
                 ),
@@ -1003,14 +1464,29 @@ class VersionAndMainLoopTest(_EventStreamTest):
             action="run the command",
             state="completed",
         )
+        client_event = _find_event(
+            events,
+            event="activity",
+            actor="runtime",
+            action="serve the client operation",
+            target="tasks",
+            state="completed",
+        )
         for item in (
             message,
             message_start,
             answer,
             command_event,
+            client_event,
         ):
             self.assertIsNotNone(item, events)
-        assert message and message_start and answer and command_event
+        assert (
+            message
+            and message_start
+            and answer
+            and command_event
+            and client_event
+        )
         self.assertEqual(message["id"], message_start["id"])
         self.assertEqual(message["project"], self.project_id)
         self.assertEqual(message["task"], self.task_id)
@@ -1020,9 +1496,14 @@ class VersionAndMainLoopTest(_EventStreamTest):
         self.assertEqual(answer["stage"], "intake and control")
         self.assertEqual(command_event["project"], self.project_id)
         self.assertIn("list", command_event["target"])
+        self.assertEqual(client_event["project"], self.project_id)
+        self.assertEqual(client_event["task"], self.task_id)
+        self.assertEqual(client_event["release"], self.release_id)
+        self.assertEqual(client_event["stage"], "intake and control")
         order = {id(item): index for index, item in enumerate(events)}
         self.assertLess(order[id(message_start)], order[id(answer)])
         self.assertLess(order[id(answer)], order[id(message)])
+        self.assertLess(order[id(command_event)], order[id(client_event)])
 
 
 def _request_once(

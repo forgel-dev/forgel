@@ -595,6 +595,13 @@ a client never has to parse it.
   fast as they arrive never blocks or slows the daemon or its work. Such a
   client may miss events it fell behind on, and the stream stays available to
   the remaining clients and to later subscribers.
+- Events a client fell behind on are not replayed to it: the next event it
+  receives is the newest one, so any stretch it missed appears as a gap
+  between the last event it read and the next event it receives.
+- A client joins again after a disconnect or a gap by opening a new connection
+  and sending a new `subscribe` request. It first receives the `snapshot` of
+  the current state and then the events that follow, so it recovers from that
+  state and continues without a separate history request.
 - Work that the daemon carries out inside its single main loop, including owner
   messages and commands processed there, appears in the stream as runtime
   `activity` events: an owner message is reported as `handle the owner
