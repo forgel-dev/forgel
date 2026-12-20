@@ -123,7 +123,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -136,11 +136,19 @@
     {
       "status": "done",
       "at": "2026-12-20T12:25:47+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T12:28:58+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T12:29:16+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
-  "started_at": "2026-12-20T12:18:53+00:00",
-  "finished_at": "2026-12-20T12:25:47+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "The daemon API question discovery, answer submission and request interruption implementation was already present in the repository and its 16 tests passed. This attempt completed and verified the task: (1) corrected `docs/daemon-api.md` so the result envelope's failure text description and the answer section's settled/declined question semantics match the preserved behaviour; (2) fixed the interruption registry to report the request's operation for known non-interruptible and already-finished requests, matching the documented interruption result; (3) added three tests to `tests/test_daemon_questions_interrupt.py` covering active-project-independence of question scope, preserved settled/declined answer semantics through the API, and distinction of all interruption outcomes including `not_interruptible` with only an accepted interruption changing work. Ran `python3 -m unittest tests.test_daemon_questions_interrupt` (19 tests, all OK) and verified `tests.test_questions` and `tests.test_daemon_api` remain green (58 tests, all OK).",
     "files_changed": [
@@ -227,13 +235,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "FR-7/AC-7 (a question no longer waiting is rejected) versus FR-16/AC-16 (existing question waiting semantics and client-visible behaviour remain unchanged)",
-        "problem": "The repository's existing test `test_a_declined_planner_question_resumes_when_answered_later` requires that a declined question can still be answered later, so rejecting every answer to a question that is no longer pending would break the explicitly preserved existing behaviour.",
-        "proposal": "Treat a decline as recording no decision: an answered question is closed to further answers and declines, a settled question cannot be declined again, and a declined question may still receive a later answer. The daemon API documentation now states this explicitly."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "4d34adbc128452d5a8bd3992658ae17fd61eb36f",
@@ -243,7 +244,19 @@
         "0c0722c9ae1594727351521753ecdf34ac650f78"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.md"
+    "report": "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "attempts": 1,
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "retry_after": "2026-12-20T12:30:16+00:00",
+    "feedback": [
+      "The specification for 20261220111927_carry-user-questions-answers-and-request was rewritten by the planner after the previous attempt (revision history 2.0.0–3.2.0): it resolves the declined-question contradiction (a decline records no decision, so a declined question leaves the pending list but can still be answered later, while an answered question is closed and a settled question cannot be declined again), restates requirements/acceptance as observable behaviour only, removes any suggestion of an automated check that reads documentation, and groups requirements into four work packages. Re-read the current specification and verify the existing implementation and docs/daemon-api.md against every current requirement R1–R18 and acceptance criterion A1–A16 (including A13/A15 on uniform success-or-failure outcomes with stable reasons, A14 on version mismatch, and A16 judging the daemon API document by its text), then implement anything still missing or inconsistent. Keep the existing committed and uncommitted work; do not add any test that reads documentation files."
+    ]
   }
 }
