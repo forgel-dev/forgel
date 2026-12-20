@@ -1,0 +1,141 @@
+{
+  "id": "20261220155441_forgel-code-rewritten-on-the-sdk",
+  "title": "Forgel Code rewritten on the SDK",
+  "spec": "docs/program/specs/20261220155441_forgel-code-rewritten-on-the-sdk.md",
+  "summary": "Rewrite the interactive terminal client Forgel Code in its existing repository so that it works through the SDK over the daemon API instead of invoking the engine's command surface and parsing its text output. All current user-facing behaviour must remain unchanged: sending messages, streamed replies and live progress, answering agent questions that offer options, multi-select and free text, interrupting a running request, selecting a project and running without one, and viewing task and release state, all rendered in a real terminal.",
+  "requirements": [
+    "The delivered interactive terminal client performs every client operation through the daemon's documented interface — connecting to the daemon for messages, questions, interruption, project handling and state views — and no longer invokes the engine's command line or interprets its text output; the real-terminal run against a real locally running daemon observes that daemon serving each operation the terminal requests.",
+    "Sending a free-text message, receiving the reply in streamed form while it is still produced, and seeing live progress of the running work without asking all behave as before in a real terminal against a real locally running daemon.",
+    "Agent questions are answered from the terminal as before against the same running daemon: a question offering options is answered by choosing one, an answer may be typed as free text, a question that allows several answers at once is answered with several selections and optional free text, and a list of several questions is answered in sequence.",
+    "Interrupting a request that is in flight works from the terminal and the session continues afterwards; a project selected explicitly behaves as before, and a session with no project selected behaves as before, including the project-attributed scope of what the client shows.",
+    "The structured task list of the current release with the active task marked, the detailed structured view of a selected task, and the release state are shown as before in the real terminal.",
+    "The terminal rendering behaviour of the client is unchanged in the same real-terminal run: identity at start with the logo and both version displays, visually distinct regions with a bordered input window, limited startup history, the compact work-state section instead of the full completed-task history, a clean redraw after a window resize with no frame artefacts, highlighted formatting in replies and diffs, selection and copy of terminal text, scrolling, long multi-line input, pasted text with a line break that only fills the input, command suggestions navigable by arrows and accepted with Enter, and Enter sending the typed message including after a task-list command.",
+    "The same daemon serves the client's questions, interruption and project attribution; a client operation never starts a second daemon and never bypasses the running one, and the daemon's own life-cycle operations remain direct engine operations.",
+    "Every scenario of the real-terminal run has an outcome that is deterministic and can be verified reliably; where an outcome cannot be verified reliably the criterion is changed to one that can, and only when neither is possible is the scenario removed from the declared set together with a recorded justification, so nothing is dropped silently.",
+    "State is fully reset between scenarios, or between related groups of scenarios, so that the order in which the scenarios run cannot affect any outcome, and the cost of that reset stays proportionate to the goal it serves.",
+    "The declared real-terminal run goes red whenever any behaviour above regresses, including when the client stops reaching the daemon through the documented interface, and an absent expected observation is red rather than green or silently skipped.",
+    "The real-terminal run is declared as a program gate on the engine side of the product, and its named scenarios can be selected individually so that a later change runs only the scenarios it affects.",
+    "The real user experience is exercised through the product's own terminal interface against a real locally running daemon with its real storage; the only component answered by a deterministic stand-in is the external model service, and user behaviour is never substituted by a fake screen, a recorded transcript or a bypass of the terminal.",
+    "No automated check reads documentation text; the correctness of any documentation this work touches is established by review of the text."
+  ],
+  "acceptance": [
+    "Running the declared real-terminal gate against a real locally running daemon, every client operation the terminal performs is served by that daemon, and no observation shows the client invoking the engine's command line or interpreting its text output.",
+    "The declared real-terminal run finishes green, and each observed terminal state matches the expected outcome for sending a free-text message, for replies arriving in streamed form while they are produced, and for live progress of the running work appearing without the owner asking.",
+    "In the same run an agent question with options is answered by choosing one, an answer is typed as free text, a question allowing several answers is answered with several selections and optional free text, and several questions presented as a list are answered in sequence, with each answer reaching the running daemon.",
+    "In the same run an in-flight request is interrupted from the terminal and the session continues afterwards, and both an explicitly selected project and a session with no project selected display and attribute work as before.",
+    "In the same run the structured task list of the current release, the detailed view of a selected task and the release state are displayed as before.",
+    "In the same run the terminal rendering criteria hold: identity at start with the logo and both version displays, distinct regions with a bordered input window, limited startup history, the compact work-state section, a clean redraw after resize with no artefacts, highlighted formatting in replies and diffs, selection and copy, scrolling, multi-line input, paste with a line break that does not send the message, arrow-navigable command suggestions, and Enter sending the typed message including after a task-list command.",
+    "The declared run is red when any listed behaviour is broken, and its outcome is red rather than green or silently skipped when an expected terminal observation is absent.",
+    "Every scenario starts from freshly reset state, and running the declared scenarios in a different order yields the same outcome for each; the accumulated cost of the reset stays proportionate to the goal it serves.",
+    "Every declared scenario has a deterministic, reliably verifiable outcome, any scenario removed from the declared set is recorded with its justification, and no existing behaviour check is deleted or weakened to make the real-terminal run pass.",
+    "The named scenarios of the real-terminal run can be selected individually, and a chosen subset reports only those scenarios.",
+    "No acceptance step reads documentation text; the documentation associated with this work is accepted or returned by review of its text."
+  ],
+  "work_packages": [
+    {
+      "title": "Client operations served through the documented interface with live work visibility",
+      "requirements": [
+        0,
+        1,
+        6
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Questions, interruption, project modes and state views at the terminal",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Terminal rendering and interaction behaviour exercised on the real surface",
+      "requirements": [
+        5,
+        11
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Deterministic, isolated and regression-failing scenarios",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Selectable declared gate and human-reviewed documentation",
+      "requirements": [
+        10,
+        12
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Operating system terminal with a real interactive session",
+      "interface": "The e2e harness allocates a real OS pseudo-terminal (PTY), launches the built Forgel Code client inside it, sends real keystrokes through the PTY master, resizes the terminal with the PTY window-size ioctl, and reads the rendered terminal output. Selection and clipboard copy are exercised through the real terminal emulator attached to that session.",
+      "docs": "AGENTS.md — End-to-End Verification Rules (Non-Negotiable); FORGEL.md — End-to-end verification is the real user experience (D-112).",
+      "mode": "direct",
+      "evidence": "AGENTS.md requires an interactive console product to be exercised \"as a real interactive session\" and says \"User behavior is never replaced by a stub, a fake screen, a recorded transcript, simulated input or any path that bypasses the product's own UI.\" FORGEL.md D-112 likewise requires \"a real interactive console session.\" A PTY and terminal emulator are local OS interfaces, not external services.",
+      "stub": ""
+    },
+    {
+      "name": "External model service",
+      "interface": "The real daemon is configured to use a deterministic local stand-in at its model-provider boundary instead of the external model service. Forgel Code never calls the model service directly; it only observes the daemon/SDK streamed response. The stand-in returns queued deterministic responses and can be reset between e2e scenarios.",
+      "docs": "AGENTS.md — End-to-End Verification Rules (stubs are allowed for genuinely external calls); task specification dependency contract for the external model service.",
+      "mode": "stub",
+      "evidence": "The dependency contract states: \"External model service: The only external call; it is answered deterministically by a stand-in so the run stays offline and repeatable.\" AGENTS.md permits stubs \"only for genuinely external calls — an external API or service outside the product.\" The external model service is outside the product, so a deterministic stand-in is the required interface.",
+      "stub": "# deterministic_model_stub.py\n# Deterministic stand-in for the external model service.\n# It is injected into the real daemon's model-provider boundary; Forgel Code\n# never calls the external model service directly.\n\nclass DeterministicModelStub:\n    \"\"\"Returns queued responses without network access.\"\"\"\n\n    def __init__(self, responses):\n        if not responses:\n            raise ValueError(\"at least one deterministic response is required\")\n        self._responses = list(responses)\n        self._next = 0\n\n    def reset(self):\n        \"\"\"Reset scenario state so test order cannot affect outcomes.\"\"\"\n        self._next = 0\n\n    def stream(self, request=None):\n        \"\"\"Yield a deterministic streamed response for the daemon adapter.\"\"\"\n        text = self._responses[self._next % len(self._responses)]\n        self._next += 1\n        chunk_size = 4\n        for i in range(0, len(text), chunk_size):\n            yield text[i:i + chunk_size]"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T15:54:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T15:54:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T15:54:41+00:00",
+  "started_at": "2026-12-20T15:54:41+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
