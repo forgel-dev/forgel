@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -133,17 +133,26 @@
     {
       "status": "pending",
       "at": "2026-12-20T05:13:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T05:13:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T05:20:22+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T05:13:36+00:00",
+  "finished_at": "2026-12-20T05:20:22+00:00",
   "result": {
-    "summary": "Delivered the documented, versioned daemon API contract and moved every base client operation onto it.\n\nDocumentation: added `docs/daemon-api.md`, a standalone contract describing the local endpoint, newline-delimited JSON frames, the compatibility version (1) with mismatch reporting, request/context fields, reply frames (output progress, need_stdin, terminal result), input frames, the result envelope, the stable error codes, every base client operation with its parameters and result fields, ordering/step-level interruption guarantees, and the separation of the daemon's start/stop/status (plus pure reports and long-lived sessions) as direct engine operations. It contains no volatile implementation detail.\n\nImplementation:\n- New `src/forgel/daemon_api.py` owns the contract: version and supported versions, operation/parameter schemas, request validation with structured `ApiError` codes (`version_mismatch`, `malformed_request`, `unsupported_operation`, `invalid_params`), result/error/terminal frame builders, version-mismatch reporting for clients, and lossless mapping between a command line and a structured request (and back).\n- `src/forgel/forwarding.py`: the command surface now sends a versioned structured request and interprets structured result frames; the daemon validates every request (rejecting malformed, unsupported or incompatible-version requests with a structured error while staying responsive), executes base client operations through the engine's client command path and returns the captured structured envelope as the result frame, serves the non-client engine command surface as the documented `command` operation, relays output/progress frames, keeps on-demand daemon start/reuse and direct lifecycle operations, and reports an incompatible daemon (wrong version or a reply without a supported version) with a clear version-mismatch message.\n- `src/forgel/client_cli.py`: added a result sink so the closing envelope of a served operation is captured for the structured result frame without changing the visible output of the command itself.\n- `src/forgel/preemption.py`: recognises an owner message by the contract operation so step-level interruption and ordering are preserved.\n\nTests: added `tests/test_daemon_api.py` (each base operation returns a structured result; success/failure distinguishable without parsing text; malformed, unsupported and wrong-version requests return structured errors and leave the daemon responsive; incompatible daemon reported clearly in both directions; lifecycle stays direct; on-demand start and reuse of a running daemon; message reply, progress/proposal updates, selection, task/release state and message+operation ordering through the contract; request/argv round trip). Updated `tests/test_command_forwarding.py` and `tests/test_owner_message_interruption.py` to speak the structured contract while keeping every existing assertion, plus the recorded direct-baseline parity test still passes. Ran `python3 -m compileall -q -x templates src tests` and `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (45 tests OK).; task review failed",
+    "summary": "Completed the daemon API contract and endpoint rule after review feedback.\n\nChanges in this attempt:\n- The contract document (`docs/daemon-api.md`) now states the exact, deterministic, environment-neutral endpoint-location rule: the engine home path (absolute, symlink-resolved, UTF-8); the standard endpoint `daemon.sock` inside the engine home; the alternate endpoint `forgel-<digest>.sock` in the operating environment's temporary directory, where `<digest>` is the first 24 lowercase hexadecimal characters of the SHA-256 digest of the engine home path; the daemon listens on the standard endpoint when the location is usable for binding and otherwise on the alternate; a client tries the standard endpoint, then the alternate, and starts a daemon when neither accepts a connection. The previous vague derivation and the platform socket address limit detail were removed.\n- `src/forgel/forwarding.py` now derives both endpoints (`standard_socket_path`, `alternate_socket_path`, `socket_paths`), binds the standard endpoint with fallback to the alternate one instead of a hard-coded path-length threshold, and has the client try the standard then the alternate endpoint for both connection and on-demand start; `socket_path` reports the endpoint in use.\n- `src/forgel/daemon.py` stop cleanup removes whichever of the two derived endpoints the stopped daemon left behind.\n- `tests/test_daemon_api.py` gained `EndpointRuleTest`, which checks the standard configuration, the alternate configuration with a home whose standard endpoint cannot be bound (verifying the documented digest derivation), and an on-demand daemon start through the alternate endpoint, all via the real client path.\n\nPreviously completed work kept: `src/forgel/daemon_api.py` (versioned contract, validation, structured results/errors, version mismatch), `src/forgel/forwarding.py` (structured request/result processing in the daemon loop), `src/forgel/client_cli.py` (result sink), `src/forgel/preemption.py` (owner message recognised by the contract operation, preserving existing step-level interruption unchanged), and the contract/forwarding/interruption tests.\n\nVerification: `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (48 tests OK), plus `tests.test_daemon_lifecycle` (16 OK), `tests.test_daemon` and `tests.test_pending_messages` (43 OK), and `python3 -m compileall -q -x templates src tests`.",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
       "src/forgel/client_cli.py",
+      "src/forgel/daemon.py",
       "src/forgel/daemon_api.py",
       "src/forgel/forwarding.py",
       "src/forgel/preemption.py",
@@ -401,39 +410,114 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api.EndpointRuleTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................\n----------------------------------------------------------------------\nRan 45 tests in 114.619s\n\nOK\n",
+    "test_output": "................................................\n----------------------------------------------------------------------\nRan 48 tests in 117.294s\n\nOK\n",
     "assumptions": [
-      "Base client operations are the machine-readable client commands; the long-lived streaming session (`live`), chat/serve/telegram sessions, the pure version and cost reports and the daemon's start/stop/status remain direct engine operations, matching the existing documented command surface and the separate event-stream task.",
-      "The contract version is the integer 1; a client and daemon complete operations only when the client's version is one the daemon supports.",
-      "Engine command-line operations that are not base client operations are served through the contract's documented `command` operation carrying the command line, so the existing engine command surface keeps working through the same versioned daemon request.",
-      "The command surface keeps its existing visible output: the daemon returns the structured result and the invoking command relays output and result unchanged; human (non-JSON) invocations request the text surface so existing behaviour is preserved.",
-      "The existing `questions` and `answer` client commands are included as base operations to lose no existing client capability; the dedicated live question-and-answer flow and in-flight interruption remain for the separate task."
+      "The alternate endpoint name is the first 24 lowercase hexadecimal characters of the SHA-256 digest of the absolute, symlink-resolved engine home path encoded as UTF-8, placed in the operating environment's temporary directory as forgel-<digest>.sock.",
+      "The daemon binds the standard endpoint when it can and otherwise the alternate one; a client tries the standard endpoint first and then the alternate one, matching the documented rule without any hard-coded length threshold."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 109,
-      "estimated_input_tokens": 19742350,
-      "provider_input_tokens": 25494296,
-      "provider_output_tokens": 113021,
-      "cache_hit_tokens": 25270784,
-      "cache_miss_tokens": 223512,
-      "estimated_tokens": 245231,
+      "model_calls": 138,
+      "estimated_input_tokens": 21932739,
+      "provider_input_tokens": 28184721,
+      "provider_output_tokens": 140703,
+      "cache_hit_tokens": 27878528,
+      "cache_miss_tokens": 306193,
+      "estimated_tokens": 92202,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "05612959b7b8b5e49e2b9ac03dcfa1bf4a1bef0d",
-      "head": "f03caf6109561b51f71367e7f38d5fdb01524a44",
-      "commit": "f03caf6109561b51f71367e7f38d5fdb01524a44",
+      "base": "dabe7e94a8f05acd7e19163075b1995d9d18f46c",
+      "head": "11f9008eabf86fec43e9797d88f51ed699de19a8",
+      "commit": "11f9008eabf86fec43e9797d88f51ed699de19a8",
       "commits": [
-        "f03caf6109561b51f71367e7f38d5fdb01524a44"
+        "f03caf6109561b51f71367e7f38d5fdb01524a44",
+        "11f9008eabf86fec43e9797d88f51ed699de19a8"
       ]
     },
     "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.md",
@@ -557,6 +641,7 @@
       "kind": "review",
       "message": "Two specification defects caused the review to fail on required work. (1) The Non-Goals say the task must not deliver the user question-and-answer flow or in-flight interruption because those are separate tasks of the same release, while FR-2, FR-9 and FR-10 and the declared task test command (tests.test_owner_message_interruption) require preserving the already-existing question-and-answer operations/applicable decision input on proposed changes and the already-existing step-level interruption behaviour unchanged. The review read the Non-Goals literally and treated the adaptation of the pre-existing src/forgel/preemption.py and tests/test_owner_message_interruption.py to the structured request frame, and the existing need_stdin/decision input in the contract, as out-of-scope new work. The spec must state explicitly that preserving those pre-existing capabilities and their already-existing behaviour is in scope (only their wire representation moves to the structured contract), while delivering new dedicated real-time event-stream, new question-and-answer flow and new in-flight interruption features remains out of scope. (2) FR-3/AC-1 require the contract document to be standalone for a third-party client author, and AC-2 forbids volatile implementation or environment detail, but the spec does not state that the contract must define the complete, deterministic, stable rule a client uses to locate the daemon endpoint in every case (including the alternate endpoint name for long engine-home paths, currently only vaguely described as derived from the home path in the temporary directory, and currently phrased with volatile platform/limit details). The spec must require the contract to state the exact endpoint-location rule in stable, environment-neutral terms so a client can connect from the document alone, and the implementation/document to carry out that rule consistently.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
