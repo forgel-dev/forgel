@@ -3,8 +3,8 @@
 - Task: `20261220111927_carry-user-questions-answers-and-request`
 - Status: `done`
 - Repository: `main`
-- Steps: 52
-- Finished: 2026-12-20T12:25:47+00:00
+- Steps: 69
+- Finished: 2026-12-20T12:49:02+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- Existing declined-question behaviour is preserved per FR-16/AC-16: a declined question can still receive a later answer (the repository's existing planner test requires this), while an answered question cannot be answered or declined again and a settled question cannot be declined again; the documentation now states this accurately.
+- A single-select question keeps refusing an offered option combined with free text, as the preserved existing question rules and the standalone document state; chosen options together with free text apply to multi-select questions.
+- The declined-question reference keeps its existing settled record that the asking agent receives as no decision, while a later answer replaces it and settles the question, matching the established planner resumption behaviour.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 52
-- Estimated input tokens (all calls): 7440710
-- Provider input/output tokens: 8519869 / 39210
-- Provider cache hit/miss tokens: 8321152 / 198717
-- Estimated prompt at the end: 201680 tokens
+- Model calls: 69
+- Estimated input tokens (all calls): 8986188
+- Provider input/output tokens: 10276999 / 58436
+- Provider cache hit/miss tokens: 9965824 / 311175
+- Estimated prompt at the end: 119441 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261220111927_carry-user-questions-answers-and-request.md`)
@@ -53,7 +54,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-20T11:19:27+00:00 |
+| Created | 2026-12-20T12:28:57+00:00 |
 | Source | Plan `20261220104242_daemon-api-contract-in-the-engine-and-re` |
 | Author | Forgel requirements writer |
 
@@ -63,17 +64,17 @@
 
 ## Overview
 
-Clients cannot yet discover pending agent questions, submit answers including multi-select and free text, or interrupt an in-flight request through the daemon's documented client operations. These interactions remain reachable only through other engine channels, so a third-party client cannot drive question and interruption behaviour from the documentation alone.
+Questions an agent puts to the owner, the owner's answers (single choice, multi-select and free text), declines and the stopping of a running request are today reached through the engine's own interface rather than through the single documented surface every client talks to. A client built on that documented surface alone cannot list pending questions, answer or decline them, or stop a request it started, and the standalone contract says nothing about these capabilities. Answering and declining also need an unambiguous rule: an answer that does not fit the question, an answer to a question already settled, and a decline must each produce a clear outcome without breaking the existing behaviour that a declined planning question can still be answered later.
 
-**Outcome:** Pending agent questions, answer submission and interruption of an in-flight request are first-class documented daemon client operations with consistent structured outcomes, stable failure reasons and project scoping. A client can list pending questions, present options or free text, answer or decline, and interrupt a named running request without using another channel, while the daemon remains healthy and continues serving other work.
+**Outcome:** The daemon exposes the owner's pending questions, the answering of them (one option, several options, free text), declining, and the stopping of a running request as first-class capabilities of its documented surface, with a consistent success-or-failure outcome and a clear reason whenever something is refused. A client working from the standalone document alone can list the pending questions of its scope, answer or decline them, and stop a request it started, and can never mistake a refusal for a success. The standalone document describes these capabilities, and the existing question behaviour — who may ask, unique option labels, an ordered list of several questions, one hand-over once the whole waiting set is settled, and a declined question that can still be answered later — is preserved.
 
 ## Product Intent
 
-Give Forgel one documented, versioned client surface as the single foundation every client builds on, covering operations, results, errors, live progress, user questions and answers, and request interruption; the daemon's own start, stop and status stay direct operator operations.
+Every client of Forgel — the interactive terminal client, the SDK and the future stand-alone Telegram bot — must reach questions, answers and interruption through one documented daemon surface instead of the engine's own interface and text output, so that the daemon stays the single surface a client builds on and a third party can build a client from the documented contract alone.
 
 ## User Experience
 
-A client author reads the documentation and implements question and interruption support without studying engine code. A person using such a client sees every pending agent question, picks an option, selects several options where multi-select is offered, types a free-text answer, combines a selection with free text, or declines, and the waiting agent continues. The person can also interrupt a long-running request by its identity; the request stops at its next step boundary, reports that it was interrupted together with the answer already delivered, and the daemon keeps serving later requests.
+While a release or a planning step runs, the owner sees an agent's pending questions as a list, each with ready-made options and an always-available free-text answer, picks one option, picks several on a multi-select question, types an answer of their own, or declines; the answer reaches the asking agent and the work continues, and a question declined in one place can still be answered later. From the same client the owner can stop a request they started and gets a clear result saying whether it was stopped and, if not, why. Owners of different projects never see or affect each other's questions or requests.
 
 ## Roadmap
 
@@ -81,122 +82,127 @@ A client author reads the documentation and implements question and interruption
 
 ## Goals
 
-- A client can discover every pending agent question in its scope through the documented daemon client operations alone.
-- A client can submit single-choice, multi-select, free-text, combined and declined answers through the documented daemon client operations and have them reach the waiting agent.
-- A client can interrupt a named in-flight request through the documented daemon client operations and receive a clear structured interruption outcome while the daemon keeps running.
-- Question scoping, answer validation, interruption outcomes and failures are consistent and documented for third-party clients.
-- Existing question behaviour and approval/staging gates are preserved.
+- An agent's pending questions are reachable by a client, scoped to its project or, with no project set, to every project as one labelled ordered list.
+- Answers — one option, several options, free text, or options with free text — and declines are accepted, validated and recorded for a client, each with a clear outcome.
+- A declined question stays answerable later, while an answered question is closed and refuses further answers and declines.
+- A running request can be stopped by the identifier its client gave it, with an outcome saying whether it was stopped and, if not, why, confined to the caller's project when a project is set.
+- The standalone daemon API document allows a third party to implement these capabilities without reading engine source, and it is judged by reading its text.
 
 ## Non-Goals
 
-- Building an SDK, rewriting a client on it, or creating another client product in this task.
-- Removing the built-in legacy Telegram bot in this task; that is separate work in the same release.
-- Changing the daemon's start, stop or status operations away from direct operator operations.
-- Changing the live work-event stream beyond what the question and interruption operations need.
-- Adding new question types, new client screens, new approval types or turning approval and staging gates into questions.
-- Introducing hard limits or repeat counters that interrupt the development loop.
-- Changing client applications or creating new products outside the engine in this task.
+- Changing the interactive terminal client, the SDK, the stand-alone Telegram bot or any other part of the product beyond the engine's daemon surface and its standalone document.
+- Removing the built-in Telegram bot, introducing the single test-progress reporting layer and its adapter rule, and correcting the handling of a model answer that carries no verdict — these belong to other tasks of the release.
+- Alternative delivery modes to the messaging service besides the polling one the replacement bot uses, a web interface, or any further client surface.
+- Replacing the connection mechanism the daemon surface already uses.
+- Introducing a counter or hard limit for a model answer that carries no verdict.
+- Changing which agents hold the ability to ask, the option rules, or the hand-over-once rule beyond what the decline and settlement rules require.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | A universal agent question mechanism offers options plus a free-text answer, several questions may appear as a list, and access is granted only to agents that need it. | D-044, owner message item 3 |
-| — | Forgel Code renders agent questions as options with the ability to choose or type a custom answer. | D-045, owner message item 3 |
-| — | A separate multi-select variant is required, with a checkbox-style interface and a free-text form. | D-046, owner message item 3 |
-| — | The documented client surface covers operations, results, errors, live streaming, user questions and answers, request interruption and versioning. | D-111, D-117, D-124, owner message item 2 |
-| — | The daemon's own start, stop and status remain direct operator operations; all client operations use the documented daemon client surface. | D-112, D-118, D-127, owner message items 2 and 4 |
-| — | A client operation invoked with no daemon running starts a daemon first and completes through it, while start, stop and status stay direct operator operations. | Recorded owner answer q-8399274988fb, cited in the release plan notes |
-| — | End-to-end rules are binding: every scenario has a deterministic verifiable outcome, and state is fully reset between scenarios or related groups with a proportionate reset cost. | D-122, owner message introducing binding e2e rules |
-| — | Documentation correctness is established by review of the text, not by an automated check that reads documentation. | D-123, earlier owner messages on the documentation-check rule |
-| — | No hard limits or retry counters that interrupt the development loop may be introduced. | D-085, owner message on native tool calling work; standing constraint |
+| — | A separate documented daemon API layer is created from the current client–engine interaction, covering operations, results, errors, a real-time event stream, user questions and answers, request interruption and protocol versioning. | D-111 / D-124 (owner request, item 2) |
+| — | The daemon's own life cycle (start, stop, status) stays a direct operation of the engine; all client operations work through the daemon API. | D-112 |
+| — | The machine-readable parameterised client entry point is no longer the client's path: client operations go through the daemon API and the SDK; the engine keeps the daemon's life-cycle operations. | D-118 / D-127 |
+| — | A universal agent question mechanism: options plus a free-text answer, several questions as a list, access granted only to agents that need it. | D-044 |
+| — | Questions are rendered as options with choose-or-type-your-own. | D-045 |
+| — | A separate multi-select variant with a checkbox presentation and a free-text form is required. | D-046 |
+| — | Exactly two project modes: an explicitly set project, where only its messages are shown and everything is attributed to it, or no project, where every daemon message is shown unfiltered. | D-047 / D-052 |
+| — | e2e rules are binding: every scenario has a deterministic verifiable outcome, and state is fully reset between scenarios or groups with a reset cost proportionate to the goal. | D-122 |
+| — | Automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | D-123 |
 
 ## Functional Requirements
 
-- **FR-1**: A client can discover every pending agent question through the daemon's documented client operations alone, oldest first, without using any other channel.
-- **FR-2**: When a project is set explicitly or selected for the session, question discovery returns only that project's pending questions; when no project is set, pending questions from every project are returned together and each is identified with its project. The daemon's active project does not decide the caller's scope.
-- **FR-3**: Each listed question exposes its prompt, ordered options with labels and optional descriptions, whether several options may be selected, and the availability of a free-text answer. Listing does not alter or consume questions.
-- **FR-4**: Approval and staging gates are never reported as pending agent questions; only agent questions waiting for a user answer are.
-- **FR-5**: A client can answer a pending question by selecting one option when single-select is offered, selecting one or more options when multi-select is offered, typing free text for any question, combining selected options with free text where allowed, or declining to answer.
-- **FR-6**: A valid answer reaches the waiting agent and removes the question from the pending set; the recorded answer content is exactly the selected options and/or free text submitted.
-- **FR-7**: An answer naming an unknown question, a question no longer waiting, an option that was not offered, several options for a single-select question, or malformed input is rejected with a structured failure; no partial answer is recorded and the question remains unchanged.
-- **FR-8**: Every answer attempt yields a structured outcome whose success or failure and failure reason are distinguishable without parsing human-readable text.
-- **FR-9**: A client can ask the daemon to interrupt a named in-flight request; the daemon stops that request at its next step boundary without stopping the daemon or unrelated requests, and the interrupted request ends with a structured interrupted outcome carrying the answer text already delivered.
-- **FR-10**: An in-flight request is identified by a non-empty client-chosen identity echoed in its result; a second request with an identity already in flight is refused before work starts, and a request without an identity cannot be interrupted by name.
-- **FR-11**: When a project scope is set, interruption affects only requests of that project; a request belonging to another project is reported as unknown and is never interrupted.
-- **FR-12**: Interruption outcomes clearly distinguish an accepted interruption, an unknown request identity, a request that already finished, a request that cannot be interrupted, and a request already being interrupted; only an accepted interruption changes running work, and the daemon stays available for later requests.
-- **FR-13**: Question discovery, answer submission and interruption participate in the same compatibility versioning and common structured outcome behaviour as other daemon client operations; an incompatible version is reported clearly to the caller rather than failing ambiguously.
-- **FR-14**: A malformed request, an unknown capability, an unknown parameter or a wrongly typed parameter is rejected with a stable structured failure, and a rejected request does not disturb the daemon or later requests.
-- **FR-15**: The daemon's client-facing documentation describes question discovery, answer submission, interruption, their outcomes, their failure reasons and their project scoping completely enough for a third-party client author to implement them without reading engine code.
-- **FR-16**: Existing question waiting semantics and existing client-visible question and interruption behaviour remain available and unchanged; listing questions never loses or modifies a question, and approval and staging gates are unaffected.
+- **FR-1**: R1 — A caller can read the pending questions an agent has put to the owner: each question presents the prompt, the agent that asked it, its ready-made options in the asked order with a short description, whether more than one option may be chosen, that a free-text answer is always available, and the project it belongs to.
+- **FR-2**: R2 — When a project is set — named for the request or selected for the session — only that project's pending questions are shown, oldest first, each labelled with that project; the project the daemon itself is working on is never substituted for it.
+- **FR-3**: R3 — When no project is set, the pending questions of every project are shown as one ordered list, and each question names the project it belongs to.
+- **FR-4**: R4 — A project in the scope of the reading that cannot be resolved is reported as a failure of the reading, never as an empty list; a scope that holds no pending question succeeds and says in plain words that there are none.
+- **FR-5**: R5 — A pending question can be answered by choosing one offered option, by choosing several options when the question allows more than one, by free text, or by chosen options together with free text.
+- **FR-6**: R6 — An answer that does not fit the question — an option the question does not offer, several options for a question that allows one, or a multi-select answer with nothing chosen and no free text — is refused with a clear reason and leaves the question pending and unanswered.
+- **FR-7**: R7 — Every answer is attached to the question it answers and to the agent that asked it and is never applied to another question; the answers to questions an agent waits on together are handed to that agent only once all of them are settled, and an answer handed over once is never handed over again.
+- **FR-8**: R8 — A pending question can be declined; a decline records no decision, so the question leaves the pending list and can still be answered later, and a declined planning question resumes the plan when it is answered later.
+- **FR-9**: R9 — A question that already carries an answer is closed: any further answer or decline against it is refused with a clear reason and the recorded answer stays unchanged, and a settled question cannot be declined again.
+- **FR-10**: R10 — Answering or declining a question that does not exist, or that belongs to a project outside the caller's scope, fails with a clear reason and never changes another project's question.
+- **FR-11**: R11 — A request a client started can be stopped by the identifier the client gave it; the request ends at its next step boundary with the interrupted outcome, which carries the answer text already delivered.
+- **FR-12**: R12 — Every request to stop reports whether it stopped the request and, when it did not, why — distinguishing that no running request carries that identifier, that the request already ended, that the request cannot be stopped, and that it is already being stopped.
+- **FR-13**: R13 — A request to stop that names no identifier is refused with a clear reason before anything is stopped; the same identifier cannot be in flight twice at the same time and may be used again once the earlier request has ended.
+- **FR-14**: R14 — With a project set on the request to stop, a running request of another project is out of reach and reads as unknown, so one project never stops or affects another project's work.
+- **FR-15**: R15 — Every outcome of reading, answering, declining and stopping states clearly whether it succeeded and, when it failed, carries a stable reason and a human-readable message; failure is never reported as success or as partial success, and a caller never has to read free-form text to tell success from failure.
+- **FR-16**: R16 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, instead of failing obscurely; a version the daemon supports is always served.
+- **FR-17**: R17 — A refused request to read, answer, decline or stop leaves the daemon running and serving the next request with its normal outcome.
+- **FR-18**: R18 — The standalone daemon API document describes how a client reads pending questions, answers them by one option, several options and free text, declines them and stops a running request, including the outcomes and reasons it will receive, the rule that a decline records no decision and leaves the question answerable later, and the rule that an answered question is closed, so a client author can implement these capabilities without reading engine source.
 
 ## User Stories
 
-- As a client author, I want to list pending agent questions for my project scope so that I can present them to a user without using another engine channel.
-- As a user, I want to answer a question by choosing one option, choosing several options, typing free text, combining both, or declining, so that the waiting agent can continue.
-- As a user, I want to interrupt a long-running request by its identity so that it stops at the next step boundary and reports the answer already delivered without stopping the daemon.
-- As a reviewer, I want the question, answer and interruption behaviour documented with clear outcomes, failure reasons and scoping so that a third-party client can implement it from the documentation alone.
+- As the owner, I want to see an agent's pending questions as a list of ready-made options with a free-text alternative so that I can decide from the client I am using.
+- As the owner, I want to choose several options and add my own words on a multi-select question so that one answer can settle several decisions at once.
+- As the owner, I want to decline a question and still answer it later so that a declined planning question resumes the plan when I finally decide.
+- As the owner, I want to stop a request I started and see clearly whether it stopped or why it did not, so that I never mistake a refusal for a success.
+- As a client author, I want the pending questions, answers, declines and stopping of a running request described in the standalone API document so that I can build a client without reading engine source.
+- As the owner of one project, I want another project's questions and requests to stay out of reach so that no project can answer for or stop another.
 
 ## Acceptance Criteria
 
-- **AC-1**: Against a running daemon, a client obtains pending agent questions through the documented client operations alone, oldest first; a repeated listing returns the same questions without consuming or changing them.
-- **AC-2**: With a project set, only that project's pending questions are returned; with no project set, all projects' pending questions are returned and each names its project; the daemon's active project does not override the caller's scope.
-- **AC-3**: Each returned question shows its prompt, ordered options with labels and descriptions where present, its multi-select property and the availability of free-text answering.
-- **AC-4**: Approval and staging gates do not appear in the pending question listing.
-- **AC-5**: A single-option answer, a multi-select answer, a free-text answer, an options-plus-free-text answer and a declined answer are each accepted and reach the waiting agent, after which the question is no longer pending.
-- **AC-6**: The answer the waiting agent receives matches the submitted selected options and free text exactly, including a combination of both.
-- **AC-7**: An unknown question, a question that already ended, an unoffered option, several options on a single-select question and malformed input are each rejected with a structured failure, with no partial answer recorded and the question unchanged.
-- **AC-8**: Every answer attempt reports success or failure through the same structured outcome behaviour, and the failure reason is distinguishable without parsing human-readable text.
-- **AC-9**: A client interrupts a named in-flight request; the request stops at its next step boundary, the daemon and unrelated requests continue, and the interrupted request reports an interrupted outcome with the answer text already delivered.
-- **AC-10**: Reusing an in-flight request identity is refused before work starts, and a request that carried no identity cannot be interrupted by name.
-- **AC-11**: With a project scope set, an interruption cannot affect a request of another project and reports it as unknown.
-- **AC-12**: Interruption outcomes distinguish accepted interruption, unknown identity, already finished, cannot be interrupted and already being interrupted; only accepted interruption changes work, and the daemon serves the next request normally.
-- **AC-13**: All three capabilities use the same compatibility versioning and common structured outcome behaviour as the other client operations, and an incompatible version is reported clearly to the caller.
-- **AC-14**: A malformed request, unknown capability, unknown parameter and wrongly typed parameter each produce a structured failure, and the daemon remains healthy and answers a following request normally.
-- **AC-15**: Review confirms the client-facing documentation alone is sufficient for a third-party client author to implement question discovery, answer submission and interruption, including outcomes, failure reasons and scoping.
-- **AC-16**: Existing question and interruption behaviour is preserved, listing questions neither loses nor modifies them, and approval and staging gates behave as before.
+- **AC-1**: A1 — Reading with a project set returns exactly that project's pending questions, oldest first, each showing the prompt, asking agent, ordered options with label and description, whether several may be chosen, that free text is available, and its project label; a project named for the request and a project selected for the session each scope the reading, and the daemon's own project is never substituted when neither is set.
+- **AC-2**: A2 — Reading with no project set returns the pending questions of all projects as one ordered list, each entry naming its project, and a project without pending questions contributes no entry.
+- **AC-3**: A3 — Reading for a project that cannot be resolved is reported as a failure, not as an empty list, and the daemon keeps serving later requests.
+- **AC-4**: A4 — Reading that finds no pending question in scope succeeds and states in plain words that there are none.
+- **AC-5**: A5 — An answer choosing one option, an answer choosing several options on a multi-select question, an answer given as free text, and an answer combining options with free text are each accepted, recorded on that question and asking agent, and handed to the asking agent; the answers of questions an agent waits on together are handed over only once the last of them is settled, and a handed-over answer is never handed over again.
+- **AC-6**: A6 — An answer naming an option the question does not offer, offering several options for a one-option question, or giving an empty multi-select answer with no free text is refused with a clear reason, and the question stays pending with no answer recorded.
+- **AC-7**: A7 — Declining a pending question removes it from the pending list without recording a decision, and a declined planning question that is answered later resumes the plan with that answer; a question that already carries an answer refuses any further answer or decline and keeps its recorded answer unchanged.
+- **AC-8**: A8 — Answering or declining a question that does not exist, or one of another project outside the caller's scope, fails with a clear reason and leaves the other project's question unchanged.
+- **AC-9**: A9 — Stopping a running request by the identifier it was started with ends it at its next step boundary, and its outcome is the interrupted one carrying the answer text delivered so far; the daemon keeps running and serves the next request normally.
+- **AC-10**: A10 — Stopping a request that cannot be stopped, one that already ended, one already being stopped, or one whose identifier no running request carries each reports that nothing was stopped together with the matching reason; stopping the same running request twice reports the second attempt as already being stopped and affects nothing else.
+- **AC-11**: A11 — A request to stop naming no identifier, and a new request reusing an identifier still in flight, are refused with a clear reason before any work starts; the same identifier is accepted once the earlier request has ended.
+- **AC-12**: A12 — A request to stop made with a project set never reaches a running request of another project: that request reads as unknown and keeps running, and the outcome names no request of the other project.
+- **AC-13**: A13 — Every successful and every failed reading, answer, decline and request to stop states whether it succeeded and, on failure, gives a stable reason and a readable message; a failure is never reported as success.
+- **AC-14**: A14 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, while a supported version is always served.
+- **AC-15**: A15 — After any refused reading, answer, decline or request to stop the daemon still runs and serves the next request normally, shown by a run that interleaves a refused and an accepted request.
+- **AC-16**: A16 — The standalone daemon API document, judged by review of its text, describes reading pending questions, answering them by one option, several options and free text, declining them and stopping a running request with the outcomes and reasons a client receives, and states that a decline records no decision and leaves the question answerable later while an answered question is closed; a reader without access to engine source can implement these capabilities from it.
 
 ## Work Packages
 
-### 1. Question discovery
-- A client can discover every pending agent question through the daemon's documented client operations alone, oldest first, without using any other channel.
-- When a project is set explicitly or selected for the session, question discovery returns only that project's pending questions; when no project is set, pending questions from every project are returned together and each is identified with its project. The daemon's active project does not decide the caller's scope.
-- Each listed question exposes its prompt, ordered options with labels and optional descriptions, whether several options may be selected, and the availability of a free-text answer. Listing does not alter or consume questions.
-- Approval and staging gates are never reported as pending agent questions; only agent questions waiting for a user answer are.
-- Against a running daemon, a client obtains pending agent questions through the documented client operations alone, oldest first; a repeated listing returns the same questions without consuming or changing them.
-- With a project set, only that project's pending questions are returned; with no project set, all projects' pending questions are returned and each names its project; the daemon's active project does not override the caller's scope.
-- Each returned question shows its prompt, ordered options with labels and descriptions where present, its multi-select property and the availability of free-text answering.
-- Approval and staging gates do not appear in the pending question listing.
+### 1. Pending questions of the caller's scope
+- R1 — A caller can read the pending questions an agent has put to the owner: each question presents the prompt, the agent that asked it, its ready-made options in the asked order with a short description, whether more than one option may be chosen, that a free-text answer is always available, and the project it belongs to.
+- R2 — When a project is set — named for the request or selected for the session — only that project's pending questions are shown, oldest first, each labelled with that project; the project the daemon itself is working on is never substituted for it.
+- R3 — When no project is set, the pending questions of every project are shown as one ordered list, and each question names the project it belongs to.
+- R4 — A project in the scope of the reading that cannot be resolved is reported as a failure of the reading, never as an empty list; a scope that holds no pending question succeeds and says in plain words that there are none.
+- A1 — Reading with a project set returns exactly that project's pending questions, oldest first, each showing the prompt, asking agent, ordered options with label and description, whether several may be chosen, that free text is available, and its project label; a project named for the request and a project selected for the session each scope the reading, and the daemon's own project is never substituted when neither is set.
+- A2 — Reading with no project set returns the pending questions of all projects as one ordered list, each entry naming its project, and a project without pending questions contributes no entry.
+- A3 — Reading for a project that cannot be resolved is reported as a failure, not as an empty list, and the daemon keeps serving later requests.
+- A4 — Reading that finds no pending question in scope succeeds and states in plain words that there are none.
 
-### 2. Answer submission
-- A client can answer a pending question by selecting one option when single-select is offered, selecting one or more options when multi-select is offered, typing free text for any question, combining selected options with free text where allowed, or declining to answer.
-- A valid answer reaches the waiting agent and removes the question from the pending set; the recorded answer content is exactly the selected options and/or free text submitted.
-- An answer naming an unknown question, a question no longer waiting, an option that was not offered, several options for a single-select question, or malformed input is rejected with a structured failure; no partial answer is recorded and the question remains unchanged.
-- Every answer attempt yields a structured outcome whose success or failure and failure reason are distinguishable without parsing human-readable text.
-- A single-option answer, a multi-select answer, a free-text answer, an options-plus-free-text answer and a declined answer are each accepted and reach the waiting agent, after which the question is no longer pending.
-- The answer the waiting agent receives matches the submitted selected options and free text exactly, including a combination of both.
-- An unknown question, a question that already ended, an unoffered option, several options on a single-select question and malformed input are each rejected with a structured failure, with no partial answer recorded and the question unchanged.
-- Every answer attempt reports success or failure through the same structured outcome behaviour, and the failure reason is distinguishable without parsing human-readable text.
+### 2. Answers, multi-select, free text, declines and their refusals
+- R5 — A pending question can be answered by choosing one offered option, by choosing several options when the question allows more than one, by free text, or by chosen options together with free text.
+- R6 — An answer that does not fit the question — an option the question does not offer, several options for a question that allows one, or a multi-select answer with nothing chosen and no free text — is refused with a clear reason and leaves the question pending and unanswered.
+- R7 — Every answer is attached to the question it answers and to the agent that asked it and is never applied to another question; the answers to questions an agent waits on together are handed to that agent only once all of them are settled, and an answer handed over once is never handed over again.
+- R8 — A pending question can be declined; a decline records no decision, so the question leaves the pending list and can still be answered later, and a declined planning question resumes the plan when it is answered later.
+- R9 — A question that already carries an answer is closed: any further answer or decline against it is refused with a clear reason and the recorded answer stays unchanged, and a settled question cannot be declined again.
+- R10 — Answering or declining a question that does not exist, or that belongs to a project outside the caller's scope, fails with a clear reason and never changes another project's question.
+- A5 — An answer choosing one option, an answer choosing several options on a multi-select question, an answer given as free text, and an answer combining options with free text are each accepted, recorded on that question and asking agent, and handed to the asking agent; the answers of questions an agent waits on together are handed over only once the last of them is settled, and a handed-over answer is never handed over again.
+- A6 — An answer naming an option the question does not offer, offering several options for a one-option question, or giving an empty multi-select answer with no free text is refused with a clear reason, and the question stays pending with no answer recorded.
+- A7 — Declining a pending question removes it from the pending list without recording a decision, and a declined planning question that is answered later resumes the plan with that answer; a question that already carries an answer refuses any further answer or decline and keeps its recorded answer unchanged.
+- A8 — Answering or declining a question that does not exist, or one of another project outside the caller's scope, fails with a clear reason and leaves the other project's question unchanged.
 
-### 3. Request interruption
-- A client can ask the daemon to interrupt a named in-flight request; the daemon stops that request at its next step boundary without stopping the daemon or unrelated requests, and the interrupted request ends with a structured interrupted outcome carrying the answer text already delivered.
-- An in-flight request is identified by a non-empty client-chosen identity echoed in its result; a second request with an identity already in flight is refused before work starts, and a request without an identity cannot be interrupted by name.
-- When a project scope is set, interruption affects only requests of that project; a request belonging to another project is reported as unknown and is never interrupted.
-- Interruption outcomes clearly distinguish an accepted interruption, an unknown request identity, a request that already finished, a request that cannot be interrupted, and a request already being interrupted; only an accepted interruption changes running work, and the daemon stays available for later requests.
-- A client interrupts a named in-flight request; the request stops at its next step boundary, the daemon and unrelated requests continue, and the interrupted request reports an interrupted outcome with the answer text already delivered.
-- Reusing an in-flight request identity is refused before work starts, and a request that carried no identity cannot be interrupted by name.
-- With a project scope set, an interruption cannot affect a request of another project and reports it as unknown.
-- Interruption outcomes distinguish accepted interruption, unknown identity, already finished, cannot be interrupted and already being interrupted; only accepted interruption changes work, and the daemon serves the next request normally.
+### 3. Stopping a running request and its outcomes
+- R11 — A request a client started can be stopped by the identifier the client gave it; the request ends at its next step boundary with the interrupted outcome, which carries the answer text already delivered.
+- R12 — Every request to stop reports whether it stopped the request and, when it did not, why — distinguishing that no running request carries that identifier, that the request already ended, that the request cannot be stopped, and that it is already being stopped.
+- R13 — A request to stop that names no identifier is refused with a clear reason before anything is stopped; the same identifier cannot be in flight twice at the same time and may be used again once the earlier request has ended.
+- R14 — With a project set on the request to stop, a running request of another project is out of reach and reads as unknown, so one project never stops or affects another project's work.
+- A9 — Stopping a running request by the identifier it was started with ends it at its next step boundary, and its outcome is the interrupted one carrying the answer text delivered so far; the daemon keeps running and serves the next request normally.
+- A10 — Stopping a request that cannot be stopped, one that already ended, one already being stopped, or one whose identifier no running request carries each reports that nothing was stopped together with the matching reason; stopping the same running request twice reports the second attempt as already being stopped and affects nothing else.
+- A11 — A request to stop naming no identifier, and a new request reusing an identifier still in flight, are refused with a clear reason before any work starts; the same identifier is accepted once the earlier request has ended.
+- A12 — A request to stop made with a project set never reaches a running request of another project: that request reads as unknown and keeps running, and the outcome names no request of the other project.
 
-### 4. Consistency, documentation and preservation
-- Question discovery, answer submission and interruption participate in the same compatibility versioning and common structured outcome behaviour as other daemon client operations; an incompatible version is reported clearly to the caller rather than failing ambiguously.
-- A malformed request, an unknown capability, an unknown parameter or a wrongly typed parameter is rejected with a stable structured failure, and a rejected request does not disturb the daemon or later requests.
-- The daemon's client-facing documentation describes question discovery, answer submission, interruption, their outcomes, their failure reasons and their project scoping completely enough for a third-party client author to implement them without reading engine code.
-- Existing question waiting semantics and existing client-visible question and interruption behaviour remain available and unchanged; listing questions never loses or modifies a question, and approval and staging gates are unaffected.
-- All three capabilities use the same compatibility versioning and common structured outcome behaviour as the other client operations, and an incompatible version is reported clearly to the caller.
-- A malformed request, unknown capability, unknown parameter and wrongly typed parameter each produce a structured failure, and the daemon remains healthy and answers a following request normally.
-- Review confirms the client-facing documentation alone is sufficient for a third-party client author to implement question discovery, answer submission and interruption, including outcomes, failure reasons and scoping.
-- Existing question and interruption behaviour is preserved, listing questions neither loses nor modifies them, and approval and staging gates behave as before.
+### 4. Uniform outcomes, version clarity and the standalone contract
+- R15 — Every outcome of reading, answering, declining and stopping states clearly whether it succeeded and, when it failed, carries a stable reason and a human-readable message; failure is never reported as success or as partial success, and a caller never has to read free-form text to tell success from failure.
+- R16 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, instead of failing obscurely; a version the daemon supports is always served.
+- R17 — A refused request to read, answer, decline or stop leaves the daemon running and serving the next request with its normal outcome.
+- R18 — The standalone daemon API document describes how a client reads pending questions, answers them by one option, several options and free text, declines them and stops a running request, including the outcomes and reasons it will receive, the rule that a decline records no decision and leaves the question answerable later, and the rule that an answered question is closed, so a client author can implement these capabilities without reading engine source.
+- A13 — Every successful and every failed reading, answer, decline and request to stop states whether it succeeded and, on failure, gives a stable reason and a readable message; a failure is never reported as success.
+- A14 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, while a supported version is always served.
+- A15 — After any refused reading, answer, decline or request to stop the daemon still runs and serves the next request normally, shown by a run that interleaves a refused and an accepted request.
+- A16 — The standalone daemon API document, judged by review of its text, describes reading pending questions, answering them by one option, several options and free text, declining them and stopping a running request with the outcomes and reasons a client receives, and states that a decline records no decision and leaves the question answerable later while an answered question is closed; a reader without access to engine source can implement these capabilities from it.
 
 ## End-to-end Scope
 
@@ -204,30 +210,30 @@ A client author reads the documentation and implements question and interruption
 
 ## Scope Boundaries
 
-- Expose pending agent questions through the daemon's documented client operations for a project-scoped or unfiltered view.
-- Expose answer submission with single-option, multi-select, free-text, combined and decline forms.
-- Expose interruption of a named in-flight request through the daemon's documented client operations.
-- Provide consistent structured outcomes, stable failure reasons and clear distinction between interruption outcomes.
-- Preserve project isolation, daemon availability and existing question semantics.
-- Document the question, answer and interruption behaviour for third-party client authors.
-- Building an SDK, rewriting a client on it, or creating another client product in this task.
-- Removing the built-in legacy Telegram bot in this task; that is separate work in the same release.
-- Changing the daemon's start, stop or status operations away from direct operator operations.
-- Changing the live work-event stream beyond what the question and interruption operations need.
-- Adding new question types, new client screens, new approval types or turning approval and staging gates into questions.
-- Introducing hard limits or repeat counters that interrupt the development loop.
-- Changing client applications or creating new products outside the engine in this task.
+- Reading the pending agent questions of the caller's scope, each question presenting its prompt, the asking agent, its ready-made options in order with a short description, whether several options may be chosen, that a free-text answer is always available, and the project it belongs to.
+- Project scoping of that reading: the project named for the request or selected for the session, never the project the daemon itself is working on; with no project set, every project's pending questions as one ordered list labelled with their project.
+- Answering a question by one offered option, by several options on a multi-select question, by free text, or by options together with free text.
+- Declining a question as an act that records no decision, so the question leaves the pending list but can still be answered later.
+- Refusing an answer or decline that does not fit the question or targets a question that is already settled, with a clear reason and no change to the question.
+- Stopping a running request by the identifier the client started it with, with an outcome that says whether it was stopped and why not, confined to the caller's project when a project is set.
+- A uniform success-or-failure outcome, a clear incompatible-version report, and the guarantee that a refused request leaves the daemon serving normally.
+- Revising the standalone daemon API document so these capabilities, their outcomes and the decline rule are described for a client author working without engine source.
+- Changing the interactive terminal client, the SDK, the stand-alone Telegram bot or any other part of the product beyond the engine's daemon surface and its standalone document.
+- Removing the built-in Telegram bot, introducing the single test-progress reporting layer and its adapter rule, and correcting the handling of a model answer that carries no verdict — these belong to other tasks of the release.
+- Alternative delivery modes to the messaging service besides the polling one the replacement bot uses, a web interface, or any further client surface.
+- Replacing the connection mechanism the daemon surface already uses.
+- Introducing a counter or hard limit for a model answer that carries no verdict.
+- Changing which agents hold the ability to ask, the option rules, or the hand-over-once rule beyond what the decline and settlement rules require.
 
 ## Risks
 
-- Question scope could accidentally use the daemon's active project and leak or hide questions.
-- Interruption can race with normal completion; outcomes must still distinguish accepted interruption, already finished and not interruptible without corrupting work.
-- Answer validation could record a partial answer before rejecting invalid input; failure paths must leave the question unchanged.
-- An approval or staging gate could be mistaken for an agent question and shown as answerable.
-- Question and interruption outcomes could diverge from the common structured outcome and failure behaviour, forcing clients to parse human text.
-- The client-facing documentation could drift from behaviour; because documentation checks are by review, divergence must be caught in review.
-- Existing paths that answer questions or interrupt requests could diverge from the client-facing path, causing inconsistent behaviour during client migration.
-- The integrated end-to-end user-facing path is deferred to the release's final verification; if that work does not cover these operations the release evidence is incomplete.
+- Treating a decline as a closed answer would break the established behaviour that a declined planning question can still be answered later; a change that refuses every later answer to a declined question will be returned.
+- A request to stop that reaches across projects would let one project halt another's work; the confined scope of stopping must hold in every case.
+- A stop that is not observed at a step boundary can leave a request running after the client believes it ended; the interrupted outcome must be the terminal outcome of the affected request.
+- Reusing an identifier that is still in flight could silently stop the wrong work; such a request must be refused before any work starts.
+- A caller that has to read free-form text to know whether an answer was accepted will misread refusals as successes; the explicit success indication and stable reasons must hold for every outcome.
+- The real end-to-end scenarios for questions and stopping can become order-dependent; the binding deterministic-outcome and state-reset rules require them to stay deterministic and isolated.
+- Concurrent work in this release changes the daemon's single command surface, the live event stream, test-progress reporting and the handling of a model answer that carries no verdict; the question and stop capabilities must not contradict those changes or the contract versioning.
 
 ## Open Questions
 
@@ -235,36 +241,38 @@ A client author reads the documentation and implements question and interruption
 
 ## Assumptions
 
-- The daemon already maintains pending agent questions with prompts, options, multi-select information and free-text availability, and already tracks in-flight requests with a client-chosen identity and a cooperative stop at step boundaries; this task exposes them through the documented client operations.
-- Project scope for question and interruption operations comes from the caller's explicit project or the session project, never from the daemon's active project.
-- Interruption is cooperative at the next step boundary, not an immediate mid-step abort.
-- The compatibility version currently in force is the target for these capabilities.
-- Existing non-client-facing question and interruption paths remain in place during this task because client migration is later in the release.
-- The release's final end-to-end verification covers the integrated user-facing path; this task is judged by its behaviour and documentation review.
+- The daemon already offers one documented surface over a local connection with a uniform success-or-failure outcome and a version it speaks; these capabilities are added to that same surface rather than through a new channel.
+- A client can give a request its own identifier when it starts it, and the daemon keeps track of what it is running, so a later request to stop can name the running request.
+- The existing question facility already grants the ability to ask only to agents that hold it, treats a declined question as no longer pending while keeping it answerable, and hands an answer over once for the whole set of questions an agent waits on together; this task exposes that behaviour to clients rather than redefining it.
+- An answered question is treated as closed while a declined question is settled for listing purposes but still answerable; this follows the plan's own rework decision and preserves the established behaviour.
+- Questions belong to a project, so a reading with no project set covers every project; a question that belongs to no project is not part of this work.
+- The list of outcomes a caller sees, and the reasons a request to stop was refused, are stable product behaviour and belong in the standalone document, which is prose verified by reading it.
 
 ## Related Documents
 
 - docs/daemon-api.md
 - docs/program/decisions.md
 - docs/program/state.md
-- PLAN.md
 
 ## Revision History
 
-- 1.2.0 — added package titles; kept four work packages with at most four acceptance criteria each
-- 1.1.0 — grouped requirements and acceptance into four work packages; removed implementation detail and test-driven acceptance wording
-- 1.0.0 — initial specification for carrying user questions, answers and request interruption over the daemon API
+- 1.0.0 — Initial request recorded for the release.
+- 2.0.0 — Resolved the contradiction between rejecting answers to a question no longer waiting and preserving the established behaviour that a declined planning question can still be answered later: a decline records no decision, so a declined question leaves the pending list but remains answerable, while an answered question is closed to further answers and declines and a settled question cannot be declined again.
+- 3.0.0 — Restated requirements, acceptance, constraints, goals, stories, risks and assumptions as observable behaviour only, removed any suggestion of an automated check on documentation, and grouped requirements and acceptance into four work packages of at most four acceptance criteria each.
+- 3.1.0 — Work packages carry explicit titles; no other change.
+- 3.2.0 — Removed implementation detail from the excluded-scope list and restated the remaining exclusions in product terms.
 
 
 ## Summary
 
-The daemon API question discovery, answer submission and request interruption implementation was already present in the repository and its 16 tests passed. This attempt completed and verified the task: (1) corrected `docs/daemon-api.md` so the result envelope's failure text description and the answer section's settled/declined question semantics match the preserved behaviour; (2) fixed the interruption registry to report the request's operation for known non-interruptible and already-finished requests, matching the documented interruption result; (3) added three tests to `tests/test_daemon_questions_interrupt.py` covering active-project-independence of question scope, preserved settled/declined answer semantics through the API, and distinction of all interruption outcomes including `not_interruptible` with only an accepted interruption changing work. Ran `python3 -m unittest tests.test_daemon_questions_interrupt` (19 tests, all OK) and verified `tests.test_questions` and `tests.test_daemon_api` remain green (58 tests, all OK).
+Re-verified the question, answer, decline and interruption daemon API behaviour against the rewritten specification (R1–R18, A1–A16) and closed the remaining gaps. The engine already served these capabilities; this attempt (a) made the daemon API list every pending question with its project label in both scoped and unfiltered readings, (b) reconciled the standalone daemon API document with the rewritten semantics (empty-scope plain-words outcome, unresolvable project as a failed reading rather than an empty list, and the explicit decline/closed-question rules), and (c) extended the daemon API tests to prove the criteria that were not yet exercised: an empty reading succeeding with plain words (A4), a decline recording no decision and leaving the pending list while a later answer still settles it and resumes a declined planning question (A7), declines of unknown or out-of-scope questions failing without changing another project's question (A8), an identifier being reusable after its earlier request ended (A11), and the version-mismatch error naming the client version and the supported versions (A14). All 21 tests in the task module pass, and the related daemon API, question and command-forwarding suites (99 tests) remain green. No test reads documentation.; escalated unrelated changes for the planner: .env.deploy.example, .env.example, CONTRIBUTING.md, Makefile, PLAN.md, README.md, compose.yaml, deploy/compose.yaml, docs/deploy.md, docs/engine-behaviour.md
 
 ## Files Changed
 
 This task's own work only; work another task recorded is not part of it.
 
 - `docs/daemon-api.md`
+- `src/forgel/api_questions.py`
 - `src/forgel/api_requests.py`
 - `tests/test_daemon_questions_interrupt.py`
 
@@ -276,197 +284,145 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "-v"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api", "tests.test_questions", "tests.test_command_forwarding"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.854s)
-FORGEL_TEST_EVENT {"duration": 0.853541, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.812s)
+FORGEL_TEST_EVENT {"duration": 0.812337, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.360s)
-FORGEL_TEST_EVENT {"duration": 0.359766, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_start"}
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.356s)
+FORGEL_TEST_EVENT {"duration": 0.355802, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.347s)
-FORGEL_TEST_EVENT {"duration": 0.34663, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.348s)
+FORGEL_TEST_EVENT {"duration": 0.348127, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (20.410s)
-FORGEL_TEST_EVENT {"duration": 20.409851, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (0.393s)
+FORGEL_TEST_EVENT {"duration": 0.392901, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (0.978s)
-FORGEL_TEST_EVENT {"duration": 0.977751, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (1.008s)
+FORGEL_TEST_EVENT {"duration": 1.008332, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.625s)
-FORGEL_TEST_EVENT {"duration": 0.624911, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.623s)
+FORGEL_TEST_EVENT {"duration": 0.623282, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops
 passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023079, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.022687, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.059079, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.091s)
+FORGEL_TEST_EVENT {"duration": 0.09146, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered (0.156s)
+FORGEL_TEST_EVENT {"duration": 0.156289, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.205s)
-FORGEL_TEST_EVENT {"duration": 0.204914, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.108s)
+FORGEL_TEST_EVENT {"duration": 0.108361, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.130s)
-FORGEL_TEST_EVENT {"duration": 0.130278, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.127s)
+FORGEL_TEST_EVENT {"duration": 0.127113, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.107845, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.073722, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.074s)
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.170s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.178s)
+FORGEL_TEST_EVENT {"duration": 0.17848, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics
-FORGEL_TEST_EVENT {"duration": 0.170244, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.120s)
-FORGEL_TEST_EVENT {"duration": 0.119579, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.131s)
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104088, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.130777, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.113s)
+FORGEL_TEST_EVENT {"duration": 0.113395, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope
-passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.086s)
-FORGEL_TEST_EVENT {"duration": 0.086261, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.095s)
+FORGEL_TEST_EVENT {"duration": 0.095123, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.085s)
-FORGEL_TEST_EVENT {"duration": 0.085226, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.091s)
+FORGEL_TEST_EVENT {"duration": 0.090555, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.101s)
-FORGEL_TEST_EVENT {"duration": 0.101211, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_start"}
+running tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.100s)
+FORGEL_TEST_EVENT {"duration": 0.100457, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none", "type": "test_start"}
+running tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none (0.082s)
+FORGEL_TEST_EVENT {"duration": 0.082422, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.058s)
-FORGEL_TEST_EVENT {"duration": 0.058264, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.208s)
+FORGEL_TEST_EVENT {"duration": 0.208459, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.113s)
-FORGEL_TEST_EVENT {"duration": 0.112952, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.125s)
+FORGEL_TEST_EVENT {"duration": 0.124698, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 19 tests in 24.938s
+Ran 21 tests in 5.247s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 19, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 21, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_file: docs/daemon-api.md — Read the client-facing daemon API documentation I need to extend
-- search_files: daemon_api|daemon-api|DAEMON_API|capabilit @ src/forgel — Locate the daemon API implementation
-- read_file: src/forgel/api_questions.py — Inspect existing question/interrupt API implementation
-- read_file: src/forgel/daemon_api.py — Inspect daemon API operations and versioning
-- search_files: api_questions|interrupt_request|list_questions|pending_questions @ src/forgel — Find where question and interrupt operations are wired
-- search_files: daemon_api|api_questions|interrupt|questions|answer @ tests — Locate tests covering the daemon API question and interrupt operations
-- read_file: src/forgel/api_requests.py — Inspect the running request registry and interruption support
-- bash: tail -n 40 docs/program/agent/20261220111927_carry-user-questions-answers-and-request.transcript.jsonl | cut -c1-400 — Check the end of the task transcript for prior progress or handoff
-- search_files: daemon_api|api_questions|api_requests|interrupt @ tests test_*.py — Find unit tests for daemon API, questions and interruption
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', '-v'] — Run the existing question/interruption API tests to see what remains
-- run: ['tail', '-n', '30', 'docs/program/agent/20261220111927_carry-user-questions-answers-and-request.transcript.jsonl'] — See the latest transcript entries for prior session state
-- read_file: src/forgel/forwarding.py — Inspect how daemon serves client operations and handles question/interrupt/answer
-- search_files: def answer|def cmd_answer|decline|own_text @ src/forgel — Locate the answer command implementation
-- read_file: src/forgel/client_cli.py — Inspect the answer operation implementation
-- read_file: src/forgel/questions.py — Inspect question store pending payload and semantics
-- read_file: tests/test_daemon_questions_interrupt.py — Review the existing test coverage for question and interruption requirements
-- read_file: src/forgel/questions.py — Inspect question answer validation and delivery semantics
-- read_file: tests/test_daemon_questions_interrupt.py — Review question listing and answer tests
-- read_file: tests/test_daemon_questions_interrupt.py — Review answer validation and interruption tests
-- search_files: violates|settled|already has an answer|DECLINED @ tests — Check existing tests for settled question behavior after decline
-- search_files: def target\( @ src/forgel/client_cli.py — Verify answer command resolves project scope from explicit or session
-- read_file: tests/test_daemon_questions_interrupt.py — Review remaining interruption and error tests
-- read_file: src/forgel/client_cli.py — Inspect target() project resolution used by answer
-- read_file: src/forgel/client_cli.py — Recheck answer operation error envelope fields
-- search_files: \b\d+\)|_resolve|isdigit|"0"|"1" @ tests/test_questions.py — Check whether numeric option indexing is an existing tested behavior
-- search_files: question|answer|interrupt @ src/forgel/session.py — Inspect session question tracking related to interruption/conversation
-- search_files: --option|options.*\b[0-9]\b|answer\(.*[0-9] @ tests — Check if numeric option indexing is relied upon in existing tests
-- search_files: question_settled|event_stream|subscribe @ src/forgel — Check question event stream integration
-- read_file: src/forgel/client_cli.py — Inspect fail() and envelope() shapes for answer operation
-- read_file: src/forgel/session.py — Check conversation history preservation for interrupted answers and questions
-- read_file: tests/test_questions.py — Check existing question tests around decline and re-answering
-- search_files: already has an answer|AnswerError.*decline|decline.*answer|answer after @ tests/test_questions.py — Find any existing behavior expected for answering a declined question
-- read_file: tests/test_questions.py — Read the existing declined-question re-answer test before changing behavior
-- read_file: tests/test_questions.py — Check existing CLI answer tests and expectations
-- search_files: declined.*answer|answer.*declined|Declin @ docs — Check existing documentation of declined question behavior
-- search_files: cannot be answered|already has an answer|settled question @ src/forgel — Check how messages are worded for settled questions
-- search_files: lstrip\("-"\)|isdigit\(\)|--option @ src/forgel — Find where numeric option indexing is used or documented
-- search_files: questions|answer|interrupt @ src/forgel/cli.py — Check CLI parser options for answer and questions commands
-- search_files: CLIENT_COMMANDS|JSON_COMMANDS|add_parser\("answer"|add_parser\("questions" @ src/forgel/client.py — Check client operation command definitions
-- read_file: src/forgel/chat.py — See if chat uses numeric option indexing with questions.answer
-- read_file: src/forgel/client.py — Read client command list and parser definitions
-- search_files: questions\.answer\(|question_store\.answer\(|\.answer\(layout @ src/forgel — Find all callers of questions.answer to see if numeric indexing is relied on
-- search_files: questions\.decline\(|question_store\.decline\( @ src/forgel — Find all callers of questions.decline
-- search_files: questions\.answer\(|question_store\.answer\( @ tests — Check all test calls to questions.answer
-- search_files: is not an option of this question|single-select answer is exactly one option @ tests — Find tests covering invalid options and single-select multiple choices
-- read_file: tests/test_questions.py — Read existing question answer validation tests
-- read_file: src/forgel/forwarding.py — Inspect daemon connection dispatch and deferred handling for interrupt preemption
-- search_files: current_request\(|\.stop\.is_set|stop_request|interrupted @ src/forgel — Find step-boundary stop checks in agent/chat code
-- read_file: src/forgel/client_cli.py — Inspect interrupted say result handling
-- search_files: preemption|deferred|take_deferred|serve_pending @ src/forgel/daemon.py — Inspect daemon loop handling of interrupt during running requests
-- read_file: src/forgel/daemon.py — Inspect daemon control loop handling of API server requests
-- read_file: src/forgel/preemption.py — Inspect preemption and interruption handling for running owner messages
-- read_file: src/forgel/preemption.py — Inspect preemption wrapper interception and step checkpoints
-- search_files: serve_pending|interrupt|take_pending_request|defer_request @ src/forgel/preemption.py — Check where pending requests are served at step boundaries
-- search_files: def envelope|envelope\(False, "answer"|fail\(args, "answer" @ src/forgel/client_cli.py — Inspect the common result envelope construction
-- search_files: answer.*text|\["text"\].*answer|answer.*error @ tests/test_client.py — Check client tests for answer failure envelope expectations
-- read_file: src/forgel/client_cli.py — Read envelope helper to verify failure field semantics
-- search_files: envelope\( @ src/forgel — Check how envelopes are built across client operations
-- read_file: tests/test_command_forwarding.py — Check forwarding probe expectations for answer failures
-- read_file: src/forgel/client_cli.py — Inspect emit() rendering of failed envelopes
-- search_files: answer-failure-json|questions-failure-json|questions-json @ tests/fixtures/daemon_command_baseline.json — Check baseline recorded answer and questions outcomes
-- read_file: src/forgel/forwarding.py — Inspect how forwarded outcomes are normalized against baseline
-- read_file: tests/fixtures/daemon_command_baseline.json — Read baseline answer failure outcome
-- read_file: tests/fixtures/daemon_command_baseline.json — Read baseline questions outcomes
-- search_files: multi-select answer needs|single-select answer needs|not an option of this question|already has an answer @ tests — Find tests asserting invalid answer message text
-- search_files: text.*error|error.*text @ tests/test_client.py — Check client tests around failure envelopes
-- read_file: src/forgel/client_cli.py — Inspect emit() handling for envelope text and failure
-- read_file: tests/test_questions.py — Read CLI questions/answer tests around line 1117
-- search_files: not_interruptible @ tests — Check test coverage for not_interruptible interruption outcome
-- search_files: request_id @ src/forgel/live.py — Check another interruption path in live sessions to ensure consistency
-- search_files: question @ src/forgel/chat.py — Check whether chat client passes numeric selections to answer
-- search_files: \.option\(|question.*option|choices @ src/forgel — Find any code that builds option choices for questions.answer
-- search_files: active_project|set_active|current_project|active project @ src/forgel — Find how the daemon's active project is stored to test scope independence
-- search_files: def get_session_project|def set_session_project|def clear_session_project @ src/forgel/session.py — Inspect session project API for scope tests
-- read_file: src/forgel/project_resolution.py — Inspect active project resolution to test question scope independence
-- read_file: src/forgel/session.py — Read session project helpers
-- read_file: src/forgel/forwarding.py — Inspect forwarding.forward request creation and special cases
-- read_file: src/forgel/client.py — Check client command dispatch and argument validation
-- list_files — Check for a state or review record of this task that explains feedback
-- list_files — List task specs to see related release tasks
-- search_files: 20261220111927 @ docs/program — Find any state, review or plan notes for this task
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_daemon_api'] — Verify existing question and daemon API behavior remains green
-- search_files: ^from forgel import|import tasks|task_store @ tests/test_questions.py — See how tests create running tasks to set active project
-- search_files: def create_task|def update_task|def task_view @ src/forgel/tasks.py — Inspect task store helpers for active project test
-- read_file: src/forgel/tasks.py — Check create_task signature for test setup
-- read_file: src/forgel/api_questions.py — Re-read interrupt result envelope details before adding tests
-- edit_file: docs/daemon-api.md — Correct the result envelope documentation to match actual failure text behaviour
-- edit_file: docs/daemon-api.md — Align the answer documentation with preserved declined-question semantics
-- edit_file: tests/test_daemon_questions_interrupt.py — Import helpers for new scope, outcome and settled-answer tests
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover the requirement that the daemon's active project never decides question scope
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover preserved settled-answer and declined-question behaviour through the API
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover all interruption outcomes and verify only accepted interruption changes work
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', '-v'] — Run the question/interruption API tests including new cases
-- edit_file: src/forgel/api_requests.py — Remember the operation of ended requests for the interruption result
-- edit_file: src/forgel/api_requests.py — Keep the ended request's operation for the finished outcome
-- edit_file: src/forgel/api_requests.py — Report the operation for a known request that cannot be interrupted or already finished
-- edit_file: tests/test_daemon_questions_interrupt.py — Assert the finished outcome reports the ended request's operation
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt'] — Re-run the question and interruption API tests after the registry fix
-- search_files: should_stop|on_text|RequestInterrupted @ src/forgel/agent.py — Identify agent changes related to request interruption
-- search_files: should_stop|on_text|RequestInterrupted|on_step @ src/forgel — Identify all source files involved in request interruption support
-- read_file: src/forgel/agent.py — Check whether agent text/stop hooks belong to this task or earlier live work
-- read_file: src/forgel/live.py — Compare live interruption usage with daemon API interruption
-- read_file: src/forgel/event_stream.py — Check whether event_stream contains changes specific to question or interruption operations
+- read_file: src/forgel/api_questions.py
+- read_file: src/forgel/api_requests.py
+- read_file: docs/daemon-api.md
+- read_file: tests/test_daemon_questions_interrupt.py
+- read_file: src/forgel/daemon_api.py
+- search_files: client_questions_none|client_questions_header|client_question_multi|client_question_free_text @ src/forgel
+- search_files: def questions_command|"answer"|def cmd_answer|def answer|decline @ src/forgel/client_cli.py
+- search_files: questions\.decision|declined|resume|answer @ src/forgel/planner.py
+- read_file: src/forgel/client_cli.py
+- read_file: src/forgel/questions.py
+- search_files: api_questions|api_requests|HANDLED_OPERATIONS|RequestConflict|interruptible @ src/forgel
+- search_files: def envelope|def fail\(|def target\( @ src/forgel/client_cli.py
+- search_files: def get_session_project @ src/forgel/session.py
+- search_files: def test_.*declin|declin.*planner|planner.*declin @ tests
+- read_file: src/forgel/forwarding.py
+- read_file: src/forgel/client_cli.py
+- read_file: tests/test_questions.py
+- read_file: src/forgel/planner.py
+- read_file: src/forgel/planner.py
+- search_files: version_mismatch|daemon_version_mismatch|supported_versions @ tests/test_daemon_api.py
+- read_file: tests/test_questions.py
+- read_file: tests/test_questions.py
+- read_file: tests/test_questions.py
+- search_files: class ProjectCase @ tests
+- read_file: src/forgel/client_cli.py
+- search_files: def questions|questions= @ src/forgel/client_cli.py
+- edit_file: src/forgel/api_questions.py — Label every listed question with its project in both scoped and unfiltered readings, as R2 requires.
+- edit_file: docs/daemon-api.md — Make the empty-scope and unresolvable-project outcomes explicit for a client author, per R4 and R18.
+- edit_file: docs/daemon-api.md — State the decline and closed-question rules explicitly, as R9 and R18 require.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A4: an empty scope succeeds and states in plain words that no question is pending.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A8 for declines of unknown and out-of-scope questions.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A7: a decline records no decision and leaves the pending list.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A7: a declined question is still settled by a later answer.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A7: a declined planning question answered later through the API resumes the plan with that answer.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A11: an identifier is accepted again once the earlier request ended.
+- edit_file: tests/test_daemon_questions_interrupt.py — Cover A14: a version mismatch names the client version and the versions the daemon supports.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', '-v'] — Run the task's test module after the implementation and test edits.
+- edit_file: tests/test_daemon_questions_interrupt.py — Release the held answer step of the follow-up say request so the test does not wait for its timeout.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api', 'tests.test_questions', 'tests.test_command_forwarding'] — Verify the task tests plus the related daemon API, question and forwarding suites remain green.
+- bash: ruff check src/forgel/api_questions.py src/forgel/api_requests.py tests/test_daemon_questions_interrupt.py 2>&1 | tail -n 20 || true — Check the changed Python files for lint defects if the linter is available.

@@ -123,7 +123,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -144,15 +144,24 @@
     {
       "status": "pending",
       "at": "2026-12-20T12:29:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T12:44:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T12:49:02+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T12:44:48+00:00",
+  "finished_at": "2026-12-20T12:49:02+00:00",
   "result": {
-    "summary": "The daemon API question discovery, answer submission and request interruption implementation was already present in the repository and its 16 tests passed. This attempt completed and verified the task: (1) corrected `docs/daemon-api.md` so the result envelope's failure text description and the answer section's settled/declined question semantics match the preserved behaviour; (2) fixed the interruption registry to report the request's operation for known non-interruptible and already-finished requests, matching the documented interruption result; (3) added three tests to `tests/test_daemon_questions_interrupt.py` covering active-project-independence of question scope, preserved settled/declined answer semantics through the API, and distinction of all interruption outcomes including `not_interruptible` with only an accepted interruption changing work. Ran `python3 -m unittest tests.test_daemon_questions_interrupt` (19 tests, all OK) and verified `tests.test_questions` and `tests.test_daemon_api` remain green (58 tests, all OK).",
+    "summary": "Re-verified the question, answer, decline and interruption daemon API behaviour against the rewritten specification (R1–R18, A1–A16) and closed the remaining gaps. The engine already served these capabilities; this attempt (a) made the daemon API list every pending question with its project label in both scoped and unfiltered readings, (b) reconciled the standalone daemon API document with the rewritten semantics (empty-scope plain-words outcome, unresolvable project as a failed reading rather than an empty list, and the explicit decline/closed-question rules), and (c) extended the daemon API tests to prove the criteria that were not yet exercised: an empty reading succeeding with plain words (A4), a decline recording no decision and leaving the pending list while a later answer still settles it and resumes a declined planning question (A7), declines of unknown or out-of-scope questions failing without changing another project's question (A8), an identifier being reusable after its earlier request ended (A11), and the version-mismatch error naming the client version and the supported versions (A14). All 21 tests in the task module pass, and the related daemon API, question and command-forwarding suites (99 tests) remain green. No test reads documentation.; escalated unrelated changes for the planner: .env.deploy.example, .env.example, CONTRIBUTING.md, Makefile, PLAN.md, README.md, compose.yaml, deploy/compose.yaml, docs/deploy.md, docs/engine-behaviour.md",
     "files_changed": [
       "docs/daemon-api.md",
+      "src/forgel/api_questions.py",
       "src/forgel/api_requests.py",
       "tests/test_daemon_questions_interrupt.py"
     ],
@@ -214,34 +223,229 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_questions",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.854s)\nFORGEL_TEST_EVENT {\"duration\": 0.853541, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.360s)\nFORGEL_TEST_EVENT {\"duration\": 0.359766, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.347s)\nFORGEL_TEST_EVENT {\"duration\": 0.34663, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (20.410s)\nFORGEL_TEST_EVENT {\"duration\": 20.409851, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (0.978s)\nFORGEL_TEST_EVENT {\"duration\": 0.977751, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.625s)\nFORGEL_TEST_EVENT {\"duration\": 0.624911, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023079, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.059079, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.205s)\nFORGEL_TEST_EVENT {\"duration\": 0.204914, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.130s)\nFORGEL_TEST_EVENT {\"duration\": 0.130278, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.108s)\nFORGEL_TEST_EVENT {\"duration\": 0.107845, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.170s)\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\nFORGEL_TEST_EVENT {\"duration\": 0.170244, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.120s)\nFORGEL_TEST_EVENT {\"duration\": 0.119579, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104088, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\npassed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.086261, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.085226, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.101211, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.058s)\nFORGEL_TEST_EVENT {\"duration\": 0.058264, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.113s)\nFORGEL_TEST_EVENT {\"duration\": 0.112952, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 19 tests in 24.938s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 19, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "test_output": "running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.812s)\nFORGEL_TEST_EVENT {\"duration\": 0.812337, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.356s)\nFORGEL_TEST_EVENT {\"duration\": 0.355802, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.348s)\nFORGEL_TEST_EVENT {\"duration\": 0.348127, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (0.393s)\nFORGEL_TEST_EVENT {\"duration\": 0.392901, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (1.008s)\nFORGEL_TEST_EVENT {\"duration\": 1.008332, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.623s)\nFORGEL_TEST_EVENT {\"duration\": 0.623282, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.022687, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.09146, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered (0.156s)\nFORGEL_TEST_EVENT {\"duration\": 0.156289, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.108s)\nFORGEL_TEST_EVENT {\"duration\": 0.108361, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.127s)\nFORGEL_TEST_EVENT {\"duration\": 0.127113, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\nFORGEL_TEST_EVENT {\"duration\": 0.073722, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_finish\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.074s)\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.178s)\nFORGEL_TEST_EVENT {\"duration\": 0.17848, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.131s)\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\nFORGEL_TEST_EVENT {\"duration\": 0.130777, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.113s)\nFORGEL_TEST_EVENT {\"duration\": 0.113395, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\npassed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.095s)\nFORGEL_TEST_EVENT {\"duration\": 0.095123, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.090555, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.100s)\nFORGEL_TEST_EVENT {\"duration\": 0.100457, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none (0.082s)\nFORGEL_TEST_EVENT {\"duration\": 0.082422, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.208s)\nFORGEL_TEST_EVENT {\"duration\": 0.208459, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.125s)\nFORGEL_TEST_EVENT {\"duration\": 0.124698, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 21 tests in 5.247s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 21, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
     "assumptions": [
-      "Existing declined-question behaviour is preserved per FR-16/AC-16: a declined question can still receive a later answer (the repository's existing planner test requires this), while an answered question cannot be answered or declined again and a settled question cannot be declined again; the documentation now states this accurately."
+      "A single-select question keeps refusing an offered option combined with free text, as the preserved existing question rules and the standalone document state; chosen options together with free text apply to multi-select questions.",
+      "The declined-question reference keeps its existing settled record that the asking agent receives as no decision, while a later answer replaces it and settles the question, matching the established planner resumption behaviour."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 52,
-      "estimated_input_tokens": 7440710,
-      "provider_input_tokens": 8519869,
-      "provider_output_tokens": 39210,
-      "cache_hit_tokens": 8321152,
-      "cache_miss_tokens": 198717,
-      "estimated_tokens": 201680,
+      "model_calls": 69,
+      "estimated_input_tokens": 8986188,
+      "provider_input_tokens": 10276999,
+      "provider_output_tokens": 58436,
+      "cache_hit_tokens": 9965824,
+      "cache_miss_tokens": 311175,
+      "estimated_tokens": 119441,
       "state": ""
     },
     "test_removals": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": ".env.deploy.example",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": ".env.example",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "Makefile",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "PLAN.md",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "README.md",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "compose.yaml",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "deploy/compose.yaml",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "docs/deploy.md",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "docs/engine-behaviour.md",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/chat.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/cli.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/client_cli.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/coding_agent.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/config_store.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/console.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/control.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/daemon_config.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/forwarding.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/local_env.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/locales/en.json",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/locales/ru.json",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/outcome.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/projects.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/scenario.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/secrets.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/telegram.py",
+        "reason": "Unrelated work: deletes the legacy Telegram bot, owned by another task of the release."
+      },
+      {
+        "path": "src/forgel/templates/env.local.example",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/fixtures/daemon_command_baseline.json",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_chat_router.py",
+        "reason": "Unrelated work: chat-router/user-message handling task, not part of this daemon questions and interruption change."
+      },
+      {
+        "path": "tests/test_cli_entry.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_client.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_command_forwarding.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_config_store.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_console.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_deploy.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_doctor.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_local_env.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_secrets.py",
+        "reason": "Unrelated work: legacy Telegram bot removal, owned by another task of the release."
+      },
+      {
+        "path": "tests/test_telegram.py",
+        "reason": "Unrelated work: deletes the legacy Telegram bot tests, owned by another task of the release."
+      }
+    ],
     "git": {
-      "base": "4d34adbc128452d5a8bd3992658ae17fd61eb36f",
-      "head": "0c0722c9ae1594727351521753ecdf34ac650f78",
-      "commit": "0c0722c9ae1594727351521753ecdf34ac650f78",
+      "base": "f763c57cd75c78268861af45f4f88d82c142e24e",
+      "head": "959929fce5e7aa547ffd1d8ea69e94585fdb38c4",
+      "commit": "959929fce5e7aa547ffd1d8ea69e94585fdb38c4",
       "commits": [
-        "0c0722c9ae1594727351521753ecdf34ac650f78"
+        "0c0722c9ae1594727351521753ecdf34ac650f78",
+        "959929fce5e7aa547ffd1d8ea69e94585fdb38c4"
       ]
     },
     "report": "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.md",
@@ -257,6 +461,8 @@
     "retry_after": "2026-12-20T12:30:16+00:00",
     "feedback": [
       "The specification for 20261220111927_carry-user-questions-answers-and-request was rewritten by the planner after the previous attempt (revision history 2.0.0–3.2.0): it resolves the declined-question contradiction (a decline records no decision, so a declined question leaves the pending list but can still be answered later, while an answered question is closed and a settled question cannot be declined again), restates requirements/acceptance as observable behaviour only, removes any suggestion of an automated check that reads documentation, and groups requirements into four work packages. Re-read the current specification and verify the existing implementation and docs/daemon-api.md against every current requirement R1–R18 and acceptance criterion A1–A16 (including A13/A15 on uniform success-or-failure outcomes with stable reasons, A14 on version mismatch, and A16 judging the daemon API document by its text), then implement anything still missing or inconsistent. Keep the existing committed and uncommitted work; do not add any test that reads documentation files."
-    ]
+    ],
+    "spec_issues": [],
+    "failure": {}
   }
 }
