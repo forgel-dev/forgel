@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 EVENT_PREFIX = "FORGEL_TEST_EVENT "
+UNITTEST_EVENT_PREFIX = "FORGEL_RUNNER_EVENT "
 MODULE = "forgel.test_wrapper"
 ADAPTER_UNITTEST = "unittest"
 ADAPTER_OVERALL = "overall"
@@ -109,11 +110,13 @@ def event_line(event: dict[str, Any]) -> str:
     )
 
 
-def parse_event(line: str) -> dict[str, Any] | None:
-    if not line.startswith(EVENT_PREFIX):
+def _parse_event_with_prefix(
+    line: str, prefix: str
+) -> dict[str, Any] | None:
+    if not line.startswith(prefix):
         return None
     try:
-        data = json.loads(line[len(EVENT_PREFIX):])
+        data = json.loads(line[len(prefix):])
     except (TypeError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("type") not in {
@@ -125,16 +128,24 @@ def parse_event(line: str) -> dict[str, Any] | None:
     return data
 
 
+def parse_event(line: str) -> dict[str, Any] | None:
+    return _parse_event_with_prefix(line, EVENT_PREFIX)
+
+
 class EventStream:
     """Write progress events one line at a time, flushed as they happen."""
 
     def __init__(self, stream: Any = None) -> None:
         self.stream = stream or sys.stdout
         self._lock = threading.Lock()
+        self._order = 0
 
     def emit(self, event: dict[str, Any]) -> None:
-        line = event_line(event)
         with self._lock:
+            self._order += 1
+            payload = dict(event)
+            payload["order"] = self._order
+            line = event_line(payload)
             self.stream.write(line + "\n")
             self.stream.flush()
 
@@ -190,7 +201,7 @@ import sys
 import time
 import unittest
 
-PREFIX = "FORGEL_TEST_EVENT "
+PREFIX = "FORGEL_RUNNER_EVENT "
 
 
 def emit(event):
@@ -310,17 +321,30 @@ if __name__ == "__main__":
 '''
 
 
+def _env_prefix(argv: Sequence[str]) -> list[str]:
+    """The ``VAR=value`` assignments of a leading ``env`` prefix."""
+
+    items = [str(item) for item in argv]
+    if not items or Path(items[0]).name != "env":
+        return []
+    prefix: list[str] = []
+    for item in items[1:]:
+        if "=" not in item or item.startswith("-"):
+            break
+        name, _value = item.split("=", 1)
+        if not name or not name.replace("_", "a").isalnum():
+            break
+        prefix.append(item)
+    return prefix
+
+
 def _strip_env_prefix(argv: Sequence[str]) -> list[str]:
     """Drop a leading ``env VAR=value ...`` prefix to see the real command."""
 
     items = [str(item) for item in argv]
     if items and Path(items[0]).name == "env":
-        items = items[1:]
-        while items and "=" in items[0] and not items[0].startswith("-"):
-            name, _value = items[0].split("=", 1)
-            if not name or not name.replace("_", "a").isalnum():
-                break
-            items = items[1:]
+        prefix = _env_prefix(items)
+        items = items[1 + len(prefix):]
     return items
 
 
@@ -338,48 +362,6 @@ def unittest_arguments(argv: Sequence[str]) -> list[str] | None:
     return items[3:]
 
 
-class UnittestAdapter:
-    """Forgel's own test environment adapter.
-
-    It runs the same Python standard test runner the project's suite runs and
-    translates its per-test lifecycle into the structured progress events.
-    """
-
-    name = ADAPTER_UNITTEST
-
-    def child_command(
-        self, argv: Sequence[str]
-    ) -> tuple[list[str], bool]:
-        args = unittest_arguments(argv)
-        if args is None:
-            args = []
-        return (
-            [sys.executable, "-c", UNITTEST_RUNNER_SOURCE, *args],
-            True,
-        )
-
-    def collect_line(self, line: str) -> dict[str, Any] | None:
-        return parse_event(line.rstrip("\n"))
-
-
-class OverallAdapter:
-    """Minimal adapter for an environment reporting only an overall result.
-
-    It announces the wrapped command as one test and reports its real status
-    and duration from the command's own exit status.
-    """
-
-    name = ADAPTER_OVERALL
-
-    def child_command(
-        self, argv: Sequence[str]
-    ) -> tuple[list[str], bool]:
-        return list(argv), False
-
-    def collect_line(self, line: str) -> dict[str, Any] | None:
-        return None
-
-
 # Forgel's own end-to-end scripts report each scenario they run: a native
 # start report and a native finish report carrying its status and duration.
 E2E_START_PREFIX = "FORGEL_SCENARIO_START "
@@ -394,23 +376,43 @@ PROJECT_E2E_SCRIPTS = (
 )
 
 
-class ForgelE2EAdapter:
-    """Forgel's own end-to-end scenario adapter.
+class ForgelAdapter:
+    """The single adapter for Forgel's own test environment.
 
-    It runs the script unchanged and translates the scenario reports the
-    script prints while it runs into the structured progress events. The
-    adapter itself starts no test.
+    It translates both of this project's own reporting surfaces into the
+    structured progress events: the unit-suite runner's per-test lifecycle and
+    the end-to-end scenario scripts' native start and finish reports. The
+    adapter starts no test on its own: the wrapper launches the command and
+    the adapter only translates what the environment reports.
     """
 
-    name = ADAPTER_FORGEL_E2E
+    name = "forgel"
+    names = (ADAPTER_UNITTEST, ADAPTER_FORGEL_E2E)
+
+    def detects(self, argv: Sequence[str]) -> str | None:
+        if unittest_arguments(argv) is not None:
+            return ADAPTER_UNITTEST
+        if _is_project_e2e_command(argv):
+            return ADAPTER_FORGEL_E2E
+        return None
 
     def child_command(
         self, argv: Sequence[str]
     ) -> tuple[list[str], bool]:
-        return list(argv), True
+        args = unittest_arguments(argv)
+        if args is None:
+            return list(argv), True
+        runner = [sys.executable, "-c", UNITTEST_RUNNER_SOURCE, *args]
+        prefix = _env_prefix(argv)
+        if prefix:
+            runner = ["env", *prefix, *runner]
+        return runner, True
 
     def collect_line(self, line: str) -> dict[str, Any] | None:
         line = line.rstrip("\n")
+        event = _parse_event_with_prefix(line, UNITTEST_EVENT_PREFIX)
+        if event is not None:
+            return event
         if line.startswith(E2E_START_PREFIX):
             test = line[len(E2E_START_PREFIX):].strip()
             return start_event(test) if test else None
@@ -438,10 +440,38 @@ class ForgelE2EAdapter:
         return None
 
 
+# Kept as aliases of the single project adapter for callers that named the
+# two reporting surfaces separately.
+UnittestAdapter = ForgelAdapter
+ForgelE2EAdapter = ForgelAdapter
+
+
+class OverallAdapter:
+    """Minimal adapter for an environment reporting only an overall result.
+
+    It announces the wrapped command as one test and reports its real status
+    and duration from the command's own exit status.
+    """
+
+    name = ADAPTER_OVERALL
+
+    def detects(self, argv: Sequence[str]) -> str | None:
+        return None
+
+    def child_command(
+        self, argv: Sequence[str]
+    ) -> tuple[list[str], bool]:
+        return list(argv), False
+
+    def collect_line(self, line: str) -> dict[str, Any] | None:
+        return None
+
+
+FORGEL_ADAPTER = ForgelAdapter()
 ADAPTER_OBJECTS: dict[str, Any] = {
-    ADAPTER_UNITTEST: UnittestAdapter(),
+    ADAPTER_UNITTEST: FORGEL_ADAPTER,
     ADAPTER_OVERALL: OverallAdapter(),
-    ADAPTER_FORGEL_E2E: ForgelE2EAdapter(),
+    ADAPTER_FORGEL_E2E: FORGEL_ADAPTER,
 }
 
 
@@ -458,11 +488,7 @@ def _is_project_e2e_command(argv: Sequence[str]) -> bool:
 
 
 def detect_adapter(argv: Sequence[str]) -> str:
-    if unittest_arguments(argv) is not None:
-        return ADAPTER_UNITTEST
-    if _is_project_e2e_command(argv):
-        return ADAPTER_FORGEL_E2E
-    return ADAPTER_OVERALL
+    return FORGEL_ADAPTER.detects(argv) or ADAPTER_OVERALL
 
 
 # --------------------------------------------------------------------------
@@ -674,12 +700,24 @@ def run_wrapped(
 
     events = stream or EventStream()
     error_stream = stderr or sys.stderr
-    chosen = adapter_for(adapter or detect_adapter(command))
-    child_argv, per_test = chosen.child_command(command)
+    try:
+        chosen = adapter_for(adapter or detect_adapter(command))
+        child_argv, per_test = chosen.child_command(command)
+    except Exception as exc:  # noqa: BLE001 - a failed adaptation is a failure
+        label = shlex.join([str(item) for item in command])
+        events.emit(start_event(label))
+        events.emit(finish_event(label, STATUS_FAILED, 0.0))
+        events.emit(summary_event(STATUS_FAILED, 0, 1, 0, 0))
+        error_stream.write(
+            f"adapter failure: {type(exc).__name__}: {exc}\n"
+        )
+        error_stream.flush()
+        return 1
 
     counts = {"passed": 0, "failed": 0, "skipped": 0, "terminated": 0}
     running: dict[str, float] = {}
     finished: list[dict[str, Any]] = []
+    adaptation_errors: list[str] = []
     lock = threading.Lock()
     pending_cancel: dict[str, int] = {}
     stop = threading.Event()
@@ -771,15 +809,29 @@ def run_wrapped(
             try:
                 for raw in iter(proc.stdout.readline, ""):
                     line = raw.rstrip("\n")
-                    event = chosen.collect_line(line)
-                    if event is not None:
+                    try:
+                        event = chosen.collect_line(line)
+                        if event is not None:
+                            with lock:
+                                record(event)
+                        elif line:
+                            error_stream.write(raw)
+                            error_stream.flush()
+                    except Exception as exc:  # noqa: BLE001
+                        message = f"{type(exc).__name__}: {exc}"
                         with lock:
-                            record(event)
-                    elif line:
-                        error_stream.write(raw)
+                            adaptation_errors.append(message)
+                        error_stream.write(
+                            f"adapter failure on output: {message}\n"
+                        )
                         error_stream.flush()
             except (OSError, ValueError):
                 pass
+            finally:
+                try:
+                    proc.stdout.close()
+                except (OSError, ValueError):
+                    pass
 
         reader = threading.Thread(target=read_stdout, daemon=True)
         reader.start()
@@ -822,11 +874,15 @@ def run_wrapped(
     terminated = bool(
         timed_out or cancelled_signal or returncode < 0
     )
+    adaptation_failed = bool(adaptation_errors)
     if synthetic:
         started_at = running.pop(synthetic, now)
         if terminated:
             status = STATUS_TERMINATED
             outcome = STATUS_TERMINATED
+        elif adaptation_failed:
+            status = STATUS_FAILED
+            outcome = STATUS_FAILED
         elif returncode == 0:
             status = STATUS_PASSED
             outcome = STATUS_PASSED
@@ -843,6 +899,8 @@ def run_wrapped(
                 record(finish_event(name, status, now - started_at))
         if terminated:
             outcome = STATUS_TERMINATED
+        elif adaptation_failed:
+            outcome = STATUS_FAILED
         elif not finished:
             outcome = STATUS_NO_TESTS
         elif counts["failed"] or returncode != 0:
