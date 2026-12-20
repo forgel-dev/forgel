@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Self-contained engine and client installers with a dedicated dependency environment
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-18T14:37:02+00:00
 - Plan: `20261218141512_both-installers-create-their-own-isolate`
 
@@ -17,8 +17,8 @@ Both installers create their own isolated virtual environment, install every run
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.13.0, releases 0.14.0
-- `code` — pending
+- `main` — released, preset python, base 0.13.0, releases 0.14.0
+- `code` — released, preset python, base 0.12.0, releases 0.13.0
 
 ## Tasks
 
