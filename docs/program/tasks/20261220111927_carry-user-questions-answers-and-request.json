@@ -1,0 +1,211 @@
+{
+  "id": "20261220111927_carry-user-questions-answers-and-request",
+  "title": "Carry user questions, answers and request interruption over the daemon API",
+  "spec": "docs/program/specs/20261220111927_carry-user-questions-answers-and-request.md",
+  "summary": "Agent questions, the user's answers (including multi-select and free text) and interruption of an in-flight request are first-class daemon API operations with the documented result and error envelopes, so a client can drive them without relying on any other channel.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Question discovery",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Answer submission",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Request interruption",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Consistency, documentation and preservation",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_questions_interrupt"
+  ],
+  "assumptions": [],
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T11:19:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T12:18:53+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T12:25:47+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T11:19:27+00:00",
+  "started_at": "2026-12-20T12:18:53+00:00",
+  "finished_at": "2026-12-20T12:25:47+00:00",
+  "result": {
+    "summary": "The daemon API question discovery, answer submission and request interruption implementation was already present in the repository and its 16 tests passed. This attempt completed and verified the task: (1) corrected `docs/daemon-api.md` so the result envelope's failure text description and the answer section's settled/declined question semantics match the preserved behaviour; (2) fixed the interruption registry to report the request's operation for known non-interruptible and already-finished requests, matching the documented interruption result; (3) added three tests to `tests/test_daemon_questions_interrupt.py` covering active-project-independence of question scope, preserved settled/declined answer semantics through the API, and distinction of all interruption outcomes including `not_interruptible` with only an accepted interruption changing work. Ran `python3 -m unittest tests.test_daemon_questions_interrupt` (19 tests, all OK) and verified `tests.test_questions` and `tests.test_daemon_api` remain green (58 tests, all OK).",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "src/forgel/api_requests.py",
+      "tests/test_daemon_questions_interrupt.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "30",
+          "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.854s)\nFORGEL_TEST_EVENT {\"duration\": 0.853541, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.360s)\nFORGEL_TEST_EVENT {\"duration\": 0.359766, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.347s)\nFORGEL_TEST_EVENT {\"duration\": 0.34663, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (20.410s)\nFORGEL_TEST_EVENT {\"duration\": 20.409851, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (0.978s)\nFORGEL_TEST_EVENT {\"duration\": 0.977751, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.625s)\nFORGEL_TEST_EVENT {\"duration\": 0.624911, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023079, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.059079, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.205s)\nFORGEL_TEST_EVENT {\"duration\": 0.204914, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.130s)\nFORGEL_TEST_EVENT {\"duration\": 0.130278, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.108s)\nFORGEL_TEST_EVENT {\"duration\": 0.107845, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.170s)\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\nFORGEL_TEST_EVENT {\"duration\": 0.170244, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.120s)\nFORGEL_TEST_EVENT {\"duration\": 0.119579, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104088, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\npassed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.086261, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.085226, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.101211, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.058s)\nFORGEL_TEST_EVENT {\"duration\": 0.058264, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.113s)\nFORGEL_TEST_EVENT {\"duration\": 0.112952, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 19 tests in 24.938s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 19, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Existing declined-question behaviour is preserved per FR-16/AC-16: a declined question can still receive a later answer (the repository's existing planner test requires this), while an answered question cannot be answered or declined again and a settled question cannot be declined again; the documentation now states this accurately."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 52,
+      "estimated_input_tokens": 7440710,
+      "provider_input_tokens": 8519869,
+      "provider_output_tokens": 39210,
+      "cache_hit_tokens": 8321152,
+      "cache_miss_tokens": 198717,
+      "estimated_tokens": 201680,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "FR-7/AC-7 (a question no longer waiting is rejected) versus FR-16/AC-16 (existing question waiting semantics and client-visible behaviour remain unchanged)",
+        "problem": "The repository's existing test `test_a_declined_planner_question_resumes_when_answered_later` requires that a declined question can still be answered later, so rejecting every answer to a question that is no longer pending would break the explicitly preserved existing behaviour.",
+        "proposal": "Treat a decline as recording no decision: an answered question is closed to further answers and declines, a settled question cannot be declined again, and a declined question may still receive a later answer. The daemon API documentation now states this explicitly."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "4d34adbc128452d5a8bd3992658ae17fd61eb36f",
+      "head": "0c0722c9ae1594727351521753ecdf34ac650f78",
+      "commit": "0c0722c9ae1594727351521753ecdf34ac650f78",
+      "commits": [
+        "0c0722c9ae1594727351521753ecdf34ac650f78"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.md"
+  }
+}
