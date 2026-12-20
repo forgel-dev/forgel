@@ -790,6 +790,12 @@ class QuestionAnswerTest(_DaemonCase):
                     "question_id": single.id,
                     "options": ["Local file", "No storage"],
                 },
+                {
+                    "project": self.project_a,
+                    "question_id": single.id,
+                    "options": ["Local file"],
+                    "text": "Keep it in ./data.db",
+                },
                 {"project": self.project_a, "question_id": multi.id},
                 {
                     "project": self.project_a,

@@ -357,6 +357,7 @@ text, never both; a multi-select question takes any number of offered options,
 optionally together with the owner's own text; own text alone is accepted, and
 `decline` records a settled decline instead of an answer. An answer with no
 chosen option and no text, an unknown option, more than one option for a
+single-select question, an offered option together with own text for a
 single-select question, a question id unknown in the project, or an already
 settled question is refused with error `operation_failed` and a message stating
 the reason; the question keeps its state. An explicit project confines
