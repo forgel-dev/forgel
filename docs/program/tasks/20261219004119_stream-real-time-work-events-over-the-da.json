@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,15 @@
     {
       "status": "running",
       "at": "2026-12-20T05:33:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T05:33:58+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T05:23:54+00:00",
-  "finished_at": "2026-12-20T05:33:36+00:00",
+  "finished_at": "2026-12-20T05:33:58+00:00",
   "result": {
     "summary": "Implemented the daemon's live work-event stream as part of the versioned daemon API. The contract now defines a `subscribe` operation that acknowledges a subscriber with a `subscribed` frame and streams `event` frames carrying project, release, task and work-stage attribution. Events cover snapshots of current work, runtime/model/tool activities, continuing activity progress, task status and release stage transitions, and idle state. A late subscriber receives a snapshot of current state and recent recorded actions before live events; each subscriber has its own bounded queue and watcher so concurrent clients, disconnections and slow readers never block the daemon or running work. Client requests, commands and owner messages processed by the daemon main loop are recorded as runtime activities and appear in the stream. Version-incompatible subscriptions receive the structured `version_mismatch` result without disturbing the daemon or its work. Updated the standalone daemon API document to describe subscribing, event contents, ordering, snapshot-first delivery, disconnection behaviour and version compatibility.",
     "plan_note": "the release review correction returned no respec changes",
@@ -325,6 +329,15 @@
         "tag": "v0.15.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
