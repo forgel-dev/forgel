@@ -109,6 +109,23 @@ class GitOpsTest(unittest.TestCase):
             git_ops.commit_all(self.repo, "leak")
         self.assertTrue(git_ops.is_dirty(self.repo))
 
+    def test_example_env_templates_are_committed_but_real_env_files_refused(
+        self,
+    ) -> None:
+        (self.repo / ".env.deploy.example").write_text(
+            "DEPLOY_HOST=example.com\n", encoding="utf-8"
+        )
+        git_ops.commit_all(self.repo, "add deployment example")
+        files = _run(
+            self.repo, "show", "--name-only", "--format=", "HEAD"
+        ).stdout
+        self.assertIn(".env.deploy.example", files)
+        (self.repo / ".env.deploy").write_text(
+            "DEPLOY_HOST=internal.example\n", encoding="utf-8"
+        )
+        with self.assertRaises(GitOperationError):
+            git_ops.commit_all(self.repo, "leak")
+
     def test_commit_paths_ignores_a_deleted_untracked_file(self) -> None:
         (self.repo / "keep.txt").write_text("keep\n", encoding="utf-8")
         (self.repo / "temp.yaml").write_text("temp\n", encoding="utf-8")

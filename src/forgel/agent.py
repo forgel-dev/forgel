@@ -1456,7 +1456,7 @@ def _repo_files(root: Path) -> list[str]:
 
 def _unsafe_name(relative: str) -> bool:
     name = relative.rsplit("/", 1)[-1]
-    if name == ".env.example":
+    if name.startswith(".env.") and name.endswith(".example"):
         return False
     return (
         name.startswith(".env")

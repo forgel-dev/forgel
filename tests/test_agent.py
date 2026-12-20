@@ -11,6 +11,7 @@ from forgel.agent import (
     ProjectAgent,
     SYSTEM_PROMPT,
     UNFORMATTED_REPLY,
+    _unsafe_name,
     append_history,
     build_context,
     continue_request,
@@ -438,6 +439,15 @@ class AgentTest(unittest.TestCase):
         self.assertIn("PROJECT-CONTEXT-MARKER", context)
         self.assertIn("REPO-CONTEXT-MARKER", context)
         self.assertIn("take precedence", context)
+
+    def test_example_env_templates_are_visible_but_real_env_files_hidden(
+        self,
+    ) -> None:
+        self.assertFalse(_unsafe_name(".env.example"))
+        self.assertFalse(_unsafe_name(".env.deploy.example"))
+        self.assertTrue(_unsafe_name(".env"))
+        self.assertTrue(_unsafe_name(".env.local"))
+        self.assertTrue(_unsafe_name(".env.deploy"))
 
     def test_context_reads_only_tracked_documents(self) -> None:
         project = self._project("Alpha", "An alpha brief.")

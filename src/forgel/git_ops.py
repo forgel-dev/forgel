@@ -317,7 +317,7 @@ def secret_like(paths: list[str]) -> list[str]:
     suspicious: list[str] = []
     for path in paths:
         name = path.rsplit("/", 1)[-1]
-        if name == ".env.example":
+        if name.startswith(".env.") and name.endswith(".example"):
             continue
         if (
             name in SECRET_NAMES
