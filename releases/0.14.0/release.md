@@ -6,7 +6,7 @@
 - Release train: `20261218141445506607_both-installers-create-their-own-isolated-virtua`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.14.0
 
 ## Tasks
 
