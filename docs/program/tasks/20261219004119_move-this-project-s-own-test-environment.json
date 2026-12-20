@@ -67,7 +67,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -84,11 +84,15 @@
     {
       "status": "running",
       "at": "2026-12-20T04:49:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T04:50:30+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T01:40:52+00:00",
-  "finished_at": "2026-12-20T04:49:38+00:00",
+  "finished_at": "2026-12-20T04:50:30+00:00",
   "result": {
     "summary": "Connected Forgel's own test environments to the shared test wrapper through project-specific translations and made both views live per test.\n\n- The project's unit-suite adapter now writes a readable progress line (`running <test>`, then `<status> <test> (<duration>)`) at each test start and finish and emits the matching structured start/finish events; the runner bypasses the standard runner's buffered stream text so readable progress is flushed immediately while a test is still running, and failure tracebacks remain in the output.\n- Added a project-specific adapter for this repository's own end-to-end scenario scripts (`forgel-e2e`) that translates the native `FORGEL_SCENARIO_START` / `FORGEL_SCENARIO_FINISH` scenario reports into structured events with identity, status and duration; it runs the wrapped command unchanged and starts no test on its own. Commands invoking this project's e2e scripts are detected for this adapter.\n- Added `tests/e2e/scenario_progress.py`, which prints readable scenario progress and the native reports, and wired every declared e2e driver (self-hosting, client, session, control, release session, client terminal) to report each scenario's start and outcome while it runs, including the release session's repeated-order replay. Declared scenarios, checks, exit codes and state-reset behaviour are unchanged.\n- Switched the declared e2e and e2e_scenarios commands in `environment.yaml` from the fallback adapter to the project adapter and updated the matching documentation examples and the existing environment-switch assertion.\n- Added `tests/test_project_test_environment.py` covering live readable and structured progress for unit tests and e2e scenarios, failing tests keeping failure detail, silent scenarios producing no new events, no tests started by the adapter alone, adapter detection, liveness-judgement delivery and the real scenario loops.\n\nTests run: `python3 -m unittest tests.test_project_test_environment tests.test_test_progress` (25 tests, pass); `tests.test_e2e`, `tests.test_environment`, `tests.test_release_selection_gate`, `tests.test_confined_replan_gate`, `tests.test_daemon_command_surface_gate`, `tests.test_client_terminal_gate`, `tests.test_client_terminal_decisions`, `tests.test_qa_env_command`, `tests.test_environment_env_prefix` (pass); compileall; and a smoke run of the declared `acceptance_e2e` scenario through the wrapper showing live scenario events and readable progress.",
     "plan_note": "the release review correction returned no respec changes",
@@ -488,6 +492,15 @@
         "tag": "v0.15.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
