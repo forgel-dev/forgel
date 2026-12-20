@@ -3,15 +3,39 @@
   "title": "Move this project's own test environment onto the wrapper adapter",
   "spec": "docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md",
   "summary": "The project's own unit and end-to-end test environment reports through an adapter for the single wrapper, so its tests stream progress as it happens instead of a buffered summary and their progress reaches the watchdog.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "R1 — The project's own unit test suite runs through the single test-progress wrapper using an adapter written for that environment and reports through it as the suite proceeds, not only once the whole run has ended.",
+    "R2 — For every unit test that runs, the run produces a progress report at the moment the test starts, naming the test and its running status, and a report at the moment it finishes, naming the test, its outcome status and its duration; both are produced as they happen.",
+    "R3 — Readable progress accompanies the structured reports in the same run output: a human-readable line naming each test and its outcome is produced as the test starts and as it finishes, so a reader follows the suite test by test.",
+    "R4 — The run ends with a closing summary whose outcome and counts agree with the individual reports for tests that passed, failed and were skipped.",
+    "R5 — Every declared end-to-end run reports through the project's adapter for that environment, so each named scenario the run exercises produces a start report and a finish report carrying the scenario's identity, its outcome and its duration while the run is still in progress.",
+    "R6 — A declared end-to-end run closes with a summary that agrees with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's overall outcome failing.",
+    "R7 — The set of declared end-to-end runs and the named scenarios inside them is unchanged by this move: the same runs and the same named scenarios are declared and exercised, none is removed, skipped or weakened, and each declared run still reaches its declared outcome.",
+    "R8 — Output collected while a wrapped run is still going carries the progress reports as they were produced, so live progress derived from it lists the tests or scenarios already started and finished before the run has ended, and shows the run as finished only after its closing summary appears.",
+    "R9 — A liveness judgement following a wrapped test run sees its ongoing progress reports, so a run that keeps producing progress is distinguished from one that has produced none, and no progress report is held back until the end of the run.",
+    "R10 — The project's unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment through its own adapter, and no stage, gate or scenario of the project invokes these test environments outside it.",
+    "R11 — No existing test or scenario is deleted, skipped, loosened or replaced by a weaker check as part of this move; coverage of the unit suite and of the declared scenarios is not reduced, and no hard limit or repeat counter that interrupts the development loop is introduced."
+  ],
+  "acceptance": [
+    "AC-1 — A run of the project's unit suite through the wrapper produces, for every test it executes, a start report and a finish report naming the test, the outcome and the duration; the set of tests reported as finished equals the set the run actually executed, and the executed set is not smaller than before the move.",
+    "AC-2 — Those reports are present in the output collected while the suite is still executing, showing tests started and finished before the suite ended; the run does not rely on a closing summary alone.",
+    "AC-3 — The closing summary agrees with the individual reports in counts of passed, failed and skipped tests, and human-readable lines announcing each test's start and finish appear in the same run output next to the structured reports.",
+    "AC-4 — Each declared end-to-end run produces a start report and a finish report for every named scenario it exercises, naming the scenario with its outcome and duration, while that run is still in progress.",
+    "AC-5 — Each declared end-to-end run closes with a summary consistent with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's outcome failing, observed without altering the declared runs.",
+    "AC-6 — The declared end-to-end runs and their named scenarios are exactly the set declared before this move, and every declared run completes with all of its named scenarios passing.",
+    "AC-7 — Live progress derived from the output collected while a wrapped run is still going lists the tests or scenarios already started and finished when no closing summary is present yet, and reports the run as finished only once the summary is present.",
+    "AC-8 — A liveness check over a wrapped run that keeps reporting progress does not treat the run as silent, and progress reports appear in the collected run output before the run completes rather than at its end.",
+    "AC-9 — Review of how this project starts its tests shows that the unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment reporting through its own adapter.",
+    "AC-10 — No test or scenario was removed, skipped or loosened by the move: the unit suite executes at least as many tests as before, the declared scenario set is unchanged, and the change introduces no hard limit or repeat counter that interrupts the development loop."
+  ],
   "work_packages": [
     {
-      "title": "Unit suite reports per-test progress as it runs",
+      "title": "Unit suite streams per-test progress",
       "requirements": [
         0,
         1,
-        2
+        2,
+        3
       ],
       "acceptance": [
         0,
@@ -20,49 +44,38 @@
       ]
     },
     {
-      "title": "Declared end-to-end runs report per-scenario progress as they run",
+      "title": "Declared end-to-end runs stream per-scenario progress",
       "requirements": [
-        3,
-        4
+        4,
+        5,
+        6
       ],
       "acceptance": [
         3,
-        4
+        4,
+        5
       ]
     },
     {
-      "title": "One adapter and one uniform live progress stream",
+      "title": "Live progress reaches the watchdog during the run",
       "requirements": [
-        5,
+        7,
+        8
+      ],
+      "acceptance": [
         6,
         7
-      ],
-      "acceptance": [
-        5,
-        6,
-        7
       ]
     },
     {
-      "title": "Result fidelity and watchdog liveness",
+      "title": "One wrapper path with coverage preserved",
       "requirements": [
-        8,
-        9
+        9,
+        10
       ],
       "acceptance": [
         8,
         9
-      ]
-    },
-    {
-      "title": "Every stage uses the wrapper and no foreign or documentation-reading checks are added",
-      "requirements": [
-        10,
-        11
-      ],
-      "acceptance": [
-        10,
-        11
       ]
     }
   ],
