@@ -100,19 +100,23 @@ class ConfigStoreTest(unittest.TestCase):
             daemon_config.get_value(self.home, "daemon.interval"), 2.0
         )
         self.assertEqual(
-            daemon_config.value_source(self.home, "telegram.poll_timeout"),
+            daemon_config.value_source(self.home, "daemon.interval"),
             "default",
         )
-        daemon_config.set_value(self.home, "telegram.poll_timeout", "10")
+        daemon_config.set_value(self.home, "daemon.interval", "10")
         self.assertEqual(
-            daemon_config.get_value(self.home, "telegram.poll_timeout"), 10
+            daemon_config.get_value(self.home, "daemon.interval"), 10.0
         )
         self.assertEqual(
-            daemon_config.value_source(self.home, "telegram.poll_timeout"),
+            daemon_config.value_source(self.home, "daemon.interval"),
             "daemon",
         )
         with self.assertRaises(daemon_config.DaemonConfigError):
-            daemon_config.set_value(self.home, "telegram.poll_timeout", "99")
+            daemon_config.set_value(self.home, "daemon.interval", "0.01")
+        with self.assertRaises(daemon_config.DaemonConfigError):
+            daemon_config.set_value(
+                self.home, "telegram.poll_timeout", "10"
+            )
 
     def test_view_includes_sources_and_secrets(self) -> None:
         view = config_store.effective_view(self.home, self.control)

@@ -1,4 +1,4 @@
-"""Runtime control switches shared by the daemon, the CLI and the chat gateway.
+"""Runtime control switches shared by the daemon, the CLI and the console.
 
 ``pause`` is a file-backed switch so it survives a restart and is visible to
 every process that shares ``FORGEL_HOME``. A paused daemon starts no new

@@ -218,7 +218,7 @@ class DeployConfigTest(unittest.TestCase):
                 "DEPLOY_PORT=2200\n"
                 "DEPLOY_BUILD=remote\n"
                 "DEPLOY_DIR=/srv/forgel\n"
-                'TELEGRAM_BOT_TOKEN="secret"\n'
+                'FORGEL_MODEL_API_KEY="secret"\n'
                 "FORGEL_MODEL_NAME=deepseek-chat\n",
                 encoding="utf-8",
             )
@@ -230,7 +230,7 @@ class DeployConfigTest(unittest.TestCase):
             self.assertEqual(
                 config.env,
                 {
-                    "TELEGRAM_BOT_TOKEN": "secret",
+                    "FORGEL_MODEL_API_KEY": "secret",
                     "FORGEL_MODEL_NAME": "deepseek-chat",
                 },
             )
@@ -289,7 +289,7 @@ class DeployFlowTest(unittest.TestCase):
             directory="/srv/forgel",
             image="forgel:test",
             build="remote",
-            env={"TELEGRAM_BOT_TOKEN": "secret"},
+            env={"FORGEL_MODEL_API_KEY": "secret"},
         )
         runner = FakeRunner()
         deploy_up(config, runner=runner, log=lambda _m: None)
@@ -299,7 +299,7 @@ class DeployFlowTest(unittest.TestCase):
         self.assertIn(".env", files)
         self.assertIn("context/Dockerfile", files)
         env_text = files[".env"][0].decode("utf-8")
-        self.assertIn('TELEGRAM_BOT_TOKEN="secret"', env_text)
+        self.assertIn('FORGEL_MODEL_API_KEY="secret"', env_text)
         self.assertIn('FORGEL_IMAGE="forgel:test"', env_text)
         self.assertNotIn("DEPLOY_", env_text)
         commands = "\n".join(item["command"] for item in runner.ssh_calls)
@@ -317,7 +317,7 @@ class DeployFlowTest(unittest.TestCase):
             push=True,
             registry_user="owner",
             registry_token="token",
-            env={"TELEGRAM_BOT_TOKEN": "secret"},
+            env={"FORGEL_MODEL_API_KEY": "secret"},
         )
         runner = FakeRunner()
         deploy_up(config, runner=runner, log=lambda _m: None)
@@ -374,10 +374,20 @@ class EntrypointTest(unittest.TestCase):
             / "deploy"
             / "entrypoint.sh"
         ).read_text(encoding="utf-8")
-        # `docker run forgel:local doctor` and Compose `command: ["telegram"]`
+        # `docker run forgel:local doctor` and Compose `command: ["daemon"]`
         # must both reach the Forgel CLI after the privilege drop.
         self.assertIn("--clear-groups forgel \"$@\"", script)
         self.assertIn("exec forgel \"$@\"", script)
+
+    def test_deployment_definitions_launch_the_daemon_not_a_bot(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        production = (root / "deploy" / "compose.yaml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('command: ["daemon"]', production)
+        self.assertNotIn("telegram", production.lower())
+        local = (root / "compose.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("telegram", local.lower())
 
 
 if __name__ == "__main__":

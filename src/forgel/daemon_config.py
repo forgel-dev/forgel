@@ -21,14 +21,12 @@ CONFIG_FILENAME = "config.toml"
 
 DEFAULTS: dict[str, dict[str, Any]] = {
     "daemon": {"interval": 2.0},
-    "telegram": {"poll_timeout": 25},
     "models": {"base_url": "https://api.deepseek.com/v1"},
 }
 
 # dotted key -> (kind, minimum, maximum)
 SCHEMA: dict[str, tuple[str, float | None, float | None]] = {
     "daemon.interval": ("float", 0.1, 3600.0),
-    "telegram.poll_timeout": ("int", 0, 50),
     "models.base_url": ("str", None, None),
 }
 
@@ -107,12 +105,10 @@ def parse_value(key: str, raw: str) -> Any:
 def _render(data: Mapping[str, Mapping[str, Any]]) -> str:
     sections: dict[str, list[str]] = {
         "daemon": [],
-        "telegram": [],
         "models": [],
     }
     for section, name in (
         ("daemon", "interval"),
-        ("telegram", "poll_timeout"),
         ("models", "base_url"),
     ):
         if name not in data.get(section, {}):
@@ -126,7 +122,7 @@ def _render(data: Mapping[str, Mapping[str, Any]]) -> str:
     lines = [
         "# Forgel daemon configuration. Secrets live in secrets.toml.",
     ]
-    for section in ("daemon", "telegram", "models"):
+    for section in ("daemon", "models"):
         if not sections[section]:
             continue
         lines.append("")

@@ -73,12 +73,15 @@ class LoadEnvTest(unittest.TestCase):
     def test_unrelated_keys_are_not_loaded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / ".env.local").write_text(
-                "PATH=/evil\nFORGEL_OK=yes\n", encoding="utf-8"
+                "PATH=/evil\nTELEGRAM_BOT_TOKEN=token\nFORGEL_OK=yes\n",
+                encoding="utf-8",
             )
             with patch.dict(os.environ, {}, clear=False):
                 os.environ.pop("FORGEL_OK", None)
+                os.environ.pop("TELEGRAM_BOT_TOKEN", None)
                 load_local_env(Path(tmp), None)
                 self.assertNotEqual(os.environ.get("PATH"), "/evil")
+                self.assertIsNone(os.environ.get("TELEGRAM_BOT_TOKEN"))
                 self.assertEqual(os.environ.get("FORGEL_OK"), "yes")
 
 

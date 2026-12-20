@@ -130,7 +130,7 @@ class ConsoleTest(unittest.TestCase):
         text = self._run(["/quit"])
         self.assertNotIn("████", text)
 
-    def test_new_project_and_selection_work_without_telegram(self) -> None:
+    def test_new_project_and_selection_work_in_the_console(self) -> None:
         text = self._run(["/new Demo | A demo brief.", "/projects", "/quit"])
         self.assertIn("Forgel console", text)
         projects = self.ledger.list_projects()

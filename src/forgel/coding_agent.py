@@ -456,7 +456,8 @@ Rules:
   package: install it or report the missing environment.
 - Network access is allowed for installing packages and fetching project
   dependencies. Do not call external APIs for product behavior, deploy, change
-  production, or use Telegram. In the sandbox, dependency installation needs
+  production, or use an external messaging service. In the sandbox, dependency
+  installation needs
   egress; if it is disabled, say so and let the environment contract's image
   or setup install the dependency instead of faking it.
 - Write tests for the requirements and run them. Call done only after the

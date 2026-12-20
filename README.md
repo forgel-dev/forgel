@@ -136,10 +136,9 @@ After adoption, describe a change or ask what is happening as the free text of
 - The pure reports `forgel version` and `forgel cost` stay direct: they must
   work before any setup and never start a daemon, and each answers with its
   report's own value.
-- The long-lived sessions `forgel chat`, `forgel telegram`, `forgel serve` and
-  `forgel live` stay direct: they hold an ongoing connection instead of a
-  one-shot request, and each produces its own continuous output for as long as
-  it lasts.
+- The long-lived sessions `forgel chat`, `forgel serve` and `forgel live` stay
+  direct: they hold an ongoing connection instead of a one-shot request, and
+  each produces its own continuous output for as long as it lasts.
 - Every other engine operation is served by the daemon as described above.
   Forwarding changes nothing a caller observes: the operations offered, the
   arguments each accepts and the single result a call yields stay as described
@@ -197,7 +196,7 @@ A failed call exits with a non-zero status and still writes one JSON object with
 payload never carries secrets.
 
 `forgel say` is the single free-text entry point. It calls the same
-`CommandRouter` the console and Telegram use and reports what the message
+`CommandRouter` the console and clients use and reports what the message
 became — an `answer`, a `plan` (with the `plan` action the planner ran), or a
 control `action` — together with the reply text. Every product request is a
 plan: the planner decides whether it takes one task or several. The CLI layer
@@ -256,9 +255,9 @@ The full contract is in
 
 Requires Python 3.11+.
 
-The engine needs no Telegram bot, no token and no server. Interactive terminal
-work is Forgel Code; the engine's parameterized operations drive the same work
-from a script or terminal:
+The engine needs no external service, no token and no server. Interactive
+terminal work is Forgel Code; the engine's parameterized operations drive the
+same work from a script or terminal:
 
 ```bash
 PYTHONPATH=src python3 -m forgel init "My app" \
@@ -382,22 +381,17 @@ Run the core from the Docker image:
 docker compose run --rm forgel init "My app" --brief "A minimal app."
 ```
 
-## Telegram Interface
+## Local Console
 
-`forgel telegram` runs the chat gateway and the daemon in one process. It uses
-long polling with the standard library and needs no extra services.
+`forgel chat` runs the local console over the same command router:
 
 ```bash
-export TELEGRAM_BOT_TOKEN=...
-export TELEGRAM_ALLOWED_CHAT_IDS=123456789
-PYTHONPATH=src python3 -m forgel telegram --home .forgel-demo
+PYTHONPATH=src python3 -m forgel chat --home .forgel-demo
 ```
 
-The gateway is closed by default: it refuses to start without
-`TELEGRAM_ALLOWED_CHAT_IDS` and ignores every other chat. One daemon serves
-many projects. Each chat selects a project with `/use`; a message without a
-command goes to the agent of the selected project. The agent receives only
-that project's files, configuration and conversation history.
+One daemon serves many projects. Each session selects a project with `/use`; a
+message without a command goes to the agent of the selected project. The agent
+receives only that project's files, configuration and conversation history.
 
 ```text
 /new <name> | <brief>     create a project and select it
@@ -419,9 +413,9 @@ that project's files, configuration and conversation history.
 /pause, /resume           control the daemon
 ```
 
-Production approval asks for an explicit compliance acknowledgement with an
-inline button. The bot answers with the release SHA and records the decision
-in the ledger and `docs/program/approvals.md`.
+Production approval asks for an explicit compliance acknowledgement
+(`--accept-compliance-responsibility`). The engine answers with the release SHA
+and records the decision in the ledger and `docs/program/approvals.md`.
 
 ### Configuration
 
@@ -477,11 +471,9 @@ subagent given the same prompt can stand in for a model call.
 
 ### Secrets
 
-Telegram bots have **no end-to-end encryption**: messages pass through
-Telegram's cloud. `/secret set` deletes the source message immediately and
-stores the value in `$FORGEL_HOME/secrets.toml` with mode `0600`; the value is
-never echoed or written to artifacts. Environment variables take precedence.
-For production, prefer setting secrets over SSH:
+`/secret set` stores the value in `$FORGEL_HOME/secrets.toml` with mode
+`0600`; the value is never echoed or written to artifacts. Environment
+variables take precedence. For production, prefer setting secrets over SSH:
 
 ```bash
 forgel secret set model.api_key   # reads the value without echo
@@ -831,17 +823,6 @@ manual commands. Edit the same file and run `forgel deploy up` to change
 configuration; `status`, `logs`, `restart` and `backup` are available too.
 Image publishing to GHCR is optional; see [docs/deploy.md](docs/deploy.md).
 
-The manual Compose path is still available:
-
-```bash
-cp .env.example .env    # set the token and your chat id
-docker compose --profile telegram up -d --build telegram
-```
-
-The bot and the ledger share the `/data` volume, so state survives restarts.
-The daemon runs from the image; the deployed service is managed through the
-deployment rather than the chat interface.
-
 ## Configuration
 
 - `forgel.toml` — project config: QA runtime, jurisdiction pack, model policy, context window, peak policy, budget.
@@ -850,7 +831,7 @@ deployment rather than the chat interface.
 - `forgel config <project-id>` — show the effective project config.
 - `forgel e2e <project-id> on|off` — enable or disable the real end-to-end verification; it is on by default.
 - `forgel context <project-id> [--raw]` — show the resolved context files and their priority.
-- `forgel doctor` — check the home, registry, ledger, Telegram, model, GitHub and tools before a deployment. See [docs/deploy.md](docs/deploy.md).
+- `forgel doctor` — check the home, registry, ledger, model, GitHub and tools before a deployment. See [docs/deploy.md](docs/deploy.md).
 
 ## Edit Outside Forgel
 
@@ -883,7 +864,7 @@ are available from the chat with `/sync` and `/reconcile`.
 
 ## What it will do
 
-- Chat interface (Telegram) → requirements → a validated recipe (stack + cloud + integrations).
+- Chat and client interface → requirements → a validated recipe (stack + cloud + integrations).
 - Multi-repo project: backend, frontend, infrastructure, E2E.
 - Spec-driven development with clean-context roles: spec writer, developer, reviewer, QA, acceptor.
 - Independent end-to-end QA and acceptance evidence — not "the agent said it works".

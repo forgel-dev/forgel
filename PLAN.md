@@ -15,7 +15,7 @@
 
 Forgel is an open-source autonomous software studio for building and operating cloud services.
 
-The user talks to it through a chat interface (Telegram) and describes a product. Forgel:
+The user talks to it through the local console or a client over the documented daemon API and describes a product. Forgel:
 
 1. Turns the brief into structured requirements.
 2. Selects a **recipe** — a validated composition of plugins (stack + infrastructure + integrations) from a known registry.
@@ -36,7 +36,7 @@ Forgel is a tool, not a closed pipeline. It can run the whole lifecycle, or coex
 
 Forgel runs as a long-lived control-plane process. It never polishes endlessly: each iteration has a finite goal, a definition of done and a budget. When the goal is met or the budget is exhausted, the iteration closes with a recorded verdict, and the daemon waits for the next trigger.
 
-Self-hosting is in place: Forgel develops itself through its own daemon and Telegram interface (M0.5). Another harness may be used for bottlenecks, but it is not the main development environment.
+Self-hosting is in place: Forgel develops itself through its own daemon and local console (M0.5). Another harness may be used for bottlenecks, but it is not the main development environment.
 
 ### Who It Is For
 
@@ -75,7 +75,7 @@ Brand assets, the palette and the GitHub field texts live in `brand/`.
 - React SPA.
 - Postgres + S3-compatible object storage.
 - One cloud provider: Yandex Cloud.
-- Telegram as Forgel's own interface.
+- Local console and a documented daemon API as Forgel's own interface.
 - One jurisdiction pack: a draft for M0, a more complete pack for M1 (legal review optional).
 - Multi-repo from day one.
 - Forgel ships as a Docker image with a Compose quickstart.
@@ -91,7 +91,7 @@ Brand assets, the palette and the GitHub field texts live in `brand/`.
 - Fully automatic production deploys.
 - Regulated domains: dating, gambling, health, children.
 - Hosted hosting and billing.
-- Telegram integration inside the generated product (that is a separate plugin, not Forgel's chat interface).
+- Messaging-service integration inside the generated product (that is a separate plugin, not Forgel's own interface).
 
 ---
 
@@ -151,13 +151,13 @@ Brand assets, the palette and the GitHub field texts live in `brand/`.
 | **D-051** | Fetch before every iteration; rebase on upstream movement; a conflict stops the iteration | Other people and tools push too; force-push would destroy their work | Never `reset --hard` or force-push; conflicts are surfaced to the user |
 | **D-052** | Repo onboarding is a PR; the daemon runs from a released image, not the working copy it modifies | Adopting a repo must be reviewable; a running process must not rewrite its own code | `forgel adopt <repo-url>` opens an onboarding PR; Forgel changes ship via CI-built images |
 | **D-053** | Auto-merge requires all gates, green CI, no blocking reconciliation, budget within cap, no conflict and a PATCH/MINOR change set; post-merge verification auto-reverts on failure | Removing the human merge must not remove the safety net | A merge queue serializes merges; failed post-merge smoke triggers an automatic revert and a stop; MAJOR changes remain human-initiated |
-| **D-054** | Production deploy has three modes: `auto` (opt-in, not recommended), `confirm` (default when configured) and `manual` (no pipeline) | Full automation must be possible, but a human confirmation is a cheap last gate for an irreversible action | `confirm` asks in Telegram and records the approval; `manual` produces a release bundle and instructions; `auto` requires explicit config and a compliance acknowledgement |
-| **D-055** | The chat gateway is a dependency-free Telegram long-poll adapter, closed by default, hosted in the same process as the daemon | Self-hosting should need one process and no extra services; a bot that can spend money must not be open to strangers | `forgel telegram` polls with `urllib`, requires `TELEGRAM_ALLOWED_CHAT_IDS`, maps commands to core functions, and runs pending iterations between polls |
+| **D-054** | Production deploy has three modes: `auto` (opt-in, not recommended), `confirm` (default when configured) and `manual` (no pipeline) | Full automation must be possible, but a human confirmation is a cheap last gate for an irreversible action | `confirm` asks in chat and records the approval; `manual` produces a release bundle and instructions; `auto` requires explicit config and a compliance acknowledgement |
+| **D-055** | The engine's client interface is the local console over one command router and the documented daemon API; no messaging bot runs inside the engine | Self-hosting should need one process and no extra services; a messaging bot is a separate client product | `forgel chat` shares `CommandRouter` with the client API; the engine requires no bot token or external messaging service |
 | **D-056** | Staging approval is a pipeline stage scoped to one generation; production approval requires a completed, approved release and the compliance acknowledgement | An approval given for one release must not carry over to a new generation, and a production decision must be explicit | The pipeline parks at `approval`; approvals live in the ledger and `docs/program/approvals.md` with the reviewed release SHA; production approval without the acknowledgement is rejected |
 | **D-057** | The chat has a selected project per chat session; a message without a command goes to that project's agent | One daemon serves many projects, and the user should not repeat an id on every line | The ledger stores `chat_id → project_id`; `/new` selects the new project, `/use` switches, `/projects` shows the selection |
 | **D-058** | Project contexts are isolated by construction: no shared agent instance, prompt cache or conversation between projects | A leak between customer projects is the most serious failure a studio can have | Every agent call builds context from one project root and its history file; a test asserts that another project's brief and files never appear in the prompt |
 | **D-059** | Configuration is split into daemon and project layers; secrets are separate and never stored in project artifacts | Polling cadence and the model endpoint belong to the installation, while QA, budget and release policy belong to the project | Daemon keys live in `$FORGEL_HOME/config.toml`; project keys in `forgel.toml`; `/config` shows the value and its source; secrets live in env or a `0600` file |
-| **D-060** | Secrets may be set from the chat only through a one-time command that deletes the message; env and the local CLI take precedence | Telegram bots have no end-to-end encryption, but typing a key on a server during MVP development is too slow | `/secret set` deletes the message, stores a `0600` file, never echoes the value and warns about the channel; `forgel secret set` over SSH is the production path |
+| **D-060** | Secrets may be set from the console through a one-time command; env and the local CLI take precedence | Typing a key on a server during MVP development is too slow, while the secret file is a convenience, not a cryptographic guarantee | `/secret set` stores a `0600` file and never echoes the value; `forgel secret set` over SSH is the production path |
 | **D-061** | A project is a container: a `program/` control repository for specs and configuration plus real git repositories under `repos/<id>/` | One project can span a backend and a frontend; a flat workspace hides repository boundaries and makes independent history impossible | New projects use the container layout; legacy flat projects remain readable; sync, QA and the template migrate to the container |
 | **D-062** | Repository hosting is a provider plugin; GitHub is the first implementation | Other teams use GitLab, Gitea or a private server, and the core must not depend on one host | A provider contract covers auth, clone, branch, push, pull request and merge; the in-tree GitHub provider is the reference implementation |
 | **D-063** | A project can be created by adopting an existing repository, and repositories can be added later; control files live outside the code repositories | Users already have code, and a project often grows a repository after it starts | Adoption clones into `repos/<id>/`, initializes `program/` (`forgel.toml`, `program.yaml`, context files) and never regenerates code; `repo add` extends the container |
@@ -174,7 +174,7 @@ Brand assets, the palette and the GitHub field texts live in `brand/`.
 | **D-074** | The core moves to Apache-2.0; the moat is the brand, execution speed, the audit/benchmark data and the future hosted service, not copyleft | The project bets on adoption and virality: AGPL deters companies from embedding and extending the core, while a hosted clone is now unlikely to beat the original on trust, audit and distribution | All code is Apache-2.0 (DCO, no CLA); registry data stays CC0 and docs CC BY 4.0; the trademark and the `conformant` badge remain; a closed hosted clone is answered by brand, data and service quality. Supersedes the core-license part of D-018 |
 | **D-075** | Human involvement is an exception, not a step: agents work autonomously through pre-release work, show a finished result with evidence, and rework on feedback; they stop only for a material fork, an irreversible or destructive action, or missing access | Constant confirmation is the main bottleneck of agent-driven development, while the earlier safety over-correction now costs more than it protects; pre-release work is reversible, so doing and showing beats asking | Prompts and `AGENTS.md` state the policy; every assumption is recorded in the task and report; production, product data, payments, secrets and legal decisions stay human-gated; one consolidated question, never a dialogue |
 | **D-076** | Repository lifecycle is a Forgel command, not manual GitHub work: the project can create a repository in the configured organization and publish the existing local repositories from the CLI or chat | A project grows past ten repositories, and every manual creation step blocks the autonomous loop; the same operation is a deterministic, auditable API call | `repo create` creates the GitHub repository, initializes the local repository, registers it in `program.yaml`, pushes and records a ledger event; `repo publish` creates remotes for existing local repositories; private by default, no deletion and no force-push; the org comes from `[git] org`, `--org` or `FORGEL_GITHUB_ORG` |
-| **D-077** | Channels are adapters over one command router; the local console is the first-class first-run channel, Telegram is a remote adapter, and a VPS is not required to try or use Forgel | A bot token, a public bot and a server are a large first-run tax; the viral funnel must start on a laptop with one command, while the always-on studio is a power mode | `forgel chat` and `forgel telegram` share `CommandRouter`; the local run needs no bot token and no network round-trip; Telegram remains for remote control of an always-on daemon; the launch gate includes a local run in minutes |
+| **D-077** | Channels are adapters over one command router; the local console is the first-class first-run channel and a VPS is not required to try or use Forgel | A server and a bot token are a large first-run tax; the viral funnel must start on a laptop with one command, while the always-on studio is a power mode | `forgel chat` drives `CommandRouter`; the local run needs no network round-trip; the launch gate includes a local run in minutes |
 | **D-078** | Context is a runtime budget, not a model concern: the agent works in sessions, and when the prompt approaches the window or a session hits its step cap, the runtime writes durable state and starts a new session from it | Models cannot reliably count tokens, hard truncation loses information, and asking a human to continue breaks autonomy; the runtime can estimate, persist and hand off deterministically | The window is configurable (`[models] context_window`, `FORGEL_CONTEXT_WINDOW`); compaction triggers at ~70% of the usable budget; state lands in `docs/program/agent/<task>.state.md`; the report and task record show sessions, handoffs and estimated tokens; no human handoff |
 | **D-079** | Context tokens are counted with a real tokenizer when one is installed (`tiktoken`, included in the Docker image); the dependency-free conservative fallback remains for minimal installs | A character heuristic misjudges code and non-English text; a real BPE encoding is a small optional dependency, and the budget only needs to be safe, not exact | `pip install 'forgel[tokens]'` enables `tiktoken`; `FORGEL_TOKENIZER=heuristic` forces the fallback; `forgel doctor` names the backend; provider usage remains the billing truth |
 | **D-080** | A task left `running` by an interrupted process is requeued at daemon start, and the coding agent continues from the durable session state; a crash loop stops after a bounded number of resumes | A crash must not lose work or require a human; the state file and the task record already carry everything needed to continue | Recovery increments `resume_count`; after three resumes the task fails with a clear summary; a single daemon is assumed; the state file is read by the next session |
@@ -186,7 +186,7 @@ Brand assets, the palette and the GitHub field texts live in `brand/`.
 | **D-086** | Review and acceptance are explicit task stages: an independent reviewer with clean context judges the committed diff, and a passing review is accepted automatically unless the project opts into human acceptance | QA proves the gate passes, not that the change is the right one; the reviewer must not see the agent's self-justification. A human does not need to sign off every green task; human acceptance is opt-in for projects that want it | `run_task_review` sends requirements, diff, assumptions and the QA verdict to the model; a failed verdict fails the task; `docs/program/agent/<task>.review.md`; `forgel task accept|reject` and `/task accept|reject`; `FORGEL_TASK_REVIEW` and `FORGEL_TASK_ACCEPT=auto|human`; an errored review never auto-accepts |
 | **D-087** | Failure handling depends on the failure kind: infrastructure is retried within a limit; QA and review rejections are sent back for rework with the feedback within a limit; external causes stop and ask a human; when a budget is exhausted the task is quarantined and its dependents are blocked. An external arbiter resolves a repeated developer/reviewer disagreement | Treating every failure the same either throws away good work or hides a broken foundation; a repeated rejection may mean the acceptance criteria are wrong, not the change, and neither side can settle that alone | `failure.kind` is recorded (`infrastructure`, `external`, `agent`, `qa`, `review`, `criteria`); `FORGEL_TASK_RETRIES`, `FORGEL_TASK_REWORKS`, `FORGEL_TASK_ARBITER`, `FORGEL_PLAN_ON_FAILURE=quarantine|stop|continue`; rework feeds the review/QA feedback into the task; the arbiter returns `accept|fix|criteria` with a report and can rule the criteria wrong; `forgel task retry` and `forgel plan status` are the human controls |
 | **D-088** | Acceptance checks are executable commands stored in the task record, outside the agent's write scope; a criterion that cannot be automated is marked review-only and judged by the independent reviewer. Tests may only be deleted with a recorded justification: the scenario is gone, the behaviour changed and a replacement exists, or the test was wrong; an unjustified deletion is a deterministic review failure | Prose acceptance and self-written tests are not proof; checks the agent cannot edit are an independent oracle, and a deletion policy catches weakened tests | The planner must produce checks per criterion; QA runs the environment gate, the checks and the task test; `--dry-run` shows them; `done.test_removals` records the reason and replacement; the reviewer sees the detected removals and fails unjustified ones |
-| **D-089** | The primary interface is natural language in every channel, not a command per operation: the project agent chooses an answer, a change request or a whitelisted control action. Commands remain only as entry points (`/adopt`, `/new`) and for sensitive state (`/secret`, `/config`, production approval) | A command for every step is a taxonomy nobody remembers; the model already has the project context and can choose the operation, while sensitive operations still need an explicit human act | The agent returns `action` + `action_args` from a whitelist (plan, status, tasks, accept, reject, retry, run, adopt, repo_*, peak, pause/resume, staging approval); the router executes it; the console and Telegram share the path; config, secrets, production approval and destructive actions stay explicit; the console drains after an action |
+| **D-089** | The primary interface is natural language in every channel, not a command per operation: the project agent chooses an answer, a change request or a whitelisted control action. Commands remain only as entry points (`/adopt`, `/new`) and for sensitive state (`/secret`, `/config`, production approval) | A command for every step is a taxonomy nobody remembers; the model already has the project context and can choose the operation, while sensitive operations still need an explicit human act | The agent returns `action` + `action_args` from a whitelist (plan, status, tasks, accept, reject, retry, run, adopt, repo_*, peak, pause/resume, staging approval); the router executes it; the console and clients share the path; config, secrets, production approval and destructive actions stay explicit; the console drains after an action |
 
 | **D-090** | Adopting a local folder links it in place: the folder is the repository, the control artifacts live in `.forgel/` inside it, and no copy of the code is made; an existing `origin` is reused, otherwise a remote may be created, and the folder is never used as a git remote. Remote URLs still clone into a container. The first folder is an entry point, not a one-repository limit | Two copies of the same repository diverge, waste space and block working in parallel with other tools; the folder the user chose is the source of truth, while the project must keep its multi-repository architecture | process artifacts are committed at the repository root (`forgel.toml`, `program.yaml`, `FORGEL.md`, `AGENTS.md`, `docs/program/`); `.forgel/` holds only local state (`project.json`, chat, agent home, staging, caches); `program.yaml` paths are relative; `repo_path` resolves in place; linked projects add local folders by absolute path, create new repositories in a given path and publish a local-only repository; a single-folder project may later move its state into a separate repository (`control extract`) while projects created as multi-repository use the separate control repository; each entry keeps its path, history, baseline and environment; a local Docker sandbox needs the source paths visible to its daemon |
 | **D-091** | The product answers in the language of the user's request, and a finished task is explained by the model from the full evidence — what actually broke and why — not by a fixed status template | The owner needs the cause and the next decision, not an internal state dump; a template cannot account for the specific failure and breaks the language rule | The console and chat detect the script of the last user message (English/Russian fixed strings); the planner stores the request language on each task and the coding agent writes its summary in it; the outcome explainer receives requirements, acceptance checks, agent actions, command exits, QA report, review defects, plan state and recent conversation, and must name the concrete cause or say which evidence is missing |
@@ -243,7 +243,7 @@ Business-model and jurisdiction decisions are not part of this public document. 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ CONTROL PLANE                                                │
-│  Chat gateway (Telegram / web)                               │
+│  Console and client interface                                │
 │  Intake → Recipe selector → Orchestrator (state machine)     │
 │  Task ledger · Artifact store · Gates · Cost accounting      │
 └───────────────────────────┬──────────────────────────────────┘
@@ -264,7 +264,7 @@ Business-model and jurisdiction decisions are not part of this public document. 
 
 ### Core Components
 
-1. **Chat gateway** — Telegram for the MVP, web later.
+1. **Client interface** — local console and documented daemon API.
 2. **Intake** — turns a free-form brief into `requirements.json` (goal, users, features, payments, region, constraints).
 3. **Recipe selector** — a matcher over the registry, not a generator.
 4. **Orchestrator** — a deterministic state machine that keeps state in the ledger.
@@ -292,7 +292,6 @@ forgel/            # engine repository
       stack-fastapi/
       frontend-react/
       provider-yandex/
-      channel-telegram/
       model-deepseek/
   registry/        # JSON catalog (separate repo/service)
   web/             # hosted control plane (later)
@@ -392,7 +391,7 @@ Repo-level artifacts and hierarchy rules are in §7.3.
 | `provider` | provision, deploy, verify, rollback, destroy, observe |
 | `qa` | E2E driver (Playwright/Chromium, Lightpanda, Maestro later) |
 | `model` | OpenAI-compatible endpoint |
-| `channel` | Forgel interface (Telegram) |
+| `channel` | Client interface adapter |
 | `domain` | domain checklists and constraints |
 | `jurisdiction` | legal rules, mandatory requirements, prohibitions and evidence for a region |
 
@@ -453,7 +452,6 @@ permissions:
     "stack-django@1.4",
     "frontend-react@1.1",
     "provider-yandex@1.0",
-    "channel-telegram@1.0",
     "model-deepseek@1.0"
   ],
   "constraints": {
@@ -829,7 +827,7 @@ SemVer governs the proposal class:
 | MINOR | new features, UX/scenario changes, metrics-driven improvements | Not proposed | `release.propose_minor = true` makes Forgel propose them |
 | MAJOR | breaking changes, architecture, platform/store or legal changes | Human-initiated only | Never automatic |
 
-Proposals are written to `docs/program/proposals/<id>.md` and delivered through the chat channel (Telegram in the MVP): what was found, the evidence, the proposed class and the risk. An approved proposal becomes a change set with its own acceptance criteria and budget.
+Proposals are written to `docs/program/proposals/<id>.md` and delivered through the console and client interface: what was found, the evidence, the proposed class and the risk. An approved proposal becomes a change set with its own acceptance criteria and budget.
 
 ### 7.8 Simplicity and Complexity Control
 
@@ -915,7 +913,7 @@ Forgel must never let an agent consume an unbounded budget. This is a rare but c
 - balance monitoring where the provider exposes it, otherwise a mandatory egress proxy enforces the cap;
 - the proxy is the only path to the model endpoint; agents and plugins cannot bypass it.
 
-**Enforcement points:** the agent runtime before every model call; the plugin host before tool calls; the daemon before starting an iteration; a global `forgel pause` / `forgel stop` switch and Telegram commands.
+**Enforcement points:** the agent runtime before every model call; the plugin host before tool calls; the daemon before starting an iteration; a global `forgel pause` / `forgel stop` switch and chat commands.
 
 **Artifacts:** `docs/program/budget/report.md`; ledger `cost` per event; stop records.
 
@@ -989,7 +987,7 @@ Production deploy has three modes, configured in `[deploy]`:
 | Mode | Behavior | Default |
 |---|---|---|
 | `auto` | Forgel deploys without confirmation | Disabled; explicit opt-in; not recommended |
-| `confirm` | Forgel prepares the release, asks the user in Telegram (Deploy / Cancel), then deploys | Default when a deploy provider is configured |
+| `confirm` | Forgel prepares the release, asks the user in chat (Deploy / Cancel), then deploys | Default when a deploy provider is configured |
 | `manual` | No deploy pipeline is configured; Forgel produces the release bundle, runbook and instructions, then stops | Automatic fallback when no provider is configured |
 
 - **`confirm`** is the default when a deploy plugin exists. Approval is recorded in the ledger with the user, time, release SHA and the compliance acknowledgement.
@@ -1294,7 +1292,7 @@ secrets.
 
 **Free text.** `forgel say --text "..." [--project <id>] [--session <key>]` is
 the single free-text entry point. It calls the same `CommandRouter` the console
-and Telegram use (observed by `src/forgel/outcome.py`) and returns the same
+and clients use (observed by `src/forgel/outcome.py`) and returns the same
 structured outcome: an `answer`, a `plan` (with the `plan` action the planner
 ran), or a control `action`, together with the reply text. Every product
 request is a plan; the planner decides whether it takes one task or several.
@@ -1308,8 +1306,8 @@ marks the selected one, and `forgel history` returns the recent conversation of
 the session as JSON, so the client can show a short history without reading
 project files.
 
-**Compatibility.** `forgel chat`, `forgel telegram` and the interactive
-commands keep working unchanged; a bare `forgel` with no operation lists the
+**Compatibility.** `forgel chat` and the interactive commands keep working
+unchanged; a bare `forgel` with no operation lists the
 available operations and ends unsuccessfully instead of opening an interactive
 session. `status`, `task`, `plan`, `pause`, `resume` and `daemon` are taken
 over by the client only when `--json` is given. The written contract for the
@@ -1423,9 +1421,9 @@ Cost per feature and human minutes are measured from day one and capped by the p
 
 ### M0 — Skeleton (2–3 weeks)
 
-**Status:** done — `make demo` runs the hello-world pipeline from brief to staging (`Makefile`, `src/forgel/cli.py`, `src/forgel/orchestrator.py`, `src/forgel/ledger.py`); the Telegram gateway is in `src/forgel/telegram.py` (closed by default, `TELEGRAM_ALLOWED_CHAT_IDS`); the staging approval gate is `src/forgel/approvals.py` with `forgel approve`; the stub registry/recipe is `registry/recipes.json` with `src/forgel/registry.py`; the draft jurisdiction packs are `jurisdiction/generic.json` and `jurisdiction/ru.json`; the Docker image and quickstart are `Dockerfile` and `compose.yaml` (with the `hello-web` template under `src/forgel/templates/hello-web/`); the context-file resolver is `src/forgel/context.py` with `forgel.toml`; licenses and contribution docs are `LICENSE` and `CONTRIBUTING.md`.
+**Status:** done — `make demo` runs the hello-world pipeline from brief to staging (`Makefile`, `src/forgel/cli.py`, `src/forgel/orchestrator.py`, `src/forgel/ledger.py`); the local console is in `src/forgel/console.py`; the staging approval gate is `src/forgel/approvals.py` with `forgel approve`; the stub registry/recipe is `registry/recipes.json` with `src/forgel/registry.py`; the draft jurisdiction packs are `jurisdiction/generic.json` and `jurisdiction/ru.json`; the Docker image and quickstart are `Dockerfile` and `compose.yaml` (with the `hello-web` template under `src/forgel/templates/hello-web/`); the context-file resolver is `src/forgel/context.py` with `forgel.toml`; licenses and contribution docs are `LICENSE` and `CONTRIBUTING.md`.
 
-- Ledger, state machine, artifact store, chat gateway (Telegram, closed by default), staging approval gate.
+- Ledger, state machine, artifact store, local console, staging approval gate.
 - One stub recipe, one stub provider.
 - End-to-end hello world: brief → repo → commit → staging URL.
 - Repository, licenses, CONTRIBUTING/DCO, documentation skeleton.
@@ -1438,7 +1436,7 @@ Cost per feature and human minutes are measured from day one and capped by the p
 
 **Status:** done — the self-hosting exit criterion is met. This repository is the project's own application repository (`.forgel/project.json`: a linked brownfield project of this engine and the sibling client), and its changes are specified, implemented, reviewed, QA'd and accepted through Forgel's own daemon. The ledger records 86 accepted task results, 85 passing reviews and 95 passing QA runs, and the engine's release and version pipeline has run on the engine itself (`Version 0.3.0-alpha.2`).
 
-- Telegram gateway: create a project from a brief, status, sync/reconcile, proposals and approvals.
+- Local console: create a project from a brief, status, sync/reconcile, proposals and approvals.
 - Multi-project chat sessions: one daemon, a selected project per chat, isolated project contexts, configuration from chat.
 - Project agent over an OpenAI-compatible endpoint: intake, questions and change requests.
 - Project container: a `program/` control repository plus one real git repository per code repo; per-repository sync, rollback and complexity.
@@ -1446,9 +1444,9 @@ Cost per feature and human minutes are measured from day one and capped by the p
 - Coding agent tasks executed by the daemon; a manual, budget-gated e2e that builds a minimal blog from a task and validates it with an external, non-development agent.
 - Human approval gate for staging and production; production requires the compliance acknowledgement.
 - GitHub App auth, branch/PR flow, auto-merge and remote fetch/push for self-host.
-- Deploy modes: `confirm` via Telegram as the default; `manual` fallback; `auto` opt-in.
+- Deploy modes: `confirm` by chat acknowledgement as the default; `manual` fallback; `auto` opt-in.
 - Brownfield adoption: point Forgel at its own repository and accept change requests without regenerating it.
-- Deploy the daemon on a server with Docker Compose, a persistent data volume, the bot token and the model key.
+- Deploy the daemon on a server with Docker Compose, a persistent data volume and the model key.
 - **Exit:** a real Forgel change is specified, implemented, reviewed, QA'd and accepted through Forgel itself. Another harness is used only for bottlenecks.
 
 ### M1 — Vertical Slice and Public OSS Alpha (up to 3 months)
@@ -1510,7 +1508,7 @@ Cost per feature and human minutes are measured from day one and capped by the p
 | Q5 | Default browser engine | Playwright/Chromium, Lightpanda | Chromium for visual checks; Lightpanda experimental for non-visual CDP checks |
 | Q6 | How to reconcile external changes | git diff + drift report + human approval | Record and reconcile, never regenerate; update the spec and acceptance only after review |
 | Q7 | Post-release auto-fix thresholds | severity, reversibility, confidence | Money-path and critical security defects auto-fix; ambiguous or risky changes ask; low-signal issues are recorded |
-| Q8 | Where proposals are delivered and approved | Telegram, web | Telegram for the MVP; approval is recorded in the proposal |
+| Q8 | Where proposals are delivered and approved | console, web | Console and client interface; approval is recorded in the proposal |
 | Q9 | Simplicity thresholds and arbiter authority | per-patch budget; auto-internal; ask-visible | Default budgets; the arbiter auto-applies internal simplifications and escalates user-visible or irreversible ones |
 | Q10 | Refactoring thresholds and authority | auto-targeted; proposal-only; structural approval | Default NO_REFACTOR; auto only bounded, internal, net-reducing targeted refactors; structural requires human approval |
 | Q11 | Budget enforcement point | client ledger, egress proxy, provider key | Egress proxy + scoped prepaid keys is mandatory; the ledger is the source of truth |

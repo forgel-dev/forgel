@@ -1,4 +1,4 @@
-"""Project creation and lookup shared by the CLI and the chat gateway."""
+"""Project creation and lookup shared by the CLI and the console."""
 
 from __future__ import annotations
 

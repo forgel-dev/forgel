@@ -38,14 +38,16 @@ class DoctorTest(unittest.TestCase):
             self.assertEqual(code, 0, text)
             self.assertIn("RESULT: OK", text)
             self.assertIn("ledger", text)
-            self.assertIn("telegram", text)
+            self.assertNotIn("telegram", text.lower())
             self.assertIn("model", text)
 
-    def test_doctor_warns_without_telegram_and_model(self) -> None:
+    def test_doctor_warns_without_model_and_ignores_former_bot_settings(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             env = {
-                "TELEGRAM_BOT_TOKEN": "",
-                "TELEGRAM_ALLOWED_CHAT_IDS": "",
+                "TELEGRAM_BOT_TOKEN": "token",
+                "TELEGRAM_ALLOWED_CHAT_IDS": "1",
                 "FORGEL_MODEL_MODE": "off",
                 "FORGEL_MODEL_API_KEY": "",
             }
@@ -55,7 +57,7 @@ class DoctorTest(unittest.TestCase):
                 with redirect_stdout(out):
                     code = cmd_doctor(args)
             self.assertEqual(code, 1)
-            self.assertIn("WARN telegram", out.getvalue())
+            self.assertNotIn("telegram", out.getvalue().lower())
             self.assertIn("WARN model", out.getvalue())
 
 

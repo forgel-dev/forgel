@@ -53,6 +53,8 @@ class SecretsTest(unittest.TestCase):
 
     def test_unknown_and_multiline_values_are_rejected(self) -> None:
         with self.assertRaises(SecretError):
+            set_secret(self.home, "telegram.bot_token", "token")
+        with self.assertRaises(SecretError):
             set_secret(self.home, "unknown.key", "value")
         with self.assertRaises(SecretError):
             set_secret(self.home, "model.api_key", "line1\nline2")

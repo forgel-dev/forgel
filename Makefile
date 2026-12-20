@@ -10,7 +10,7 @@ test:
 lint:
 	$(PYTHON) -m compileall -q -x 'templates' src tests
 
-# Local console: the same commands as Telegram, no bot token and no server.
+# Local console: the same chat commands in the terminal, no server.
 chat:
 	$(PYTHON) -m forgel chat --home .forgel-demo
 

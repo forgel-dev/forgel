@@ -1000,10 +1000,10 @@ carried out directly in the invoking process, each for its own reason.
 - The pure reports — the version report and the cost report — must work before
   any setup and must never start a daemon; each answers with its report's own
   value.
-- The long-lived sessions — the engine's interactive console session, its chat
-  gateway, its project server and its streaming session — hold an ongoing
-  connection instead of a one-shot request; each produces its own continuous
-  output for as long as it lasts.
+- The long-lived sessions — the engine's interactive console session, its
+  project server and its streaming session — hold an ongoing connection
+  instead of a one-shot request; each produces its own continuous output for as
+  long as it lasts.
 
 Every other operation the engine offers is served by the daemon as described
 above.
@@ -1050,10 +1050,10 @@ accepted when a reader can confirm each of the following:
 - the pure reports — the version report and the cost report — stay direct
   because they must work before any setup and must never start a daemon, and
   each answers with its report's own value;
-- the long-lived sessions — the engine's interactive console, its chat gateway,
-  its project server and its streaming session — stay direct because they hold
-  an ongoing connection instead of a one-shot request, and each produces its own
-  continuous output for as long as it lasts;
+- the long-lived sessions — the engine's interactive console, its project
+  server and its streaming session — stay direct because they hold an ongoing
+  connection instead of a one-shot request, and each produces its own continuous
+  output for as long as it lasts;
 - every other operation the engine offers is served by the daemon, so a reader
   determines for each operation whether its outcome is produced in the invoking
   process or inside the daemon;

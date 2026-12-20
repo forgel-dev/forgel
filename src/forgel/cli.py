@@ -85,7 +85,6 @@ from .secrets import (
     set_secret,
 )
 from .sync import SyncError, reconcile_project, sync_project
-from .telegram import TelegramConfig, TelegramConfigError, run_bot
 from .i18n import has as _has
 from .i18n import t as _t
 
@@ -124,7 +123,6 @@ _DOCTOR_LABELS = {
     "sandbox": "cli_doctor_sandbox",
     "sandbox images": "cli_doctor_sandbox_images",
     "sandbox limits": "cli_doctor_sandbox_limits",
-    "telegram": "cli_doctor_telegram",
     "model": "cli_doctor_model",
     "github auth": "cli_doctor_github_auth",
     "git version": "cli_doctor_git_version",
@@ -1684,19 +1682,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         report("sandbox", _say("cli_doctor_local"))
 
-    try:
-        telegram = TelegramConfig.from_env(home=settings.home)
-        report(
-            "telegram",
-            _say(
-                "cli_doctor_telegram_value",
-                count=len(telegram.allowed_chat_ids),
-                timeout=telegram.poll_timeout,
-            ),
-        )
-    except TelegramConfigError as exc:
-        report("telegram", str(exc), False)
-
     model = build_model_client(settings.home, log=lambda _m: None)
     if model is None:
         report(
@@ -1988,37 +1973,6 @@ def cmd_scenario(args: argparse.Namespace) -> int:
         sandbox.close()
 
 
-def cmd_telegram(args: argparse.Namespace) -> int:
-    settings = _settings(args)
-    try:
-        config = TelegramConfig.from_env(home=settings.home)
-    except TelegramConfigError as exc:
-        print(_say("cli_error", error=exc), file=sys.stderr)
-        return 1
-    ledger = _ledger(settings)
-    try:
-        print(
-            _say(
-                "cli_telegram_started",
-                count=len(config.allowed_chat_ids),
-            ),
-            file=sys.stderr,
-        )
-        run_bot(
-            settings,
-            ledger,
-            config,
-            daemon=not args.no_daemon,
-            interval=args.interval,
-            poll_timeout=args.poll_timeout,
-        )
-        return 0
-    except KeyboardInterrupt:
-        return 0
-    finally:
-        ledger.close()
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="forgel",
@@ -2202,7 +2156,7 @@ def build_parser() -> argparse.ArgumentParser:
     setup.set_defaults(func=cmd_setup)
 
     chat = subparsers.add_parser(
-        "chat", help="Local console: the same commands without Telegram"
+        "chat", help="Local console: the same chat commands in the terminal"
     )
     chat.add_argument("--project", default="")
     chat.add_argument("--no-daemon", action="store_true")
@@ -2226,29 +2180,6 @@ def build_parser() -> argparse.ArgumentParser:
     sandbox.add_argument("--root", default="")
     sandbox.add_argument("--home", default=None)
     sandbox.set_defaults(func=cmd_scenario)
-
-    telegram = subparsers.add_parser(
-        "telegram", help="Run the Telegram gateway and the daemon"
-    )
-    telegram.add_argument("--home", default=None)
-    telegram.add_argument(
-        "--interval",
-        type=float,
-        default=None,
-        help="Daemon cycle interval (default: daemon.interval in config.toml)",
-    )
-    telegram.add_argument(
-        "--poll-timeout",
-        type=int,
-        default=None,
-        help="Long-polling timeout in seconds (default: daemon config or env)",
-    )
-    telegram.add_argument(
-        "--no-daemon",
-        action="store_true",
-        help="Serve commands only; do not run iterations",
-    )
-    telegram.set_defaults(func=cmd_telegram)
 
     task = subparsers.add_parser(
         "task", help="Queue or list coding-agent tasks"

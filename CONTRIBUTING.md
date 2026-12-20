@@ -55,9 +55,7 @@ PYTHONPATH=src python3 -m forgel approve <project-id> --scope staging
 PYTHONPATH=src python3 -m forgel run <project-id> --home .forgel-demo
 ```
 
-`forgel telegram` runs the same core behind a Telegram chat interface; see the
-README. It needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS` and is
-closed to every other chat.
+`forgel chat` runs the same core as a local console; see the README.
 
 ## Project Layout
 

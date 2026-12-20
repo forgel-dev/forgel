@@ -158,9 +158,6 @@
       "tasks-human",
       "tasks-json"
     ],
-    "telegram": [
-      "telegram-missing-config"
-    ],
     "use": [
       "use-failure-human",
       "use-failure-json",
@@ -215,7 +212,6 @@
     "sync",
     "task",
     "tasks",
-    "telegram",
     "use",
     "version"
   ],
@@ -262,7 +258,6 @@
     "sync": "forwarded outcome equals this direct-processing baseline",
     "task": "forwarded outcome equals this direct-processing baseline",
     "tasks": "forwarded outcome equals this direct-processing baseline",
-    "telegram": "forwarded outcome equals this direct-processing baseline",
     "use": "forwarded outcome equals this direct-processing baseline",
     "version": "forwarded outcome equals this direct-processing baseline"
   },
@@ -338,7 +333,6 @@
     "tasks-failure-json": "tasks",
     "tasks-human": "tasks",
     "tasks-json": "tasks",
-    "telegram-missing-config": "telegram",
     "use-failure-human": "use",
     "use-failure-json": "use",
     "use-success-human": "use",
@@ -445,7 +439,7 @@
     "doctor": {
       "exit": 1,
       "stderr": "",
-      "stdout": "home: <home>\nOK   home writable          <home>\nOK   registry               <repo>/registry/recipes.json\nOK   jurisdictions          <repo>/jurisdiction\nOK   templates              <repo>/src/forgel/templates\nOK   ledger                 <home>/ledger.sqlite3 (1 projects)\nOK   control                paused\nOK   context window         1000000\nOK   tokenizer              heuristic (3 chars/token)\nOK   task pipeline          qa={qa}, review={review}, accept={accept}\nOK   model schedule         always; off-peak now\nOK   sandbox                local (single-tenant)\nWARN telegram               TELEGRAM_BOT_TOKEN is required (env or /secret)\nWARN model                  not configured; free text disabled\nWARN github auth            no API token (GitHub App, PAT or GitHub CLI session); git uses SSH or the host HTTPS session\nWARN git                    not found\nWARN docker                 not found\nWARN node                   not found\nWARN npm                    not found\nRESULT: ISSUES (telegram, model, github auth, git, docker, node, npm)\n"
+      "stdout": "home: <home>\nOK   home writable          <home>\nOK   registry               <repo>/registry/recipes.json\nOK   jurisdictions          <repo>/jurisdiction\nOK   templates              <repo>/src/forgel/templates\nOK   ledger                 <home>/ledger.sqlite3 (1 projects)\nOK   control                paused\nOK   context window         1000000\nOK   tokenizer              heuristic (3 chars/token)\nOK   task pipeline          qa={qa}, review={review}, accept={accept}\nOK   model schedule         always; off-peak now\nOK   sandbox                local (single-tenant)\nWARN model                  not configured; free text disabled\nWARN github auth            no API token (GitHub App, PAT or GitHub CLI session); git uses SSH or the host HTTPS session\nWARN git                    not found\nWARN docker                 not found\nWARN node                   not found\nWARN npm                    not found\nRESULT: ISSUES (model, github auth, git, docker, node, npm)\n"
     },
     "e2e-missing-project": {
       "exit": 1,
@@ -625,7 +619,7 @@
     "secret-list": {
       "exit": 0,
       "stderr": "",
-      "stdout": "telegram.bot_token         missing\nmodel.api_key              missing\ngithub.token               missing\ngithub.app_id              missing\ngithub.app_private_key     missing\ngithub.app_private_key_path missing\ngithub.installation_id     missing\n"
+      "stdout": "model.api_key              missing\ngithub.token               missing\ngithub.app_id              missing\ngithub.app_private_key     missing\ngithub.app_private_key_path missing\ngithub.installation_id     missing\n"
     },
     "serve-missing-project": {
       "exit": 1,
@@ -701,11 +695,6 @@
       "exit": 0,
       "stderr": "",
       "stdout": "{\"ok\": true, \"kind\": \"tasks\", \"text\": \"No tasks. A product request sent as a plain message is planned and queues its tasks.\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}, \"tasks\": []}\n"
-    },
-    "telegram-missing-config": {
-      "exit": 1,
-      "stderr": "error: TELEGRAM_BOT_TOKEN is required (env or /secret)\n",
-      "stdout": ""
     },
     "use-failure-human": {
       "exit": 1,

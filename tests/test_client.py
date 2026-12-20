@@ -1038,7 +1038,7 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertIsNone(maybe_dispatch(["task", "list", self.project_id]))
         self.assertIsNone(maybe_dispatch(["chat"]))
         self.assertIsNone(maybe_dispatch([]))
-        self.assertIsNone(maybe_dispatch(["telegram"]))
+        self.assertIsNone(maybe_dispatch(["version"]))
 
 
 if __name__ == "__main__":

@@ -2,8 +2,8 @@
 
 A server is not required to try Forgel: Forgel Code is the interactive
 terminal client, and the engine's `forgel chat` operation runs the same
-commands and the same daemon on a laptop with no bot token. This deployment is
-the always-on mode, where Telegram becomes a remote control.
+commands and the same daemon on a laptop. This deployment is the always-on mode
+of the daemon.
 
 The recommended path is one local command. `forgel deploy` reads
 `.env.deploy`, talks to the server over SSH, prepares the image, writes the
@@ -64,8 +64,6 @@ DEPLOY_PUSH=false
 # DEPLOY_REGISTRY_USER / DEPLOY_REGISTRY_TOKEN for a private registry
 # DEPLOY_APP_KEY_FILE=./github-app.pem
 
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_ALLOWED_CHAT_IDS=123456789
 FORGEL_MODEL_API_KEY=...
 FORGEL_MODEL_BASE_URL=https://api.deepseek.com/v1
 FORGEL_MODEL_NAME=deepseek-chat
@@ -240,8 +238,8 @@ and point the project at them, or wait for a dedicated services sandbox.
 
 ### Secrets
 
-- Keep `.env.deploy` at `0600`. It contains the bot token, model key and
-  optionally GitHub credentials.
+- Keep `.env.deploy` at `0600`. It contains the model key and optionally
+  GitHub credentials.
 - The utility never puts secrets in command arguments or logs. The remote
   `.env` and the secrets directory are `0600`/`0700`.
 - Prefer environment variables for daemon secrets in production. The
@@ -269,34 +267,13 @@ and point the project at them, or wait for a dedicated services sandbox.
   controller decides each step from the evidence. An external arbiter
   (`FORGEL_TASK_ARBITER`) resolves a repeated conflict. A stopped task never
   blocks the rest of its milestone; `/task retry` requeues it.
-- The bot uses outbound long polling; no inbound port is needed. Restrict SSH
-  and keep the host patched.
+- The daemon needs no inbound port; restrict SSH and keep the host patched.
 - Budget enforcement is not implemented yet (M1). Use a scoped, prepaid model
   key with auto top-up disabled.
 
-## Manual Fallback
-
-Use this for debugging or when SSH-based deployment is not available. On the
-server:
-
-```bash
-git clone https://github.com/forgel-dev/forgel.git
-cd forgel
-cp .env.example .env && chmod 600 .env
-# edit .env
-docker compose --profile telegram up -d --build telegram
-docker compose logs -f telegram
-docker compose exec telegram forgel doctor
-```
-
-This builds from source on the server and uses the repository's root
-`compose.yaml`. The `forgel deploy` utility uses the production file in
-`deploy/compose.yaml` instead: an explicit image, `restart: unless-stopped`,
-bounded logs, an `.env` file and the `secrets` mount.
-
 ## First Project
 
-From an allowed chat:
+From the local console or a client:
 
 ```text
 /new notes app | A small notes app with a web UI and a health check.

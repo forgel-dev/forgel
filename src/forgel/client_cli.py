@@ -11,7 +11,7 @@ operation-specific field (``task``, ``tasks``, ``plan``, ``project``,
 ``projects``, ``history``, ``questions``, ``answer``, ``paused`` or
 ``cycles``). Free text goes through
 :func:`forgel.outcome.handle_outcome`, which delegates to the same
-``CommandRouter`` the console and Telegram use; the CLI never reimplements a
+``CommandRouter`` the console and clients use; the CLI never reimplements a
 command.
 """
 

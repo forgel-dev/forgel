@@ -59,6 +59,7 @@ class NoRequestLaunchTest(unittest.TestCase):
         self.assertTrue(names, out)
         for name in ("say", "status", "plan", "live", "questions", "version"):
             self.assertIn(name, names)
+        self.assertNotIn("telegram", names)
         self.assertNotIn("forgel>", out)
         self.assertNotIn("interactive", out.lower())
         self.assertNotIn("forgel>", err)
@@ -92,6 +93,20 @@ class NoRequestLaunchTest(unittest.TestCase):
             with redirect_stdout(out), redirect_stderr(err):
                 with self.assertRaises(SystemExit) as raised:
                     entry.main(["not-an-operation"])
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertIn("invalid choice", err.getvalue())
+        self.assertEqual(out.getvalue().strip(), "")
+
+    def test_the_removed_bot_operation_fails_as_unknown(self) -> None:
+        out = io.StringIO()
+        err = io.StringIO()
+        with patch(
+            "forgel.forwarding.forward",
+            side_effect=AssertionError("the removed operation was forwarded"),
+        ):
+            with redirect_stdout(out), redirect_stderr(err):
+                with self.assertRaises(SystemExit) as raised:
+                    entry.main(["telegram"])
         self.assertNotEqual(raised.exception.code, 0)
         self.assertIn("invalid choice", err.getvalue())
         self.assertEqual(out.getvalue().strip(), "")

@@ -1,4 +1,4 @@
-# Production deployment of the Forgel Telegram daemon.
+# Production deployment of the Forgel daemon.
 # Written to the remote server by `forgel deploy`; do not edit it there.
 # The Compose project name comes from COMPOSE_PROJECT_NAME in .env (v1/v2).
 version: "3.9"
@@ -7,7 +7,7 @@ services:
   forgel:
     image: ${FORGEL_IMAGE:?FORGEL_IMAGE is required}
     restart: unless-stopped
-    command: ["telegram"]
+    command: ["daemon"]
     env_file:
       - .env
     environment:

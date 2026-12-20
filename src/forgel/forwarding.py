@@ -33,11 +33,11 @@ from .language import detect as detect_language
 
 # Operations that stay direct in the invoking process. The daemon's own
 # lifecycle operations control the loop; version and cost are pure reports that
-# must work before anything is set up and never start a worker; chat, telegram,
-# serve and live are long-lived interactive surface sessions rather than
-# one-shot operations the loop can serve between iterations.
+# must work before anything is set up and never start a worker; chat, serve and
+# live are long-lived interactive surface sessions rather than one-shot
+# operations the loop can serve between iterations.
 DIRECT_COMMANDS = frozenset(
-    {"daemon", "version", "cost", "chat", "telegram", "serve", "live"}
+    {"daemon", "version", "cost", "chat", "serve", "live"}
 )
 
 # The JSON envelope kind each forwarded client command reports on failure.

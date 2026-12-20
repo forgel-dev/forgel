@@ -13,8 +13,8 @@ Precedence, highest first:
 4. ``$FORGEL_HOME/.env.local``;
 5. ``$FORGEL_HOME/.env``.
 
-Only ``FORGEL_*`` and ``TELEGRAM_*`` keys are loaded: a local file cannot
-rewrite ``PATH`` or inject unrelated variables.
+Only ``FORGEL_*`` keys are loaded: a local file cannot rewrite ``PATH`` or
+inject unrelated variables.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 
 FILES = (".env.local", ".env")
-ALLOWED_PREFIXES = ("FORGEL_", "TELEGRAM_")
+ALLOWED_PREFIXES = ("FORGEL_",)
 KEY_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "env.local.example"

@@ -9,9 +9,7 @@ receives only that project's context.
 from __future__ import annotations
 
 import re
-import secrets
 import shlex
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -112,9 +110,6 @@ HELP = _t("en", "help")
 @dataclass(frozen=True)
 class Reply:
     text: str
-    reply_markup: dict[str, Any] | None = None
-    callback_text: str = ""
-    delete_source: bool = False
     failed: bool = False
     # Whether the console should let the runtime continue after this reply.
     drain: bool = True
@@ -184,8 +179,6 @@ class CommandRouter:
         # A surface with a live channel tells the owner something while a
         # request still runs; without one, the answer carries it.
         self.announce = announce
-        self._production_tokens: dict[str, tuple[str, float]] = {}
-        self._token_ttl = 900.0
         self._languages: dict[int, str] = {}
 
     # ------------------------------------------------------------- language
@@ -358,70 +351,6 @@ class CommandRouter:
                 command=command,
             )
         return handler(chat_id, rest, actor)
-
-    def handle_callback(self, chat_id: int, data: str, actor: str) -> Reply:
-        parts = data.split(":")
-        if len(parts) != 3 or parts[0] != "ap":
-            return Reply(
-                self._text(chat_id, "chat_unknown_action"),
-                callback_text=self._text(
-                    chat_id, "chat_callback_unknown"
-                ),
-            )
-        _, token, action = parts
-        entry = self._production_tokens.pop(token, None)
-        if entry is None or time.time() - entry[1] > self._token_ttl:
-            return Reply(
-                self._text(chat_id, "chat_approval_expired"),
-                callback_text=self._text(
-                    chat_id, "chat_callback_expired"
-                ),
-            )
-        project_id = entry[0]
-        if action == "no":
-            return Reply(
-                self._text(
-                    chat_id,
-                    "chat_production_cancelled",
-                    project=project_id,
-                ),
-                callback_text=self._text(
-                    chat_id, "chat_callback_cancelled"
-                ),
-            )
-        if action != "ok":
-            return Reply(
-                self._text(chat_id, "chat_unknown_action"),
-                callback_text=self._text(
-                    chat_id, "chat_callback_unknown"
-                ),
-            )
-        try:
-            record = record_approval(
-                self.ledger,
-                project_id,
-                scope="production",
-                actor=actor,
-                decision="approved",
-                compliance_ack=True,
-                notes="confirmed in Telegram",
-            )
-        except ApprovalError as exc:
-            return Reply(
-                self._text(chat_id, "chat_error", error=exc),
-                callback_text=self._text(
-                    chat_id, "chat_callback_not_approved"
-                ),
-                failed=True,
-            )
-        return Reply(
-            self._approval_text(
-                chat_id, record, production=True
-            ),
-            callback_text=self._text(
-                chat_id, "chat_callback_approved"
-            ),
-        )
 
     # ------------------------------------------------------------- projects
 
@@ -1514,32 +1443,7 @@ class CommandRouter:
                         project=project_id,
                     )
                 )
-            token = secrets.token_hex(4)
-            self._production_tokens[token] = (project_id, time.time())
-            markup = {
-                "inline_keyboard": [
-                    [
-                        {
-                            "text": self._text(
-                                chat_id, "chat_button_accept"
-                            ),
-                            "callback_data": f"ap:{token}:ok",
-                        }
-                    ],
-                    [
-                        {
-                            "text": self._text(
-                                chat_id, "chat_button_cancel"
-                            ),
-                            "callback_data": f"ap:{token}:no",
-                        }
-                    ],
-                ]
-            }
-            return Reply(
-                self._production_prompt(chat_id, project),
-                reply_markup=markup,
-            )
+            return Reply(self._production_prompt(chat_id, project))
 
         try:
             record = record_approval(
@@ -1873,7 +1777,7 @@ class CommandRouter:
                 return self._error(chat_id, "chat_error", error=exc)
             current = daemon_config.get_value(self.settings.home, key)
             note = ""
-            if key in {"daemon.interval", "telegram.poll_timeout"}:
+            if key == "daemon.interval":
                 note = self._text(chat_id, "chat_config_restart")
             return Reply(
                 self._text(
@@ -1947,21 +1851,14 @@ class CommandRouter:
                 path = set_secret(self.settings.home, key, value)
             except (SecretError, OSError) as exc:
                 return self._error(chat_id, "chat_error", error=exc)
-            restart = (
-                self._text(chat_id, "chat_secret_restart")
-                if key == "telegram.bot_token"
-                else ""
-            )
             return Reply(
                 self._text(
                     chat_id,
                     "chat_secret_saved",
                     key=key,
                     file=path.name,
-                    restart=restart,
                     note=note,
-                ),
-                delete_source=True,
+                )
             )
         if action == "delete":
             if len(tokens) < 2:
@@ -2007,8 +1904,6 @@ class CommandRouter:
             if text and text not in reply.text:
                 return Reply(
                     f"{text}\n\n{reply.text}",
-                    reply.reply_markup,
-                    reply.callback_text,
                     failed=reply.failed,
                 )
             return reply
@@ -2313,10 +2208,7 @@ class CommandRouter:
 
     def _message(self, chat_id: int, text: str, actor: str) -> Reply:
         if looks_like_secret(text):
-            return Reply(
-                self._text(chat_id, "chat_secret_looks"),
-                delete_source=True,
-            )
+            return Reply(self._text(chat_id, "chat_secret_looks"))
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project

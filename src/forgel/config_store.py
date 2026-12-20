@@ -5,7 +5,7 @@ Two layers, one view:
 * project: ``forgel.toml`` in the project's control directory;
 * daemon: ``$FORGEL_HOME/config.toml``.
 
-Only whitelisted keys can be changed from the chat gateway. Every write is
+Only whitelisted keys can be changed from the console. Every write is
 validated by parsing the file again; an invalid value restores the previous
 file content.
 """

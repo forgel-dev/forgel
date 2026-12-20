@@ -58,7 +58,7 @@ ENVELOPE_KEYS = {"ok", "kind", "text", "error"}
 # Operations that stay direct: daemon lifecycle control, the version report,
 # the read-only cost report and the long-lived interactive or server surfaces.
 DIRECT_OPERATIONS = frozenset(
-    {"daemon", "version", "cost", "chat", "telegram", "serve", "live"}
+    {"daemon", "version", "cost", "chat", "serve", "live"}
 )
 
 
@@ -83,7 +83,6 @@ def _probes() -> list[Probe]:
         Probe("version-human", "version", ("version",)),
         Probe("cost-failure", "cost", ("cost", "missing-project", "--home", "{home}")),
         Probe("chat-missing-project", "chat", ("chat", "--project", "missing-project", "--home", "{home}")),
-        Probe("telegram-missing-config", "telegram", ("telegram", "--home", "{home}")),
         Probe("serve-missing-project", "serve", ("serve", "missing-project", "--home", "{home}")),
         Probe("live-missing-json", "live", ("live", "--project", "missing-project", "--json", "--home", "{home}")),
         Probe("live-missing-human", "live", ("live", "--project", "missing-project", "--home", "{home}")),
@@ -1305,7 +1304,6 @@ class ForwardingEntryTest(unittest.TestCase):
             (["cost", project, "--home", str(home)], ""),
             (["live", "--home", str(home)], ""),
             (["serve", "missing-project", "--home", str(home)], ""),
-            (["telegram", "--home", str(home)], ""),
         )
         os.kill(pid, signal.SIGSTOP)
         try:

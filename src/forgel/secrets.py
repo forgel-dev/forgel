@@ -1,14 +1,9 @@
 """Secret storage for the daemon.
 
 Environment variables win over the local file. The file exists for the MVP
-convenience of setting a key from the chat gateway; it is written with mode
-``0600`` and is never read into an artifact or a log.
-
-Telegram bots have no end-to-end encryption: a secret sent to a bot still
-passes through Telegram's cloud. The gateway deletes the message immediately,
-but the operator must treat this as a convenience, not a cryptographic
-guarantee. Use ``forgel secret set`` over SSH or environment variables in
-production.
+convenience of setting a key locally; it is written with mode ``0600`` and is
+never read into an artifact or a log. Use ``forgel secret set`` over SSH or
+environment variables in production.
 """
 
 from __future__ import annotations
@@ -20,7 +15,6 @@ from pathlib import Path
 from typing import Mapping
 
 SECRET_KEYS: dict[str, tuple[str, ...]] = {
-    "telegram.bot_token": ("TELEGRAM_BOT_TOKEN",),
     "model.api_key": ("FORGEL_MODEL_API_KEY",),
     "github.token": ("FORGEL_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"),
     "github.app_id": ("FORGEL_GITHUB_APP_ID", "GITHUB_APP_ID"),

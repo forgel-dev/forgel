@@ -7,7 +7,7 @@ repository with no remote, local repository creation instead of a provider,
 and no GitHub credentials. Everything a scenario writes stays in a temporary
 tree; the caller can keep it for inspection or let it be removed.
 
-The runner drives the same CommandRouter the console and Telegram use. It
+The runner drives the same CommandRouter the console and clients use. It
 executes the agent's actions against the sandbox, so a scenario observes the
 real intake, planning, task and release behaviour rather than a canned
 transcript.

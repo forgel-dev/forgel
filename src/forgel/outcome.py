@@ -1,6 +1,6 @@
 """Structured outcomes from the shared command router.
 
-``forgel say`` must answer with the same decision the console and Telegram
+``forgel say`` must answer with the same decision the console and clients
 get: an answer, a queued task, a plan or a control action. The router stays the
 only dispatcher; this module observes one routed call and reports what it
 became, so the client never grows a second dispatch table.
