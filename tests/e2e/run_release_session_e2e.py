@@ -53,6 +53,7 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel import (  # noqa: E402
@@ -69,6 +70,8 @@ from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.runtime_model import PROCESS  # noqa: E402
+from gate_report import tail  # noqa: E402
+from tests.install_channel import DistributionChannel  # noqa: E402
 import scenario_progress  # noqa: E402
 
 TASKS_DIR = "docs/program/tasks"
@@ -5735,7 +5738,7 @@ def _daemon_surface_environment(
     values = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith(("FORGEL_", "GITHUB_"))
+        if not key.startswith(("FORGEL_", "GITHUB_", "PIP_"))
         and key not in {"PYTHONPATH", "DISPLAY", "TERM", "VIRTUAL_ENV"}
     }
     parts: list[str] = []
@@ -6066,6 +6069,37 @@ def _surface_outcome(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _daemon_surface_package_channel() -> DistributionChannel:
+    """A local package directory for the installer's runtime dependencies."""
+
+    channel = DistributionChannel()
+    channel.add_release(
+        "cryptography",
+        "42.0.0",
+        package_files={
+            "cryptography/__init__.py": '__version__ = "42.0.0"\n',
+        },
+    )
+    channel.add_release(
+        "tiktoken",
+        "0.7.0",
+        package_files={
+            "tiktoken/__init__.py": (
+                "class _Encoding:\n"
+                "    def __init__(self, name):\n"
+                "        self.name = name\n\n"
+                "    def encode(self, text, disallowed_special=()):\n"
+                "        return text.split()\n\n\n"
+                "def encoding_for_model(model):\n"
+                "    return _Encoding('cl100k_base')\n\n\n"
+                "def get_encoding(name):\n"
+                "    return _Encoding(name or 'cl100k_base')\n"
+            ),
+        },
+    )
+    return channel
+
+
 class DaemonCommandSurfaceRun:
     """One fresh, isolated installed engine and client installation."""
 
@@ -6088,16 +6122,25 @@ class DaemonCommandSurfaceRun:
         self.installed_engine = ""
         self.shells: list[TerminalShell] = []
         self.decoy: subprocess.Popen | None = None
+        self.package_channel = _daemon_surface_package_channel()
         self.reset_seconds = time.monotonic() - started
 
     def environment(self, with_installed: bool = True) -> dict[str, str]:
-        return _daemon_surface_environment(
+        values = _daemon_surface_environment(
             self.user_home,
             self.installed_bin.parent if with_installed else None,
         )
+        values.update(
+            {
+                "PIP_NO_INDEX": "1",
+                "PIP_FIND_LINKS": str(self.package_channel.packages),
+                "PIP_CONFIG_FILE": os.devnull,
+            }
+        )
+        return values
 
     def install_engine(self) -> None:
-        environment = _daemon_surface_environment(self.user_home)
+        environment = self.environment(with_installed=False)
         environment.update(
             {
                 "FORGEL_SOURCE": str(ROOT),
@@ -6242,6 +6285,10 @@ class DaemonCommandSurfaceRun:
                     os.kill(pid, signal.SIGKILL)
                 except OSError:
                     pass
+        try:
+            self.package_channel.close()
+        except Exception:  # noqa: BLE001 - cleanup never masks a result
+            pass
         shutil.rmtree(self.root, ignore_errors=True)
         self.reset_seconds += time.monotonic() - started
 

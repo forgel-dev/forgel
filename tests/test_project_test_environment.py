@@ -19,6 +19,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from forgel import test_wrapper
@@ -1119,6 +1120,59 @@ class ProjectE2ETranslationTest(_ProcessTest):
             "SCENARIO run_release_session_e2e.py::selection_none ... passed in",
             err.getvalue(),
         )
+
+
+class DaemonSurfaceDeterminismTest(unittest.TestCase):
+    def _run(self, tmp: str) -> Any:
+        import run_release_session_e2e as driver
+
+        root = Path(tmp) / "code"
+        (root / "forgel_code").mkdir(parents=True)
+        (root / "install.sh").write_text("", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FORGEL_REPO_CODE": str(root)}):
+            run = driver.DaemonCommandSurfaceRun("regression")
+        self.addCleanup(run.close)
+        return run
+
+    def test_the_scenario_installs_runtime_dependencies_without_network(
+        self,
+    ) -> None:
+        import run_release_session_e2e as driver
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self._run(tmp)
+            environment = run.environment(with_installed=False)
+            self.assertEqual(environment["PIP_NO_INDEX"], "1")
+            self.assertEqual(environment["PIP_CONFIG_FILE"], os.devnull)
+            links = Path(environment["PIP_FIND_LINKS"])
+            self.assertTrue(links.is_dir())
+            names = sorted(path.name for path in links.glob("*.whl"))
+            self.assertTrue(
+                any(name.startswith("cryptography-") for name in names),
+                names,
+            )
+            self.assertTrue(
+                any(name.startswith("tiktoken-") for name in names), names
+            )
+            self.assertTrue(callable(driver.tail))
+
+    def test_an_installer_failure_reports_its_real_diagnostic(self) -> None:
+        import run_release_session_e2e as driver
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self._run(tmp)
+            failed = subprocess.CompletedProcess(
+                args=["install.sh"],
+                returncode=1,
+                stdout="installer-out",
+                stderr="installer-cause-marker",
+            )
+            with mock.patch.object(
+                driver.subprocess, "run", return_value=failed
+            ):
+                with self.assertRaises(AssertionError) as caught:
+                    run.install_engine()
+            self.assertIn("installer-cause-marker", str(caught.exception))
 
 
 if __name__ == "__main__":
