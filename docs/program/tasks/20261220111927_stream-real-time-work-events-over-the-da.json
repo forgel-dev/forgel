@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -97,11 +97,15 @@
     {
       "status": "running",
       "at": "2026-12-20T12:18:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T12:18:47+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-20T12:14:10+00:00",
-  "finished_at": "2026-12-20T12:18:03+00:00",
+  "finished_at": "2026-12-20T12:18:47+00:00",
   "result": {
     "summary": "The live work-event stream implementation was already present in the repository (subscribe operation, attributed snapshot/activity/activity_progress/progress/idle events, bounded per-client queues, project filtering, version refusal, and main-loop runtime activity). This attempt added the missing verification for the current acceptance criteria and clarified the written contract: project-scoped versus all-project subscriptions and idle attribution, bounded per-client delivery that drops the oldest pending events and keeps the newest, a returning client receiving the current state then new events, version mismatch delivering no events, main-loop client operations reported as runtime activity in order, and full production-order assertions for live events. The daemon contract now explicitly states that missed events are not replayed (seen as a gap) and that a client joins again by opening a new connection and sending a new subscribe request, receiving the current snapshot first. All 9 tests in the event stream module pass.",
     "files_changed": [
@@ -343,6 +347,15 @@
         "tag": "v0.15.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
