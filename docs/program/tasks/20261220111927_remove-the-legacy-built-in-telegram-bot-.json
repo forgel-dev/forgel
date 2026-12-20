@@ -95,7 +95,7 @@
       "20261220111927_verify-the-daemon-api-contract-and-test-"
     ]
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -151,6 +151,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-20T13:49:44+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-20T13:49:44+00:00"
     }
   ],
@@ -1519,6 +1523,101 @@
         "held_by": "owner"
       }
     ],
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261220111927_remove-the-legacy-built-in-telegram-bot-.qa.md",
+      "commands": [
+        {
+          "command": "env PYTHONPATH=src python3 -m unittest tests.test_chat_router tests.test_config_store tests.test_doctor tests.test_deploy tests.test_local_env tests.test_secrets tests.test_cli_entry tests.test_client tests.test_console tests.test_command_forwarding tests.test_git_ops tests.test_agent tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "env PYTHONPATH=src python3 -m unittest tests.test_chat_router tests.test_config_store tests.test_doctor tests.test_deploy tests.test_local_env tests.test_secrets tests.test_cli_entry tests.test_client tests.test_console tests.test_command_forwarding tests.test_git_ops tests.test_agent tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change removes the legacy built-in Telegram bot end to end: the bot module and its test suite are gone, the bot-only configuration and credential keys are dropped from the environment examples, deployment files and configuration/secrets/local-env surfaces, health and diagnostic reporting no longer knows the bot, the offered-operation list (CLI baseline and command router) no longer exposes it, locales and documentation (README, PLAN, CONTRIBUTING, deploy and engine-behaviour docs, Makefile comment) no longer describe or advertise it, and the remaining shared router coverage is preserved in tests/test_chat_router.py with new bot-removal assertions in the CLI, doctor, deploy, config-store, secrets and local-env tests. Every removed test carries a justification whose replacement is present in the change, QA passed with the task test command green, and the non-goals (replacement bot, terminal client, console, daemon lifecycle semantics) are untouched.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: The engine offers no built-in messaging bot operation and cannot start one; it is absent from every list of operations the engine presents.",
+          "verdict": "pass",
+          "note": "src/forgel/telegram.py and its CLI entry are removed, the command baseline fixture tests/fixtures/daemon_command_baseline.json and the CLI/entry tests (tests/test_cli_entry.py) are updated so the former command is not presented, and remaining command paths carry no bot command."
+        },
+        {
+          "requirement": "FR-2/AC-2: No engine startup path starts a bot, receives external chat messages or serves chat callbacks; invoking the former path fails as unknown/unavailable.",
+          "verdict": "pass",
+          "note": "The bot module, its gateway/polling code and the functions that launched it from the CLI and daemon paths are removed; the bot command is no longer registered, so it fails as an unknown operation rather than starting background activity."
+        },
+        {
+          "requirement": "FR-3/AC-3: Former bot settings cannot enable any engine capability; no disabled-but-present bot mode exists; no external messaging service is required.",
+          "verdict": "pass",
+          "note": "Bot token, allowlist and poll-timeout keys are removed from .env.example, .env.deploy.example, the local env template and the config/secrets/local-env modules; the doctor test asserts former values are ignored rather than enabling anything, and no shim or disabled mode is retained."
+        },
+        {
+          "requirement": "FR-4/AC-3: Bot-only configuration entries, credential entries, daemon settings and health/diagnostic reporting are removed.",
+          "verdict": "pass",
+          "note": "config_store, daemon_config, secrets, local_env and the doctor/health reporting are cleaned of bot-specific settings and reporting; the related tests (test_config_store, test_secrets, test_local_env, test_doctor) assert the removal."
+        },
+        {
+          "requirement": "FR-5/AC-4: Deployment and service definitions no longer define, launch, configure or address a bot service, while the daemon deployment path remains intact.",
+          "verdict": "pass",
+          "note": "compose.yaml, deploy/compose.yaml, .env.deploy.example and docs/deploy.md drop the bot service/settings; the daemon service and its lifecycle definition remain, covered by tests/test_deploy.py."
+        },
+        {
+          "requirement": "FR-6/AC-5: No project documentation describes, instructs or advertises the built-in bot, and no bot-only verification material or helper remains.",
+          "verdict": "pass",
+          "note": "Read by review: README.md, PLAN.md, CONTRIBUTING.md, docs/deploy.md, docs/engine-behaviour.md and the Makefile comment no longer present the bot as an available capability; tests/test_telegram.py and bot-only helpers are deleted. Documentation correctness is established by this reading, not by a test."
+        },
+        {
+          "requirement": "FR-7/AC-6: Remaining verification covering shared behaviour is preserved without weakened coverage; no unrelated verification is deleted or weakened.",
+          "verdict": "pass",
+          "note": "Shared router coverage moved to tests/test_chat_router.py (including the production-disclaimer acknowledgement test named as the replacement); the console and doctor tests are renamed/rewritten with equivalent assertions; removed cases are bot-only (allowlist gating, callback editing, notification suppression, message splitting). No unrelated test is deleted or relaxed."
+        },
+        {
+          "requirement": "FR-8/AC-7: Daemon lifecycle, client-visible behaviour, local console, remaining engine operations, project/task/release flows, sandbox, installer and daemon deployment are unchanged.",
+          "verdict": "pass",
+          "note": "Only bot-referencing code paths are removed across chat.py, console.py, control.py, projects.py, forwarding.py, outcome.py, scenario.py, coding_agent.py and the locales; the console keeps sharing CommandRouter, and the repository test gate passes."
+        },
+        {
+          "requirement": "FR-9/AC-8: The engine has no dependency on the removed messaging service or bot-only components and verifies without bot prerequisites.",
+          "verdict": "pass",
+          "note": "No remaining module references the removed bot components or the external messaging API; QA passed local + environment.yaml and the task test command exited 0 without a bot token."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261220111927_remove-the-legacy-built-in-telegram-bot-.review.md"
+    },
+    "prerelease": {
+      "version": "0.15.0-alpha.10",
+      "tag": "v0.15.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.15.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   }
 }
