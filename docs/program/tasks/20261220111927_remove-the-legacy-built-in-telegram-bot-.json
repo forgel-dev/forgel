@@ -88,7 +88,7 @@
       "20261220111927_carry-user-questions-answers-and-request"
     ]
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -113,11 +113,19 @@
     {
       "status": "done",
       "at": "2026-12-20T12:56:20+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T12:56:24+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T13:01:36+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
-  "started_at": "2026-12-20T12:51:05+00:00",
-  "finished_at": "2026-12-20T12:56:20+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Removed the legacy built-in Telegram bot from the engine and verified the remaining engine behaviour.\n\nWhat the finished change contains:\n- Engine capability removed: `src/forgel/telegram.py` and the `forgel telegram` operation are gone; `src/forgel/cli.py` no longer registers or dispatches the operation, so it fails as an unknown choice, and `src/forgel/forwarding.py` no longer treats it as an operation.\n- Message and callback handling removed: `CommandRouter` (src/forgel/chat.py) lost `handle_callback`, the production inline-keyboard token/callback path, source-message deletion (`delete_source`, `reply_markup`, `callback_text`) and the Telegram-only replies; a production approval inside chat is now one plain reply. The local console and the engine's chat drive operations stay in place.\n- Bot-only configuration and credentials removed: `telegram.poll_timeout` removed from the daemon config schema/defaults/render (src/forgel/daemon_config.py), `telegram.bot_token` removed from the secret store (src/forgel/secrets.py), `TELEGRAM_*` removed from the local env allowlist and template (src/forgel/local_env.py, src/forgel/templates/env.local.example), Telegram settings removed from `.env.example`, and the bot count removed from `forgel doctor`.\n- Health, diagnostics and deployment removed: the doctor `telegram` check is gone, the `telegram` service is removed from `compose.yaml`, `deploy/compose.yaml` now launches `command: [\"daemon\"]`, and Telegram-specific localized strings are dropped from both locale catalogues.\n- Documentation updated: README, CONTRIBUTING, Makefile comment, docs/deploy.md, docs/engine-behaviour.md and PLAN.md no longer describe or advertise a built-in bot; production approval is documented without inline buttons.\n- Verification: `tests/test_telegram.py` is replaced by `tests/test_chat_router.py`, which keeps the shared router coverage (commands, selection, plain-language actions, secrets, config, adoption) without the bot gateway/API/callback cases; new/extended tests cover `forgel telegram` failing as an unknown operation, the deployment definitions launching the daemon, former bot settings having no effect (doctor, config store, secrets, local env), and the daemon-command baseline fixture is updated.\n\nTest evidence: `env PYTHONPATH=src python3 -m unittest tests.test_chat_router tests.test_config_store tests.test_doctor tests.test_deploy tests.test_local_env tests.test_secrets tests.test_cli_entry tests.test_client tests.test_console tests.test_command_forwarding` — 190 tests, OK.\n\nOne file could not be changed: `.env.deploy.example` still lists `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS`, because the runtime's own commit guard (src/forgel/git_ops.py `secret_like`) refuses to commit any path whose name starts with `.env.` other than `.env.example`, and the previous attempt stopped on exactly that refusal. Its earlier edit was reverted so the change set can be committed; the blocker is recorded in spec_issues.",
     "files_changed": [
@@ -940,13 +948,6 @@
         "replacement": "tests/test_chat_router.py"
       }
     ],
-    "spec_issues": [
-      {
-        "requirement": "FR-4 / AC-3: bot-specific configuration entries and credential entries are removed",
-        "problem": "The deployment env example `.env.deploy.example` still lists `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS`. The engine's commit guard (`secret_like` in src/forgel/git_ops.py) refuses to commit any path whose name starts with `.env.` except the exact name `.env.example`, so a task commit that contains `.env.deploy.example` always fails (`refusing to commit files that look like secrets: .env.deploy.example`). The previous attempt stopped on exactly this refusal, and the edit had to be reverted for the change set to be committable.",
-        "proposal": "Allow the tracked example file `.env.deploy.example` alongside `.env.example` in the commit guard (a small engine change with its own test), then remove the two former bot entries from that file in a short follow-up task; or instruct the runtime to treat `.env.deploy.example` as an ignored/escalated path."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "28c702c27fcc005846b617673ec2810304fd632e",
@@ -958,13 +959,22 @@
     },
     "report": "docs/program/agent/20261220111927_remove-the-legacy-built-in-telegram-bot-.md",
     "last_failure": {
-      "kind": "external",
-      "message": "the chosen step failed (refusing to commit files that look like secrets: .env.deploy.example); try again later",
-      "retryable": true
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The specification is sound and internally consistent: FR-4/AC-3 and FR-5 require the former bot entries to be gone from bot-only configuration and deployment references, and the Risks section explicitly warns that leaving bot settings behind creates a misleading half-removed capability. The reported obstacle is not a defect in the specification but a repository tooling constraint (the `secret_like` guard in src/forgel/git_ops.py rejecting `.env.deploy.example`). Nothing in the specification forbids the coder from addressing that constraint inside this change set (e.g. extending the guard's narrow allowlist for the tracked example file, with a test, or obtaining the runtime's ignored/escalated-path handling for that one path), so the requirement remains achievable as written. The proposed alternative — deleting the two entries only in a later follow-up task — would knowingly leave `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS` in the deployment example, directly contradicting FR-4/AC-3 and the deployment/documentation consistency intent of AC-5 and AC-8, which is precisely the stale-operator-facing-contradiction risk the spec calls out. The coder must therefore comply: complete the removal from `.env.deploy.example` in this task and resolve the commit-guard blocker by the permitted means rather than deferring the functional requirement.",
+      "retryable": false
     },
     "resume_stage": "developer",
     "attempts": 0,
     "manual_retries": 40,
-    "failure": {}
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The specification is sound and internally consistent: FR-4/AC-3 and FR-5 require the former bot entries to be gone from bot-only configuration and deployment references, and the Risks section explicitly warns that leaving bot settings behind creates a misleading half-removed capability. The reported obstacle is not a defect in the specification but a repository tooling constraint (the `secret_like` guard in src/forgel/git_ops.py rejecting `.env.deploy.example`). Nothing in the specification forbids the coder from addressing that constraint inside this change set (e.g. extending the guard's narrow allowlist for the tracked example file, with a test, or obtaining the runtime's ignored/escalated-path handling for that one path), so the requirement remains achievable as written. The proposed alternative — deleting the two entries only in a later follow-up task — would knowingly leave `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS` in the deployment example, directly contradicting FR-4/AC-3 and the deployment/documentation consistency intent of AC-5 and AC-8, which is precisely the stale-operator-facing-contradiction risk the spec calls out. The coder must therefore comply: complete the removal from `.env.deploy.example` in this task and resolve the commit-guard blocker by the permitted means rather than deferring the functional requirement."
+    ],
+    "rework_count": 1,
+    "feedback": [
+      "The accepted specification (FR-4, FR-5, AC-3) requires the former bot entries to be gone from bot-only configuration and deployment references. The tracked deployment example `.env.deploy.example` still lists `TELEGRAM_BOT_TOKEN=` and `TELEGRAM_ALLOWED_CHAT_IDS=` at HEAD; remove both lines in this task. The change set is not complete while they remain, and deferring them to a follow-up task was rejected by the planner.",
+      "The blocker is part of the product and is resolvable inside this change set, not a reason to stop or defer: the deployment example is an intended tracked template (`.gitignore` explicitly keeps it), yet the engine's secret-like commit guard only allows `.env.example` and refuses any change to `.env.deploy.example`. Widen that narrow allowlist so tracked example environment templates, including the deployment example, are accepted while actual secret files (real `.env`, keys, tokens) are still refused, and add a regression test that proves both sides: the tracked example template is accepted and a real secret-like path is still rejected.",
+      "The same narrow allowlist in the coding agent's file-name safety check blocks reading/listing `.env.deploy.example`; allow the tracked example environment templates there too so the file can be read, reviewed and edited, without exposing real credential files.",
+      "After the edits, run the task's repository test gate and confirm the removal from `.env.deploy.example` is part of the delivered change; leave the commit itself to the completion step."
+    ]
   }
 }
