@@ -59,7 +59,14 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_api",
+    "tests.test_command_forwarding",
+    "tests.test_owner_message_interruption"
+  ],
   "assumptions": [],
   "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
   "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
@@ -70,18 +77,323 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-19T00:41:19+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T04:50:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T05:09:39+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T04:50:40+00:00",
+  "finished_at": "2026-12-20T05:09:39+00:00",
   "result": {
-    "summary": "plan note: the release review correction returned no respec changes",
-    "plan_note": "the release review correction returned no respec changes"
+    "summary": "Delivered the documented, versioned daemon API contract and moved every base client operation onto it.\n\nDocumentation: added `docs/daemon-api.md`, a standalone contract describing the local endpoint, newline-delimited JSON frames, the compatibility version (1) with mismatch reporting, request/context fields, reply frames (output progress, need_stdin, terminal result), input frames, the result envelope, the stable error codes, every base client operation with its parameters and result fields, ordering/step-level interruption guarantees, and the separation of the daemon's start/stop/status (plus pure reports and long-lived sessions) as direct engine operations. It contains no volatile implementation detail.\n\nImplementation:\n- New `src/forgel/daemon_api.py` owns the contract: version and supported versions, operation/parameter schemas, request validation with structured `ApiError` codes (`version_mismatch`, `malformed_request`, `unsupported_operation`, `invalid_params`), result/error/terminal frame builders, version-mismatch reporting for clients, and lossless mapping between a command line and a structured request (and back).\n- `src/forgel/forwarding.py`: the command surface now sends a versioned structured request and interprets structured result frames; the daemon validates every request (rejecting malformed, unsupported or incompatible-version requests with a structured error while staying responsive), executes base client operations through the engine's client command path and returns the captured structured envelope as the result frame, serves the non-client engine command surface as the documented `command` operation, relays output/progress frames, keeps on-demand daemon start/reuse and direct lifecycle operations, and reports an incompatible daemon (wrong version or a reply without a supported version) with a clear version-mismatch message.\n- `src/forgel/client_cli.py`: added a result sink so the closing envelope of a served operation is captured for the structured result frame without changing the visible output of the command itself.\n- `src/forgel/preemption.py`: recognises an owner message by the contract operation so step-level interruption and ordering are preserved.\n\nTests: added `tests/test_daemon_api.py` (each base operation returns a structured result; success/failure distinguishable without parsing text; malformed, unsupported and wrong-version requests return structured errors and leave the daemon responsive; incompatible daemon reported clearly in both directions; lifecycle stays direct; on-demand start and reuse of a running daemon; message reply, progress/proposal updates, selection, task/release state and message+operation ordering through the contract; request/argv round trip). Updated `tests/test_command_forwarding.py` and `tests/test_owner_message_interruption.py` to speak the structured contract while keeping every existing assertion, plus the recorded direct-baseline parity test still passes. Ran `python3 -m compileall -q -x templates src tests` and `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (45 tests OK).",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "src/forgel/client_cli.py",
+      "src/forgel/daemon_api.py",
+      "src/forgel/forwarding.py",
+      "src/forgel/preemption.py",
+      "tests/test_command_forwarding.py",
+      "tests/test_daemon_api.py",
+      "tests/test_owner_message_interruption.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import glob;print('\n'.join(glob.glob('docs/program/agent/20261219004119*')))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state",
+          "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".............................................\n----------------------------------------------------------------------\nRan 45 tests in 114.619s\n\nOK\n",
+    "assumptions": [
+      "Base client operations are the machine-readable client commands; the long-lived streaming session (`live`), chat/serve/telegram sessions, the pure version and cost reports and the daemon's start/stop/status remain direct engine operations, matching the existing documented command surface and the separate event-stream task.",
+      "The contract version is the integer 1; a client and daemon complete operations only when the client's version is one the daemon supports.",
+      "Engine command-line operations that are not base client operations are served through the contract's documented `command` operation carrying the command line, so the existing engine command surface keeps working through the same versioned daemon request.",
+      "The command surface keeps its existing visible output: the daemon returns the structured result and the invoking command relays output and result unchanged; human (non-JSON) invocations request the text surface so existing behaviour is preserved.",
+      "The existing `questions` and `answer` client commands are included as base operations to lose no existing client capability; the dedicated live question-and-answer flow and in-flight interruption remain for the separate task."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 109,
+      "estimated_input_tokens": 19742350,
+      "provider_input_tokens": 25494296,
+      "provider_output_tokens": 113021,
+      "cache_hit_tokens": 25270784,
+      "cache_miss_tokens": 223512,
+      "estimated_tokens": 245231,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "05612959b7b8b5e49e2b9ac03dcfa1bf4a1bef0d",
+      "head": "f03caf6109561b51f71367e7f38d5fdb01524a44",
+      "commit": "f03caf6109561b51f71367e7f38d5fdb01524a44",
+      "commits": [
+        "f03caf6109561b51f71367e7f38d5fdb01524a44"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.md"
   }
 }
