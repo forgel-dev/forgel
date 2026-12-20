@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -145,11 +145,15 @@
     {
       "status": "running",
       "at": "2026-12-20T05:20:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T05:23:44+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T05:13:36+00:00",
-  "finished_at": "2026-12-20T05:20:22+00:00",
+  "finished_at": "2026-12-20T05:23:44+00:00",
   "result": {
     "summary": "Completed the daemon API contract and endpoint rule after review feedback.\n\nChanges in this attempt:\n- The contract document (`docs/daemon-api.md`) now states the exact, deterministic, environment-neutral endpoint-location rule: the engine home path (absolute, symlink-resolved, UTF-8); the standard endpoint `daemon.sock` inside the engine home; the alternate endpoint `forgel-<digest>.sock` in the operating environment's temporary directory, where `<digest>` is the first 24 lowercase hexadecimal characters of the SHA-256 digest of the engine home path; the daemon listens on the standard endpoint when the location is usable for binding and otherwise on the alternate; a client tries the standard endpoint, then the alternate, and starts a daemon when neither accepts a connection. The previous vague derivation and the platform socket address limit detail were removed.\n- `src/forgel/forwarding.py` now derives both endpoints (`standard_socket_path`, `alternate_socket_path`, `socket_paths`), binds the standard endpoint with fallback to the alternate one instead of a hard-coded path-length threshold, and has the client try the standard then the alternate endpoint for both connection and on-demand start; `socket_path` reports the endpoint in use.\n- `src/forgel/daemon.py` stop cleanup removes whichever of the two derived endpoints the stopped daemon left behind.\n- `tests/test_daemon_api.py` gained `EndpointRuleTest`, which checks the standard configuration, the alternate configuration with a home whose standard endpoint cannot be bound (verifying the documented digest derivation), and an on-demand daemon start through the alternate endpoint, all via the real client path.\n\nPreviously completed work kept: `src/forgel/daemon_api.py` (versioned contract, validation, structured results/errors, version mismatch), `src/forgel/forwarding.py` (structured request/result processing in the daemon loop), `src/forgel/client_cli.py` (result sink), `src/forgel/preemption.py` (owner message recognised by the contract operation, preserving existing step-level interruption unchanged), and the contract/forwarding/interruption tests.\n\nVerification: `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (48 tests OK), plus `tests.test_daemon_lifecycle` (16 OK), `tests.test_daemon` and `tests.test_pending_messages` (43 OK), and `python3 -m compileall -q -x templates src tests`.",
     "plan_note": "the release review correction returned no respec changes",
@@ -640,6 +644,15 @@
         "tag": "v0.15.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
