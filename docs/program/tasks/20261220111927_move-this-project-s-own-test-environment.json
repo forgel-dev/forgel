@@ -195,7 +195,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -208,11 +208,19 @@
     {
       "status": "done",
       "at": "2026-12-20T11:33:35+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T11:34:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T11:35:19+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
-  "started_at": "2026-12-20T11:24:27+00:00",
-  "finished_at": "2026-12-20T11:33:35+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Moved Forgel's own test environment fully onto the single wrapper's project adapter and closed several progress-stream defects.\n\nChanges:\n- Consolidated the project's unit-suite and end-to-end scenario reporting translation into one `ForgelAdapter` shared by both adapter labels, with environment-specific command detection inside the adapter and the generic wrapper loop left environment-agnostic.\n- Added an explicit stream ordering field (`order`) to every emitted progress event, so unit and scenario events share identity, status, duration and ordering.\n- Gave the unit runner an internal event prefix separate from the wrapper's public stream, preventing nested wrapper output inside declared end-to-end scenario logs from leaking into the outer stream and inflating counts.\n- Preserved `env VAR=value` prefixes when translating unit-suite commands.\n- Made adapter setup and output-translation failures fail the run with a failed summary and nonzero exit instead of being reported as successful or as no-tests.\n- Closed the child stdout reader reliably.\n\nTests added in `tests/test_project_test_environment.py`:\n- unit-suite ordered start/finish pairs and summary totals matching unittest's own reported total;\n- env-prefix preservation into the runner;\n- one shared adapter for both project reporting surfaces;\n- adapter setup and translation failures producing failed results;\n- a real declared end-to-end driver reporting a scenario live through the wrapper;\n- nested wrapper events in scenario output not being translated as outer events.\n\nVerification:\n- `python3 -m unittest tests.test_project_test_environment tests.test_test_progress` passed (33 tests).\n- Ran the declared `run_control_e2e.py` acceptance scenario through the wrapper and observed live start/finish events and a clean passed summary with one scenario.",
     "files_changed": [
@@ -406,13 +414,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "End-to-end Scope (revision history 1.0.2)",
-        "problem": "The specification's revision history says version 1.0.2 rewrote End-to-end Scope to name the declared end-to-end commands and scenarios this task touches, but the End-to-end Scope section currently contains only '—', leaving the task's declared end-to-end verification scope unstated while AC-4 requires per-scenario live progress from a declared run.",
-        "proposal": "Populate the End-to-end Scope section with the declared end-to-end commands and named scenarios this task touches, matching revision 1.0.2's stated intent."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "bd2e000abf5ccc9abdc0b95f0c9609792e7eb04a",
@@ -422,7 +423,21 @@
         "92b3403dc6a7550e9914aa4c36404821b0aaaafc"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261220111927_move-this-project-s-own-test-environment.md"
+    "report": "docs/program/agent/20261220111927_move-this-project-s-own-test-environment.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "attempts": 1,
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "retry_after": "2026-12-20T11:36:19+00:00",
+    "feedback": [
+      "The task specification was rewritten by the planner after the previous run finished (spec version created 2026-12-20T11:34:57); read the current specification at docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md and implement the new version against the existing change in src/forgel/test_wrapper.py and tests/test_project_test_environment.py.",
+      "New or expanded requirements beyond the previous wording that must be implemented and verified: R3 (human-readable lines naming each test at start and finish alongside the structured reports), R4 (closing summary whose outcome and counts of passed, failed and skipped agree with the per-test reports), R6 (declared e2e run summary agrees with its per-scenario reports and a failing scenario is reported failed and makes the run outcome failing), R8/R9 (progress reports present in output collected while the run is still going, liveness judgement sees ongoing progress, run shown finished only after the closing summary), R10 (the unit suite and every declared e2e run are started only through the single wrapper via their adapter, no stage or scenario bypasses it), R11 (no test or scenario removed, skipped or loosened and no hard limit or repeat counter interrupting the development loop).",
+      "Check each of R1-R11 and AC-1..AC-10 against the current implementation and tests, close any gap the rewritten specification exposes, and run the test command and the declared end-to-end runs through the wrapper to prove the outcome."
+    ]
   }
 }
