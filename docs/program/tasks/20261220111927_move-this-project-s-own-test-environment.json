@@ -195,7 +195,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -260,11 +260,15 @@
     {
       "status": "running",
       "at": "2026-12-20T14:23:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T14:44:25+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-20T14:23:50+00:00",
-  "finished_at": "",
+  "finished_at": "2026-12-20T14:44:25+00:00",
   "result": {
     "summary": "Fixed the failing daemon command surface scenario and verified the declared release-session end-to-end run and the task tests through the wrapper.\n\nChanges:\n- Imported the `tail` diagnostic helper from `gate_report` in `tests/e2e/run_release_session_e2e.py` so installer failure paths raise their real diagnostic instead of `NameError`.\n- Made the daemon command surface scenario deterministic and offline: it now serves the engine's runtime dependencies from the local wheel directory of the existing test package-index helper (`tests.install_channel.DistributionChannel`) and pins `PIP_NO_INDEX`, `PIP_FIND_LINKS` and `PIP_CONFIG_FILE`, while filtering host `PIP_*` variables. This removes the intermittent PyPI dependency that caused the first run to fail and the repeated run to pass.\n- Added regression tests in `tests/test_project_test_environment.py` covering the offline dependency environment and the installer failure diagnostic.\n\nVerification:\n- Ran `daemon_command_surface` through the wrapper in both first and repeated order: passed in 29.56s and 28.82s with matching signatures.\n- Ran the full declared release-session end-to-end command through the wrapper: green, 41 passed / 0 failed, including `daemon_command_surface` on both orders.\n- Ran the task test command through the wrapper: 38 passed, 0 failed.; escalated unrelated changes for the planner: tests/e2e/run_release_session_e2e.py, tests/test_project_test_environment.py; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: tests/test_project_test_environment.py",
     "files_changed": [
@@ -1085,6 +1089,15 @@
         "tag": "v0.15.0-alpha.12"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
