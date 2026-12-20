@@ -114,10 +114,39 @@
   ],
   "created_at": "2026-12-20T17:31:08+00:00",
   "started_at": "2026-12-20T18:14:38+00:00",
-  "finished_at": "2026-12-20T18:16:47+00:00",
+  "finished_at": "2026-12-20T18:16:51+00:00",
   "result": {
-    "summary": "cancelled by the user",
-    "cancelled_at": "2026-12-20T18:16:47+00:00"
+    "summary": "task cancelled by the runtime",
+    "cancelled_at": "2026-12-20T18:16:47+00:00",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 0,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 29560,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "a1e0007c4163c1e50d2cb004d73717797ec75489",
+      "head": "a1e0007c4163c1e50d2cb004d73717797ec75489",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261220173108_forgel-code-on-the-daemon-api-sdk.md"
   },
   "request": ""
 }
