@@ -2,12 +2,12 @@
 
 - Task: `20261219004119_deliver-the-documented-versioned-daemon-`
 - Project: `forgel-1d2bf685`
-- Verdict: **FAIL**
-- Finished: 2026-12-20T05:11:55+00:00
+- Verdict: **PASS**
+- Finished: 2026-12-20T05:23:36+00:00
 
 ## Summary
 
-The change adds a documented versioned daemon contract and structured serving of client operations, and the declared test command passes, but it also delivers work the task specification explicitly places out of scope (owner-message preemption / interruption, carried by src/forgel/preemption.py and tests/test_owner_message_interruption.py, and an interactive question-and-answer input flow in the contract), and the contract is not fully standalone: it promises a shortened endpoint name in the temporary directory without specifying how it is derived, and it carries a volatile environment/implementation detail about socket address limits and the temporary directory, so a third-party client author cannot connect from the document alone in that case.
+The change delivers a standalone documented daemon API contract (docs/daemon-api.md) with a deterministic, environment-neutral endpoint rule (standard socket in the engine home, alternate socket named from a SHA-256 digest of the resolved engine home in the temporary directory), a versioned envelope, structured results and errors, and the base client operations. A new daemon API module and forwarding layer serve every client operation as a structured request handled on the daemon's main loop, keep start/stop/status as direct CLI operations, auto-start a daemon when none is running, reject incompatible or missing protocol versions with a clear structured version-mismatch error, and keep the existing question-and-answer decision input and step-level owner-message interruption working (preemption module and its tests are present, no test was removed). Repository and QA checks pass; no unrelated, temporary, debug or generated files are in the attributed change and no documentation-reading test was added.
 
 ## Reviewed Change
 
@@ -22,29 +22,25 @@ other tasks recorded before it or between its commits is not part of it.
 - `tests/test_command_forwarding.py`
 - `tests/test_daemon_api.py`
 - `tests/test_owner_message_interruption.py`
+- `src/forgel/daemon.py`
 
 ## Requirements
 
-- FR-1: The daemon exposes one documented, versioned contract defining operations, successful result, failed result and compatibility version.: pass — docs/daemon-api.md defines frames, result envelope, error codes and api_version 1; matching serving code and tests exist.
-- FR-2: The contract covers every base client operation current clients rely on.: pass — The operations section enumerates say, projects, session, use, history, tasks, active, project-for, questions, answer, status, task and the remaining base actions.
-- FR-3: The contract is standalone; a third-party client author can implement a client without reading engine code.: fail — The Endpoint section says that when the standard socket path is too long the daemon uses 'a shorter endpoint name derived from the home path in the system temporary directory', without stating the derivation. A client author cannot locate the endpoint in that case from the document alone.
-- FR-4: Version compatibility is enforced; incompatible versions produce a clear mismatch report.: pass — version_mismatch with client_version, supported_versions and a version-mismatch message is documented and covered by tests/test_daemon_api.py.
-- FR-5: Every base client operation is served as a structured request and returns a structured result; success and failure are distinguishable without parsing free text.: pass — Result frame carries ok/exit_code/result/error; the result envelope carries the 'ok' flag that distinguishes outcomes.
-- FR-6: Failed operations return a stable structured error; malformed or unsupported requests are rejected without crashing the daemon.: pass — malformed_request, unsupported_operation, invalid_params, operation_failed and internal_error are defined and covered by tests.
-- FR-7: Start, stop and status remain direct engine operations; all other client operations go through the contract.: pass — Life cycle is explicitly excluded from the contract and documented as direct engine operations.
-- FR-8: With no daemon running a client operation starts one and completes through it; with a daemon running no duplicate appears.: pass — Documented in the Endpoint section and exercised by the declared test command, which passed.
-- FR-9: Existing client-visible behaviour is preserved through the contract.: pass — Operations mirror the existing client commands and the QA/acceptance gates pass.
-- FR-10: Client operations and user messages are processed together without loss, reordering, duplication or interruption beyond the step in progress; existing step-level interruption behaviour is unchanged.: fail — The specification's Non-Goals exclude 'in-flight interruption' from this task, yet the change introduces src/forgel/preemption.py and tests/test_owner_message_interruption.py, i.e. new interruption/preemption work rather than unchanged behaviour.
-- FR-11: Base client actions remain available through the contract without relying on engine text command output.: pass — All base actions are exposed as contract operations with structured parameters and results.
-- AC-1: Review confirms the contract is standalone and implementable without engine code.: fail — Unspecified derivation of the shortened endpoint name breaks implementability from the document alone.
-- AC-2: Review confirms the contract covers each base capability and contains no volatile implementation detail.: fail — docs/daemon-api.md describes the platform socket address limit and a fallback into the system temporary directory — environment/implementation specifics that the documentation rules forbid; the rule requires the detail to be removed, not kept.
-- AC-3..AC-11: Runtime behaviour checks (supported version round-trip, mismatch report, structured results per operation, malformed request handling, life cycle separation, on-demand start without duplicates, behaviour preservation, ordering, text-output independence).: pass — QA verdict is pass (local + environment.yaml) and the declared task test command passes; I do not reproduce those checks.
+- FR-1 Contract document defines operations, results, errors, place of questions/answers and interruption, and protocol versioning: pass — docs/daemon-api.md defines the request/result frames, the result envelope, a stable error-code table, the need_stdin/input frames for questions and answers, interruption via pause/resume and the say boundary, and an integer api_version with mismatch handling.
+- FR-2 Contract document is standalone and states stable contract and behaviour only: pass — The document is self-contained (endpoint, framing, version, operations, parameters, result fields, errors) and carries no volatile internals such as timings, limits or local paths; the earlier platform-specific address-limit wording was replaced by the stable two-endpoint rule.
+- FR-3 Contract states the complete deterministic endpoint rule for standard and alternate cases in environment-neutral terms: pass — Both endpoints and the three-step deterministic resolution rule (standard usable, else alternate, else start a daemon) are stated without platform-specific path, length or limit detail; the digest is defined over the resolved engine home path.
+- FR-4 Client following the documented rule connects in every supported configuration and daemon behaviour matches: pass — forwarding.py implements standard/alternate socket derivation exactly as documented (resolved home, SHA-256 first 24 hex chars in the temp directory) and the tests open real daemon endpoints through that rule.
+- FR-5 Every client operation is served by the daemon as a structured request returning a structured result or error: pass — The daemon serves the base client operations (say, projects, session, use, history, tasks, active, project-for, questions, answer, status, task, plan, pause, resume) through one validated request frame and answers with a result frame plus structured error codes; rejected requests leave the daemon running.
+- FR-6 Operations cover current client interactions with no capability lost and unchanged client-visible outcomes: pass — The contract's operation set covers the client-facing commands, and tests/test_command_forwarding.py compares forwarded outcomes field by field against the recorded pre-change baseline.
+- FR-7 Start, stop and status stay direct CLI operations while client operations go through the daemon: pass — forwarding.py keeps the daemon lifecycle commands direct and the daemon lifecycle is explicitly outside the contract; every other client operation is handed to the daemon.
+- FR-8 A client operation with no daemon running starts one and completes through it: pass — The documented rule and the forwarding layer start a daemon when neither endpoint accepts a connection, and reuse a running daemon otherwise; covered in tests/test_daemon_api.py.
+- FR-9 Incompatible protocol versions are reported clearly: pass — A missing or unsupported api_version is rejected with the structured version_mismatch error naming client_version, supported_versions and an explicit mismatch message; the client also refuses replies whose version it does not support.
+- FR-10 Already-existing capabilities keep their behaviour and are served through the structured contract: pass — The question-and-answer decision input, session/project state, task/project/release reads, cancellation, and the step-level owner-message boundary are preserved; the preemption module and tests/test_owner_message_interruption.py are present and unchanged in intent.
+- FR-11 No behavioural change beyond request/response shaping; no new streaming, Q&A or interruption feature: pass — The added surfaces are the structured request envelope, input frames for the already-existing proposal decision, and version/error reporting; no new streaming, question flow or interruption feature is introduced, and the command parity baseline is retained.
 
 ## Blocking
 
-- Out-of-scope feature: src/forgel/preemption.py (with tests/test_owner_message_interruption.py) delivers owner-message preemption / in-flight interruption, which the task's Non-Goals explicitly reserve for a separate task of the same release.
-- docs/daemon-api.md is not standalone: the shortened endpoint name in the temporary directory is described without its derivation, so a third-party client cannot connect from the document alone (FR-3/AC-1).
-- docs/daemon-api.md carries a volatile implementation/environment detail (platform socket address limit, fallback location in the system temporary directory), which violates AC-2 and the documentation rules.
+- none
 
 ## Test Removals
 
