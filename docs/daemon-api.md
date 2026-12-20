@@ -144,7 +144,7 @@ common fields and the operation-specific fields listed under
 |---|---|---|
 | `ok` | boolean | Whether the operation itself succeeded. |
 | `kind` | string | The kind of outcome the operation produced. |
-| `text` | string | The human-readable rendering of the outcome; empty on failure, except that an interrupted request carries the answer text already delivered. |
+| `text` | string | The human-readable rendering of the outcome; an interrupted request carries the answer text already delivered, and a failed operation may carry a human-readable failure message. |
 | `error` | string | The failure reason; empty on success. |
 
 A client distinguishes success from failure from `ok` alone; it never has to
@@ -358,17 +358,21 @@ optionally together with the owner's own text; own text alone is accepted, and
 `decline` records a settled decline instead of an answer. An answer with no
 chosen option and no text, an unknown option, more than one option for a
 single-select question, an offered option together with own text for a
-single-select question, a question id unknown in the project, or an already
-settled question is refused with error `operation_failed` and a message stating
-the reason; the question keeps its state. An explicit project confines
-answering to that project, so another project's question is not found.
+single-select question, a question id unknown in the project, answering a
+question that already has an answer, or declining a question that is already
+settled is refused with error `operation_failed` and a message stating the
+reason; the question keeps its state. An explicit project confines answering to
+that project, so another project's question is not found.
 
 Result: `project`, `question` (the question object after the answer) and
 `decision` (the recorded decision: `question`, `agent`, `prompt`,
 `multi_select`, `declined`, `choices` with each chosen option's `label` and
-`description` in the order offered, `text` and `own_text`). A settled question
-leaves the pending list and cannot be answered or declined again. Its answer or
-decline is attached to that question and to the agent that asked it, reaches
+`description` in the order offered, `text` and `own_text`). An answered
+question leaves the pending list and cannot be answered or declined again. A
+declined question leaves the pending list and cannot be declined again; because
+a decline gives no decision, a later answer given for it is still recorded. Its
+answer or decline is attached to that question and to the agent that asked it,
+reaches
 that agent exactly once, is never applied to another question, and a group of
 questions asked together is delivered only once every question of the group is
 settled. An answer or decline recorded here is the same settled question every

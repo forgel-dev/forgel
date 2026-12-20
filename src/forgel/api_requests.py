@@ -48,7 +48,7 @@ class Registry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._running: dict[str, RequestHandle] = {}
-        self._finished: OrderedDict[str, None] = OrderedDict()
+        self._finished: OrderedDict[str, str] = OrderedDict()
 
     def begin(
         self,
@@ -77,7 +77,7 @@ class Registry:
         with self._lock:
             if self._running.get(handle.request_id) is handle:
                 del self._running[handle.request_id]
-            self._finished[handle.request_id] = None
+            self._finished[handle.request_id] = handle.operation
             self._finished.move_to_end(handle.request_id)
             while len(self._finished) > FINISHED_IDS:
                 self._finished.popitem(last=False)
@@ -94,12 +94,20 @@ class Registry:
             handle = self._running.get(request_id)
             if handle is None:
                 if request_id in self._finished:
-                    return {"interrupted": False, "reason": "finished"}
+                    return {
+                        "interrupted": False,
+                        "reason": "finished",
+                        "operation": self._finished[request_id],
+                    }
                 return {"interrupted": False, "reason": "unknown"}
             if project_id and handle.project_id != project_id:
                 return {"interrupted": False, "reason": "unknown"}
             if not handle.interruptible:
-                return {"interrupted": False, "reason": "not_interruptible"}
+                return {
+                    "interrupted": False,
+                    "reason": "not_interruptible",
+                    "operation": handle.operation,
+                }
             if handle.interrupted:
                 return {
                     "interrupted": False,

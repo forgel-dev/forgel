@@ -24,13 +24,17 @@ from typing import Any, Callable, Iterator
 from unittest import mock
 
 from forgel import (
+    api_questions,
+    api_requests,
     approvals,
     daemon as daemon_module,
     daemon_api,
     forwarding,
     product,
+    project_resolution,
     questions,
     session as session_store,
+    tasks as task_store,
 )
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -480,6 +484,52 @@ class QuestionListingTest(_DaemonCase):
             )
             self.assertEqual(
                 items[2]["project"], {"id": self.project_b, "name": "beta"}
+            )
+
+    def test_the_active_project_never_decides_the_question_scope(
+        self,
+    ) -> None:
+        mine = questions.ask(
+            self.layout_a, questions.PRODUCT, "Alpha?", OPTIONS
+        )
+        other = questions.ask(
+            self.layout_b, questions.PRODUCT, "Beta?", OPTIONS
+        )
+        created = task_store.create_task(
+            self.layout_b, "Beta work", ["Make beta"], ["Beta works"]
+        )
+        task_store.update_task(
+            self.layout_b, str(created["id"]), status="running"
+        )
+        active = project_resolution.active_project(self.ledger)
+        assert active is not None
+        self.assertEqual(str(active["id"]), self.project_b)
+        with _daemon(self.home) as path:
+            scoped, _output = _exchange(
+                path, _request("questions", {"project": self.project_a})
+            )
+            assert scoped is not None
+            self.assertTrue(scoped["ok"], scoped)
+            self.assertEqual(
+                [item["id"] for item in scoped["result"]["questions"]],
+                [mine.id],
+            )
+
+            unfiltered, _output = _exchange(
+                path, _request("questions", {"session": "no-project"})
+            )
+            assert unfiltered is not None
+            self.assertTrue(unfiltered["ok"], unfiltered)
+            self.assertIsNone(unfiltered["result"]["project"])
+            self.assertEqual(
+                [
+                    (item["id"], item["project"]["id"])
+                    for item in unfiltered["result"]["questions"]
+                ],
+                [
+                    (mine.id, self.project_a),
+                    (other.id, self.project_b),
+                ],
             )
 
     def test_unknown_project_and_unknown_question_are_structured_errors(
@@ -975,6 +1025,94 @@ class QuestionAnswerTest(_DaemonCase):
             questions.deliveries(self.layout_a, questions.PRODUCT), []
         )
 
+    def test_settled_answers_and_declines_keep_their_existing_semantics(
+        self,
+    ) -> None:
+        asked = questions.ask(
+            self.layout_a, questions.PRODUCT, "Where?", OPTIONS
+        )
+        with _daemon(self.home) as path:
+            declined, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "decline": True,
+                    },
+                ),
+            )
+            assert declined is not None
+            self.assertTrue(declined["ok"], declined)
+            self.assertEqual(
+                declined["result"]["question"]["status"], questions.DECLINED
+            )
+            declined_again, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "decline": True,
+                    },
+                ),
+            )
+            assert declined_again is not None
+            self.assertFalse(declined_again["ok"])
+            self.assertEqual(
+                declined_again["error"]["code"], "operation_failed"
+            )
+            stored = questions.get(self.layout_a, asked.id)
+            self.assertEqual(stored.status, questions.DECLINED)
+            self.assertTrue(stored.answer["declined"])
+
+            answered, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "options": ["Local file"],
+                    },
+                ),
+            )
+            assert answered is not None
+            self.assertTrue(answered["ok"], answered)
+            self.assertEqual(
+                answered["result"]["question"]["status"], questions.ANSWERED
+            )
+            rejected_decline, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "decline": True,
+                    },
+                ),
+            )
+            assert rejected_decline is not None
+            self.assertFalse(rejected_decline["ok"])
+            self.assertEqual(
+                rejected_decline["error"]["code"], "operation_failed"
+            )
+            stored = questions.get(self.layout_a, asked.id)
+            self.assertEqual(stored.status, questions.ANSWERED)
+            self.assertEqual(
+                [item["label"] for item in stored.answer["choices"]],
+                ["Local file"],
+            )
+            ready = questions.deliveries(self.layout_a, questions.PRODUCT)
+            self.assertEqual([item.id for item in ready], [asked.id])
+            questions.deliver(self.layout_a, ready)
+            self.assertEqual(
+                questions.deliveries(self.layout_a, questions.PRODUCT), []
+            )
+
     def test_simultaneous_answers_settle_a_question_exactly_once(self) -> None:
         asked = questions.ask(
             self.layout_a, questions.PRODUCT, "Where?", OPTIONS
@@ -1415,6 +1553,65 @@ class InterruptionTest(_DaemonCase):
             assert say_result is not None
             self.assertTrue(say_result["ok"], say_result)
             self.assertEqual(say_result["result"]["kind"], "answer")
+
+    def test_interruption_outcomes_are_distinct_and_only_accepted_stops(
+        self,
+    ) -> None:
+        registry = api_requests.Registry()
+        busy = registry.begin("busy", "plan", self.project_a)
+        not_interruptible = api_questions.interrupt_request(
+            self.home,
+            {"request_id": "busy", "project": self.project_a},
+            registry,
+        )
+        self.assertTrue(not_interruptible["ok"], not_interruptible)
+        self.assertFalse(not_interruptible["interrupted"])
+        self.assertEqual(not_interruptible["reason"], "not_interruptible")
+        self.assertEqual(not_interruptible["operation"], "plan")
+        self.assertEqual(
+            not_interruptible["project"],
+            {"id": self.project_a, "name": "alpha"},
+        )
+        self.assertFalse(busy.stop.is_set())
+        with self.assertRaises(api_requests.RequestConflict):
+            registry.begin("busy", "say", self.project_a, interruptible=True)
+
+        talking = registry.begin(
+            "talk", "say", self.project_a, interruptible=True
+        )
+        accepted = api_questions.interrupt_request(
+            self.home,
+            {"request_id": "talk", "project": self.project_a},
+            registry,
+        )
+        self.assertTrue(accepted["ok"], accepted)
+        self.assertTrue(accepted["interrupted"])
+        self.assertEqual(accepted["reason"], "")
+        self.assertEqual(accepted["operation"], "say")
+        self.assertTrue(talking.stop.is_set())
+        again = api_questions.interrupt_request(
+            self.home,
+            {"request_id": "talk", "project": self.project_a},
+            registry,
+        )
+        self.assertFalse(again["interrupted"])
+        self.assertEqual(again["reason"], "already_interrupted")
+        registry.finish(talking)
+        finished = api_questions.interrupt_request(
+            self.home,
+            {"request_id": "talk", "project": self.project_a},
+            registry,
+        )
+        self.assertFalse(finished["interrupted"])
+        self.assertEqual(finished["reason"], "finished")
+        self.assertEqual(finished["operation"], "say")
+        unknown = api_questions.interrupt_request(
+            self.home, {"request_id": "missing"}, registry
+        )
+        self.assertFalse(unknown["interrupted"])
+        self.assertEqual(unknown["reason"], "unknown")
+        self.assertNotIn("project", unknown)
+        self.assertTrue(unknown["text"].startswith("Nothing was interrupted"))
 
     def test_structured_errors_and_version_mismatch_change_nothing(
         self,
