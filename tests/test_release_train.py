@@ -156,35 +156,68 @@ class _BrokenClient:
 
 
 class _GateToolClient:
-    """A client whose auditor answers are text and gate answers are tools."""
+    """A tool-capable client for the native auditor and the verdict gate."""
 
     supports_tools = True
     answers_local = True
 
     def __init__(
         self,
-        audit_responses: list[str],
+        audit_replies: list[ModelReply],
         gate_replies: list[ModelReply],
+        reviewer_responses: list[str] | None = None,
+        reviewer_replies: list[ModelReply] | None = None,
     ) -> None:
-        self.audit_responses = list(audit_responses)
+        self.audit_replies = list(audit_replies)
         self.gate_replies = list(gate_replies)
+        self.reviewer_responses = list(reviewer_responses or [])
+        self.reviewer_replies = list(reviewer_replies or [])
         self.audit_requests: list[list] = []
+        self.audit_tools: list[list] = []
         self.gate_requests: list[tuple[list, list]] = []
+        self.reviewer_requests: list[list] = []
+        self.reviewer_tools: list[list] = []
         self.last_usage: dict | None = None
 
     def complete(self, messages, model=None):  # noqa: ANN001
-        self.audit_requests.append(list(messages))
-        if not self.audit_responses:
-            raise AssertionError("no audit response left")
-        return self.audit_responses.pop(0)
+        self.reviewer_requests.append(list(messages))
+        if not self.reviewer_responses:
+            raise AssertionError("no reviewer response left")
+        return self.reviewer_responses.pop(0)
 
     def complete_with_tools(
         self, messages, tools, model=None
     ):  # noqa: ANN001
-        self.gate_requests.append((list(messages), list(tools)))
-        if not self.gate_replies:
-            raise AssertionError("no gate reply left")
-        return self.gate_replies.pop(0)
+        system = str(messages[0].content) if messages else ""
+        names = [
+            str(tool.get("function", {}).get("name") or "")
+            for tool in tools
+        ]
+        if names == ["report_findings"]:
+            self.reviewer_requests.append(list(messages))
+            self.reviewer_tools.append(list(tools))
+            if not self.reviewer_replies:
+                raise AssertionError("no reviewer reply left")
+            return self.reviewer_replies.pop(0)
+        if system == AUDIT_PROMPT:
+            self.audit_requests.append(list(messages))
+            self.audit_tools.append(list(tools))
+            if not self.audit_replies:
+                raise AssertionError("no audit reply left")
+            return self.audit_replies.pop(0)
+        if system == AUDIT_VERDICT_GATE_PROMPT:
+            self.gate_requests.append((list(messages), list(tools)))
+            if not self.gate_replies:
+                raise AssertionError("no gate reply left")
+            return self.gate_replies.pop(0)
+        raise AssertionError("unexpected system prompt")
+
+
+def _submit_reply(call_id: str, payload: str) -> ModelReply:
+    return ModelReply(
+        "",
+        tool_calls=(ToolCall(call_id, "submit_audit", payload),),
+    )
 
 
 def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -3846,7 +3879,10 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_audit_verdict_gate_uses_native_tools(self) -> None:
         release, task = self._release()
         client = _GateToolClient(
-            [FAIL_AUDIT, PASS_AUDIT],
+            [
+                _submit_reply("audit-1", FAIL_AUDIT),
+                _submit_reply("audit-2", PASS_AUDIT),
+            ],
             [
                 ModelReply(
                     "",
@@ -3872,6 +3908,10 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertTrue(passed)
         self.assertEqual(len(client.audit_requests), 2)
         self.assertEqual(len(client.gate_requests), 1)
+        self.assertEqual(
+            [tool["function"]["name"] for tool in client.audit_tools[0]],
+            ["context_page", "review_chunk", "submit_audit"],
+        )
         messages, tools = client.gate_requests[0]
         self.assertEqual(
             [tool["function"]["name"] for tool in tools],
@@ -3892,7 +3932,7 @@ class ReleaseTrainTest(unittest.TestCase):
     ) -> None:
         release, task = self._release()
         client = _GateToolClient(
-            [FAIL_AUDIT],
+            [_submit_reply("audit-1", FAIL_AUDIT)],
             [
                 ModelReply(
                     "",
@@ -3953,7 +3993,7 @@ class ReleaseTrainTest(unittest.TestCase):
     ) -> None:
         release, task = self._release()
         client = _GateToolClient(
-            [FAIL_AUDIT],
+            [_submit_reply("audit-1", FAIL_AUDIT)],
             [
                 ModelReply(
                     "",
@@ -3986,6 +4026,166 @@ class ReleaseTrainTest(unittest.TestCase):
             == "Prove the widget renders"
         ]
         self.assertEqual(len(created), 1)
+
+    def test_the_auditor_uses_native_tools(self) -> None:
+        release, task = self._release()
+        client = _GateToolClient(
+            [_submit_reply("audit-1", PASS_AUDIT)], []
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 1)
+        self.assertEqual(
+            [tool["function"]["name"] for tool in client.audit_tools[0]],
+            ["context_page", "review_chunk", "submit_audit"],
+        )
+        messages = client.audit_requests[0]
+        self.assertEqual(messages[0].content, AUDIT_PROMPT)
+        self.assertIn(
+            "tools are declared natively", messages[1].content
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 1)
+
+    def test_the_auditor_native_reads_a_page_and_reviews_a_chunk(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = _GateToolClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "audit-page",
+                            "context_page",
+                            json.dumps(
+                                {"key": "observation", "page": 1}
+                            ),
+                        ),
+                    ),
+                ),
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "audit-review",
+                            "review_chunk",
+                            json.dumps({"files": ["web:README.md"]}),
+                        ),
+                    ),
+                ),
+                _submit_reply("audit-1", PASS_AUDIT),
+            ],
+            [],
+            reviewer_replies=[
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "review-1",
+                            "report_findings",
+                            json.dumps(
+                                {
+                                    "findings": [
+                                        {
+                                            "kind": "code_defect",
+                                            "severity": "minor",
+                                            "repo_id": "web",
+                                            "issue": "SUBAGENT-MARKER",
+                                        }
+                                    ]
+                                }
+                            ),
+                        ),
+                    ),
+                )
+            ],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 3)
+        self.assertEqual(len(client.reviewer_requests), 1)
+        self.assertEqual(
+            [tool["function"]["name"] for tool in client.reviewer_tools[0]],
+            ["report_findings"],
+        )
+        self.assertIn(
+            "tools are declared natively",
+            client.audit_requests[0][1].content,
+        )
+        page_result = client.audit_requests[1][-1]
+        self.assertEqual(page_result.role, "tool")
+        self.assertIn("observation", page_result.content)
+        review_result = client.audit_requests[2][-1]
+        self.assertEqual(review_result.role, "tool")
+        self.assertIn(
+            "Reviewer findings for web:README.md", review_result.content
+        )
+        self.assertIn("SUBAGENT-MARKER", review_result.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+
+    def test_the_auditor_native_reasks_an_invalid_submission(self) -> None:
+        release, task = self._release()
+        client = _GateToolClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "bad-audit",
+                            "submit_audit",
+                            json.dumps({"verdict": "maybe"}),
+                        ),
+                    ),
+                ),
+                _submit_reply("audit-1", PASS_AUDIT),
+            ],
+            [],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 2)
+        failure = client.audit_requests[1][-1]
+        self.assertEqual(failure.role, "tool")
+        self.assertIn("submit_audit needs", failure.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 2)
+
+    def test_the_auditor_native_rejects_tool_markup_text(self) -> None:
+        release, task = self._release()
+        client = _GateToolClient(
+            [
+                ModelReply(
+                    '<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke '
+                    'name="context_page"></｜｜DSML｜｜ invoke>'
+                    '</｜｜DSML｜｜ calls>'
+                ),
+                _submit_reply("audit-1", PASS_AUDIT),
+            ],
+            [],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 2)
+        correction = client.audit_requests[1][-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn("tool-call markup", correction.content)
+        self.assertIn("submit_audit", correction.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 2)
 
     def test_the_audit_report_states_the_release_scope_it_judged(
         self,

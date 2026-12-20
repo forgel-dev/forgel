@@ -48,7 +48,7 @@ from .model import (
     build_model_client,
     project_model_name,
 )
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
 from .native_tools import Action, ActionDeclaration, ParsedAction
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
@@ -209,16 +209,17 @@ optional improvements are non-blocking. Use only the evidence in the context;
 never invent a file, a result or a decision.
 
 Reviewing a large change set. When the change set is larger than you can
-read in one pass, delegate chunks to reviewer subagents: return only
+read in one pass, delegate chunks to reviewer subagents: with native tools
+call the review_chunk tool with the files; without native tools return only
 {"action": "review_chunk", "files": ["<repo>:<path>", ...]} as one JSON
 object and nothing else. A reviewer subagent examines exactly those files
 with these same rules and returns its findings to you. You may delegate
 several chunks; chunks may overlap when the same code matters in different
 contexts, because the split preserves integrity, not an economical
 partition. After the reviewer findings, re-check each concrete finding
-against the diff pages yourself and return the final audit JSON: a subagent
-finding is evidence to verify, never an accepted verdict. Do not delegate a
-change set you can read directly.
+against the diff pages yourself and return the final audit verdict: a
+subagent finding is evidence to verify, never an accepted verdict. Do not
+delegate a change set you can read directly.
 
 Changes outside the request. The change set may contain work that happened in
 parallel outside the release: the owner's other edits, another agent's work,
@@ -304,7 +305,13 @@ the installation and engine-version requirement), and give a requirement with
 no delivering task an empty task list. The matrix is the release's live
 coverage, not the plan-time claim.
 
-Return exactly one JSON object:
+Native tools. When the model service supports native tool calls, use the
+declared tools instead of JSON text: call context_page to read a page of a
+paged context item, call review_chunk with the files to delegate a review
+chunk, and call submit_audit with the verdict, summary, coverage and findings
+for the final audit. Never write a tool call as JSON text, DSML, XML or
+provider-specific function markup when native tools are available. Without
+native tools, return exactly one JSON object:
 {"verdict": "pass" | "fail",
  "summary": "what the audit concluded",
  "coverage": [
@@ -329,6 +336,137 @@ Return exactly one JSON object:
              "repo_id": "one repository from the project"}}
  ]}
 """
+
+
+_AUDIT_TASK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "request": {"type": "string"},
+        "acceptance": {"type": "array", "items": {"type": "string"}},
+        "repo_id": {"type": "string"},
+    },
+}
+
+_AUDIT_FINDING_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {
+            "type": "string",
+            "enum": ["requirement_gap", "code_defect", "process_defect"],
+        },
+        "severity": {
+            "type": "string",
+            "enum": ["critical", "major", "minor"],
+        },
+        "repo_id": {"type": "string"},
+        "issue": {"type": "string"},
+        "behavior": {"type": "string"},
+        "task_id": {"type": "string"},
+        "evidence": {"type": "string"},
+        "suggestion": {"type": "string"},
+        "action": {
+            "type": "string",
+            "enum": ["new_task", "rework", "product", "none"],
+        },
+        "feedback": {"type": "array", "items": {"type": "string"}},
+        "task": _AUDIT_TASK_SCHEMA,
+    },
+}
+
+_AUDIT_COVERAGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "requirement": {"type": "string"},
+        "tasks": {"type": "array", "items": {"type": "integer"}},
+        "acceptance": {"type": "array", "items": {"type": "string"}},
+        "evidence": {"type": "string"},
+    },
+}
+
+AUDIT_DECLARATION = ActionDeclaration(
+    [
+        Action(
+            "context_page",
+            "Read one page of a paged context item when the first page is "
+            "not enough.",
+            {
+                "key": {
+                    "type": "string",
+                    "description": "Context item key from the manifest.",
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "1-based page number.",
+                },
+            },
+            ["key", "page"],
+        ),
+        Action(
+            "review_chunk",
+            "Delegate files of the change set to a reviewer subagent; each "
+            "entry is <repo>:<path>.",
+            {
+                "files": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Files to examine, each as <repo>:<path>.",
+                }
+            },
+            ["files"],
+        ),
+        Action(
+            "submit_audit",
+            "Submit the final release audit verdict: verdict, summary, "
+            "coverage matrix and findings with the action for every finding.",
+            {
+                "verdict": {"type": "string", "enum": ["pass", "fail"]},
+                "summary": {"type": "string"},
+                "coverage": {
+                    "type": "array",
+                    "items": _AUDIT_COVERAGE_SCHEMA,
+                },
+                "findings": {
+                    "type": "array",
+                    "items": _AUDIT_FINDING_SCHEMA,
+                },
+            },
+            ["verdict", "summary", "findings", "coverage"],
+        ),
+    ]
+)
+
+_AUDIT_NATIVE_INSTRUCTION = (
+    "\n\nThe tools are declared natively: call context_page to read a page, "
+    "review_chunk to delegate files to a reviewer subagent, and submit_audit "
+    "with verdict, summary, coverage and findings for the final audit. "
+    "Never write a tool call as JSON text or tool-call markup. If you need "
+    "a page or a reviewer first, call that tool and wait for its result, "
+    "then call submit_audit."
+)
+
+AUDIT_REVIEW_DECLARATION = ActionDeclaration(
+    [
+        Action(
+            "report_findings",
+            "Report the concrete findings found in the delegated change "
+            "chunk.",
+            {
+                "findings": {
+                    "type": "array",
+                    "items": _AUDIT_FINDING_SCHEMA,
+                }
+            },
+            ["findings"],
+        )
+    ]
+)
+
+_AUDIT_SUBAGENT_NATIVE_INSTRUCTION = (
+    "\n\nThe tool is declared natively: call report_findings with the "
+    "concrete findings and nothing else. Never write JSON or tool-call "
+    "markup as text."
+)
 
 
 AUDIT_VERDICT_GATE_PROMPT = """You review one negative release audit
@@ -2211,13 +2349,16 @@ def _split_audit_diff(
 
 
 def _subagent_messages(
-    scope: str, content: str
+    scope: str, content: str, native: bool = False
 ) -> list[ModelMessage]:
+    instructions = _CHUNK_INSTRUCTIONS + (
+        _AUDIT_SUBAGENT_NATIVE_INSTRUCTION if native else ""
+    )
     return [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
             "user",
-            f"Chunk scope: {scope}.\n{_CHUNK_INSTRUCTIONS}\n\n{content}",
+            f"Chunk scope: {scope}.\n{instructions}\n\n{content}",
         ),
     ]
 
@@ -2228,19 +2369,96 @@ def _complete_review_subagent(
     messages: list[ModelMessage],
     client: ModelClient,
 ) -> str:
+    model = project_model_name(layout.control)
+    target = str(release.get("title") or release.get("id") or "")
+    if _native_tool_supported(client):
+        conversation = list(messages)
+        tools = AUDIT_REVIEW_DECLARATION.tool_specs()
+        while True:
+            with activity.action(
+                layout,
+                actor="release auditor",
+                stage="release",
+                action="review delegated change chunk",
+                target=target,
+                work="release",
+                work_id=str(release.get("id") or ""),
+                title=str(release.get("title") or ""),
+            ):
+                reply = client.complete_with_tools(
+                    conversation, tools, model=model
+                )
+            reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            reply_text = str(getattr(reply, "text", "") or "")
+            if not reply_calls:
+                return reply_text
+            conversation.append(
+                ModelMessage(
+                    "assistant", reply_text, tool_calls=reply_calls
+                )
+            )
+            accepted: list[dict[str, Any]] | None = None
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                action, failure = _native_action_call(
+                    call, AUDIT_REVIEW_DECLARATION
+                )
+                if action is None:
+                    conversation.append(
+                        ModelMessage(
+                            "tool", failure, tool_call_id=call_id
+                        )
+                    )
+                    continue
+                if action.name != "report_findings":
+                    conversation.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: unknown action "
+                            f"{action.name!r}; available actions: "
+                            "report_findings",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                findings = action.arguments.get("findings")
+                if not isinstance(findings, list):
+                    conversation.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: report_findings needs a findings "
+                            "array.",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                accepted = [
+                    dict(finding)
+                    for finding in findings
+                    if isinstance(finding, Mapping)
+                ]
+                conversation.append(
+                    ModelMessage(
+                        "tool",
+                        f"findings recorded: {len(accepted)}",
+                        tool_call_id=call_id,
+                    )
+                )
+            if accepted is not None:
+                return json.dumps(
+                    {"findings": accepted}, ensure_ascii=False
+                )
     with activity.action(
         layout,
         actor="release auditor",
         stage="release",
         action="review delegated change chunk",
-        target=str(release.get("title") or release.get("id") or ""),
+        target=target,
         work="release",
         work_id=str(release.get("id") or ""),
         title=str(release.get("title") or ""),
     ):
-        return client.complete(
-            messages, model=project_model_name(layout.control)
-        )
+        return client.complete(messages, model=model)
 
 
 def _run_review_subagent(
@@ -2270,7 +2488,11 @@ def _run_review_subagent(
             blocks.append(block or f"(no diff for {repo_id}:{path})")
     if not blocks:
         return "the reviewer subagent received no readable files"
-    messages = _subagent_messages("; ".join(scopes), "\n\n".join(blocks))
+    messages = _subagent_messages(
+        "; ".join(scopes),
+        "\n\n".join(blocks),
+        native=_native_tool_supported(client),
+    )
     try:
         return _complete_review_subagent(
             layout, release, messages, client
@@ -2305,7 +2527,9 @@ def _run_chunk_reviews(
     evidence: list[dict[str, Any]] = []
     for index, chunk in enumerate(chunks, 1):
         messages = _subagent_messages(
-            str(chunk["scope"]), str(chunk["text"])
+            str(chunk["scope"]),
+            str(chunk["text"]),
+            native=_native_tool_supported(client),
         )
         raw = _complete_review_subagent(
             layout, release, messages, client
@@ -2349,8 +2573,8 @@ def _audit_chunk_message(evidence: list[dict[str, Any]]) -> str:
         "subagent examined each chunk under the same audit task and rules. "
         "The subagent output below is evidence, not a verdict: aggregate "
         "its findings and re-verify each concrete finding against the full "
-        "diff pages (diff:<repo>) yourself, read in parts, before returning "
-        "the final audit JSON. Report a finding only when the full change "
+        "diff pages (diff:<repo>) yourself, read in parts, before submitting "
+        "the final audit verdict. Report a finding only when the full change "
         "set supports it, with the statement confirmed against the full "
         "change set; a finding the full change set does not support must "
         "not appear in the audit result.\n\nAggregated reviewer subagent "
@@ -2385,28 +2609,342 @@ def _page_request(raw: str) -> tuple[str, int] | None:
     return None
 
 
+def _audit_result_from_object(
+    item: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    verdict = str(item.get("verdict") or "").strip().lower()
+    if verdict not in {"pass", "fail"}:
+        return None
+    findings = item.get("findings")
+    coverage = item.get("coverage")
+    return {
+        "verdict": verdict,
+        "summary": str(item.get("summary") or "").strip(),
+        "findings": [
+            dict(finding)
+            for finding in (
+                findings if isinstance(findings, list) else []
+            )
+            if isinstance(finding, Mapping)
+        ],
+        "coverage": [
+            dict(row)
+            for row in (coverage if isinstance(coverage, list) else [])
+            if isinstance(row, Mapping)
+        ],
+    }
+
+
 def _parse_audit(raw: str) -> dict[str, Any]:
     for item in reversed(json_objects(raw)):
-        if "verdict" in item:
-            verdict = str(item.get("verdict") or "").lower()
-            if verdict in {"pass", "fail"}:
-                findings = item.get("findings")
-                coverage = item.get("coverage")
-                return {
-                    "verdict": verdict,
-                    "summary": str(item.get("summary") or "").strip(),
-                    "findings": [
-                        dict(finding)
-                        for finding in (findings or [])
-                        if isinstance(finding, dict)
-                    ],
-                    "coverage": [
-                        dict(row)
-                        for row in (coverage or [])
-                        if isinstance(row, dict)
-                    ],
-                }
+        if "verdict" not in item:
+            continue
+        parsed = _audit_result_from_object(item)
+        if parsed is not None:
+            return parsed
     raise ValueError("the auditor returned no verdict")
+
+
+def _audit_submit_result(
+    arguments: Mapping[str, Any],
+) -> tuple[dict[str, Any] | None, str]:
+    parsed = _audit_result_from_object(arguments)
+    if parsed is None:
+        return None, (
+            "call failed: submit_audit needs \"verdict\" set to \"pass\" "
+            "or \"fail\""
+        )
+    return parsed, ""
+
+
+def _native_audit_turn(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    window: ContextWindow,
+    messages: list[ModelMessage],
+    client: ModelClient,
+    model_name: str,
+    log: Callable[[str], None],
+    audit: dict[str, Any],
+    calls: int,
+    corrections: int,
+    previous_audit: str,
+) -> tuple[dict[str, Any], str, int, int, str]:
+    """Run the auditor with native tools until it submits a verdict."""
+
+    declaration = AUDIT_DECLARATION
+    tools = declaration.tool_specs()
+    target = str(release.get("title") or release.get("id") or "")
+
+    def observe(call_id: str, action: ParsedAction) -> str:
+        if action.name == "context_page":
+            key = str(action.arguments.get("key") or "").strip()
+            text = _context_page_text(
+                window, key, action.arguments.get("page")
+            )
+            messages.append(
+                ModelMessage("tool", text, tool_call_id=call_id)
+            )
+            return "requested a context page"
+        if action.name == "review_chunk":
+            raw_files = action.arguments.get("files")
+            files = (
+                [
+                    str(entry)
+                    for entry in raw_files
+                    if str(entry).strip()
+                ]
+                if isinstance(raw_files, list)
+                else []
+            )
+            if not files:
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        "call failed: review_chunk needs a non-empty files "
+                        "list of <repo>:<path> entries.",
+                        tool_call_id=call_id,
+                    )
+                )
+                return "review_chunk call failed"
+            findings = _run_review_subagent(
+                layout, release, files, client, log
+            )
+            messages.append(
+                ModelMessage(
+                    "tool",
+                    "Reviewer findings for "
+                    + ", ".join(files)
+                    + ":\n"
+                    + findings
+                    + "\n\nRe-check each concrete finding against the "
+                    "diff pages yourself; call context_page or review_chunk "
+                    "if another look is needed, then call submit_audit.",
+                    tool_call_id=call_id,
+                )
+            )
+            return "requested a reviewer subagent"
+        return ""
+
+    while True:
+        audit_action = activity.begin(
+            layout,
+            actor="release auditor",
+            stage="release",
+            action="audit the change set",
+            target=target,
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+            retry_of=previous_audit,
+            attempt=corrections + 1,
+        )
+        try:
+            reply = client.complete_with_tools(
+                messages, tools, model=model_name
+            )
+            calls += 1
+            audit["calls"] = calls
+        except ModelError as exc:
+            audit_action.finish(activity.STATE_FAILED, str(exc))
+            raise
+        reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
+        reply_text = str(getattr(reply, "text", "") or "")
+        if not reply_calls:
+            parsed: dict[str, Any] | None = None
+            if reply_text.strip():
+                try:
+                    parsed = _parse_audit(reply_text)
+                except ValueError:
+                    parsed = None
+            if parsed is not None:
+                messages.append(ModelMessage("assistant", reply_text))
+                audit_action.finish(
+                    activity.STATE_COMPLETED,
+                    f"verdict {parsed.get('verdict')}",
+                )
+                return (
+                    parsed,
+                    reply_text,
+                    calls,
+                    corrections,
+                    audit_action.id,
+                )
+            request = _page_request(reply_text)
+            if request is not None:
+                key, page = request
+                text = _context_page_text(window, key, page)
+                messages.append(ModelMessage("assistant", reply_text))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        text
+                        + "\n\nCall the declared tools: context_page for "
+                        "another page, review_chunk for a reviewer "
+                        "subagent, or submit_audit for the final audit.",
+                    )
+                )
+                audit_action.finish(
+                    activity.STATE_COMPLETED, "requested a context page"
+                )
+                previous_audit = audit_action.id
+                continue
+            review = _review_request(reply_text)
+            if review is not None:
+                findings = _run_review_subagent(
+                    layout, release, review, client, log
+                )
+                messages.append(ModelMessage("assistant", reply_text))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "Reviewer findings for "
+                        + ", ".join(review)
+                        + ":\n"
+                        + findings
+                        + "\n\nRe-check each concrete finding against the "
+                        "diff pages yourself, then submit the final audit "
+                        "with submit_audit.",
+                    )
+                )
+                audit_action.finish(
+                    activity.STATE_COMPLETED,
+                    "requested a reviewer subagent",
+                )
+                previous_audit = audit_action.id
+                continue
+            corrections += 1
+            previous_audit = audit_action.id
+            log(
+                f"[release] {release['id']}: the auditor reply had no "
+                f"verdict; asking again ({corrections})"
+            )
+            log(f"[release] {release['id']}: auditor reply:\n{reply_text}")
+            audit_action.finish(
+                activity.STATE_FAILED, "no usable audit verdict"
+            )
+            messages.append(ModelMessage("assistant", reply_text))
+            if looks_like_tool_markup(reply_text):
+                reminder = (
+                    "Your previous message contained tool-call markup, not "
+                    "a native tool call. Use the declared tools: "
+                    "context_page, review_chunk or submit_audit with "
+                    "\"verdict\", \"summary\", \"findings\" and "
+                    "\"coverage\"."
+                )
+            else:
+                reminder = (
+                    "Your previous message contained no audit verdict. "
+                    "Call the submit_audit tool with \"verdict\" set to "
+                    "\"pass\" or \"fail\", plus \"summary\", \"findings\" "
+                    "and \"coverage\". Use context_page or review_chunk "
+                    "first when needed."
+                )
+            messages.append(ModelMessage("user", reminder))
+            continue
+        messages.append(
+            ModelMessage("assistant", reply_text, tool_calls=reply_calls)
+        )
+        entries: list[
+            tuple[str, ParsedAction | None, str]
+        ] = []
+        for call in reply_calls:
+            call_id = str(getattr(call, "id", "") or "")
+            action, failure = _native_action_call(call, declaration)
+            entries.append((call_id, action, failure))
+        submits = [
+            (call_id, action)
+            for call_id, action, _failure in entries
+            if action is not None and action.name == "submit_audit"
+        ]
+        others = [
+            action
+            for _call_id, action, _failure in entries
+            if action is not None and action.name != "submit_audit"
+        ]
+        if submits and others:
+            for call_id, action, failure in entries:
+                if action is None:
+                    messages.append(
+                        ModelMessage(
+                            "tool", failure, tool_call_id=call_id
+                        )
+                    )
+                elif action.name == "submit_audit":
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: submit_audit was not recorded "
+                            "because this reply also called other tools. "
+                            "Read their results first, then call "
+                            "submit_audit alone.",
+                            tool_call_id=call_id,
+                        )
+                    )
+                else:
+                    observe(call_id, action)
+            audit_action.finish(
+                activity.STATE_COMPLETED,
+                "requested context or reviewer findings",
+            )
+            previous_audit = audit_action.id
+            continue
+        if submits:
+            accepted: dict[str, Any] | None = None
+            errors: list[str] = []
+            for call_id, action in submits:
+                parsed, error = _audit_submit_result(action.arguments)
+                if parsed is None:
+                    errors.append(error)
+                    messages.append(
+                        ModelMessage(
+                            "tool", error, tool_call_id=call_id
+                        )
+                    )
+                    continue
+                accepted = parsed
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        f"audit verdict recorded: {parsed['verdict']}",
+                        tool_call_id=call_id,
+                    )
+                )
+            if accepted is not None:
+                audit_action.finish(
+                    activity.STATE_COMPLETED,
+                    f"verdict {accepted.get('verdict')}",
+                )
+                return (
+                    accepted,
+                    reply_text,
+                    calls,
+                    corrections,
+                    audit_action.id,
+                )
+            corrections += 1
+            previous_audit = audit_action.id
+            log(
+                f"[release] {release['id']}: the auditor submit_audit call "
+                f"was invalid: {'; '.join(errors)}; asking again "
+                f"({corrections})"
+            )
+            audit_action.finish(
+                activity.STATE_FAILED, "no usable audit verdict"
+            )
+            continue
+        summary = "requested context or reviewer findings"
+        for call_id, action, failure in entries:
+            if action is None:
+                messages.append(
+                    ModelMessage("tool", failure, tool_call_id=call_id)
+                )
+                continue
+            outcome = observe(call_id, action)
+            if outcome:
+                summary = outcome
+        audit_action.finish(activity.STATE_COMPLETED, summary)
+        previous_audit = audit_action.id
 
 
 def _write_audit_coverage(
@@ -2776,7 +3314,7 @@ def _failing_results_message(
     )
 
 
-def _gate_native_supported(client: Any) -> bool:
+def _native_tool_supported(client: Any) -> bool:
     return bool(getattr(client, "supports_tools", False)) and callable(
         getattr(client, "complete_with_tools", None)
     )
@@ -2847,7 +3385,7 @@ def _gate_decision_from_text(
     return None, error
 
 
-def _gate_native_call(
+def _native_action_call(
     call: Any, declaration: ActionDeclaration
 ) -> tuple[ParsedAction | None, str]:
     name = str(getattr(call, "name", "") or "").strip()
@@ -2879,7 +3417,7 @@ def _gate_native_call(
     return ParsedAction(name, arguments), ""
 
 
-def _gate_context_page(
+def _context_page_text(
     window: ContextWindow, key: str, page: Any
 ) -> str:
     try:
@@ -2917,7 +3455,7 @@ def _audit_verdict_gate(
         "findings": list(parsed.get("findings") or []),
         "coverage": list(parsed.get("coverage") or []),
     }
-    native = _gate_native_supported(client)
+    native = _native_tool_supported(client)
     from .runtime_model import process_model
 
     context = (
@@ -2999,7 +3537,7 @@ def _audit_verdict_gate(
             page_requested = False
             for call in reply_calls:
                 call_id = str(getattr(call, "id", "") or "")
-                action, failure = _gate_native_call(call, declaration)
+                action, failure = _native_action_call(call, declaration)
                 if action is None:
                     messages.append(
                         ModelMessage("tool", failure, tool_call_id=call_id)
@@ -3008,7 +3546,7 @@ def _audit_verdict_gate(
                 if action.name == "context_page":
                     page_requested = True
                     key = str(action.arguments.get("key") or "").strip()
-                    text = _gate_context_page(
+                    text = _context_page_text(
                         window, key, action.arguments.get("page")
                     )
                     messages.append(
@@ -3063,7 +3601,7 @@ def _audit_verdict_gate(
         request = _page_request(raw)
         if request is not None:
             key, page = request
-            text = _gate_context_page(window, key, page)
+            text = _context_page_text(window, key, page)
             messages.append(ModelMessage("assistant", raw))
             messages.append(
                 ModelMessage(
@@ -3281,9 +3819,9 @@ def audit_release(
     )
     model_name = project_model_name(layout.control)
     audit_window = _audit_window(settings, layout)
-    initial = (
-        window.render()
-        + "\n\nThe full diffs are paged context items (diff:<repo>). "
+    native = _native_tool_supported(client)
+    text_ending = (
+        "\n\nThe full diffs are paged context items (diff:<repo>). "
         "To read a page, return only "
         + CONTEXT_ACTION
         + " as one JSON object and nothing else. Otherwise return the "
@@ -3311,7 +3849,18 @@ def audit_release(
                 layout, release, chunks, client, log
             )
             extra_context = _audit_chunk_message(evidence)
-            initial += extra_context
+        if native:
+            initial = (
+                window.render()
+                + extra_context
+                + _AUDIT_NATIVE_INSTRUCTION
+            )
+        else:
+            initial = (
+                window.render()
+                + text_ending
+                + extra_context
+            )
         messages = [
             ModelMessage("system", AUDIT_PROMPT),
             ModelMessage("user", initial),
@@ -3322,93 +3871,128 @@ def audit_release(
         calls = 0
         previous_audit = ""
         while True:
-            audit_action = activity.begin(
-                layout,
-                actor="release auditor",
-                stage="release",
-                action="audit the change set",
-                target=str(release.get("title") or release.get("id") or ""),
-                work="release",
-                work_id=str(release.get("id") or ""),
-                title=str(release.get("title") or ""),
-                retry_of=previous_audit,
-                attempt=corrections + gate_returns + reinvocations + 1,
-            )
-            try:
-                raw = client.complete(
+            if native:
+                (
+                    parsed,
+                    raw,
+                    calls,
+                    corrections,
+                    previous_audit,
+                ) = _native_audit_turn(
+                    layout,
+                    release,
+                    window,
                     messages,
-                    model=model_name,
+                    client,
+                    model_name,
+                    log,
+                    audit,
+                    calls,
+                    corrections,
+                    previous_audit,
                 )
-                calls += 1
-                audit["calls"] = calls
-            except ModelError as exc:
-                audit_action.finish(activity.STATE_FAILED, str(exc))
-                raise
-            try:
-                parsed = _parse_audit(raw)
-            except ValueError:
+                last_action_id = previous_audit
+            else:
+                audit_action = activity.begin(
+                    layout,
+                    actor="release auditor",
+                    stage="release",
+                    action="audit the change set",
+                    target=str(
+                        release.get("title") or release.get("id") or ""
+                    ),
+                    work="release",
+                    work_id=str(release.get("id") or ""),
+                    title=str(release.get("title") or ""),
+                    retry_of=previous_audit,
+                    attempt=corrections + gate_returns + reinvocations + 1,
+                )
+                try:
+                    raw = client.complete(
+                        messages,
+                        model=model_name,
+                    )
+                    calls += 1
+                    audit["calls"] = calls
+                except ModelError as exc:
+                    audit_action.finish(activity.STATE_FAILED, str(exc))
+                    raise
+                try:
+                    parsed = _parse_audit(raw)
+                except ValueError:
+                    audit_action.finish(
+                        activity.STATE_FAILED, "no usable audit verdict"
+                    )
+                    previous_audit = audit_action.id
+                    request = _page_request(raw)
+                    if request is not None:
+                        key, page = request
+                        try:
+                            text = window.read(key, page)
+                        except (KeyError, ValueError) as exc:
+                            text = f"cannot read that context: {exc}"
+                        messages.append(ModelMessage("assistant", raw))
+                        messages.append(
+                            ModelMessage(
+                                "user",
+                                text
+                                + "\n\nReturn the audit JSON now, or "
+                                "request another page.",
+                            )
+                        )
+                        continue
+                    review = _review_request(raw)
+                    if review is not None:
+                        findings = _run_review_subagent(
+                            layout, release, review, client, log
+                        )
+                        messages.append(ModelMessage("assistant", raw))
+                        messages.append(
+                            ModelMessage(
+                                "user",
+                                "Reviewer findings for "
+                                + ", ".join(review)
+                                + ":\n"
+                                + findings
+                                + "\n\nRe-check each concrete finding "
+                                "against the diff pages yourself, then "
+                                "return the final audit JSON.",
+                            )
+                        )
+                        continue
+                    corrections += 1
+                    log(
+                        f"[release] {release['id']}: the auditor reply had "
+                        f"no verdict; asking again ({corrections})"
+                    )
+                    log(
+                        f"[release] {release['id']}: auditor reply:\n{raw}"
+                    )
+                    messages.append(ModelMessage("assistant", raw))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            (
+                                "Your previous message contained tool-call "
+                                "markup, not an audit verdict. Return "
+                                "exactly one JSON object, not tool-call "
+                                "markup, DSML or XML."
+                                if looks_like_tool_markup(raw)
+                                else "Your previous message contained no "
+                                "audit verdict. Return exactly one JSON "
+                                "object with \"verdict\" set to \"pass\" or "
+                                "\"fail\", plus \"summary\", \"findings\" "
+                                "and \"coverage\". To read a page instead, "
+                                "return only " + CONTEXT_ACTION + "."
+                            ),
+                        )
+                    )
+                    continue
                 audit_action.finish(
-                    activity.STATE_FAILED, "no usable audit verdict"
+                    activity.STATE_COMPLETED,
+                    f"verdict {parsed.get('verdict') or 'unknown'}",
                 )
-                previous_audit = audit_action.id
-                request = _page_request(raw)
-                if request is not None:
-                    key, page = request
-                    try:
-                        text = window.read(key, page)
-                    except (KeyError, ValueError) as exc:
-                        text = f"cannot read that context: {exc}"
-                    messages.append(ModelMessage("assistant", raw))
-                    messages.append(
-                        ModelMessage(
-                            "user",
-                            text
-                            + "\n\nReturn the audit JSON now, or request "
-                            "another page.",
-                        )
-                    )
-                    continue
-                review = _review_request(raw)
-                if review is not None:
-                    findings = _run_review_subagent(
-                        layout, release, review, client, log
-                    )
-                    messages.append(ModelMessage("assistant", raw))
-                    messages.append(
-                        ModelMessage(
-                            "user",
-                            "Reviewer findings for "
-                            + ", ".join(review)
-                            + ":\n"
-                            + findings
-                            + "\n\nRe-check each concrete finding against "
-                            "the diff pages yourself, then return the final "
-                            "audit JSON.",
-                        )
-                    )
-                    continue
-                corrections += 1
-                log(
-                    f"[release] {release['id']}: the auditor reply had no "
-                    f"verdict; asking again ({corrections})"
-                )
-                log(f"[release] {release['id']}: auditor reply:\n{raw}")
-                messages.append(ModelMessage("assistant", raw))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Your previous message contained no audit verdict. "
-                        "Return exactly one JSON object with \"verdict\" set "
-                        "to \"pass\" or \"fail\", plus \"summary\", "
-                        "\"findings\" and \"coverage\". To read a page "
-                        "instead, return only " + CONTEXT_ACTION + ".",
-                    )
-                )
-                continue
-            audit_action.finish(
-                activity.STATE_COMPLETED,
-                f"verdict {parsed.get('verdict') or 'unknown'}",
-            )
+                last_action_id = audit_action.id
             if parsed.get("verdict") == "fail":
                 gate = _audit_verdict_gate(
                     layout,
@@ -3431,14 +4015,15 @@ def audit_release(
                 save_release(layout, release)
                 if gate["decision"] == "return":
                     gate_returns += 1
-                    previous_audit = audit_action.id
+                    previous_audit = last_action_id
                     log(
                         f"[release] {release['id']}: the audit verdict gate "
                         f"returned the negative verdict: "
                         f"{gate.get('reason') or 'no reason given'}; asking "
                         f"the auditor again ({gate_returns})"
                     )
-                    messages.append(ModelMessage("assistant", raw))
+                    if not native:
+                        messages.append(ModelMessage("assistant", raw))
                     messages.append(
                         ModelMessage(
                             "user", _audit_verdict_gate_message(gate)
@@ -3462,14 +4047,15 @@ def audit_release(
                 else ""
             )
             if problem:
-                previous_audit = audit_action.id
+                previous_audit = last_action_id
                 corrections += 1
                 log(
                     f"[release] {release['id']}: the auditor findings "
                     f"could not be routed: {problem}; asking the auditor "
                     f"to correct them ({corrections})"
                 )
-                messages.append(ModelMessage("assistant", raw))
+                if not native:
+                    messages.append(ModelMessage("assistant", raw))
                 messages.append(
                     ModelMessage(
                         "user",
@@ -3481,7 +4067,7 @@ def audit_release(
                 continue
             if parsed.get("verdict") == "pass" and recorded_failures:
                 reinvocations += 1
-                previous_audit = audit_action.id
+                previous_audit = last_action_id
                 audit["reinvoked_for"] = [
                     _failure_name(entry) for entry in recorded_failures
                 ]
@@ -3501,7 +4087,8 @@ def audit_release(
                     f"check(s) failed; asking the auditor again "
                     f"({reinvocations})"
                 )
-                messages.append(ModelMessage("assistant", raw))
+                if not native:
+                    messages.append(ModelMessage("assistant", raw))
                 messages.append(
                     ModelMessage(
                         "user",
