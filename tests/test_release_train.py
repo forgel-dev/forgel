@@ -135,14 +135,14 @@ MINOR_AUDIT = json.dumps(
 GATE_AGREE = json.dumps(
     {
         "decision": "agree",
-        "reason": "The negative verdict is correct.",
+        "reason": "The audit result is correct.",
         "errors": [],
     }
 )
 GATE_RETURN = json.dumps(
     {
         "decision": "return",
-        "reason": "The negative verdict is incorrect.",
+        "reason": "The audit result is incorrect.",
         "errors": ["The finding is outside the bounded scope."],
     }
 )
@@ -217,6 +217,19 @@ def _submit_reply(call_id: str, payload: str) -> ModelReply:
     return ModelReply(
         "",
         tool_calls=(ToolCall(call_id, "submit_audit", payload),),
+    )
+
+
+def _gate_agree_reply(call_id: str = "gate-agree") -> ModelReply:
+    return ModelReply(
+        "",
+        tool_calls=(
+            ToolCall(
+                call_id,
+                "agree",
+                json.dumps({"reason": "The audit result is correct."}),
+            ),
+        ),
     )
 
 
@@ -696,7 +709,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -726,7 +739,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -940,7 +953,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
         repo = self.layout.repo_path("web")
@@ -987,7 +1000,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = load_release(self.layout, str(release["id"]))
@@ -1032,7 +1045,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1121,7 +1134,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1151,7 +1164,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 self.ledger,
                 self.project,
                 self.layout,
-                ScriptedModelClient([PASS_AUDIT]),
+                ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
                 log=lambda _m: None,
             )
 
@@ -1220,7 +1233,7 @@ class ReleaseTrainTest(unittest.TestCase):
         processed = run_once(
             self.settings,
             self.ledger,
-            client=ScriptedModelClient([PASS_AUDIT]),
+            client=ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1262,7 +1275,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1375,7 +1388,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1424,7 +1437,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -1491,7 +1504,7 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         self.assertIn("You are the release audit.", prompts)
         self.assertIn("Control handoffs:", prompts)
-        self.assertIn("You review one negative release audit", prompts)
+        self.assertIn("You review one release audit result", prompts)
         self.assertEqual(
             stored["audit"]["verdict_gate"]["decision"], "agree"
         )
@@ -1909,7 +1922,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(len(client.requests), 2)
         self.assertIn(
-            "You review one negative release audit",
+            "You review one release audit result",
             " ".join(
                 message.content
                 for message in client.requests[1]
@@ -1929,13 +1942,6 @@ class ReleaseTrainTest(unittest.TestCase):
         client = ScriptedModelClient(
             [
                 PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "The recorded checks failed.",
-                        "findings": [],
-                    }
-                ),
                 GATE_AGREE,
             ]
         )
@@ -1965,9 +1971,10 @@ class ReleaseTrainTest(unittest.TestCase):
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("verdict"), "pass")
         self.assertEqual(audit.get("findings"), [])
-        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
         prompt = " ".join(
             message.content
             for request in client.requests
@@ -2331,7 +2338,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
 
@@ -2485,6 +2492,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 client = ScriptedModelClient(
                     [
                         PASS_AUDIT,
+                        GATE_AGREE,
                         json.dumps(
                             {"operation": "rework", "reason": "again"}
                         ),
@@ -3394,7 +3402,7 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(actions, [])
@@ -3537,7 +3545,7 @@ class ReleaseTrainTest(unittest.TestCase):
             ["SQLite", "Postgres"],
         )
         questions.decline(self.layout, declined.id)
-        client = ScriptedModelClient([PASS_AUDIT])
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._run_program_units",
             return_value=("", []),
@@ -3857,12 +3865,12 @@ class ReleaseTrainTest(unittest.TestCase):
     ) -> None:
         release, task = self._release()
         client = ScriptedModelClient(
-            [FAIL_AUDIT, GATE_RETURN, PASS_AUDIT]
+            [FAIL_AUDIT, GATE_RETURN, PASS_AUDIT, GATE_AGREE]
         )
         passed = self._audit_with_results(release, task, client)
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 3)
+        self.assertEqual(len(client.requests), 4)
         correction = client.requests[2][-1].content
         self.assertIn("Gate reason:", correction)
         self.assertIn("Errors to correct:", correction)
@@ -3873,7 +3881,7 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["audit"]["verdict"], "pass")
         self.assertEqual(
-            stored["audit"]["verdict_gate"]["decision"], "return"
+            stored["audit"]["verdict_gate"]["decision"], "agree"
         )
 
     def test_the_audit_verdict_gate_uses_native_tools(self) -> None:
@@ -3900,14 +3908,15 @@ class ReleaseTrainTest(unittest.TestCase):
                             ),
                         ),
                     ),
-                )
+                ),
+                _gate_agree_reply("gate-2"),
             ],
         )
         passed = self._audit_with_results(release, task, client)
 
         self.assertTrue(passed)
         self.assertEqual(len(client.audit_requests), 2)
-        self.assertEqual(len(client.gate_requests), 1)
+        self.assertEqual(len(client.gate_requests), 2)
         self.assertEqual(
             [tool["function"]["name"] for tool in client.audit_tools[0]],
             ["context_page", "review_chunk", "submit_audit"],
@@ -4030,7 +4039,8 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_auditor_uses_native_tools(self) -> None:
         release, task = self._release()
         client = _GateToolClient(
-            [_submit_reply("audit-1", PASS_AUDIT)], []
+            [_submit_reply("audit-1", PASS_AUDIT)],
+            [_gate_agree_reply()],
         )
         passed = self._audit_with_results(release, task, client)
 
@@ -4080,7 +4090,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ),
                 _submit_reply("audit-1", PASS_AUDIT),
             ],
-            [],
+            [_gate_agree_reply()],
             reviewer_replies=[
                 ModelReply(
                     "",
@@ -4147,7 +4157,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ),
                 _submit_reply("audit-1", PASS_AUDIT),
             ],
-            [],
+            [_gate_agree_reply()],
         )
         passed = self._audit_with_results(release, task, client)
 
@@ -4172,7 +4182,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ),
                 _submit_reply("audit-1", PASS_AUDIT),
             ],
-            [],
+            [_gate_agree_reply()],
         )
         passed = self._audit_with_results(release, task, client)
 
@@ -4199,7 +4209,7 @@ class ReleaseTrainTest(unittest.TestCase):
             ]
         )
         release, task = self._split_release()
-        client = ScriptedModelClient([PASS_AUDIT])
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._run_program_units",
             return_value=("", []),
@@ -4257,7 +4267,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(
             json.loads(observation)["release"]["bounded_scope"], {}
         )
-        client = ScriptedModelClient([PASS_AUDIT])
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._run_program_units",
             return_value=("", []),
@@ -4375,7 +4385,7 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_audit_asks_again_when_a_reply_has_no_verdict(self) -> None:
         release, task = self._release()
         client = ScriptedModelClient(
-            ["I need more context.", PASS_AUDIT]
+            ["I need more context.", PASS_AUDIT, GATE_AGREE]
         )
         with patch(
             "forgel.release_train._run_program_units",
@@ -4395,7 +4405,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         self.assertIn(
             "no audit verdict", client.requests[1][-1].content
         )
@@ -4406,6 +4416,7 @@ class ReleaseTrainTest(unittest.TestCase):
             [
                 json.dumps({"key": "observation", "page": 1}),
                 PASS_AUDIT,
+                GATE_AGREE,
             ]
         )
         with patch(
@@ -4433,7 +4444,7 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_audit_retries_a_bad_reply_until_a_verdict(self) -> None:
         release, task = self._release()
         client = ScriptedModelClient(
-            ["no verdict", "still no verdict", PASS_AUDIT]
+            ["no verdict", "still no verdict", PASS_AUDIT, GATE_AGREE]
         )
         with patch(
             "forgel.release_train._run_program_units",
@@ -4453,7 +4464,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 3)
+        self.assertEqual(len(client.requests), 4)
 
     def test_the_audit_resumes_the_model_with_stored_runs(self) -> None:
         release, task = self._release()
@@ -4484,7 +4495,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 self.project,
                 release,
                 [task],
-                ScriptedModelClient([PASS_AUDIT]),
+                ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
                 log=lambda _m: None,
                 ledger=self.ledger,
             )
@@ -4516,6 +4527,7 @@ class ReleaseTrainTest(unittest.TestCase):
                     }
                 ),
                 PASS_AUDIT,
+                GATE_AGREE,
             ]
         )
         with patch(
@@ -4600,6 +4612,7 @@ class ReleaseTrainTest(unittest.TestCase):
                     }
                 ),
                 PASS_AUDIT,
+                GATE_AGREE,
             ]
         )
         client = ScriptedModelClient(responses)
@@ -4624,7 +4637,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), len(chunks) + 2)
+        self.assertEqual(len(client.requests), len(chunks) + 3)
         scopes = " ".join(chunk["scope"] for chunk in chunks)
         self.assertIn("alpha.py", scopes)
         self.assertIn("beta.py", scopes)
@@ -4666,7 +4679,7 @@ class ReleaseTrainTest(unittest.TestCase):
             "+new\n"
         )
         settings = replace(self.settings, context_window=20_000)
-        client = ScriptedModelClient([PASS_AUDIT])
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._repo_diff",
             return_value=diff,
@@ -4688,7 +4701,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 1)
+        self.assertEqual(len(client.requests), 2)
         self.assertNotIn(
             "split it into chunks",
             client.requests[0][-1].content,
@@ -4758,7 +4771,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 self.project,
                 release,
                 [task],
-                ScriptedModelClient([PASS_AUDIT]),
+                ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
                 log=lambda _m: None,
                 ledger=self.ledger,
             )
@@ -4992,6 +5005,7 @@ class ReleaseTrainTest(unittest.TestCase):
                     }
                 ),
                 PASS_AUDIT,
+                GATE_AGREE,
             ]
         )
         with patch(
@@ -5035,23 +5049,11 @@ class ReleaseTrainTest(unittest.TestCase):
             "a decision recorded in FORGEL.md is the owner's decision", text
         )
 
-    def test_a_failing_unit_check_behind_pass_reinvokes_the_auditor(
+    def test_a_failing_recorded_check_is_context_not_a_runtime_recheck(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient(
-            [
-                PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "The unit failure is reported.",
-                        "findings": [],
-                    }
-                ),
-                GATE_AGREE,
-            ]
-        )
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5063,44 +5065,25 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 3)
-        request = client.requests[1][-1].content
-        self.assertIn("python3 -m unittest", request)
-        self.assertIn("exit 1", request)
-        self.assertIn("UNIT-FAILURE-OUTPUT", request)
+        self.assertEqual(len(client.requests), 2)
+        for request in client.requests:
+            prompt = request[1].content
+            self.assertIn('"run_results"', prompt)
+            self.assertIn('"command": "python3 -m unittest"', prompt)
+            self.assertIn('"exit_code": 1', prompt)
+        self.assertIn(
+            "UNIT-FAILURE-OUTPUT", client.requests[0][1].content
+        )
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("calls"), 2)
-        self.assertEqual(
-            audit.get("reinvoked_for"),
-            [
-                {
-                    "kind": "unit",
-                    "command": "python3 -m unittest",
-                    "exit_code": 1,
-                }
-            ],
-        )
-        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertNotIn("reinvoked_for", audit)
 
-    def test_a_failing_e2e_check_behind_pass_reinvokes_the_auditor(
-        self,
-    ) -> None:
+    def test_an_e2e_exit_code_is_in_the_audit_context(self) -> None:
         release, task = self._release()
-        client = ScriptedModelClient(
-            [
-                PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "The e2e failure is reported.",
-                        "findings": [],
-                    }
-                ),
-                GATE_AGREE,
-            ]
-        )
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5112,38 +5095,31 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 3)
-        request = client.requests[1][-1].content
-        self.assertIn("python3 tests/e2e.py", request)
-        self.assertIn("exit 2", request)
-        self.assertIn("E2E-FAILURE-OUTPUT", request)
-        stored = load_release(self.layout, str(release["id"]))
-        assert stored is not None
-        audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("calls"), 2)
-        self.assertEqual(
-            audit.get("reinvoked_for"),
-            [
-                {
-                    "kind": "e2e",
-                    "command": "python3 tests/e2e.py",
-                    "exit_code": 2,
-                }
-            ],
-        )
-
-    def test_a_clean_run_asks_the_auditor_once(self) -> None:
-        release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT])
-        passed = self._audit_with_results(release, task, client)
-
-        self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 1)
+        self.assertEqual(len(client.requests), 2)
+        for request in client.requests:
+            prompt = request[1].content
+            self.assertIn('"command": "python3 tests/e2e.py"', prompt)
+            self.assertIn('"exit_code": 2', prompt)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
         self.assertEqual(audit.get("verdict"), "pass")
         self.assertEqual(audit.get("calls"), 1)
+        self.assertNotIn("reinvoked_for", audit)
+
+    def test_a_clean_run_asks_the_auditor_and_its_gate(self) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 2)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
         self.assertNotIn("reinvoked_for", audit)
         self.assertEqual(stored.get("status"), "ready")
 
@@ -5172,25 +5148,37 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(audit.get("calls"), 1)
         self.assertNotIn("reinvoked_for", audit)
 
-    def test_a_repeated_pass_against_failing_checks_keeps_asking(
+    def test_the_gate_reviews_a_pass_and_returns_it(self) -> None:
+        release, task = self._release()
+        corrected = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "No blocking findings remain.",
+                "findings": [],
+            }
+        )
+        client = ScriptedModelClient(
+            [PASS_AUDIT, GATE_RETURN, corrected, GATE_AGREE]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 4)
+        self.assertIn(
+            "Gate reason:", client.requests[2][-1].content
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+        self.assertEqual(audit.get("calls"), 2)
+
+    def test_a_pass_with_a_failing_check_is_not_repeated_by_the_runtime(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient(
-            [
-                PASS_AUDIT,
-                PASS_AUDIT,
-                PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "The unit failure is reported.",
-                        "findings": [],
-                    }
-                ),
-                GATE_AGREE,
-            ]
-        )
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5202,78 +5190,14 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 5)
-        for request in client.requests[1:]:
-            self.assertIn("python3 -m unittest", request[-1].content)
-            self.assertIn("UNIT-FAILURE-OUTPUT", request[-1].content)
+        self.assertEqual(len(client.requests), 2)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         self.assertEqual(stored.get("status"), "ready")
-        audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "fail")
-        self.assertEqual(audit.get("calls"), 4)
-        self.assertEqual(audit.get("reinvocations"), 3)
-        self.assertNotIn("unresolved_failures", audit)
-        self.assertEqual(
-            audit.get("failing_evidence"),
-            [
-                {
-                    "kind": "unit",
-                    "command": "python3 -m unittest",
-                    "exit_code": 1,
-                    "output": "UNIT-FAILURE-OUTPUT",
-                }
-            ],
-        )
-        report = self.layout.artifact(
-            f"docs/program/releases/{release['id']}/audit.md"
-        ).read_text(encoding="utf-8")
-        self.assertIn("## Recorded check reconciliation", report)
-        self.assertIn("asked again 3 time(s)", report)
-        self.assertIn("python3 -m unittest", report)
-        self.assertIn("UNIT-FAILURE-OUTPUT", report)
-        self.assertIn("### Repeated audit outcome", report)
-        self.assertIn("- Verdict: fail", report)
 
-    def test_a_persistently_contradicted_pass_never_concludes_the_audit(
-        self,
-    ) -> None:
+    def test_the_audit_report_has_no_runtime_recheck_section(self) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, PASS_AUDIT, PASS_AUDIT])
-        passed = self._audit_with_results(
-            release,
-            task,
-            client,
-            units=(
-                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
-                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
-            ),
-        )
-
-        self.assertFalse(passed)
-        self.assertEqual(len(client.requests), 4)
-        stored = load_release(self.layout, str(release["id"]))
-        assert stored is not None
-        self.assertNotEqual(stored.get("status"), "ready")
-        audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "error")
-        self.assertEqual(audit.get("reinvocations"), 3)
-
-    def test_the_audit_report_records_the_reinvoked_judgment(self) -> None:
-        release, task = self._release()
-        client = ScriptedModelClient(
-            [
-                PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "The e2e failure is reported.",
-                        "findings": [],
-                    }
-                ),
-                GATE_AGREE,
-            ]
-        )
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5288,80 +5212,48 @@ class ReleaseTrainTest(unittest.TestCase):
         report = self.layout.artifact(
             f"docs/program/releases/{release['id']}/audit.md"
         ).read_text(encoding="utf-8")
-        self.assertIn("asked again 1 time(s)", report)
-        self.assertIn("python3 tests/e2e.py", report)
-        self.assertIn("E2E-FAILURE-OUTPUT", report)
-        self.assertIn("Repeated audit outcome", report)
-        self.assertIn("- Verdict: fail", report)
-        self.assertIn("The e2e failure is reported.", report)
+        self.assertNotIn("## Recorded check reconciliation", report)
+        self.assertIn("- Verdict: pass", report)
 
-    def test_one_reinvocation_carries_every_failing_recorded_check(
+    def test_run_results_lists_every_recorded_command_exit_code(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient(
-            [
-                PASS_AUDIT,
-                json.dumps(
-                    {
-                        "verdict": "fail",
-                        "summary": "All recorded check failures are reported.",
-                        "findings": [],
-                    }
-                ),
-                GATE_AGREE,
-            ]
-        )
+        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
             client,
             units=(
-                "unit output",
-                [
-                    ("api unit command", 1, "API-UNIT-FAIL"),
-                    ("web unit command", 2, "WEB-UNIT-FAIL"),
-                ],
+                "$ api unit command\nexit 1\nAPI-UNIT-FAIL\n\n"
+                "$ web unit command\nexit 2\nWEB-UNIT-FAIL",
+                [("api unit command", 1, "API-UNIT-FAIL")],
             ),
             e2e=(
-                "e2e output",
+                "$ acceptance e2e command\nexit 3\nE2E-FAIL",
                 [("acceptance e2e command", 3, "E2E-FAIL")],
             ),
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 3)
-        request = client.requests[1][-1].content
+        self.assertEqual(len(client.requests), 2)
+        prompt = client.requests[0][1].content
         for marker in (
-            "api unit command",
-            "API-UNIT-FAIL",
-            "web unit command",
-            "WEB-UNIT-FAIL",
-            "acceptance e2e command",
-            "E2E-FAIL",
+            '"command": "api unit command"',
+            '"command": "web unit command"',
+            '"command": "acceptance e2e command"',
+            '"exit_code": 1',
+            '"exit_code": 2',
+            '"exit_code": 3',
         ):
-            self.assertIn(marker, request)
-        stored = load_release(self.layout, str(release["id"]))
-        assert stored is not None
-        audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("calls"), 2)
-        self.assertEqual(len(audit.get("reinvoked_for") or []), 3)
-        self.assertEqual(
-            {item.get("kind") for item in audit.get("reinvoked_for") or []},
-            {"unit", "e2e"},
-        )
+            self.assertIn(marker, prompt)
 
-    def test_findings_from_the_reinvoked_auditor_are_routed_as_before(
-        self,
-    ) -> None:
+    def test_fail_findings_are_routed_after_the_gate_agrees(self) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, FAIL_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([FAIL_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._run_program_units",
-            return_value=(
-                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
-                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
-            ),
+            return_value=("", []),
         ), patch(
             "forgel.release_train._run_program_e2e",
             return_value=("", []),
@@ -5381,21 +5273,22 @@ class ReleaseTrainTest(unittest.TestCase):
             )
 
         self.assertFalse(passed)
-        self.assertEqual(len(client.requests), 3)
+        self.assertEqual(len(client.requests), 2)
         self.assertEqual(client.requests[0][0].content, AUDIT_PROMPT)
-        self.assertEqual(client.requests[1][0].content, AUDIT_PROMPT)
+        self.assertEqual(
+            client.requests[1][0].content, AUDIT_VERDICT_GATE_PROMPT
+        )
         findings = routed.call_args[0][5]
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["issue"], "The widget has no test")
-        self.assertEqual(findings[0]["kind"], "requirement_gap")
-        self.assertEqual(findings[0]["severity"], "critical")
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
         self.assertEqual(audit.get("verdict"), "fail")
-        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
 
-    def test_stored_failing_results_trigger_the_reinvocation_on_resume(
+    def test_stored_checks_are_in_context_on_resume_without_recheck(
         self,
     ) -> None:
         release, task = self._release()
@@ -5422,19 +5315,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
             self.assertFalse(failed)
-            client = ScriptedModelClient(
-                [
-                    PASS_AUDIT,
-                    json.dumps(
-                        {
-                            "verdict": "fail",
-                            "summary": "The stored failure is reported.",
-                            "findings": [],
-                        }
-                    ),
-                    GATE_AGREE,
-                ]
-            )
+            client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
             passed = audit_release(
                 self.settings,
                 self.layout,
@@ -5449,24 +5330,16 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertTrue(passed)
         self.assertEqual(unit_mock.call_count, 1)
         self.assertEqual(e2e_mock.call_count, 1)
-        self.assertEqual(len(client.requests), 3)
-        self.assertIn(
-            "RESUMED-UNIT-FAIL", client.requests[1][-1].content
-        )
+        self.assertEqual(len(client.requests), 2)
+        prompt = client.requests[0][1].content
+        self.assertIn("RESUMED-UNIT-FAIL", prompt)
+        self.assertIn('"exit_code": 1', prompt)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("calls"), 2)
-        self.assertEqual(
-            audit.get("reinvoked_for"),
-            [
-                {
-                    "kind": "unit",
-                    "command": "python3 -m unittest",
-                    "exit_code": 1,
-                }
-            ],
-        )
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("calls"), 1)
+        self.assertNotIn("reinvoked_for", audit)
 
     def test_release_control_files_do_not_block_publishing(self) -> None:
         release, _task = self._release()

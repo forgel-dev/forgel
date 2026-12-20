@@ -213,12 +213,12 @@ class RuntimeModelTest(unittest.TestCase):
         ]
         self.assertEqual(
             {target for _outcome, target in edges},
-            {"release finalizer", "audit verdict gate"},
+            {"audit verdict gate"},
         )
         self.assertIn(
             (
                 "release audit",
-                "the audit returns a negative verdict",
+                "the audit returns its result",
                 "audit verdict gate",
             ),
             HANDOFFS,
@@ -241,7 +241,7 @@ class RuntimeModelTest(unittest.TestCase):
         self.assertIn(
             (
                 "audit verdict gate",
-                "the negative verdict is incorrect; correct the findings and "
+                "the audit result is incorrect; correct the findings and "
                 "audit again",
                 "release audit",
             ),

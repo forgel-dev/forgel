@@ -71,10 +71,11 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
         "runtime release train, release audit, audit verdict gate and "
         "release finalizer",
         "after every task's review passes: audit the whole change set; the "
-        "audit verdict gate checks every negative verdict on the same data "
-        "and either routes the findings or returns the verdict to the "
-        "auditor; after the audit passes the release finalizer replaces the "
-        "internal alpha versions with the final version; the runtime then "
+        "audit verdict gate checks every audit result, pass or fail, on the "
+        "same data and either lets it proceed (publishing a pass or routing "
+        "the findings of a fail) or returns it to the auditor; after the "
+        "audit passes the release finalizer replaces the internal alpha "
+        "versions with the final version; the runtime then "
         "writes the changelog and release records, creates an annotated "
         "final tag, pushes it and publishes the provider release. A release "
         "without its audit is not published.",
@@ -219,17 +220,18 @@ ROLES: dict[str, tuple[str, ...]] = {
         "is never a finding, a coverage row or a task.",
     ),
     "audit verdict gate": (
-        "You review one negative release audit verdict before the runtime "
-        "returns the release to work. You decide only whether the auditor's "
-        "negative verdict is correct on the same data the auditor saw: the "
-        "release record, bounded scope, roadmap, planned releases, request "
-        "history, unit and end-to-end results, and diffs.",
+        "You review one release audit result, pass or fail, before the "
+        "runtime acts on it. You decide only whether the auditor's result is "
+        "correct on the same data the auditor saw: the release record, "
+        "bounded scope, roadmap, planned releases, request history, recorded "
+        "run exit codes, unit and end-to-end results, and diffs.",
         "You do not audit the change set again, edit code, write "
-        "requirements or route findings. Agree when the negative verdict is "
-        "justified; return it to the auditor with concrete errors when it is "
-        "wrong, including a finding outside the bounded scope or for "
-        "functionality assigned to another planned release or recorded on "
-        "the roadmap for a later release.",
+        "requirements or route findings. Agree when the result is justified; "
+        "return it to the auditor with concrete errors when it is wrong, "
+        "including a finding outside the bounded scope, a result that "
+        "contradicts the recorded exit codes or evidence, or functionality "
+        "assigned to another planned release or recorded on the roadmap for "
+        "a later release.",
     ),
     "release finalizer": (
         "You name the replacements that turn every internal alpha version of "
@@ -381,10 +383,10 @@ RELEASE_POLICY: tuple[str, ...] = (
     "through its owning channel; the audit does not stop the train, and a "
     "failed audit with no blocking finding publishes with its findings in "
     "the audit report",
-    "every negative audit verdict is checked by the audit verdict gate on "
-    "the same data; an incorrect verdict is returned to the auditor with "
-    "the concrete errors, and a correct verdict proceeds to the current "
-    "routing or publication",
+    "every audit result, pass or fail, is checked by the audit verdict gate "
+    "on the same data; an incorrect result is returned to the auditor with "
+    "the concrete errors, and a correct result proceeds to publication on a "
+    "pass or to the current findings routing on a fail",
 )
 
 # Every control handoff the process performs: (from, outcome, to). This is
@@ -432,8 +434,8 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and a recorded product decision "
-        "does not match the real conversation",
+        "the audit result is correct and a recorded product decision does "
+        "not match the real conversation",
         "product agent",
     ),
     (
@@ -528,24 +530,19 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release audit",
-        "the change set passes",
-        "release finalizer",
-    ),
-    (
-        "release audit",
-        "the audit returns a negative verdict",
+        "the audit returns its result",
         "audit verdict gate",
     ),
     (
         "audit verdict gate",
-        "the negative verdict is incorrect; correct the findings and audit "
+        "the audit result is incorrect; correct the findings and audit "
         "again",
         "release audit",
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and has no blocking finding; "
-        "publish with its findings in the audit report",
+        "the audit result is correct and is a pass or has no blocking "
+        "finding; publish with its findings in the audit report",
         "release finalizer",
     ),
     (
@@ -555,26 +552,26 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and names a behaviour gap; the "
-        "writer produces a new specification",
+        "the audit result is correct and names a behaviour gap; the writer "
+        "produces a new specification",
         "requirements writer",
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and names a concrete code defect; "
+        "the audit result is correct and names a concrete code defect; "
         "rework the owning task with evidence and the same specification",
         "coding agent",
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and names a process violation in "
-        "an existing task; return that task to implementation",
+        "the audit result is correct and names a process violation in an "
+        "existing task; return that task to implementation",
         "coding agent",
     ),
     (
         "audit verdict gate",
-        "the negative verdict is correct and names a process violation with "
-        "no owning task; write a task that covers and reviews the work",
+        "the audit result is correct and names a process violation with no "
+        "owning task; write a task that covers and reviews the work",
         "requirements writer",
     ),
     (
