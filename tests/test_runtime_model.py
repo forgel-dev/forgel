@@ -211,15 +211,41 @@ class RuntimeModelTest(unittest.TestCase):
             for source, outcome, target in HANDOFFS
             if source == "release audit"
         ]
-        targets = {target for _outcome, target in edges}
         self.assertEqual(
-            targets,
+            {target for _outcome, target in edges},
+            {"release finalizer", "audit verdict gate"},
+        )
+        self.assertIn(
+            (
+                "release audit",
+                "the audit returns a negative verdict",
+                "audit verdict gate",
+            ),
+            HANDOFFS,
+        )
+        gate_edges = [
+            (outcome, target)
+            for source, outcome, target in HANDOFFS
+            if source == "audit verdict gate"
+        ]
+        self.assertEqual(
+            {target for _outcome, target in gate_edges},
             {
+                "release audit",
                 "release finalizer",
                 "requirements writer",
                 "coding agent",
                 "product agent",
             },
+        )
+        self.assertIn(
+            (
+                "audit verdict gate",
+                "the negative verdict is incorrect; correct the findings and "
+                "audit again",
+                "release audit",
+            ),
+            HANDOFFS,
         )
         self.assertIn(
             (
@@ -230,7 +256,7 @@ class RuntimeModelTest(unittest.TestCase):
             ),
             HANDOFFS,
         )
-        outcomes = " ".join(outcome for outcome, _target in edges)
+        outcomes = " ".join(outcome for outcome, _target in gate_edges)
         self.assertIn("behaviour gap", outcomes)
         self.assertIn("code defect", outcomes)
         self.assertIn("process violation", outcomes)

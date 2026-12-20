@@ -68,13 +68,16 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release",
-        "runtime release train, release audit and release finalizer",
-        "after every task's review passes: audit the whole change set; after the "
-        "audit passes the release finalizer replaces the internal alpha "
-        "versions with the final version; the runtime then writes the "
-        "changelog and release records, creates an annotated final tag, "
-        "pushes it and publishes the provider release. A release without its "
-        "audit is not published.",
+        "runtime release train, release audit, audit verdict gate and "
+        "release finalizer",
+        "after every task's review passes: audit the whole change set; the "
+        "audit verdict gate checks every negative verdict on the same data "
+        "and either routes the findings or returns the verdict to the "
+        "auditor; after the audit passes the release finalizer replaces the "
+        "internal alpha versions with the final version; the runtime then "
+        "writes the changelog and release records, creates an annotated "
+        "final tag, pushes it and publishes the provider release. A release "
+        "without its audit is not published.",
     ),
     (
         "next-release selection",
@@ -210,7 +213,23 @@ ROLES: dict[str, tuple[str, ...]] = {
         "statement; a dropped or substituted owner requirement is a "
         "requirement_gap. Internal alpha versions are the correct state "
         "before publication; the release finalizer replaces them after you "
-        "pass, so the absence of the final version is not a defect.",
+        "pass, so the absence of the final version is not a defect. "
+        "Functionality assigned to another planned release or recorded on "
+        "the roadmap for a later release is outside this release's scope and "
+        "is never a finding, a coverage row or a task.",
+    ),
+    "audit verdict gate": (
+        "You review one negative release audit verdict before the runtime "
+        "returns the release to work. You decide only whether the auditor's "
+        "negative verdict is correct on the same data the auditor saw: the "
+        "release record, bounded scope, roadmap, planned releases, request "
+        "history, unit and end-to-end results, and diffs.",
+        "You do not audit the change set again, edit code, write "
+        "requirements or route findings. Agree when the negative verdict is "
+        "justified; return it to the auditor with concrete errors when it is "
+        "wrong, including a finding outside the bounded scope or for "
+        "functionality assigned to another planned release or recorded on "
+        "the roadmap for a later release.",
     ),
     "release finalizer": (
         "You name the replacements that turn every internal alpha version of "
@@ -362,6 +381,10 @@ RELEASE_POLICY: tuple[str, ...] = (
     "through its owning channel; the audit does not stop the train, and a "
     "failed audit with no blocking finding publishes with its findings in "
     "the audit report",
+    "every negative audit verdict is checked by the audit verdict gate on "
+    "the same data; an incorrect verdict is returned to the auditor with "
+    "the concrete errors, and a correct verdict proceeds to the current "
+    "routing or publication",
 )
 
 # Every control handoff the process performs: (from, outcome, to). This is
@@ -408,8 +431,9 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "human gate",
     ),
     (
-        "release audit",
-        "a recorded product decision does not match the real conversation",
+        "audit verdict gate",
+        "the negative verdict is correct and a recorded product decision "
+        "does not match the real conversation",
         "product agent",
     ),
     (
@@ -504,7 +528,24 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release audit",
-        "the change set passes, or fails without a blocking finding",
+        "the change set passes",
+        "release finalizer",
+    ),
+    (
+        "release audit",
+        "the audit returns a negative verdict",
+        "audit verdict gate",
+    ),
+    (
+        "audit verdict gate",
+        "the negative verdict is incorrect; correct the findings and audit "
+        "again",
+        "release audit",
+    ),
+    (
+        "audit verdict gate",
+        "the negative verdict is correct and has no blocking finding; "
+        "publish with its findings in the audit report",
         "release finalizer",
     ),
     (
@@ -513,26 +554,27 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "runtime release train",
     ),
     (
-        "release audit",
-        "a behaviour gap; the writer produces a new specification",
+        "audit verdict gate",
+        "the negative verdict is correct and names a behaviour gap; the "
+        "writer produces a new specification",
         "requirements writer",
     ),
     (
-        "release audit",
-        "a concrete code defect; rework the owning task with evidence and "
-        "the same specification",
+        "audit verdict gate",
+        "the negative verdict is correct and names a concrete code defect; "
+        "rework the owning task with evidence and the same specification",
         "coding agent",
     ),
     (
-        "release audit",
-        "a process violation in an existing task; return that task to "
-        "implementation",
+        "audit verdict gate",
+        "the negative verdict is correct and names a process violation in "
+        "an existing task; return that task to implementation",
         "coding agent",
     ),
     (
-        "release audit",
-        "a process violation with no owning task; write a task that covers "
-        "and reviews the work",
+        "audit verdict gate",
+        "the negative verdict is correct and names a process violation with "
+        "no owning task; write a task that covers and reviews the work",
         "requirements writer",
     ),
     (

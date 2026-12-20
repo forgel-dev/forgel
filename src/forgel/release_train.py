@@ -49,6 +49,7 @@ from .model import (
     project_model_name,
 )
 from .model_output import json_objects
+from .native_tools import Action, ActionDeclaration, ParsedAction
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
 from .session_context import budget_for
@@ -139,6 +140,23 @@ judgement:
 - when the release record holds no bounded scope and the roadmap records no
   later release, the whole recorded request is the scope, exactly as
   described above.
+
+Roadmap and other planned releases. The context also holds `roadmap` (every
+recorded roadmap item, including items assigned to planned releases) and
+`planned_releases` (other active or planned releases, with their tasks and
+scope). Functionality assigned to another planned release or recorded on the
+roadmap as a future release is outside this release's scope and is forbidden
+inside it:
+- never report it as missing, never add it to the coverage matrix and never
+  create a task for it, even when the owner's request history names it;
+- the absence of such a future deliverable is never a requirement_gap or any
+  other finding for this release;
+- do not include its tasks of other releases in this change set, and do not
+  treat another release's planned tasks as this release's work;
+- when bounded_scope is empty but roadmap or planned_releases record later
+  deliverables, judge this release by its own request and change set alone
+  and keep every roadmap or other-release deliverable out of its findings
+  and coverage.
 
 Ambiguity. The context lists every recorded owner question of the project with
 the owner's recorded answer, or marks it unanswered or declined. Verify the
@@ -311,6 +329,88 @@ Return exactly one JSON object:
              "repo_id": "one repository from the project"}}
  ]}
 """
+
+
+AUDIT_VERDICT_GATE_PROMPT = """You review one negative release audit
+verdict before the runtime returns the release to work. You do not audit the
+change set again, edit code, write requirements or route findings. Your only
+task is to decide whether the auditor's negative verdict is correct on the
+same data the auditor saw: the release record, bounded scope, roadmap,
+planned releases, request history, unit and end-to-end results, and diffs.
+
+Agree with the negative verdict when it is justified: a blocking finding is
+within the audited release's bounded scope and is supported by the data and
+evidence, or the verdict is a correct fail for a proper reason.
+Return the negative verdict to the auditor when the auditor made a mistake:
+a blocking finding is out of scope (functionality assigned to another
+planned release or recorded on the roadmap for a later release is forbidden
+in this release's scope), contradicts the data or evidence, invents a missing
+change, or the change set should pass. In that case state the concrete errors
+so the auditor can correct them.
+
+Use the declared native tools when the model service supports them: call
+agree or return with your reason and errors, and call context_page to read a
+page. When native tools are not available, reply with exactly one JSON object
+and nothing else:
+{"decision": "agree" | "return",
+ "reason": "one short sentence",
+ "errors": ["concrete error for the auditor", "another error"]}
+Return JSON only; do not use tool-call markup, XML or provider-specific
+function calls.
+"""
+
+AUDIT_VERDICT_GATE_DECLARATION = ActionDeclaration(
+    [
+        Action(
+            "agree",
+            "Agree with the auditor's negative verdict: it is justified on "
+            "the same data.",
+            {
+                "reason": {
+                    "type": "string",
+                    "description": "One short sentence saying why the "
+                    "negative verdict is correct.",
+                }
+            },
+            ["reason"],
+        ),
+        Action(
+            "return",
+            "Return the negative verdict to the auditor as incorrect, with "
+            "the concrete errors the auditor must correct.",
+            {
+                "reason": {
+                    "type": "string",
+                    "description": "One short sentence saying why the "
+                    "negative verdict is not correct.",
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Concrete errors the auditor must "
+                    "correct.",
+                },
+            },
+            ["reason", "errors"],
+        ),
+        Action(
+            "context_page",
+            "Read one page of a paged context item when the first page is "
+            "not enough.",
+            {
+                "key": {
+                    "type": "string",
+                    "description": "Context item key from the manifest.",
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "1-based page number.",
+                },
+            },
+            ["key", "page"],
+        ),
+    ]
+)
 
 
 class ReleaseError(RuntimeError):
@@ -1682,10 +1782,13 @@ def _release_scope(
     )
     if scope:
         return scope
+    recorded = dict(release.get("scope") or {})
+    if recorded:
+        return recorded
     sizing = product_layer.load(layout).get("sizing") or {}
     if str(sizing.get("kind") or ""):
         return {}
-    return dict(release.get("scope") or {})
+    return {}
 
 
 def _audit_observation(
@@ -1731,6 +1834,50 @@ def _audit_observation(
         }
         for repo_id in grouped
     }
+    roadmap_rows = [
+        {
+            "title": str(item.get("title") or "").strip(),
+            "status": str(item.get("status") or "").strip(),
+            "functionality": str(item.get("functionality") or "").strip(),
+        }
+        for item in (
+            (product_layer.load(layout).get("roadmap") or {}).get(
+                "milestones"
+            )
+            or []
+        )
+        if isinstance(item, Mapping)
+        and str(item.get("title") or "").strip()
+    ]
+    current_id = str(release.get("id") or "")
+    planned_releases = []
+    for other in list_releases(layout):
+        other_id = str(other.get("id") or "")
+        if not other_id or other_id == current_id:
+            continue
+        other_status = str(other.get("status") or "")
+        if other_status in TERMINAL_RELEASE_STATUSES | {"cancelled"}:
+            continue
+        other_tasks = release_tasks(layout, other_id)
+        planned_releases.append(
+            {
+                "id": other_id,
+                "title": other.get("title"),
+                "request": other.get("request"),
+                "status": other_status,
+                "plan_id": other.get("plan_id"),
+                "scope": dict(other.get("scope") or {}),
+                "tasks": [
+                    {
+                        "id": task.get("id"),
+                        "title": task.get("title"),
+                        "status": task.get("status"),
+                        "repo_id": task.get("repo_id"),
+                    }
+                    for task in other_tasks
+                ],
+            }
+        )
     task_rows = []
     for index, task in enumerate(items):
         result = task.get("result") or {}
@@ -1781,6 +1928,8 @@ def _audit_observation(
             "conversation": conversation,
             "coverage": coverage_text,
             "tasks": task_rows,
+            "roadmap": roadmap_rows,
+            "planned_releases": planned_releases,
             "repositories": repositories,
             "instructions": instruction_context(layout),
             "process": _audit_process(layout, project),
@@ -2627,6 +2776,357 @@ def _failing_results_message(
     )
 
 
+def _gate_native_supported(client: Any) -> bool:
+    return bool(getattr(client, "supports_tools", False)) and callable(
+        getattr(client, "complete_with_tools", None)
+    )
+
+
+def _gate_normalize_decision(
+    decision: str,
+    reason: Any,
+    errors: Any,
+) -> tuple[dict[str, Any] | None, str]:
+    name = str(decision or "").strip().lower()
+    if name not in {"agree", "return"}:
+        return None, (
+            "the decision must be \"agree\" or \"return\""
+        )
+    reason_text = str(reason or "").strip()
+    if not reason_text:
+        return None, f"a {name} decision needs a non-empty reason"
+    if isinstance(errors, str):
+        error_list = [errors.strip()] if errors.strip() else []
+    elif isinstance(errors, (list, tuple)):
+        error_list = [
+            str(entry).strip() for entry in errors if str(entry).strip()
+        ]
+    else:
+        error_list = []
+    if name == "return" and not error_list:
+        return None, (
+            "a return decision needs at least one concrete error for "
+            "the auditor"
+        )
+    if name == "agree":
+        error_list = []
+    return (
+        {
+            "decision": name,
+            "reason": reason_text,
+            "errors": error_list,
+        },
+        "",
+    )
+
+
+def _gate_decision_from_object(
+    item: Mapping[str, Any],
+) -> tuple[dict[str, Any] | None, str]:
+    name = item.get("decision")
+    if name is None:
+        name = item.get("action")
+    return _gate_normalize_decision(
+        str(name or ""), item.get("reason"), item.get("errors")
+    )
+
+
+def _gate_decision_from_text(
+    raw: str,
+) -> tuple[dict[str, Any] | None, str]:
+    error = ""
+    for item in reversed(json_objects(raw)):
+        if not isinstance(item, Mapping):
+            continue
+        name = str(item.get("decision") or item.get("action") or "").strip()
+        if name.lower() not in {"agree", "return"}:
+            continue
+        decision, error = _gate_decision_from_object(item)
+        if decision is not None:
+            return decision, ""
+    return None, error
+
+
+def _gate_native_call(
+    call: Any, declaration: ActionDeclaration
+) -> tuple[ParsedAction | None, str]:
+    name = str(getattr(call, "name", "") or "").strip()
+    if name not in declaration:
+        return None, (
+            "call failed: unknown action "
+            f"{name!r}; available actions: " + ", ".join(declaration.names)
+        )
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, (
+                f"call failed: arguments for {name!r} are not valid JSON: "
+                f"{exc}"
+            )
+    else:
+        return None, (
+            f"call failed: arguments for {name!r} cannot be interpreted"
+        )
+    if not isinstance(arguments, dict):
+        return None, (
+            "call failed: arguments for "
+            f"{name!r} must be a JSON object"
+        )
+    return ParsedAction(name, arguments), ""
+
+
+def _gate_context_page(
+    window: ContextWindow, key: str, page: Any
+) -> str:
+    try:
+        number = int(page or 1)
+    except (TypeError, ValueError):
+        number = 0
+    try:
+        return window.read(key, number)
+    except (KeyError, ValueError) as exc:
+        return f"cannot read that context: {exc}"
+
+
+def _audit_verdict_gate(
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    release: Mapping[str, Any],
+    window: ContextWindow,
+    extra_context: str,
+    parsed: Mapping[str, Any],
+    client: ModelClient,
+    model_name: str,
+    log: Callable[[str], None],
+) -> dict[str, Any]:
+    """Check a negative audit verdict against the same data as the auditor.
+
+    The gate returns ``{"decision": "agree"}`` when the negative verdict is
+    correct, or ``{"decision": "return", "reason": ..., "errors": [...]}``
+    with the concrete mistakes the auditor must correct. A tool-capable
+    client takes the native path; a text-only client uses the JSON fallback.
+    """
+
+    negative = {
+        "verdict": parsed.get("verdict"),
+        "summary": parsed.get("summary"),
+        "findings": list(parsed.get("findings") or []),
+        "coverage": list(parsed.get("coverage") or []),
+    }
+    native = _gate_native_supported(client)
+    from .runtime_model import process_model
+
+    context = (
+        window.render()
+        + (("\n\n" + extra_context) if extra_context else "")
+        + "\n\nRuntime process and role for the audit verdict gate:\n"
+        + process_model(layout, project, role="audit verdict gate")
+        + "\n\nThe auditor returned this negative verdict:\n"
+        + json.dumps(negative, ensure_ascii=False, indent=2)
+    )
+    if native:
+        ending = (
+            "\n\nThe tools are declared natively: decide by calling agree "
+            "or return with your reason and, for return, concrete errors; "
+            "never write a JSON action as text. Call context_page first "
+            "when a page is needed, then call agree or return."
+        )
+    else:
+        ending = (
+            "\n\nDecide whether this negative verdict is correct. Return "
+            "the gate JSON now, or request a context page with "
+            + CONTEXT_ACTION
+            + "."
+        )
+    messages = [
+        ModelMessage("system", AUDIT_VERDICT_GATE_PROMPT),
+        ModelMessage("user", context + ending),
+    ]
+    calls = 0
+    if native:
+        declaration = AUDIT_VERDICT_GATE_DECLARATION
+        tools = declaration.tool_specs()
+        while True:
+            with activity.action(
+                layout,
+                actor="audit verdict gate",
+                stage="release",
+                action="review the negative audit verdict",
+                target=str(release.get("title") or release.get("id") or ""),
+                work="release",
+                work_id=str(release.get("id") or ""),
+                title=str(release.get("title") or ""),
+            ):
+                reply = client.complete_with_tools(
+                    messages, tools, model=model_name
+                )
+                calls += 1
+            reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            reply_text = str(getattr(reply, "text", "") or "")
+            if not reply_calls:
+                decision, error = _gate_decision_from_text(reply_text)
+                if decision is not None:
+                    decision["calls"] = calls
+                    return decision
+                log(
+                    f"[release] {release['id']}: the audit verdict gate "
+                    f"returned no usable decision; asking again"
+                )
+                messages.append(ModelMessage("assistant", reply_text))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        (
+                            "That reply contained no valid gate decision: "
+                            + error
+                            + ". "
+                            if error
+                            else "That reply contained no gate decision. "
+                        )
+                        + "Call the agree or return tool now, or call "
+                        "context_page first when a page is needed.",
+                    )
+                )
+                continue
+            messages.append(
+                ModelMessage("assistant", reply_text, tool_calls=reply_calls)
+            )
+            decisions: list[tuple[str, dict[str, Any]]] = []
+            page_requested = False
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                action, failure = _gate_native_call(call, declaration)
+                if action is None:
+                    messages.append(
+                        ModelMessage("tool", failure, tool_call_id=call_id)
+                    )
+                    continue
+                if action.name == "context_page":
+                    page_requested = True
+                    key = str(action.arguments.get("key") or "").strip()
+                    text = _gate_context_page(
+                        window, key, action.arguments.get("page")
+                    )
+                    messages.append(
+                        ModelMessage("tool", text, tool_call_id=call_id)
+                    )
+                    continue
+                decision, error = _gate_normalize_decision(
+                    action.name,
+                    action.arguments.get("reason"),
+                    action.arguments.get("errors"),
+                )
+                if decision is None:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: " + error,
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                decisions.append((call_id, decision))
+            if decisions and page_requested:
+                for call_id, _decision in decisions:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "decision not recorded: read the requested "
+                            "context page first, then call agree or "
+                            "return.",
+                            tool_call_id=call_id,
+                        )
+                    )
+                continue
+            if decisions:
+                decision = decisions[-1][1]
+                decision["calls"] = calls
+                return decision
+            continue
+    while True:
+        with activity.action(
+            layout,
+            actor="audit verdict gate",
+            stage="release",
+            action="review the negative audit verdict",
+            target=str(release.get("title") or release.get("id") or ""),
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ):
+            raw = client.complete(messages, model=model_name)
+            calls += 1
+        request = _page_request(raw)
+        if request is not None:
+            key, page = request
+            text = _gate_context_page(window, key, page)
+            messages.append(ModelMessage("assistant", raw))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    text
+                    + "\n\nReturn the gate JSON now, or request another "
+                    "page.",
+                )
+            )
+            continue
+        decision, error = _gate_decision_from_text(raw)
+        if decision is not None:
+            decision["calls"] = calls
+            return decision
+        log(
+            f"[release] {release['id']}: the audit verdict gate returned "
+            f"no usable decision; asking again"
+        )
+        messages.append(ModelMessage("assistant", raw))
+        messages.append(
+            ModelMessage(
+                "user",
+                (
+                    "Your previous message contained an invalid gate "
+                    "decision: " + error + ". "
+                    if error
+                    else "Your previous message contained no gate decision. "
+                )
+                + "Return exactly one JSON object with \"decision\" set to "
+                "\"agree\" or \"return\", \"reason\" and \"errors\", and "
+                "nothing else.",
+            )
+        )
+
+
+def _audit_verdict_gate_message(gate: Mapping[str, Any]) -> str:
+    """The correction the auditor receives when the gate returns a fail."""
+
+    lines = [
+        "The audit verdict gate reviewed your negative verdict and "
+        "returned it as incorrect.",
+    ]
+    if gate.get("reason"):
+        lines.append("Gate reason: " + str(gate.get("reason")))
+    errors = [
+        str(entry).strip()
+        for entry in (gate.get("errors") or [])
+        if str(entry).strip()
+    ]
+    if errors:
+        lines.append("Errors to correct:")
+        lines.extend("- " + entry for entry in errors)
+    lines.append(
+        "Re-examine the release on the same context. A negative finding "
+        "outside the bounded scope of this release, or for functionality "
+        "assigned to another planned release or recorded on the roadmap for "
+        "a later release, is not valid. If the negative verdict was wrong, "
+        "return PASS; otherwise correct the findings. Return the audit JSON "
+        "now."
+    )
+    return "\n".join(lines)
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -2790,6 +3290,7 @@ def audit_release(
         "audit JSON now."
     )
     try:
+        extra_context = ""
         if not _audit_diff_fits(
             diffs,
             audit_window,
@@ -2809,12 +3310,14 @@ def audit_release(
             evidence = _run_chunk_reviews(
                 layout, release, chunks, client, log
             )
-            initial += _audit_chunk_message(evidence)
+            extra_context = _audit_chunk_message(evidence)
+            initial += extra_context
         messages = [
             ModelMessage("system", AUDIT_PROMPT),
             ModelMessage("user", initial),
         ]
         corrections = 0
+        gate_returns = 0
         reinvocations = 0
         calls = 0
         previous_audit = ""
@@ -2829,7 +3332,7 @@ def audit_release(
                 work_id=str(release.get("id") or ""),
                 title=str(release.get("title") or ""),
                 retry_of=previous_audit,
-                attempt=corrections + reinvocations + 1,
+                attempt=corrections + gate_returns + reinvocations + 1,
             )
             try:
                 raw = client.complete(
@@ -2902,6 +3405,51 @@ def audit_release(
                     )
                 )
                 continue
+            audit_action.finish(
+                activity.STATE_COMPLETED,
+                f"verdict {parsed.get('verdict') or 'unknown'}",
+            )
+            if parsed.get("verdict") == "fail":
+                gate = _audit_verdict_gate(
+                    layout,
+                    project,
+                    release,
+                    window,
+                    extra_context,
+                    parsed,
+                    client,
+                    model_name,
+                    log,
+                )
+                audit["verdict_gate"] = {
+                    "decision": gate["decision"],
+                    "reason": gate.get("reason", ""),
+                    "errors": list(gate.get("errors") or []),
+                    "at": _now(),
+                }
+                release["audit"] = audit
+                save_release(layout, release)
+                if gate["decision"] == "return":
+                    gate_returns += 1
+                    previous_audit = audit_action.id
+                    log(
+                        f"[release] {release['id']}: the audit verdict gate "
+                        f"returned the negative verdict: "
+                        f"{gate.get('reason') or 'no reason given'}; asking "
+                        f"the auditor again ({gate_returns})"
+                    )
+                    messages.append(ModelMessage("assistant", raw))
+                    messages.append(
+                        ModelMessage(
+                            "user", _audit_verdict_gate_message(gate)
+                        )
+                    )
+                    continue
+                log(
+                    f"[release] {release['id']}: the audit verdict gate "
+                    f"agreed with the negative verdict: "
+                    f"{gate.get('reason') or 'no reason given'}"
+                )
             blocking_now = [
                 finding
                 for finding in parsed.get("findings") or []
@@ -2914,10 +3462,6 @@ def audit_release(
                 else ""
             )
             if problem:
-                audit_action.finish(
-                    activity.STATE_COMPLETED,
-                    "verdict needs a finding correction",
-                )
                 previous_audit = audit_action.id
                 corrections += 1
                 log(
@@ -2935,10 +3479,6 @@ def audit_release(
                     )
                 )
                 continue
-            audit_action.finish(
-                activity.STATE_COMPLETED,
-                f"verdict {parsed.get('verdict') or 'unknown'}",
-            )
             if parsed.get("verdict") == "pass" and recorded_failures:
                 reinvocations += 1
                 previous_audit = audit_action.id
