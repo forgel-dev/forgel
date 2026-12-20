@@ -9,7 +9,15 @@
 
 ## Release scope
 
-Release 1 of 4: Daemon API contract in the engine and removal of the legacy Telegram bot — The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine.
+Release 1 of 4: Daemon API contract in the engine and removal of the legacy Telegram bot — The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine.; Replan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:
+
+1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.
+
+2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.
+
+3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.
+
+4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.
 Later releases, in recorded order, out of scope for this release:
 - SDK for the daemon API in its own new repository — A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals.
 - Forgel Code rewritten on the SDK — Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path.
@@ -36,13 +44,13 @@ Replan the current release, keeping every task it already has unchanged and addi
 
 ## Tasks
 
-- `20261218200154_define-the-versioned-daemon-api-contract` — Define the versioned daemon API contract and publish its documentation (main, pending)
-- `20261218200154_deliver-agent-questions-and-answers-thro` — Deliver agent questions and answers through the daemon API (main, pending)
-- `20261218200154_expose-the-real-time-event-stream-over-t` — Expose the real-time event stream over the daemon API (main, pending)
-- `20261218200154_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, pending)
-- `20261218200154_serve-every-client-operation-as-a-struct` — Serve every client operation as a structured daemon API request (main, pending)
-- `20261218200154_support-interrupting-an-in-flight-reques` — Support interrupting an in-flight request over the daemon API (main, pending)
-- `20261218200154_verify-the-daemon-api-contract-in-a-real` — Verify the daemon API contract in a real end-to-end run (main, pending)
+- `20261218200154_define-the-versioned-daemon-api-contract` — Define the versioned daemon API contract and publish its documentation (main, cancelled)
+- `20261218200154_deliver-agent-questions-and-answers-thro` — Deliver agent questions and answers through the daemon API (main, cancelled)
+- `20261218200154_expose-the-real-time-event-stream-over-t` — Expose the real-time event stream over the daemon API (main, cancelled)
+- `20261218200154_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, cancelled)
+- `20261218200154_serve-every-client-operation-as-a-struct` — Serve every client operation as a structured daemon API request (main, cancelled)
+- `20261218200154_support-interrupting-an-in-flight-reques` — Support interrupting an in-flight request over the daemon API (main, cancelled)
+- `20261218200154_verify-the-daemon-api-contract-in-a-real` — Verify the daemon API contract in a real end-to-end run (main, cancelled)
 - `20261219004119_add-a-structured-test-progress-stream-on` — Add a structured test-progress stream, one test wrapper and the adapter-first process rule (main, pending)
 - `20261219004119_carry-user-questions-answers-and-in-flig` — Carry user questions, answers and in-flight interruption over the daemon API (main, pending)
 - `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, pending)

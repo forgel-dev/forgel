@@ -1,0 +1,124 @@
+{
+  "id": "20261218200154_serve-every-client-operation-as-a-struct",
+  "title": "Serve every client operation as a structured daemon API request",
+  "spec": "docs/program/specs/20261218200154_serve-every-client-operation-as-a-struct.md",
+  "summary": "Move the whole client-facing operation surface onto the contract: each operation is submitted to the daemon as a named request with parameters, executes in the daemon's main loop, and returns a correlated result or a structured error envelope with a defined outcome code, instead of the engine merely replaying a command line. Existing client-visible behaviour stays intact, a request that no running daemon can serve starts one as the recorded owner answer to q-8399274988fb requires, and daemon start, stop and status remain direct command-line operations. This is the deliverable the SDK and Forgel Code releases consume later.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Client requests served inside the daemon",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Defined outcome codes for every request",
+      "requirements": [
+        4,
+        5,
+        8
+      ],
+      "acceptance": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Readable failures that change nothing",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Daemon life cycle and automatic start",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Preserved client-visible behaviour and interruption",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Documented served contract",
+      "requirements": [
+        16,
+        17
+      ],
+      "acceptance": [
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218194220_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "daemon_api_contract"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T20:01:54+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T20:01:54+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
+}

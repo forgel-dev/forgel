@@ -1,8 +1,8 @@
 # Release audit 20261218141445506607_both-installers-create-their-own-isolated-virtua
 
-- Round: 3
-- Verdict: fail
-- At: 2026-12-19T06:00:02+00:00
+- Round: 6
+- Verdict: pass
+- At: 2026-12-20T01:24:06+00:00
 
 ## Release scope
 
@@ -10,8 +10,8 @@ The whole recorded request.
 
 ## Summary
 
-The installer work of this release is delivered and documented: install.sh builds a private dependency environment holding the declared runtime dependencies including the repository-hosting and token/cost extras, points the installed launcher and the installed engine at it, stages and rolls it back safely, removes it on uninstall and restarts a running daemon onto the new copy, all covered by review and by tests/test_install.py and tests/install_channel.py, and the documentation is judged by reading with no automated documentation check. The other work in the change set (daemon status/stop, the forwarded single command surface, owner-message step preemption in the daemon, and the missing-credential explanation) has task reviews, acceptance and evidence; the audit's own unit runs are green (main: 1931 tests, exit 0; code: 1135 tests, exit 0), and the declared end-to-end scenarios of run_release_session_e2e.py, run_session_e2e.py, run_control_e2e.py, run_self_hosting_e2e.py and run_client_e2e.py pass with state reset between scenarios. However the declared end-to-end command run_client_terminal_e2e.py exits 1 in this audit: the driver crashes after 'forgel-code use <project> --json' times out at 180 seconds against the running engine, which means the installed client's own operations no longer complete through the delivered engine. That is a release defect and blocks the release. Both recorded owner questions (q-f651bc460810 and q-8399274988fb) are answered and the decisions cited in the release documents match the owner's real conversation, so no ambiguity or attribution finding is raised.
+The audited release — both installers creating and owning their own isolated dependency environment — is delivered and verified for the bounded scope recorded in the release record: the engine installer builds an installation-owned dependency environment from the engine's own runtime declaration (including the repository-hosting and token/cost extras), stages and switches it, rolls back on failure, removes it on uninstall and restarts a running daemon on the newly installed copy, with the installation guide and README rewritten to state the behaviour; the client installer does the same in the client repository and joins the engine's environment in a combined installation. The previously reported defect — the client repository's unit suite exiting 1 on tests/test_harness_isolation.py — is fixed by task 8 (the question-state wait now re-reads an empty or not-yet-written state file), and this audit's runs are all green: `python3 -m unittest discover -s tests` exit 0 (1936 tests, engine) and exit 0 (1159 tests, cwd sites/code), plus run_self_hosting_e2e, run_client_e2e, run_session_e2e, run_control_e2e, run_release_session_e2e (including daemon_command_surface and the owner_message_* scenarios) and run_client_terminal_e2e, all exit 0. Both recorded owner questions are answered and no ambiguity of this release was resolved by assumption; the owner decision D-105 backing the change is present in the owner's real conversation. No blocking finding remains; only one advisory note about a now-redundant assertion in the client verification helper.
 
 ## Findings
 
-- [major] [code_defect] main: The declared end-to-end command run_client_terminal_e2e.py exits 1 because the installed client's 'use <project> --json' call times out against the running engine, so a client operation no longer completes through the delivered command surface. — Check whether a forwarded invocation that runs while the caller waits on the client's captured output leaves the caller waiting — for example because a daemon started for the forwarded command keeps the caller's streams open, or because the operation waits for input that the client never sends — and make the relayed command return its result to the client as it does when no forwarding is involved.
+- [minor] [code_defect] code: The two whole-session checks in tests/test_release_audit_session.py now assert a value that the preceding wait guarantees, so the assertion itself can no longer fail. — The wait alone already states the expectation; keeping the redundant comparison is harmless and needs no change.

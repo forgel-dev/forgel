@@ -1,0 +1,86 @@
+{
+  "id": "20261218200154_support-interrupting-an-in-flight-reques",
+  "title": "Support interrupting an in-flight request over the daemon API",
+  "spec": "docs/program/specs/20261218200154_support-interrupting-an-in-flight-reques.md",
+  "summary": "Add request interruption to the contract: a client names the request it wants stopped and the daemon terminates it at a safe boundary, reports a defined terminal outcome to that request, leaves no stuck work behind and keeps serving other requests through the same loop. Interruption is versioned as part of the API and documented with its error cases, so a client never has to kill the daemon process to cancel one operation.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Interrupting an in-flight request and observing its ending",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Versioned protocol and the documented contract",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Real-client verification and preservation of existing behaviour",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218194220_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "daemon_api_contract"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T20:01:55+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T20:01:55+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
+}

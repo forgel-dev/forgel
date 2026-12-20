@@ -1,0 +1,83 @@
+{
+  "id": "20261219004119_stream-real-time-work-events-over-the-da",
+  "title": "Stream real-time work events over the daemon API",
+  "spec": "docs/program/specs/20261219004119_stream-real-time-work-events-over-the-da.md",
+  "summary": "The daemon API delivers a real-time stream of events describing running work, so a client can show progress as it happens instead of polling or parsing command output.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live delivery and content of work events",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Subscriber lifecycle: late join, concurrency and disconnection",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Versioned contract and its written front",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Preserved daemon behaviour and faithfulness of the stream",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T00:41:19+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "id": "20261218200154_define-the-versioned-daemon-api-contract",
+  "title": "Define the versioned daemon API contract and publish its documentation",
+  "spec": "docs/program/specs/20261218200154_define-the-versioned-daemon-api-contract.md",
+  "summary": "Establish one documented contract for the daemon API that every client will build on: a protocol version exchanged when a client connects and the compatibility rule for mismatched versions, the catalogue of client operations with their parameters, the shape of a successful result and of an error envelope, and the guarantee that daemon lifecycle operations (start, stop, status) are not part of the API. Without a single defined contract the remaining capabilities would be invented per call site, and the later SDK, client and bot releases could not target it. The documentation describes the contract as a stable interface and is judged by review.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Protocol version and compatibility",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Operation catalogue and uniform outcomes",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Live events, questions and interruption",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Lifecycle boundary and project attribution",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Standalone authoritative contract",
+      "requirements": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218194220_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T20:01:54+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T20:01:54+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
+}

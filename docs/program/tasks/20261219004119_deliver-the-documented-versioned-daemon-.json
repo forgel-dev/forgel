@@ -1,0 +1,87 @@
+{
+  "id": "20261219004119_deliver-the-documented-versioned-daemon-",
+  "title": "Deliver the documented versioned daemon API contract and serve every client operation through it",
+  "spec": "docs/program/specs/20261219004119_deliver-the-documented-versioned-daemon-.md",
+  "summary": "The daemon exposes one documented, versioned API contract for client operations — operations, results, error envelopes and protocol versioning — and every client operation is served as a structured request through it while client-visible behaviour stays as it is. The daemon's own start, stop and status remain direct command-line operations, and a client operation invoked while no daemon is running starts one first and completes through it.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Contract definition and version compatibility",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Structured operation serving and error outcomes",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Daemon life-cycle boundaries and on-demand start",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Behaviour preservation and existing processing",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T00:41:19+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}

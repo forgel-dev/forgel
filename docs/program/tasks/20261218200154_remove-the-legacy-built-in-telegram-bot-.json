@@ -1,0 +1,93 @@
+{
+  "id": "20261218200154_remove-the-legacy-built-in-telegram-bot-",
+  "title": "Remove the legacy built-in Telegram bot from the engine",
+  "spec": "docs/program/specs/20261218200154_remove-the-legacy-built-in-telegram-bot-.md",
+  "summary": "Delete the embedded Telegram gateway from the engine together with everything that exists only to serve it: its command and interactive handling, its configuration and secrets handling, its health reporting, its deployment settings, its documentation references and its tests. The engine keeps only the daemon and its own life-cycle commands, and no remaining engine behaviour or test depends on a Telegram token. Removal is complete rather than disabled, so the replacement bot in its own later repository starts from a clean engine.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The built-in Telegram gateway and its entry point are gone",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Telegram settings, credentials and status reporting are gone and tolerated when left over",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Deployment settings and documentation no longer describe a built-in bot",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Bot-only tests and leftover bot components are gone while the rest of the engine behaves as before",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218194220_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-18T20:01:55+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-18T20:01:55+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "id": "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+  "title": "Remove the legacy built-in Telegram bot from the engine",
+  "spec": "docs/program/specs/20261219004119_remove-the-legacy-built-in-telegram-bot-.md",
+  "summary": "The built-in Telegram bot is removed from the engine together with its related logic, configuration, documentation and tests; its replacement lives in a separate new repository in a later release, so nothing of the legacy bot remains.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Removal of the bot from the engine",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Settings, secrets and health without Telegram",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Deployment and the preserved daemon",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Documentation of the engine without the bot",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T00:41:19+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}

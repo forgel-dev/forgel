@@ -1,0 +1,127 @@
+{
+  "id": "20261219004119_carry-user-questions-answers-and-in-flig",
+  "title": "Carry user questions, answers and in-flight interruption over the daemon API",
+  "spec": "docs/program/specs/20261219004119_carry-user-questions-answers-and-in-flig.md",
+  "summary": "Agent questions, the owner's answers and the interruption of an in-flight request are operations of the daemon API contract, so a client can present a pending question, answer it and cancel running work without touching the engine command line.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Pending question listing and project scope",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Answering, declining and validating a question",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Single settlement and delivery to the asking agent",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Live announcements of pending questions and settlements",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "Interrupting a request in flight",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Interruption safety and no-effect cases",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Versioned contract, structured errors and documented operations",
+      "requirements": [
+        14,
+        16
+      ],
+      "acceptance": [
+        12,
+        14
+      ]
+    },
+    {
+      "title": "Shared processing inside the running daemon and preserved existing behavior",
+      "requirements": [
+        15,
+        17
+      ],
+      "acceptance": [
+        13,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-19T00:41:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-19T00:41:19+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}
