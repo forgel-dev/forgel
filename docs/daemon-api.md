@@ -12,15 +12,33 @@ operations (see [Daemon life cycle](#daemon-life-cycle)).
 
 ## Endpoint
 
-The daemon listens on a local socket endpoint in its engine home directory. The
-endpoint is a stream socket named `daemon.sock` inside the engine home; when
-that path would exceed the platform's socket address limit, the daemon uses a
-shorter endpoint name derived from the home path in the system temporary
-directory.
+The daemon listens on one local stream socket endpoint. Two endpoints are
+defined for an engine home — the folder holding the engine's state. Both are
+derived from the engine home path, which is the absolute path of that folder
+with symbolic links resolved, encoded as UTF-8.
 
-A client operation invoked while no daemon is running starts a daemon first and
-completes through it. When a daemon is already running, that daemon serves the
-operation and no second daemon is started.
+- **Standard endpoint**: the socket named `daemon.sock` directly inside the
+  engine home.
+- **Alternate endpoint**: the socket named `forgel-<digest>.sock` inside the
+  operating environment's temporary directory — the directory it designates for
+  temporary files — where `<digest>` is the first 24 lowercase hexadecimal
+  characters of the SHA-256 digest of the engine home path.
+
+The rule is complete and deterministic:
+
+1. The daemon listens on the standard endpoint when that location is directly
+   usable for binding a socket, and on the alternate endpoint otherwise.
+2. A client attempts a connection to the standard endpoint. When that
+   connection does not succeed — because the standard endpoint is not directly
+   usable or no daemon is listening there — the client attempts the alternate
+   endpoint.
+3. When neither endpoint accepts a connection, the client starts a daemon and
+   then connects to the endpoint that daemon listens on.
+
+No other endpoint is used. A client operation invoked while no daemon is
+running starts a daemon first and completes through it. When a daemon is
+already running, that daemon serves the operation and no second daemon is
+started.
 
 ## Transport
 

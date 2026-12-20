@@ -64,15 +64,33 @@ CONNECT_SECONDS = 10.0
 REQUEST_SECONDS = 30.0
 
 
-def socket_path(home: Path | str) -> Path:
-    """The private endpoint the daemon for ``home`` listens on."""
+def standard_socket_path(home: Path | str) -> Path:
+    """The standard endpoint the daemon for ``home`` listens on."""
+
+    return Path(home).expanduser().resolve() / "daemon.sock"
+
+
+def alternate_socket_path(home: Path | str) -> Path:
+    """The endpoint used when the standard one is not directly usable."""
 
     root = Path(home).expanduser().resolve()
-    direct = root / "daemon.sock"
-    if len(str(direct)) <= 92:
-        return direct
     digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
     return Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
+
+
+def socket_paths(home: Path | str) -> tuple[Path, Path]:
+    """The standard and the alternate endpoint for ``home``, in that order."""
+
+    return standard_socket_path(home), alternate_socket_path(home)
+
+
+def socket_path(home: Path | str) -> Path:
+    """The endpoint the daemon for ``home`` is listening on."""
+
+    standard, alternate = socket_paths(home)
+    if standard.exists() or not alternate.exists():
+        return standard
+    return alternate
 
 
 def _read_frame(reader: "FrameReader") -> dict[str, Any] | None:
@@ -272,23 +290,41 @@ class DaemonRequestServer:
 
     def __init__(self, home: Path | str, log: Callable[[str], None]) -> None:
         self.home = Path(home)
-        self.path = socket_path(home)
         self.log = log
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        chosen: tuple[Path, socket.socket] | None = None
+        failure: OSError | None = None
+        for path in socket_paths(home):
+            try:
+                chosen = self._bind(path)
+                break
+            except OSError as exc:
+                failure = exc
+        if chosen is None:
+            raise failure or OSError("no daemon endpoint is usable")
+        self.path, self.socket = chosen
+
+    @staticmethod
+    def _bind(path: Path) -> tuple[Path, socket.socket]:
+        path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            self.path.unlink()
+            path.unlink()
         except FileNotFoundError:
             pass
         except OSError:
             pass
-        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.socket.bind(str(self.path))
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            os.chmod(self.path, 0o600)
+            listener.bind(str(path))
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            listener.listen(128)
+            listener.setblocking(False)
         except OSError:
-            pass
-        self.socket.listen(128)
-        self.socket.setblocking(False)
+            listener.close()
+            raise
+        return path, listener
 
     def fileno(self) -> int:
         return self.socket.fileno()
@@ -656,12 +692,24 @@ def _connect(path: Path, timeout: float = 1.0) -> socket.socket | None:
     return connection
 
 
-def _wait_connect(path: Path, seconds: float) -> socket.socket | None:
+def _connect_endpoint(
+    home: Path,
+) -> tuple[socket.socket, Path] | None:
+    for path in socket_paths(home):
+        connection = _connect(path)
+        if connection is not None:
+            return connection, path
+    return None
+
+
+def _wait_connect_endpoint(
+    home: Path, seconds: float
+) -> tuple[socket.socket, Path] | None:
     deadline = time.monotonic() + seconds
     while True:
-        connection = _connect(path, timeout=0.5)
-        if connection is not None:
-            return connection
+        found = _connect_endpoint(home)
+        if found is not None:
+            return found
         if time.monotonic() >= deadline:
             return None
         time.sleep(0.05)
@@ -682,9 +730,9 @@ def _connect_or_start(
     from .ledger import Ledger
 
     settings = Settings.from_env(_explicit_home(arguments))
-    path = socket_path(settings.home)
-    connection = _connect(path)
-    if connection is not None:
+    found = _connect_endpoint(settings.home)
+    if found is not None:
+        connection, path = found
         return connection, path, settings.home
     from .daemon import _live_daemon_owner
 
@@ -692,12 +740,16 @@ def _connect_or_start(
     try:
         owner = _live_daemon_owner(ledger)
         if owner is not None:
-            connection = _wait_connect(path, 2.0)
-            if connection is not None:
+            waited = _wait_connect_endpoint(settings.home, 2.0)
+            if waited is not None:
+                connection, path = waited
                 return connection, path, settings.home
+            endpoints = ", ".join(
+                str(item) for item in socket_paths(settings.home)
+            )
             raise DaemonUnavailable(
-                "the recorded background worker is not answering "
-                f"on {path}"
+                "the recorded background worker is not answering on either "
+                f"daemon endpoint ({endpoints})"
             )
         try:
             info = _start_daemon(settings, ledger, lambda _message: None)
@@ -717,13 +769,18 @@ def _connect_or_start(
         os.environ.get("FORGEL_DAEMON_CONNECT", CONNECT_SECONDS)
         or CONNECT_SECONDS
     )
-    connection = _wait_connect(path, max(0.1, budget))
-    if connection is None:
+    waited = _wait_connect_endpoint(settings.home, max(0.1, budget))
+    if waited is None:
         log_path = str(info.get("log") or "")
         detail = f"; see {log_path}" if log_path else ""
-        raise DaemonUnavailable(
-            f"the daemon did not accept requests on {path}" + detail
+        endpoints = ", ".join(
+            str(item) for item in socket_paths(settings.home)
         )
+        raise DaemonUnavailable(
+            f"the daemon did not accept requests on either daemon endpoint "
+            f"({endpoints})" + detail
+        )
+    connection, path = waited
     return connection, path, settings.home
 
 

@@ -14,6 +14,7 @@ preserved through the contract.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -155,18 +156,20 @@ def _running_daemon(home: Path) -> Iterator[Path]:
         finally:
             ledger.close()
 
-    path = forwarding.socket_path(home)
     with mock.patch("forgel.daemon.run_once", side_effect=run_once):
         thread = threading.Thread(
             target=loop, name="forgel-daemon-contract", daemon=True
         )
         thread.start()
         deadline = time.monotonic() + 15
+        path = forwarding.socket_path(home)
         while time.monotonic() < deadline:
+            path = forwarding.socket_path(home)
             if path.exists():
                 break
             time.sleep(0.02)
         try:
+            path = forwarding.socket_path(home)
             if not path.exists():
                 raise AssertionError("the daemon did not open its endpoint")
             yield path
@@ -977,6 +980,124 @@ class ContractBehaviourTest(unittest.TestCase):
             assert resume is not None
             self.assertTrue(resume["ok"], resume)
             self.assertFalse(resume["result"]["paused"])
+
+
+def _long_home(root: Path) -> Path:
+    """An engine home whose standard endpoint cannot be bound."""
+
+    home = root
+    while len(str(home / "daemon.sock")) <= 160:
+        home = home / "engine-home-path-segment"
+    home.mkdir(parents=True, exist_ok=True)
+    return home
+
+
+def _documented_alternate(home: Path) -> Path:
+    """The alternate endpoint exactly as the contract derives it."""
+
+    resolved = home.resolve()
+    digest = hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:24]
+    return Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
+
+
+class EndpointRuleTest(unittest.TestCase):
+    """A client locates the daemon endpoint from the documented rule alone."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def _stop(self, home: Path, work: Path, userhome: Path) -> None:
+        try:
+            _cli_process(
+                home,
+                userhome,
+                ["daemon", "--stop", "--json", "--home", str(home)],
+                work,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def test_the_standard_endpoint_is_used_when_it_is_directly_usable(
+        self,
+    ) -> None:
+        home, _work, _userhome = _fixture(self.root / "standard")
+        standard, alternate = forwarding.socket_paths(home)
+        self.assertEqual(standard, home.resolve() / "daemon.sock")
+        self.assertEqual(alternate, _documented_alternate(home))
+        with _running_daemon(home) as path:
+            self.assertEqual(path, standard)
+            self.assertTrue(standard.exists())
+            self.assertFalse(alternate.exists())
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    ["projects", "--json", "--home", str(home)]
+                )
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertTrue(json.loads(out.getvalue().strip())["ok"])
+            self.assertTrue(standard.exists())
+            self.assertFalse(alternate.exists())
+
+    def test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable(
+        self,
+    ) -> None:
+        home = _long_home(self.root / "alternate")
+        work = self.root / "alternate-work"
+        userhome = self.root / "alternate-userhome"
+        for folder in (work, userhome):
+            folder.mkdir(parents=True, exist_ok=True)
+        settings = _settings(home)
+        ledger = Ledger(settings.db_path)
+        try:
+            create_project(settings, ledger, "demo", "A demo project.")
+        finally:
+            ledger.close()
+        standard, alternate = forwarding.socket_paths(home)
+        self.assertEqual(alternate, _documented_alternate(home))
+        with _running_daemon(home) as path:
+            self.assertEqual(path, alternate)
+            self.assertFalse(standard.exists())
+            self.assertTrue(alternate.exists())
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    ["projects", "--json", "--home", str(home)]
+                )
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertTrue(json.loads(out.getvalue().strip())["ok"])
+
+    def test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint(
+        self,
+    ) -> None:
+        home = _long_home(self.root / "alternate-auto")
+        work = self.root / "alternate-auto-work"
+        userhome = self.root / "alternate-auto-userhome"
+        for folder in (work, userhome):
+            folder.mkdir(parents=True, exist_ok=True)
+        settings = _settings(home)
+        ledger = Ledger(settings.db_path)
+        try:
+            create_project(settings, ledger, "demo", "A demo project.")
+        finally:
+            ledger.close()
+        standard, alternate = forwarding.socket_paths(home)
+        self.assertEqual(alternate, _documented_alternate(home))
+        self.addCleanup(self._stop, home, work, userhome)
+        completed = _cli_process(
+            home,
+            userhome,
+            ["projects", "--json", "--home", str(home)],
+            work,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(json.loads(completed.stdout.strip())["ok"])
+        self.assertFalse(standard.exists())
+        self.assertTrue(alternate.exists())
+        self._stop(home, work, userhome)
+        self.assertFalse(alternate.exists())
 
 
 class ContractSchemaTest(unittest.TestCase):

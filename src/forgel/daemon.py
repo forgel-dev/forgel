@@ -2168,13 +2168,14 @@ def stop_daemon(
             "engine's own daemon and is not stopped"
         )
         return result
-    from .forwarding import socket_path as command_socket_path
+    from .forwarding import socket_paths as command_socket_paths
 
-    endpoint = command_socket_path(settings.home)
-    try:
-        endpoint_inode = endpoint.stat().st_ino
-    except OSError:
-        endpoint_inode = None
+    endpoints: dict[Path, int] = {}
+    for endpoint in command_socket_paths(settings.home):
+        try:
+            endpoints[endpoint] = endpoint.stat().st_ino
+        except OSError:
+            continue
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -2203,7 +2204,7 @@ def stop_daemon(
         ledger.release_daemon_lock(pid, host)
     except Exception:  # noqa: BLE001 - the process is already gone
         pass
-    if endpoint_inode is not None:
+    for endpoint, endpoint_inode in endpoints.items():
         try:
             current = endpoint.stat().st_ino
         except OSError:
