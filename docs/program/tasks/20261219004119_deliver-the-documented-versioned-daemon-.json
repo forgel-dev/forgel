@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -129,11 +129,15 @@
     {
       "status": "failed",
       "at": "2026-12-20T05:11:55+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T05:13:29+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "2026-12-20T04:50:40+00:00",
-  "finished_at": "2026-12-20T05:09:39+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Delivered the documented, versioned daemon API contract and moved every base client operation onto it.\n\nDocumentation: added `docs/daemon-api.md`, a standalone contract describing the local endpoint, newline-delimited JSON frames, the compatibility version (1) with mismatch reporting, request/context fields, reply frames (output progress, need_stdin, terminal result), input frames, the result envelope, the stable error codes, every base client operation with its parameters and result fields, ordering/step-level interruption guarantees, and the separation of the daemon's start/stop/status (plus pure reports and long-lived sessions) as direct engine operations. It contains no volatile implementation detail.\n\nImplementation:\n- New `src/forgel/daemon_api.py` owns the contract: version and supported versions, operation/parameter schemas, request validation with structured `ApiError` codes (`version_mismatch`, `malformed_request`, `unsupported_operation`, `invalid_params`), result/error/terminal frame builders, version-mismatch reporting for clients, and lossless mapping between a command line and a structured request (and back).\n- `src/forgel/forwarding.py`: the command surface now sends a versioned structured request and interprets structured result frames; the daemon validates every request (rejecting malformed, unsupported or incompatible-version requests with a structured error while staying responsive), executes base client operations through the engine's client command path and returns the captured structured envelope as the result frame, serves the non-client engine command surface as the documented `command` operation, relays output/progress frames, keeps on-demand daemon start/reuse and direct lifecycle operations, and reports an incompatible daemon (wrong version or a reply without a supported version) with a clear version-mismatch message.\n- `src/forgel/client_cli.py`: added a result sink so the closing envelope of a served operation is captured for the structured result frame without changing the visible output of the command itself.\n- `src/forgel/preemption.py`: recognises an owner message by the contract operation so step-level interruption and ordering are preserved.\n\nTests: added `tests/test_daemon_api.py` (each base operation returns a structured result; success/failure distinguishable without parsing text; malformed, unsupported and wrong-version requests return structured errors and leave the daemon responsive; incompatible daemon reported clearly in both directions; lifecycle stays direct; on-demand start and reuse of a running daemon; message reply, progress/proposal updates, selection, task/release state and message+operation ordering through the contract; request/argv round trip). Updated `tests/test_command_forwarding.py` and `tests/test_owner_message_interruption.py` to speak the structured contract while keeping every existing assertion, plus the recorded direct-baseline parity test still passes. Ran `python3 -m compileall -q -x templates src tests` and `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (45 tests OK).; task review failed",
     "plan_note": "the release review correction returned no respec changes",
@@ -432,11 +436,6 @@
         "f03caf6109561b51f71367e7f38d5fdb01524a44"
       ]
     },
-    "failure": {
-      "kind": "review",
-      "message": "The change adds a documented versioned daemon contract and structured serving of client operations, and the declared test command passes, but it also delivers work the task specification explicitly places out of scope (owner-message preemption / interruption, carried by src/forgel/preemption.py and tests/test_owner_message_interruption.py, and an interactive question-and-answer input flow in the contract), and the contract is not fully standalone: it promises a shortened endpoint name in the temporary directory without specifying how it is derived, and it carries a volatile environment/implementation detail about socket address limits and the temporary directory, so a third-party client author cannot connect from the document alone in that case.",
-      "retryable": false
-    },
     "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.md",
     "qa": {
       "status": "pass",
@@ -550,9 +549,14 @@
       "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.review.md"
     },
     "feedback": [
-      "Out-of-scope feature: src/forgel/preemption.py (with tests/test_owner_message_interruption.py) delivers owner-message preemption / in-flight interruption, which the task's Non-Goals explicitly reserve for a separate task of the same release.",
-      "docs/daemon-api.md is not standalone: the shortened endpoint name in the temporary directory is described without its derivation, so a third-party client cannot connect from the document alone (FR-3/AC-1).",
-      "docs/daemon-api.md carries a volatile implementation/environment detail (platform socket address limit, fallback location in the system temporary directory), which violates AC-2 and the documentation rules."
-    ]
+      "The specification was rewritten after an invalid check: Two specification defects caused the review to fail on required work. (1) The Non-Goals say the task must not deliver the user question-and-answer flow or in-flight interruption because those are separate tasks of the same release, while FR-2, FR-9 and FR-10 and the declared task test command (tests.test_owner_message_interruption) require preserving the already-existing question-and-answer operations/applicable decision input on proposed changes and the already-existing step-level interruption behaviour unchanged. The review read the Non-Goals literally and treated the adaptation of the pre-existing src/forgel/preemption.py and tests/test_owner_message_interruption.py to the structured request frame, and the existing need_stdin/decision input in the contract, as out-of-scope new work. The spec must state explicitly that preserving those pre-existing capabilities and their already-existing behaviour is in scope (only their wire representation moves to the structured contract), while delivering new dedicated real-time event-stream, new question-and-answer flow and new in-flight interruption features remains out of scope. (2) FR-3/AC-1 require the contract document to be standalone for a third-party client author, and AC-2 forbids volatile implementation or environment detail, but the spec does not state that the contract must define the complete, deterministic, stable rule a client uses to locate the daemon endpoint in every case (including the alternate endpoint name for long engine-home paths, currently only vaguely described as derived from the home path in the temporary directory, and currently phrased with volatile platform/limit details). The spec must require the contract to state the exact endpoint-location rule in stable, environment-neutral terms so a client can connect from the document alone, and the implementation/document to carry out that rule consistently.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
+    ],
+    "spec_rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "Two specification defects caused the review to fail on required work. (1) The Non-Goals say the task must not deliver the user question-and-answer flow or in-flight interruption because those are separate tasks of the same release, while FR-2, FR-9 and FR-10 and the declared task test command (tests.test_owner_message_interruption) require preserving the already-existing question-and-answer operations/applicable decision input on proposed changes and the already-existing step-level interruption behaviour unchanged. The review read the Non-Goals literally and treated the adaptation of the pre-existing src/forgel/preemption.py and tests/test_owner_message_interruption.py to the structured request frame, and the existing need_stdin/decision input in the contract, as out-of-scope new work. The spec must state explicitly that preserving those pre-existing capabilities and their already-existing behaviour is in scope (only their wire representation moves to the structured contract), while delivering new dedicated real-time event-stream, new question-and-answer flow and new in-flight interruption features remains out of scope. (2) FR-3/AC-1 require the contract document to be standalone for a third-party client author, and AC-2 forbids volatile implementation or environment detail, but the spec does not state that the contract must define the complete, deterministic, stable rule a client uses to locate the daemon endpoint in every case (including the alternate endpoint name for long engine-home paths, currently only vaguely described as derived from the home path in the temporary directory, and currently phrased with volatile platform/limit details). The spec must require the contract to state the exact endpoint-location rule in stable, environment-neutral terms so a client can connect from the document alone, and the implementation/document to carry out that rule consistently.",
+      "retryable": false
+    }
   }
 }
