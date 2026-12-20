@@ -239,13 +239,21 @@ def _check_context(context: Any) -> dict[str, Any]:
     }
 
 
+def _is_supported_version(version: Any) -> bool:
+    return (
+        isinstance(version, int)
+        and not isinstance(version, bool)
+        and version in SUPPORTED_VERSIONS
+    )
+
+
 def validate_request(raw: Any) -> dict[str, Any]:
     """Return the normalized request, or raise :class:`ApiError`."""
 
     if not isinstance(raw, dict):
         raise ApiError(MALFORMED_REQUEST, "a request must be one JSON object")
     version = raw.get("api_version")
-    if isinstance(version, bool) or version not in SUPPORTED_VERSIONS:
+    if not _is_supported_version(version):
         raise ApiError(
             VERSION_MISMATCH,
             _version_mismatch_message(version),
@@ -267,7 +275,7 @@ def validate_request(raw: Any) -> dict[str, Any]:
     if params is None:
         params = {}
     if not isinstance(params, dict):
-        raise ApiError(INVALID_PARAMS, "params must be an object")
+        raise ApiError(MALFORMED_REQUEST, "params must be an object")
     _check_params(operation, params)
     request_id = raw.get("request_id")
     if request_id is None:
@@ -428,7 +436,7 @@ def daemon_version_mismatch(frame: Mapping[str, Any]) -> str:
     """The clear mismatch report for an incompatible daemon reply, or ''."""
 
     version = frame.get("api_version")
-    if not isinstance(version, bool) and version in SUPPORTED_VERSIONS:
+    if _is_supported_version(version):
         return ""
     supported = ", ".join(str(item) for item in SUPPORTED_VERSIONS)
     if version is None:

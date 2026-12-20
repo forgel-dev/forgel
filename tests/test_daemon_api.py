@@ -410,6 +410,22 @@ class ContractOperationsTest(unittest.TestCase):
             self.assertFalse(result["result"]["ok"])
             self.assertIn("unknown project", result["result"]["error"])
 
+    def test_a_text_surface_renders_the_outcome_and_returns_the_result(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "projects", {}, {"cwd": str(self.work), "surface": "text"}
+            )
+            result, output = _exchange(path, frame)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertTrue(payload["ok"], payload)
+            self.assertTrue(payload["text"])
+            rendered = "".join(data for _stream, data in output)
+            self.assertIn(payload["text"], rendered)
+
     def test_the_command_operation_returns_a_structured_result(self) -> None:
         with _running_daemon(self.home) as path:
             frame = _request(
@@ -461,6 +477,18 @@ class ContractRejectionTest(unittest.TestCase):
                             "api_version": 1,
                             "type": "response",
                             "operation": "projects",
+                        }
+                    )
+                    + "\n",
+                    "malformed_request",
+                ),
+                (
+                    json.dumps(
+                        {
+                            "api_version": 1,
+                            "type": "request",
+                            "operation": "projects",
+                            "params": ["blue"],
                         }
                     )
                     + "\n",
@@ -539,6 +567,33 @@ class ContractRejectionTest(unittest.TestCase):
             self.assertIsNone(result["error"]["client_version"])
             self.assertEqual(result["error"]["supported_versions"], [1])
 
+            fractional = _request("projects", {}, {"cwd": str(self.work)})
+            fractional["api_version"] = 1.0
+            result, _output = _exchange(path, fractional)
+            assert result is not None
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"]["code"], "version_mismatch")
+            self.assertEqual(result["error"]["client_version"], 1.0)
+            self.assertEqual(result["error"]["supported_versions"], [1])
+
+            self._assert_daemon_answers(path)
+
+    def test_an_internal_failure_is_structured_and_the_daemon_keeps_serving(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            with mock.patch.object(
+                entry, "execute", side_effect=RuntimeError("boom")
+            ):
+                result, _output = _exchange(
+                    path, _request("projects", {}, {"cwd": str(self.work)})
+                )
+            assert result is not None
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["exit_code"], 1)
+            self.assertEqual(result["error"]["code"], "internal_error")
+            self.assertTrue(result["error"]["message"])
+            self.assertIn("boom", result["error"]["message"])
             self._assert_daemon_answers(path)
 
     def test_an_incompatible_daemon_is_reported_clearly_to_the_client(
@@ -607,6 +662,68 @@ class ContractRejectionTest(unittest.TestCase):
             self.assertFalse(payload["ok"], payload)
             self.assertIn("daemon API version mismatch", payload["error"])
             self.assertIn("daemon API version mismatch", err.getvalue())
+        finally:
+            thread.join(5)
+            server.close()
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+    def test_a_reply_naming_an_unsupported_version_is_not_used(self) -> None:
+        path = forwarding.socket_path(self.home)
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(str(path))
+        server.listen(1)
+
+        def wrong_version() -> None:
+            connection, _address = server.accept()
+            try:
+                forwarding.FrameReader(connection).read()
+                reply = {
+                    "api_version": 2,
+                    "type": "output",
+                    "stream": "stdout",
+                    "data": "hidden\n",
+                }
+                connection.sendall(
+                    (json.dumps(reply) + "\n").encode("utf-8")
+                )
+                reply = {
+                    "api_version": 2,
+                    "type": "result",
+                    "operation": "projects",
+                    "ok": True,
+                    "exit_code": 0,
+                    "result": {
+                        "ok": True,
+                        "kind": "projects",
+                        "text": "hidden",
+                        "error": "",
+                    },
+                }
+                connection.sendall(
+                    (json.dumps(reply) + "\n").encode("utf-8")
+                )
+            except OSError:
+                pass
+            finally:
+                connection.close()
+
+        thread = threading.Thread(target=wrong_version, daemon=True)
+        thread.start()
+        try:
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    ["projects", "--json", "--home", str(self.home)]
+                )
+            self.assertNotEqual(code, 0)
+            payload = json.loads(out.getvalue().strip())
+            self.assertFalse(payload["ok"], payload)
+            self.assertIn("daemon API version mismatch", payload["error"])
+            self.assertNotIn("hidden", out.getvalue())
+            self.assertNotIn("hidden", err.getvalue())
         finally:
             thread.join(5)
             server.close()
