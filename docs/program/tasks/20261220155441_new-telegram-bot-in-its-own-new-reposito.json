@@ -52,7 +52,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -69,11 +69,15 @@
     {
       "status": "running",
       "at": "2026-12-20T16:20:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T16:21:44+00:00"
     }
   ],
   "created_at": "2026-12-20T15:54:41+00:00",
   "started_at": "2026-12-20T16:16:23+00:00",
-  "finished_at": "2026-12-20T16:20:02+00:00",
+  "finished_at": "2026-12-20T16:21:44+00:00",
   "result": {
     "summary": "Scope-integrity task for the standalone Telegram bot. The engine repository gains no Telegram capability: no update fetching, message or command relay, bot configuration, bot startup path, bot runtime path, embedded bot behavior, nested repository or additional startable component was added, and the legacy embedded bot stays absent (no Telegram module exists in the engine source; the existing guards in tests/test_cli_entry.py and tests/test_doctor.py still prove the removed bot operation is unknown and Telegram settings are ignored). The only change is a documentation record that surfaces the scope mismatch: it states that the standalone Telegram bot is undelivered, belongs to a new project repository of its own, and requires the project's public client contract for the daemon; it also lists the intended bot outcomes (explicit separate-process startup, periodic fetching of Telegram updates, relay of messages and commands through the daemon's public client contract, streamed answers and live progress in the chat, no engine logic, and end-to-end verification against a real locally running daemon with only the external Telegram service stubbed) as still open. The release records already list the Telegram bot as a later, out-of-scope release and mark it not delivered, and this task's record now records the same undelivered status. No product code, configuration, test or startable component changed, and no test was added, removed, skipped or weakened (documentation is review-only per D-106).",
     "files_changed": [],
@@ -264,6 +268,15 @@
         "tag": "v0.15.0-alpha.13"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
