@@ -3,9 +3,9 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API contract in the engine and removal of the legacy Telegram bot
 - Class: minor
-- Status: running
+- Status: planned
 - Created: 2026-12-18T20:01:55+00:00
-- Plan: `20261218232316_daemon-api-contract-in-the-engine-and-re`
+- Plan: `20261220104242_daemon-api-contract-in-the-engine-and-re`
 
 ## Release scope
 
@@ -38,6 +38,9 @@ Replan the current release, keeping every task it already has unchanged and addi
 
 4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.
 
+Requirements added to this release during the replan:
+Keep every task already in the current release unchanged, and add a task that fixes the watchdog verdict logic. Requirements of the new task: (1) when the model returns an incorrect answer that carries no valid verdict, the runtime asks the model again until it receives a valid verdict — a missing verdict is never counted as an attempt and never stops the process; (2) when the model gives no answer at all (the model is unavailable or hangs, for example for ten minutes on one answer), the existing attempt-counter logic applies: after five calls without any answer the runtime stops the process; (3) the behaviour is identical on the command path and on the model path — both paths re-ask on an invalid answer without a verdict and both stop only after five calls that received no answer at all. No hard limit or retry counter that interrupts the development loop on a missing verdict may be introduced.
+
 ## Repositories
 
 - `main` — pending, preset python, base 0.14.0, releases 0.15.0
@@ -51,13 +54,22 @@ Replan the current release, keeping every task it already has unchanged and addi
 - `20261218200154_serve-every-client-operation-as-a-struct` — Serve every client operation as a structured daemon API request (main, cancelled)
 - `20261218200154_support-interrupting-an-in-flight-reques` — Support interrupting an in-flight request over the daemon API (main, cancelled)
 - `20261218200154_verify-the-daemon-api-contract-in-a-real` — Verify the daemon API contract in a real end-to-end run (main, cancelled)
-- `20261219004119_add-a-structured-test-progress-stream-on` — Add a structured test-progress stream, one test wrapper and the adapter-first process rule (main, pending)
-- `20261219004119_carry-user-questions-answers-and-in-flig` — Carry user questions, answers and in-flight interruption over the daemon API (main, pending)
-- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, pending)
-- `20261219004119_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, pending)
-- `20261219004119_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, pending)
-- `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, pending)
+- `20261219004119_add-a-structured-test-progress-stream-on` — Add a structured test-progress stream, one test wrapper and the adapter-first process rule (main, done)
+- `20261219004119_carry-user-questions-answers-and-in-flig` — Carry user questions, answers and in-flight interruption over the daemon API (main, paused)
+- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, done)
+- `20261219004119_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, done)
+- `20261219004119_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, running)
+- `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
 - `20261219004119_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, pending)
+- `20261220102209_attribute-only-a-task-s-own-commits-and-` — Attribute only a task's own commits and review its final net change (main, pending)
+- `20261220111927_add-the-structured-test-progress-stream-` — Add the structured test-progress stream, the single test wrapper and the adapter-first rule (main, pending)
+- `20261220111927_carry-user-questions-answers-and-request` — Carry user questions, answers and request interruption over the daemon API (main, pending)
+- `20261220111927_deliver-the-documented-versioned-daemon-` — Deliver the documented, versioned daemon API contract and serve all client operations through it (main, pending)
+- `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, pending)
+- `20261220111927_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, pending)
+- `20261220111927_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, pending)
+- `20261220111927_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, pending)
+- `20261220111927_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, pending)
 
 ## Audit
 

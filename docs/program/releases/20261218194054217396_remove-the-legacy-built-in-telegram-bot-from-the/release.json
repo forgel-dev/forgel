@@ -2,9 +2,9 @@
   "id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
   "project": "forgel-1d2bf685",
   "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
-  "request": "Remove the legacy built-in Telegram bot from the engine, deliver a documented daemon API contract that all client operations use (with the daemon's own start/stop/status remaining direct command-line operations), deliver an SDK for that API in its own new repository, rewrite Forgel Code on the SDK with unchanged user-facing behaviour, and add a new Telegram bot in its own new repository that talks to the daemon through the SDK.\n\nRequirements added to this release during the replan:\nReplan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.",
+  "request": "Remove the legacy built-in Telegram bot from the engine, deliver a documented daemon API contract that all client operations use (with the daemon's own start/stop/status remaining direct command-line operations), deliver an SDK for that API in its own new repository, rewrite Forgel Code on the SDK with unchanged user-facing behaviour, and add a new Telegram bot in its own new repository that talks to the daemon through the SDK.\n\nRequirements added to this release during the replan:\nReplan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.\n\nRequirements added to this release during the replan:\nKeep every task already in the current release unchanged, and add a task that fixes the watchdog verdict logic. Requirements of the new task: (1) when the model returns an incorrect answer that carries no valid verdict, the runtime asks the model again until it receives a valid verdict — a missing verdict is never counted as an attempt and never stops the process; (2) when the model gives no answer at all (the model is unavailable or hangs, for example for ten minutes on one answer), the existing attempt-counter logic applies: after five calls without any answer the runtime stops the process; (3) the behaviour is identical on the command path and on the model path — both paths re-ask on an invalid answer without a verdict and both stop only after five calls that received no answer at all. No hard limit or retry counter that interrupts the development loop on a missing verdict may be introduced.",
   "release_class": "minor",
-  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
   "scope": {
     "release": {
       "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
@@ -28,15 +28,16 @@
     ]
   },
   "created_at": "2026-12-18T20:01:55+00:00",
-  "status": "running",
+  "status": "planned",
   "tasks": [
-    "20261219004119_add-a-structured-test-progress-stream-on",
-    "20261219004119_move-this-project-s-own-test-environment",
-    "20261219004119_deliver-the-documented-versioned-daemon-",
-    "20261219004119_stream-real-time-work-events-over-the-da",
-    "20261219004119_carry-user-questions-answers-and-in-flig",
-    "20261219004119_remove-the-legacy-built-in-telegram-bot-",
-    "20261219004119_verify-the-daemon-api-contract-and-test-"
+    "20261220111927_add-the-structured-test-progress-stream-",
+    "20261220111927_move-this-project-s-own-test-environment",
+    "20261220111927_deliver-the-documented-versioned-daemon-",
+    "20261220111927_stream-real-time-work-events-over-the-da",
+    "20261220111927_carry-user-questions-answers-and-request",
+    "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+    "20261220111927_verify-the-daemon-api-contract-and-test-",
+    "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss"
   ],
   "repos": {
     "main": {
@@ -58,15 +59,7 @@
     "verdict": "",
     "summary": "",
     "report": "",
-    "task_ids": [
-      "20261219004119_add-a-structured-test-progress-stream-on",
-      "20261219004119_move-this-project-s-own-test-environment",
-      "20261219004119_deliver-the-documented-versioned-daemon-",
-      "20261219004119_stream-real-time-work-events-over-the-da",
-      "20261219004119_carry-user-questions-answers-and-in-flig",
-      "20261219004119_remove-the-legacy-built-in-telegram-bot-",
-      "20261219004119_verify-the-daemon-api-contract-and-test-"
-    ]
+    "task_ids": []
   },
   "control_push": {},
   "finalized_at": "",
@@ -79,6 +72,10 @@
     {
       "status": "running",
       "at": "2026-12-20T01:25:18+00:00"
+    },
+    {
+      "status": "planned",
+      "at": "2026-12-20T11:19:27+00:00"
     }
   ],
   "plan_notes": "the release review correction returned no respec changes",
