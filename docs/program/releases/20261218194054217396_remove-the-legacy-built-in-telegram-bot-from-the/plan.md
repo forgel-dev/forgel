@@ -66,13 +66,16 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261220111927_carry-user-questions-answers-and-request` — Carry user questions, answers and request interruption over the daemon API (main, done)
 - `20261220111927_deliver-the-documented-versioned-daemon-` — Deliver the documented, versioned daemon API contract and serve all client operations through it (main, done)
 - `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, done)
-- `20261220111927_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, pending)
+- `20261220111927_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, done)
 - `20261220111927_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, done)
 - `20261220111927_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
 - `20261220111927_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, done)
+- `20261220155441_forgel-code-rewritten-on-the-sdk` — Forgel Code rewritten on the SDK (main, blocked)
+- `20261220155441_new-telegram-bot-in-its-own-new-reposito` — New Telegram bot in its own new repository (main, pending)
+- `20261220155441_sdk-for-the-documented-daemon-api-in-its` — SDK for the documented daemon API in its own new repository (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the/audit.md`

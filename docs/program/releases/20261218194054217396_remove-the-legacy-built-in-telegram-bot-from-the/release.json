@@ -30,6 +30,9 @@
   "created_at": "2026-12-18T20:01:55+00:00",
   "status": "running",
   "tasks": [
+    "20261220155441_forgel-code-rewritten-on-the-sdk",
+    "20261220155441_new-telegram-bot-in-its-own-new-reposito",
+    "20261220155441_sdk-for-the-documented-daemon-api-in-its",
     "20261219004119_add-a-structured-test-progress-stream-on",
     "20261220111927_add-the-structured-test-progress-stream-",
     "20261219004119_move-this-project-s-own-test-environment",
@@ -59,19 +62,222 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The engine-side work is delivered and verified: the legacy built-in Telegram bot is removed from the engine (telegram.py deleted, Telegram config/secrets/deploy entries and docs dropped), a documented daemon API contract exists (docs/daemon-api.md, src/forgel/daemon_api.py, api_questions.py, api_requests.py, event_stream.py, forwarding.py rewritten), the daemon start/stop/status stay direct CLI operations with client operations going through the API, the single test-progress wrapper and the project's own adapter are in place (src/forgel/test_wrapper.py, tests/test_test_progress.py, tests/test_project_test_environment.py), and the watchdog re-ask/no-answer behaviour is corrected with tests (tests/test_watchdog.py); the unit suites and program e2e runs all exit 0. However, the release record holds no bounded scope and its Roadmap section records no later release, so the whole recorded request is the audited scope. Three named deliverables of that request are absent from the delivered change set: the SDK repository, the rewrite of Forgel Code on the SDK, and the new separate Telegram bot repository. The release therefore cannot pass.",
+    "report": "docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the/audit.md",
     "task_ids": [
+      "20261218200154_define-the-versioned-daemon-api-contract",
+      "20261218200154_deliver-agent-questions-and-answers-thro",
+      "20261218200154_expose-the-real-time-event-stream-over-t",
+      "20261218200154_remove-the-legacy-built-in-telegram-bot-",
+      "20261218200154_serve-every-client-operation-as-a-struct",
+      "20261218200154_support-interrupting-an-in-flight-reques",
+      "20261218200154_verify-the-daemon-api-contract-in-a-real",
+      "20261219004119_add-a-structured-test-progress-stream-on",
+      "20261219004119_carry-user-questions-answers-and-in-flig",
+      "20261219004119_deliver-the-documented-versioned-daemon-",
+      "20261219004119_move-this-project-s-own-test-environment",
+      "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+      "20261219004119_stream-real-time-work-events-over-the-da",
+      "20261219004119_verify-the-daemon-api-contract-and-test-",
+      "20261220102209_attribute-only-a-task-s-own-commits-and-",
       "20261220111927_add-the-structured-test-progress-stream-",
-      "20261220111927_move-this-project-s-own-test-environment",
-      "20261220111927_deliver-the-documented-versioned-daemon-",
-      "20261220111927_stream-real-time-work-events-over-the-da",
       "20261220111927_carry-user-questions-answers-and-request",
+      "20261220111927_deliver-the-documented-versioned-daemon-",
+      "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss",
+      "20261220111927_move-this-project-s-own-test-environment",
       "20261220111927_remove-the-legacy-built-in-telegram-bot-",
-      "20261220111927_verify-the-daemon-api-contract-and-test-",
-      "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss"
+      "20261220111927_stream-real-time-work-events-over-the-da",
+      "20261220111927_verify-the-daemon-api-contract-and-test-"
+    ],
+    "revisions": {
+      "20261218200154_define-the-versioned-daemon-api-contract": "cancelled||0",
+      "20261218200154_deliver-agent-questions-and-answers-thro": "cancelled||0",
+      "20261218200154_expose-the-real-time-event-stream-over-t": "cancelled||0",
+      "20261218200154_remove-the-legacy-built-in-telegram-bot-": "cancelled||0",
+      "20261218200154_serve-every-client-operation-as-a-struct": "cancelled||0",
+      "20261218200154_support-interrupting-an-in-flight-reques": "cancelled||0",
+      "20261218200154_verify-the-daemon-api-contract-in-a-real": "cancelled||0",
+      "20261219004119_add-a-structured-test-progress-stream-on": "done|d6a1572d3a6351aa5b5e31d05cbcdd809c91fc95|0",
+      "20261219004119_carry-user-questions-answers-and-in-flig": "cancelled|f7ecffc2ce1e935eded7372711e01f6e5f91977b|0",
+      "20261219004119_deliver-the-documented-versioned-daemon-": "done|11f9008eabf86fec43e9797d88f51ed699de19a8|0",
+      "20261219004119_move-this-project-s-own-test-environment": "done|77c8c75678b55a03e92a15148056cfe9184cf62d|0",
+      "20261219004119_remove-the-legacy-built-in-telegram-bot-": "cancelled|0c1e68888a885d2ecb2bafd36d990b2ad884960a|0",
+      "20261219004119_stream-real-time-work-events-over-the-da": "done|e72f93d9c465633c0925a854996195116cc9842e|0",
+      "20261219004119_verify-the-daemon-api-contract-and-test-": "cancelled||0",
+      "20261220102209_attribute-only-a-task-s-own-commits-and-": "cancelled||0",
+      "20261220111927_add-the-structured-test-progress-stream-": "done|e84a6c2ce3790cd5cee930b8e3c34795956a4da0|0",
+      "20261220111927_carry-user-questions-answers-and-request": "done|959929fce5e7aa547ffd1d8ea69e94585fdb38c4|1",
+      "20261220111927_deliver-the-documented-versioned-daemon-": "done|a8c8dbb04997c9822a5113cba8d7e18cfb9dec70|0",
+      "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss": "done|9e9cdd61c3d6398b65ca446c4dd420942082d72e|0",
+      "20261220111927_move-this-project-s-own-test-environment": "done|e35f78b482963ea86d82802c66b88c48cba3dbf5|1",
+      "20261220111927_remove-the-legacy-built-in-telegram-bot-": "done|26002530f282cabf0213001aef010e2fed0d710b|0",
+      "20261220111927_stream-real-time-work-events-over-the-da": "done|c704be18c4e4a9beabd69c67e88f0a706cee5f64|0",
+      "20261220111927_verify-the-daemon-api-contract-and-test-": "done|e790b0ec2ddd787518a76d4a2d5d165b52a35e69|0"
+    },
+    "at": "2026-12-20T15:54:40+00:00",
+    "phase": "done",
+    "calls": 158,
+    "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "requirement_gap",
+        "severity": "critical",
+        "repo_id": "main",
+        "issue": "The SDK for the daemon API, named as its own deliverable in its own new repository, is not present anywhere in the change set.",
+        "behavior": "A third-party client cannot depend on a library that speaks the documented daemon API: no SDK package in its own repository exists that covers sending a message, streamed replies and live progress, questions with options, multi-select and free text, interruption, project selection and inspection, and task and release state, without depending on engine internals.",
+        "evidence": "The release record's request lists the SDK in a separate new repository and FR-7/AC-6 require it; the delivered change set is only diff:main (the engine) and the program e2e runs cover only the engine's self-hosting, client and session scenarios; no SDK repository, module or test appears in the diff stat.",
+        "suggestion": "Deliver the SDK as a library in its own repository that speaks only the documented contract, with a test for each supported operation against a running daemon.",
+        "action": "new_task",
+        "feedback": [
+          "Deliver the SDK as its own deliverable in a separate new repository of the project. Build it against the documented daemon API contract only, with no dependency on engine internals, covering every client operation: sending a message, streamed replies and live progress, user questions with options, multi-select and free text, interrupting an in-flight request, selecting and inspecting projects, and reading task and release state. Verify it against a real locally running daemon and cover each supported operation with a test."
+        ],
+        "task": {
+          "title": "SDK for the documented daemon API in its own new repository",
+          "request": "Provide a client SDK for the documented daemon API as a library in its own new repository of the project. It must talk to a running daemon only through the documented contract, depend on nothing inside the engine, and cover every client operation the contract defines: sending a message, receiving streamed replies and live progress, answering agent questions that offer options, multi-select and free text, interrupting an in-flight request, selecting and inspecting projects, and reading task and release state.",
+          "acceptance": [
+            "The SDK lives in its own new repository of the project and is installable on its own.",
+            "A program using only the SDK can drive a running daemon: send a message, receive streamed replies and live progress, answer questions with options, multi-select and free text, interrupt a request, and inspect projects, tasks and releases.",
+            "The SDK's dependencies contain nothing from the engine repository.",
+            "Each supported operation is covered by a test that runs against a real locally running daemon."
+          ],
+          "repo_id": "main"
+        }
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "critical",
+        "repo_id": "main",
+        "issue": "Forgel Code was not rewritten on the SDK in its own repository; the client still has its previous behaviour and was not exercised against the daemon in a real terminal.",
+        "behavior": "The interactive terminal client does not reach the daemon through the SDK: a user of Forgel Code cannot send messages, see streamed replies and live progress, answer questions with options, multi-select and free text, interrupt a running request, switch or work without a project, or view tasks and releases through the SDK, and no real-terminal verification of that behaviour exists.",
+        "evidence": "The release record requires Forgel Code rewritten on the SDK in its existing repository with unchanged user-facing behaviour and verified in a real terminal (FR-8, AC-7). The delivered change set contains only the engine repository (diff:main); no client repository change, and no real-terminal client run against a running daemon through the SDK, appears in the change set or the program e2e results.",
+        "suggestion": "Switch the interactive terminal client onto the SDK over the daemon API and verify it end to end in a real terminal against a real running daemon.",
+        "action": "new_task",
+        "feedback": [
+          "Rewrite Forgel Code onto the delivered SDK in its existing repository so that it no longer invokes the engine command line and parses its output. Keep every current user-facing behaviour unchanged: sending messages, streamed replies and live progress, agent questions answered with options, multi-select and free text, interrupting an in-flight request, project selection and no-project mode, task and release views, real-terminal rendering. Verify it end to end in a real terminal against a real locally running daemon, with deterministic scenarios that reset state between them and fail on regression."
+        ],
+        "task": {
+          "title": "Forgel Code rewritten on the SDK",
+          "request": "Rewrite the interactive terminal client Forgel Code in its existing repository so that it works through the SDK over the daemon API instead of invoking the engine's command surface and parsing its text output. All current user-facing behaviour must remain unchanged: sending messages, streamed replies and live progress, answering agent questions that offer options, multi-select and free text, interrupting a running request, selecting a project and running without one, and viewing task and release state, all rendered in a real terminal.",
+          "acceptance": [
+            "Forgel Code reaches the daemon only through the SDK and no longer invokes the engine command line or parses its text output.",
+            "Every current user-facing behaviour listed above works unchanged in a real terminal against a real locally running daemon.",
+            "End-to-end scenarios against the real daemon are deterministic, reset state between scenarios, and fail on regression."
+          ],
+          "repo_id": "main"
+        }
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "critical",
+        "repo_id": "main",
+        "issue": "The new Telegram bot in its own new repository, which replaces the removed built-in bot, is not present anywhere in the change set.",
+        "behavior": "The owner has no Telegram interface at all: no separately started process exists that polls Telegram, forwards user messages and commands to the daemon through the SDK and streams answers back into the chat, and no end-to-end verification of it against a real locally running daemon with only the Telegram service stubbed exists.",
+        "evidence": "The release record requires a new Telegram bot in a separate new repository as an explicitly started process using only the SDK (FR-9, FR-10, AC-8, AC-9). The change set is only diff:main and the built-in bot was deleted there; no bot repository, source, tests or e2e run appears in the diff stat or the program e2e results.",
+        "suggestion": "Deliver the new bot in its own repository as an explicitly started process that speaks only to the SDK, and verify it end to end against a real locally running daemon with only Telegram stubbed.",
+        "action": "new_task",
+        "feedback": [
+          "Deliver the replacement Telegram bot in its own new repository of the project as a simple process the owner starts explicitly. It must carry no engine logic, talk to the daemon only through the SDK, poll the external Telegram service, forward user messages and commands to the daemon and stream the daemon's answers and live progress back into the chat. Verify it end to end against a real locally running daemon, with only the external Telegram service stubbed."
+        ],
+        "task": {
+          "title": "New Telegram bot in its own new repository",
+          "request": "Deliver a new Telegram bot in its own new repository of the project: a simple process the owner starts explicitly that polls the external Telegram service, forwards user messages and commands to the daemon only through the SDK, and streams the daemon's answers and live progress back into the Telegram chat. It contains no engine logic and depends only on the SDK and the external Telegram service.",
+          "acceptance": [
+            "The bot lives in its own new repository, is started explicitly as a separate process, and depends only on the SDK and the external Telegram service.",
+            "Messages and commands sent in Telegram reach the daemon through the SDK and the daemon's answers and live progress are streamed back into the chat.",
+            "The bot is verified end to end against a real locally running daemon with only the external Telegram service stubbed."
+          ],
+          "repo_id": "main"
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "R1 — the engine no longer contains or runs a built-in Telegram bot (logic, config, secrets, health, deployment references, tests, docs)",
+        "tasks": [],
+        "acceptance": [
+          "AC1 — no built-in Telegram bot behaviour and no residual Telegram configuration, secret entry, health check, deployment setting, test or documentation describes one"
+        ],
+        "evidence": "diff: src/forgel/telegram.py deleted (673 lines), src/forgel/secrets.py, config_store.py, deploy/compose.yaml, .env.example, .env.deploy.example, CONTRIBUTING.md, tests/test_telegram.py renamed to test_chat_router.py; unit suites exit 0"
+      },
+      {
+        "requirement": "R2/R3 — one documented, versioned daemon API contract covering operations, results, errors, live event stream, questions and answers (multiple questions, options, multi-select, free text), interruption, protocol versioning, and every capability current clients rely on",
+        "tasks": [],
+        "acceptance": [
+          "AC2 — the daemon API contract is a standalone document covering operations, results, errors, the real-time event stream, user questions and answers, interruption and protocol versioning",
+          "AC3 — a client using only the documented API drives a running daemon"
+        ],
+        "evidence": "docs/daemon-api.md (+629), src/forgel/daemon_api.py (+727), api_questions.py (+206), api_requests.py (+158), event_stream.py (+629), forwarding.py (+722/-); tests/test_daemon_api.py (+1304), tests/test_daemon_event_stream.py (+1540), tests/test_daemon_questions_interrupt.py (+1967), tests/e2e/run_daemon_api_e2e.py (+3013); unit and e2e runs exit 0"
+      },
+      {
+        "requirement": "R4 — daemon start/stop/status stay direct CLI operations while every client operation goes through the daemon API",
+        "tasks": [],
+        "acceptance": [
+          "AC4 — starting, stopping and checking daemon status remain direct CLI operations, while every client operation in the contract is performed through the daemon"
+        ],
+        "evidence": "src/forgel/cli.py, client_cli.py, chat.py, daemon.py, forwarding.py changes; tests/test_command_forwarding.py, tests/test_cli_entry.py; e2e run_client_e2e.py and run_session_e2e.py exit 0"
+      },
+      {
+        "requirement": "R11/R12/R13 — a single test-progress wrapper with structured real-time events at every stage, an adapter-first test environment rule, and no presets",
+        "tasks": [],
+        "acceptance": [
+          "AC10 — tests at any stage run only through the single wrapper and produce structured real-time progress events passed to the watchdog as they happen; a test environment without an adapter is not accepted, and the project's own test environment is shown to run through its adapter"
+        ],
+        "evidence": "src/forgel/test_wrapper.py (+988), watchdog.py changes, AGENTS.md test-progress rules, tests/test_test_progress.py (+930), tests/test_project_test_environment.py (+1179); the audit's own unit and e2e runs are invoked through python3 -m forgel.test_wrapper and emit FORGEL_TEST_EVENT start/finish events live"
+      },
+      {
+        "requirement": "R14 — this project's own test environment is reconfigured onto the adapter after R11–R13",
+        "tasks": [],
+        "acceptance": [
+          "AC10 — the project's own test environment is shown to run through its adapter"
+        ],
+        "evidence": "tests/e2e/scenario_progress.py (+39), forgel-e2e adapter invoked in the recorded e2e runs (python3 -m forgel.test_wrapper --adapter forgel-e2e), SCENARIO/FORGEL_TEST_EVENT output observed; e2e exit 0"
+      },
+      {
+        "requirement": "R15/R16/R17 — watchdog re-asks on an invalid/missing verdict, stops only after five calls with no answer at all, identical on command and model path",
+        "tasks": [],
+        "acceptance": [
+          "AC11 — a model answer without a valid verdict does not fail the task: the runtime re-asks until a valid verdict, with no counter or interruption for that case",
+          "AC12 — with no answer at all the attempt counter stops the runtime after 5 calls without an answer",
+          "AC13 — both behaviours are identical on the command path and the model path, demonstrated by tests that fail on divergence"
+        ],
+        "evidence": "src/forgel/watchdog.py (+250/-), model.py, agent.py, runtime_model.py changes; tests/test_watchdog.py (+261/-); unit suite exit 0"
+      },
+      {
+        "requirement": "R7 — an SDK for the documented daemon API in its own new repository, depending on no engine internals and covering every client operation",
+        "tasks": [],
+        "acceptance": [
+          "AC6 — the SDK lives in its own new repository, works against a running daemon through the documented API only, depends on no engine internals, and is covered by tests for each supported operation"
+        ],
+        "evidence": "not delivered: the change set contains only the engine repository (diff:main); no SDK repository, package or tests appear anywhere in the change set or the verification runs"
+      },
+      {
+        "requirement": "R8 — Forgel Code rewritten on the SDK in its existing repository, user-facing behaviour unchanged, verified in a real terminal",
+        "tasks": [],
+        "acceptance": [
+          "AC7 — Forgel Code is verified in a real terminal against a running daemon through the SDK, and no longer invokes the engine command line and parses output"
+        ],
+        "evidence": "not delivered: the change set contains only the engine repository; the client repository is untouched and its UI was not exercised against the daemon"
+      },
+      {
+        "requirement": "R9/R10 — a new Telegram bot in its own new repository using only the SDK, verified end to end against a real local daemon with only the Telegram service stubbed",
+        "tasks": [],
+        "acceptance": [
+          "AC8 — the new Telegram bot lives in its own new repository, is started explicitly, polls Telegram, forwards messages and commands through the SDK and streams answers back, verified end to end against a real locally running daemon with only Telegram stubbed",
+          "AC9 — it contains no engine logic and depends only on the SDK and the external Telegram service"
+        ],
+        "evidence": "not delivered: no bot repository, source, tests or end-to-end run for it exists in the change set"
+      },
+      {
+        "requirement": "R18 — no automated test reads documentation files; documentation is accepted by review of the text",
+        "tasks": [],
+        "acceptance": [
+          "AC14 — no acceptance run includes a check that reads documentation text; installation and API documentation are accepted or returned by review of the text"
+        ],
+        "evidence": "docs/daemon-api.md, README.md, CONTRIBUTING.md, docs/*.md reviewed as text; no documentation-reading test observed in the diff or the unit suite"
+      }
     ]
   },
   "control_push": {},

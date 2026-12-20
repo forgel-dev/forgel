@@ -52,7 +52,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -64,6 +64,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-20T16:20:02+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-20T16:20:02+00:00"
     }
   ],
@@ -195,7 +199,72 @@
       "commits": []
     },
     "failure": {},
-    "report": "docs/program/agent/20261220155441_new-telegram-bot-in-its-own-new-reposito.md"
+    "report": "docs/program/agent/20261220155441_new-telegram-bot-in-its-own-new-reposito.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "none",
+      "report": "docs/program/agent/20261220155441_new-telegram-bot-in-its-own-new-reposito.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "This task has no attributed change of its own: no commits and no files are recorded against it, so it is reviewed as an empty change against the current repository state, and every requirement is a scope-integrity check. The current engine contains no Telegram bot capability: there is no Telegram module in src/forgel (src/forgel/telegram.py does not exist), pyproject.toml declares only the single `forgel` console script, settings in src/forgel/config.py carry no bot or Telegram configuration, the engine's operation surface test asserts that a `telegram` invocation fails as an unknown choice and that no bot operation is offered, and the declared end-to-end set in environment.yaml contains no bot run. The legacy embedded bot therefore remains absent and nothing in the engine claims or stands in for the standalone bot's outcomes, which the task specification records as undelivered. No nested repository and no additional startable component presenting itself as the bot repository exists in the engine, and no test was removed, skipped or weakened by this task. The uncommitted worktree entries under docs/program belong to other tasks and pipeline bookkeeping and are not attributed here.",
+      "requirements": [
+        {
+          "requirement": "[Scope integrity] The engine repository must gain no Telegram bot capability: no Telegram update fetching, message or command relay, bot configuration, bot startup path or embedded bot behavior is added, and the legacy embedded bot stays removed.",
+          "verdict": "pass",
+          "note": "No change of this task touches the engine. The repository holds no Telegram module (src/forgel/telegram.py is absent), pyproject.toml exposes only the single engine console script, and the settings in src/forgel/config.py contain no bot configuration."
+        },
+        {
+          "requirement": "[Scope integrity] No engine change may claim or stand in for the standalone bot's required outcomes — explicit owner startup as a separate process, periodic fetching of Telegram updates, forwarding user messages and commands to the daemon, streamed answers and live progress in the chat, and dependence only on the project's public client contract and Telegram.",
+          "verdict": "pass",
+          "note": "The task contributes no engine change, so nothing claims or stands in for those outcomes; the standalone bot remains undelivered, as the task specification records."
+        },
+        {
+          "requirement": "[Scope integrity] The task must leave the engine's existing product behavior and test expectations unchanged and must not introduce a nested repository or an additional startable component that presents itself as the new bot repository.",
+          "verdict": "pass",
+          "note": "No attributed commit or file exists, so no product behavior or test expectation is altered; the engine's operation listing test still requires that no Telegram operation is offered and that an unknown `telegram` invocation fails."
+        },
+        {
+          "requirement": "[Scope integrity] Review confirms the engine repository contains no added Telegram bot behavior, bot configuration, bot startup path or bot runtime path, and the legacy embedded bot remains absent.",
+          "verdict": "pass",
+          "note": "Confirmed by inspection of the repository layout, the CLI entry path, the settings module and the test that rejects the removed operation."
+        },
+        {
+          "requirement": "[Scope integrity] Review of the task and release records confirms the standalone bot's required outcomes, including explicit separate-process startup, periodic fetching of Telegram updates, relay of messages and commands, streamed answers and live progress, and its real-daemon end-to-end verification with only Telegram stubbed, remain marked undelivered and are not satisfied by any engine change.",
+          "verdict": "pass",
+          "note": "Process artifacts under docs/program are not readable to this reviewer and carry no attributed work for this task; on the repository side nothing satisfies those outcomes and the task's own specification records them as undelivered."
+        },
+        {
+          "requirement": "[Scope integrity] The engine repository's existing test gate passes with no existing test removed, skipped or weakened.",
+          "verdict": "pass",
+          "note": "The task contributes no commits, so no test was removed, skipped or weakened; the test removals detected in the attributed commits are none, and the deterministic check verdict for the repository is QA's responsibility."
+        },
+        {
+          "requirement": "[Scope integrity] Review confirms no nested repository and no additional startable component in the engine repository presents itself as the new bot repository.",
+          "verdict": "pass",
+          "note": "The repository tree contains no nested repository and no startable component beyond the engine's own console script; no bot entry point is registered in pyproject.toml."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261220155441_new-telegram-bot-in-its-own-new-reposito.review.md"
+    },
+    "prerelease": {
+      "version": "0.15.0-alpha.13",
+      "tag": "v0.15.0-alpha.13",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.15.0-alpha.13"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
