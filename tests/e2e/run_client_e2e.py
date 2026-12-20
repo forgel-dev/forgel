@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel.artifacts import write_text  # noqa: E402
 from forgel.config import Settings  # noqa: E402
@@ -34,6 +35,7 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+import scenario_progress  # noqa: E402
 
 BRIEF = "A tiny local fixture used to test the engine and the client together."
 ANSWER = "Integration answer."
@@ -302,10 +304,16 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
 def main() -> int:
     checks: list[tuple[str, bool, str]] = []
     failure = ""
+    test = f"{Path(__file__).name}::client"
+    scenario_progress.start(test)
     try:
         run_gate(checks)
     except Exception as exc:  # noqa: BLE001 - report the failure, never crash
         failure = f"{type(exc).__name__}: {exc}"
+    scenario_progress.finish(
+        test,
+        not failure and bool(checks) and all(ok for _n, ok, _d in checks),
+    )
     print("=== CLIENT E2E ===")
     for name, ok, detail in checks:
         suffix = f" [{detail}]" if detail else ""

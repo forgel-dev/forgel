@@ -33,6 +33,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel import engine_version  # noqa: E402
 from forgel.adopt import adopt_repository, extract_control  # noqa: E402
@@ -55,6 +56,7 @@ from forgel.program_manifest import (  # noqa: E402
 from forgel.release_train import _run_program_e2e  # noqa: E402
 from forgel.task_qa import run_task_qa  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
+import scenario_progress  # noqa: E402
 
 CONTROL_SCENARIO = "control_extraction"
 ACCEPTANCE_SCENARIO = "acceptance_e2e"
@@ -943,9 +945,12 @@ def main() -> int:
         )
         return report(checks)
     for name in selected:
+        test = f"{Path(__file__).name}::{name}"
+        scenario_progress.start(test)
         tmp = Path(
             tempfile.mkdtemp(prefix=f"forgel-control-e2e-{name}-")
         )
+        reported = len(checks)
         try:
             checks.extend(SCENARIO_RUNNERS[name](tmp))
         except Exception:
@@ -956,6 +961,10 @@ def main() -> int:
                     traceback.format_exc(limit=5),
                 )
             )
+        passed = bool(checks[reported:]) and all(
+            ok for _n, ok, _d in checks[reported:]
+        )
+        scenario_progress.finish(test, passed)
         print(f"TMP {tmp}")
     return report(checks)
 

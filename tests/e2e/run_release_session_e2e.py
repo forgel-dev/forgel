@@ -53,6 +53,7 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel import (  # noqa: E402
     forwarding,
@@ -68,6 +69,7 @@ from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.runtime_model import PROCESS  # noqa: E402
+import scenario_progress  # noqa: E402
 
 TASKS_DIR = "docs/program/tasks"
 RELEASES_DIR = "docs/program/releases"
@@ -6791,6 +6793,10 @@ SCENARIOS: tuple[str, ...] = (
 )
 
 
+def _scenario_passed(checks: list[tuple[str, bool, str]]) -> bool:
+    return bool(checks) and all(ok for _name, ok, _detail in checks)
+
+
 def _run_scenario(name: str) -> dict[str, Any]:
     started = time.monotonic()
     runner = SCENARIO_RUNNERS.get(name)
@@ -6827,8 +6833,11 @@ def _run_scenarios(
     new_names: list[str] = []
     reset_seconds = 0.0
     scenario_seconds = 0.0
+    script = Path(__file__).name
     for name in selected:
+        test = f"{script}::{name}"
         if name == RELEASE_LIFECYCLE_SCENARIO:
+            scenario_progress.start(test)
             steps = Steps()
             try:
                 prove(steps)
@@ -6836,10 +6845,17 @@ def _run_scenarios(
                 failure = f"{type(exc).__name__}: {exc}"
             checks.extend(steps.checks)
             transcript = steps.transcript
+            scenario_progress.finish(
+                test, not failure and _scenario_passed(steps.checks)
+            )
             if failure:
                 return checks, failure, transcript
             continue
+        scenario_progress.start(test)
         result = _run_scenario(name)
+        scenario_progress.finish(
+            test, _scenario_passed(result["checks"])
+        )
         checks.extend(result["checks"])
         first_signatures[name] = result["signature"]
         new_names.append(name)
@@ -6848,7 +6864,12 @@ def _run_scenarios(
     if new_names:
         replay: dict[str, dict[str, Any]] = {}
         for name in reversed(new_names):
+            test = f"{script}::{name}"
+            scenario_progress.start(test)
             result = _run_scenario(name)
+            scenario_progress.finish(
+                test, _scenario_passed(result["checks"])
+            )
             replay[name] = result["signature"]
             reset_seconds += float(result.get("reset_seconds") or 0.0)
             scenario_seconds += float(result.get("elapsed") or 0.0)

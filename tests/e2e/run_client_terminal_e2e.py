@@ -94,6 +94,7 @@ from forgel.tasks import (  # noqa: E402
     update_task,
 )
 from gate_report import add, tail  # noqa: E402
+import scenario_progress  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
     ACTION_ANSWER,
@@ -7075,6 +7076,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         scenario_started = time.monotonic()
         reset_seconds = 0.0
         for name in requested:
+            test = f"{Path(__file__).name}::{name}"
+            scenario_progress.start(test)
             reset_started = time.monotonic()
             hold_engine_daemon(home, engine, values)
             restore_projects(snapshot, projects_dir)
@@ -7129,6 +7132,11 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                     "the step finished without judging anything on the screen, "
                     "so its behaviour was neither observed nor passed",
                 )
+            scenario_progress.finish(
+                test,
+                bool(checks[reported:])
+                and all(ok for _n, ok, _d in checks[reported:]),
+            )
         elapsed = time.monotonic() - scenario_started
         add(
             checks,

@@ -720,7 +720,7 @@ class ProjectEnvironmentSwitchTest(unittest.TestCase):
         for command in environment.e2e:
             self.assertIn("forgel.test_wrapper", command)
             self.assertIn("--adapter", command)
-            self.assertIn("overall", command)
+            self.assertIn(test_wrapper.ADAPTER_FORGEL_E2E, command)
         scripts = {
             Path(item).name
             for command in environment.e2e

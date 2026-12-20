@@ -46,6 +46,7 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel.artifacts import write_text  # noqa: E402
 from forgel.config import Settings  # noqa: E402
@@ -54,6 +55,7 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+import scenario_progress  # noqa: E402
 
 CLASSIFY_MARKER = "You classify the owner's message"
 NEW_MESSAGE_MARKER = "\n\nNew message:\n"
@@ -1297,11 +1299,22 @@ def run(checks: list[tuple[str, bool, str]], terminal: bool = False) -> None:
 def main() -> int:
     checks: list[tuple[str, bool, str]] = []
     failure = ""
-    try:
-        run(checks)
-        run(checks, terminal=True)
-    except Exception as exc:  # noqa: BLE001 - report the failure, never crash
-        failure = f"{type(exc).__name__}: {exc}"
+    script = Path(__file__).name
+    for name, terminal in (("pipes_session", False), ("terminal_session", True)):
+        test = f"{script}::{name}"
+        scenario_progress.start(test)
+        reported = len(checks)
+        try:
+            run(checks, terminal=terminal)
+        except Exception as exc:  # noqa: BLE001 - report the failure, never crash
+            failure = f"{type(exc).__name__}: {exc}"
+            scenario_progress.finish(test, False)
+            break
+        scenario_progress.finish(
+            test,
+            bool(checks[reported:])
+            and all(ok for _n, ok, _d in checks[reported:]),
+        )
     print("=== SESSION E2E ===")
     for name, ok, detail in checks:
         suffix = f" [{detail}]" if detail else ""

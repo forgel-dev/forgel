@@ -11,8 +11,9 @@ Adapter-first setup: a test environment is brought onto the wrapper by first
 creating an adapter that translates that environment's own reporting into the
 progress events. The adapters below are the single place where output is
 translated. There are no ready-made per-environment presets: the module ships
-the adapter for Forgel's own test environment and a minimal adapter for an
-environment that reports only an overall result.
+the adapters for Forgel's own test environments — its unit suite and its
+end-to-end scenario scripts — and a minimal adapter for an environment that
+reports only an overall result.
 
 This module is self-contained and uses only the standard library, so it runs in
 a host process, from an installed package and inside a project sandbox.
@@ -35,7 +36,8 @@ EVENT_PREFIX = "FORGEL_TEST_EVENT "
 MODULE = "forgel.test_wrapper"
 ADAPTER_UNITTEST = "unittest"
 ADAPTER_OVERALL = "overall"
-ADAPTERS = (ADAPTER_UNITTEST, ADAPTER_OVERALL)
+ADAPTER_FORGEL_E2E = "forgel-e2e"
+ADAPTERS = (ADAPTER_UNITTEST, ADAPTER_OVERALL, ADAPTER_FORGEL_E2E)
 
 STATUS_RUNNING = "running"
 STATUS_PASSED = "passed"
@@ -178,9 +180,10 @@ def live_progress(
 # Adapters: the single place where environment reporting becomes events
 # --------------------------------------------------------------------------
 
-# Forgel's own test environment uses the Python standard test runner.
-# The runner is translated by the adapter below: its lifecycle callbacks are
-# turned into one start event and one finish event per test.
+# Forgel's own unit suite uses the Python standard test runner. The runner is
+# translated by the adapter below: its lifecycle callbacks are turned into one
+# start event and one finish event per test, and each test reports itself in
+# readable prose as it starts and as it ends.
 UNITTEST_RUNNER_SOURCE = r'''
 import json
 import sys
@@ -193,6 +196,11 @@ PREFIX = "FORGEL_TEST_EVENT "
 def emit(event):
     sys.stdout.write(PREFIX + json.dumps(event, sort_keys=True) + "\n")
     sys.stdout.flush()
+
+
+def progress(line):
+    sys.stderr.write(line + "\n")
+    sys.stderr.flush()
 
 
 class EmittingResult(unittest.TextTestResult):
@@ -212,6 +220,7 @@ class EmittingResult(unittest.TextTestResult):
         if key not in self._started:
             self._started[key] = time.monotonic()
             self._outcome.setdefault(key, "passed")
+            progress("running " + key)
             emit({
                 "type": "test_start",
                 "test": key,
@@ -226,62 +235,59 @@ class EmittingResult(unittest.TextTestResult):
             self._outcome[key] = status
 
     def startTest(self, test):
-        super().startTest(test)
+        unittest.TestResult.startTest(self, test)
         self._begin(test)
 
     def addSuccess(self, test):
-        super().addSuccess(test)
+        unittest.TestResult.addSuccess(self, test)
         self._result(test, "passed")
 
     def addFailure(self, test, err):
-        super().addFailure(test, err)
+        unittest.TestResult.addFailure(self, test, err)
         self._result(test, "failed")
 
     def addError(self, test, err):
-        super().addError(test, err)
+        unittest.TestResult.addError(self, test, err)
         self._result(test, "failed")
 
     def addSkip(self, test, reason):
-        super().addSkip(test, reason)
+        unittest.TestResult.addSkip(self, test, reason)
         self._result(test, "skipped")
 
     def addExpectedFailure(self, test, err):
-        super().addExpectedFailure(test, err)
+        unittest.TestResult.addExpectedFailure(self, test, err)
         self._result(test, "skipped")
 
     def addUnexpectedSuccess(self, test):
-        super().addUnexpectedSuccess(test)
+        unittest.TestResult.addUnexpectedSuccess(self, test)
         self._result(test, "failed")
 
     def addSubTest(self, test, subtest, err):
-        super().addSubTest(test, subtest, err)
+        unittest.TestResult.addSubTest(self, test, subtest, err)
         if err is not None:
             self._result(test, "failed")
 
+    def _finish(self, key, started):
+        status = self._outcome.pop(key, "passed")
+        duration = round(max(0.0, time.monotonic() - started), 6)
+        progress("%s %s (%.3fs)" % (status, key, duration))
+        emit({
+            "type": "test_finish",
+            "test": key,
+            "status": status,
+            "duration": duration,
+        })
+
     def stopTest(self, test):
-        super().stopTest(test)
+        unittest.TestResult.stopTest(self, test)
         key = self._key(test)
         if key in self._started:
-            started = self._started.pop(key)
-            status = self._outcome.pop(key, "passed")
-            emit({
-                "type": "test_finish",
-                "test": key,
-                "status": status,
-                "duration": round(max(0.0, time.monotonic() - started), 6),
-            })
+            self._finish(key, self._started.pop(key))
 
     def stopTestRun(self):
-        super().stopTestRun()
+        unittest.TestResult.stopTestRun(self)
         for key, started in list(self._started.items()):
-            status = self._outcome.pop(key, "skipped")
-            emit({
-                "type": "test_finish",
-                "test": key,
-                "status": status,
-                "duration": round(max(0.0, time.monotonic() - started), 6),
-            })
-        self._started.clear()
+            self._finish(key, self._started.pop(key))
 
 
 class EmittingRunner(unittest.TextTestRunner):
@@ -374,9 +380,68 @@ class OverallAdapter:
         return None
 
 
+# Forgel's own end-to-end scripts report each scenario they run: a native
+# start report and a native finish report carrying its status and duration.
+E2E_START_PREFIX = "FORGEL_SCENARIO_START "
+E2E_FINISH_PREFIX = "FORGEL_SCENARIO_FINISH "
+PROJECT_E2E_SCRIPTS = (
+    "run_self_hosting_e2e.py",
+    "run_client_e2e.py",
+    "run_session_e2e.py",
+    "run_control_e2e.py",
+    "run_release_session_e2e.py",
+    "run_client_terminal_e2e.py",
+)
+
+
+class ForgelE2EAdapter:
+    """Forgel's own end-to-end scenario adapter.
+
+    It runs the script unchanged and translates the scenario reports the
+    script prints while it runs into the structured progress events. The
+    adapter itself starts no test.
+    """
+
+    name = ADAPTER_FORGEL_E2E
+
+    def child_command(
+        self, argv: Sequence[str]
+    ) -> tuple[list[str], bool]:
+        return list(argv), True
+
+    def collect_line(self, line: str) -> dict[str, Any] | None:
+        line = line.rstrip("\n")
+        if line.startswith(E2E_START_PREFIX):
+            test = line[len(E2E_START_PREFIX):].strip()
+            return start_event(test) if test else None
+        if line.startswith(E2E_FINISH_PREFIX):
+            parts = line[len(E2E_FINISH_PREFIX):].strip().rsplit(" ", 2)
+            if len(parts) != 3:
+                return None
+            test, status, duration = parts
+            if not test:
+                return None
+            try:
+                seconds = float(duration)
+            except ValueError:
+                seconds = 0.0
+            if status in {"ok", "pass"}:
+                status = STATUS_PASSED
+            elif status not in {
+                STATUS_PASSED,
+                STATUS_FAILED,
+                STATUS_SKIPPED,
+                STATUS_TERMINATED,
+            }:
+                status = STATUS_FAILED
+            return finish_event(test, status, seconds)
+        return None
+
+
 ADAPTER_OBJECTS: dict[str, Any] = {
     ADAPTER_UNITTEST: UnittestAdapter(),
     ADAPTER_OVERALL: OverallAdapter(),
+    ADAPTER_FORGEL_E2E: ForgelE2EAdapter(),
 }
 
 
@@ -384,9 +449,19 @@ def adapter_for(name: str) -> Any:
     return ADAPTER_OBJECTS.get(name) or ADAPTER_OBJECTS[ADAPTER_OVERALL]
 
 
+def _is_project_e2e_command(argv: Sequence[str]) -> bool:
+    for item in _strip_env_prefix([str(entry) for entry in argv]):
+        path = Path(item)
+        if path.name in PROJECT_E2E_SCRIPTS and "e2e" in path.parts:
+            return True
+    return False
+
+
 def detect_adapter(argv: Sequence[str]) -> str:
     if unittest_arguments(argv) is not None:
         return ADAPTER_UNITTEST
+    if _is_project_e2e_command(argv):
+        return ADAPTER_FORGEL_E2E
     return ADAPTER_OVERALL
 
 

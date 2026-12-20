@@ -38,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.approvals import awaits_approval, record_approval  # noqa: E402
@@ -50,6 +51,7 @@ from forgel.orchestrator import Orchestrator  # noqa: E402
 from forgel.planner import plan_project  # noqa: E402
 from forgel.state import STAGES  # noqa: E402
 from forgel.tasks import get_task  # noqa: E402
+import scenario_progress  # noqa: E402
 
 BRIEF = "A tiny local fixture used to smoke-test Forgel on itself."
 GOAL = "Add a greeting module to the fixture repository."
@@ -507,13 +509,18 @@ def main() -> int:
     home = Path(tempfile.mkdtemp(prefix="forgel-selfhost-e2e-"))
     checks: list[tuple[str, bool, str]] = []
     failure = ""
+    test = f"{Path(__file__).name}::self_hosting"
+    scenario_progress.start(test)
     try:
         run_gate(home, checks)
     except Exception as exc:  # noqa: BLE001 - report the failure, never crash
         failure = f"{type(exc).__name__}: {exc}"
     finally:
         shutil.rmtree(home, ignore_errors=True)
-
+    scenario_progress.finish(
+        test,
+        not failure and bool(checks) and all(ok for _n, ok, _d in checks),
+    )
     return report(checks, failure)
 
 
