@@ -18,11 +18,12 @@ already handed over is never handed over again.
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from .artifacts import read_json, write_json
 from .layout import ProjectLayout
@@ -36,6 +37,12 @@ QUESTION_CAPABILITY = "ask_owner"
 PENDING = "pending"
 ANSWERED = "answered"
 DECLINED = "declined"
+
+# The events a follower receives when a question starts or stops waiting.
+QUESTION = "question"
+QUESTION_SETTLED = "question_settled"
+# How often a follower re-reads the questions its scope waits on.
+QUESTION_INTERVAL = 0.2
 
 PRODUCT = "product"
 PLANNER = "planner"
@@ -670,3 +677,104 @@ def history_text(layout: ProjectLayout) -> str:
     if not items:
         return "(no recorded owner questions)"
     return "\n\n".join(record_text(question) for question in items)
+
+
+class QuestionWatch:
+    """Report the agent questions a follower's scope waits on.
+
+    A waiting question is reported once when the follower starts following and
+    again when it starts waiting while the follower is open, so an owner who
+    sends nothing still sees it, and once more when it stops waiting. Reporting
+    reads the question records only: it never answers a question, never hands
+    an answer to an agent and never changes what waits.
+    """
+
+    def __init__(
+        self,
+        projects: Iterable[tuple[str, ProjectLayout]],
+        emit: Callable[[dict[str, Any]], None],
+        interval: float = QUESTION_INTERVAL,
+    ) -> None:
+        self._targets = [
+            (str(project), layout) for project, layout in projects
+        ]
+        self._readers = {
+            project: Reader(layout) for project, layout in self._targets
+        }
+        self._emit = emit
+        self._interval = interval
+        self._waiting: set[str] = set()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # ------------------------------------------------------------- lifecycle
+
+    def attach(self) -> None:
+        """Report every question that already waits for this scope."""
+
+        self._cycle()
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="forgel-questions", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=max(1.0, self._interval * 10))
+        self._thread = None
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._interval):
+            try:
+                self._cycle()
+            except Exception:  # noqa: BLE001 - reporting never stops the session
+                continue
+
+    # --------------------------------------------------------------- reports
+
+    def _asked(self) -> list[tuple[str, Question]]:
+        """Every question of this scope, in the order they were asked."""
+
+        items = [
+            (project, question)
+            for project, _layout in self._targets
+            for question in self._readers[project].questions()
+        ]
+        items.sort(key=lambda item: (item[1].asked_at, item[1].id))
+        return items
+
+    def _cycle(self) -> None:
+        """Report each question that started or stopped waiting."""
+
+        waiting: set[str] = set()
+        for project, question in self._asked():
+            if question.pending:
+                waiting.add(question.id)
+                if question.id in self._waiting:
+                    continue
+                self._waiting.add(question.id)
+                event = question.payload()
+                event.update(
+                    {"event": QUESTION, "project": project, "pending": True}
+                )
+                self._emit(event)
+                continue
+            if question.id not in self._waiting:
+                continue
+            self._waiting.discard(question.id)
+            self._emit(
+                {
+                    "event": QUESTION_SETTLED,
+                    "project": project,
+                    "id": question.id,
+                    "status": question.status,
+                }
+            )
+        # A question whose record is gone waits no more.
+        self._waiting &= waiting

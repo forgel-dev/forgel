@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from . import daemon_api, event_stream
+from . import api_questions, api_requests, daemon_api, event_stream
 from .i18n import t as _t
 from .language import detect as detect_language
 
@@ -303,6 +303,10 @@ class DaemonRequestServer:
             raise failure or OSError("no daemon endpoint is usable")
         self.path, self.socket = chosen
         self.stream = event_stream.DaemonEventStream(home, log)
+        self._requests = api_requests.Registry()
+        # Requests accepted while a message is handled wait here, so a message
+        # already accepted after the running one starts in its order.
+        self._deferred: list[tuple[socket.socket, FrameReader, dict[str, Any]]] = []
 
     @staticmethod
     def _bind(path: Path) -> tuple[Path, socket.socket]:
@@ -366,8 +370,11 @@ class DaemonRequestServer:
         connection: socket.socket,
         error: daemon_api.ApiError,
         operation: str = "",
+        request_id: str = "",
     ) -> None:
-        _Sender(connection).send(daemon_api.error_frame(error, operation))
+        _Sender(connection).send(
+            daemon_api.error_frame(error, operation, request_id)
+        )
 
     def _reject_invalid(
         self,
@@ -385,9 +392,49 @@ class DaemonRequestServer:
             except OSError:
                 pass
 
+    def defer_request(
+        self,
+        connection: socket.socket,
+        reader: FrameReader,
+        request: dict[str, Any],
+    ) -> None:
+        """Keep an accepted request for after the running message ends."""
+
+        self._deferred.append((connection, reader, request))
+
+    def take_deferred(
+        self,
+    ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
+        """The next request kept while another message was handled."""
+
+        if self._deferred:
+            return self._deferred.pop(0)
+        return None
+
+    def _serve_connection(
+        self,
+        connection: socket.socket,
+        reader: FrameReader,
+        request: dict[str, Any],
+    ) -> None:
+        keep_open = False
+        try:
+            keep_open = self._execute_request(connection, reader, request)
+        except OSError:
+            pass
+        finally:
+            if not keep_open:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+
     def serve_pending(self) -> None:
         """Carry out every operation waiting at this loop boundary."""
 
+        while self._deferred:
+            connection, reader, request = self._deferred.pop(0)
+            self._serve_connection(connection, reader, request)
         while True:
             try:
                 connection, _address = self.socket.accept()
@@ -452,6 +499,73 @@ class DaemonRequestServer:
     ) -> bool:
         return self._execute_request(connection, reader, request)
 
+    def _request_project(
+        self, operation: str, params: Mapping[str, Any]
+    ) -> str:
+        """The project the named request belongs to, or '' when it has none."""
+
+        from .ledger import Ledger
+        from .projects import ProjectError, resolve_project
+        from .session import get_session_project
+
+        token = str(params.get("project") or "").strip()
+        session = str(params.get("session") or "").strip()
+        if operation == daemon_api.COMMAND_OPERATION:
+            argv = [str(item) for item in (params.get("argv") or [])]
+            for index, item in enumerate(argv):
+                if item == "--project" and index + 1 < len(argv):
+                    token = token or argv[index + 1]
+                elif item.startswith("--project="):
+                    token = token or item.split("=", 1)[1]
+                elif item == "--session" and index + 1 < len(argv):
+                    session = session or argv[index + 1]
+                elif item.startswith("--session="):
+                    session = session or item.split("=", 1)[1]
+        db_path = self.home / "ledger.sqlite3"
+        if not db_path.exists():
+            return ""
+        ledger = Ledger(db_path)
+        try:
+            if not token:
+                token = (
+                    get_session_project(ledger, session or None) or ""
+                ).strip()
+            if not token:
+                return ""
+            try:
+                return str(resolve_project(ledger, token)["id"])
+            except ProjectError:
+                return ""
+        finally:
+            ledger.close()
+
+    def _begin_tracking(
+        self,
+        request_id: str,
+        operation: str,
+        params: Mapping[str, Any],
+    ) -> api_requests.RequestHandle | None:
+        if not request_id:
+            return None
+        project_id = self._request_project(operation, params)
+        argv = [str(item) for item in (params.get("argv") or [])]
+        interruptible = operation == "say" or (
+            operation == daemon_api.COMMAND_OPERATION
+            and bool(argv)
+            and argv[0] == "say"
+        )
+        try:
+            return self._requests.begin(
+                request_id,
+                operation,
+                project_id,
+                interruptible=interruptible,
+            )
+        except api_requests.RequestConflict as exc:
+            raise daemon_api.ApiError(
+                daemon_api.INVALID_PARAMS, str(exc)
+            ) from exc
+
     def _execute_request(
         self,
         connection: socket.socket,
@@ -482,8 +596,14 @@ class DaemonRequestServer:
                     pass
                 return False
         connection.settimeout(None)
-        arguments = daemon_api.argv_for_operation(
-            operation, params, context, self.home
+        request_id = str(request.get("request_id") or "")
+        handled = operation in api_questions.HANDLED_OPERATIONS
+        arguments = (
+            []
+            if handled
+            else daemon_api.argv_for_operation(
+                operation, params, context, self.home
+            )
         )
         client_operation = operation != daemon_api.COMMAND_OPERATION
         cwd = str(context.get("cwd") or self.home)
@@ -495,12 +615,25 @@ class DaemonRequestServer:
         present = bool(stdin_context.get("present", False))
         answerable = bool(stdin_context.get("answerable", True))
 
+        handle: api_requests.RequestHandle | None = None
+        if request_id:
+            try:
+                handle = self._begin_tracking(
+                    request_id, operation, params
+                )
+            except daemon_api.ApiError as exc:
+                self._send_request_error(
+                    connection, exc, operation, request_id
+                )
+                return False
+
         old_cwd = os.getcwd()
         old_env = dict(os.environ)
         old_stdin, old_stdout, old_stderr = sys.stdin, sys.stdout, sys.stderr
         code = 0
         system_exit = False
         failure = ""
+        api_error: daemon_api.ApiError | None = None
         result: dict[str, Any] | None = None
 
         guard = (
@@ -513,7 +646,7 @@ class DaemonRequestServer:
             self.home, operation, params, context
         )
         try:
-            with guard:
+            with guard, api_requests.active(handle):
                 capture_context = (
                     capture if capture is not None else contextlib.nullcontext()
                 )
@@ -538,7 +671,36 @@ class DaemonRequestServer:
                         sys.stdout = _SocketOutput(sender, "stdout")
                         sys.stderr = _SocketOutput(sender, "stderr")
                         try:
-                            code = int(entry.execute(arguments))
+                            if handled:
+                                result = api_questions.execute(
+                                    operation,
+                                    self.home,
+                                    params,
+                                    self._requests,
+                                )
+                                code = 0 if result.get("ok") else 1
+                                if (
+                                    str(context.get("surface") or "json")
+                                    != "json"
+                                ):
+                                    message = str(
+                                        result.get("text")
+                                        if result.get("ok")
+                                        else result.get("error")
+                                    )
+                                    if message:
+                                        stream = (
+                                            sys.stdout
+                                            if result.get("ok")
+                                            else sys.stderr
+                                        )
+                                        stream.write(message + "\n")
+                            else:
+                                code = int(entry.execute(arguments))
+                        except daemon_api.ApiError as exc:
+                            api_error = exc
+                            failure = exc.message
+                            code = 1
                         except SystemExit as exc:
                             system_exit = True
                             value = exc.code
@@ -568,7 +730,7 @@ class DaemonRequestServer:
                         except OSError:
                             pass
                     recorded = getattr(captured, "result", None)
-                    if isinstance(recorded, dict):
+                    if isinstance(recorded, dict) and result is None:
                         result = recorded
         finally:
             try:
@@ -582,7 +744,14 @@ class DaemonRequestServer:
                 old_stdout,
                 old_stderr,
             )
+            if handle is not None:
+                self._requests.finish(handle)
         event_stream.finish_operation(operation_handle, code, failure)
+        if api_error is not None:
+            sender.send(
+                daemon_api.error_frame(api_error, operation, request_id)
+            )
+            return False
         sender.send(
             daemon_api.terminal_frame(
                 operation,
@@ -591,12 +760,19 @@ class DaemonRequestServer:
                 failure=failure,
                 system_exit=system_exit,
                 client_operation=client_operation,
+                request_id=request_id,
             )
         )
         return False
 
     def close(self) -> None:
         self.stream.close()
+        while self._deferred:
+            connection, _reader, _request = self._deferred.pop(0)
+            try:
+                connection.close()
+            except OSError:
+                pass
         try:
             self.socket.close()
         except OSError:

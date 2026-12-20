@@ -26,6 +26,8 @@ import threading
 from pathlib import Path
 from typing import Any, Iterator
 
+from . import api_questions
+from . import api_requests
 from . import language
 from . import model_adapters
 from . import pending
@@ -35,7 +37,7 @@ from . import questions as question_store
 from . import release_train
 from . import session as session_store
 from . import tasks as task_store
-from .agent import ProjectAgent
+from .agent import ProjectAgent, RequestInterrupted, append_history
 from .approvals import latest_approval
 from .artifacts import read_json
 from .chat import CommandRouter
@@ -439,9 +441,12 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     # change of the project's files; every other caller keeps its outcome.
     decidable = bool(getattr(args, "json", False) and _answer_stream())
     agent = None
-    client = preemption.current_client() or build_model_client(
-        settings.home, log=_log
+    client = preemption.current_client() or preemption.wrap_model_client(
+        build_model_client(settings.home, log=_log)
     )
+    # A named request served by the daemon can be interrupted by its client.
+    ticket = api_requests.current_request()
+    partial: list[str] = []
     if client is not None:
         agent = ProjectAgent(settings, ledger, client)
         agent.change_proposals = decidable
@@ -449,6 +454,27 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             # The caller reads this request as a stream, so the work it does
             # is reported to it as it happens, not only in the closing answer.
             agent.on_step = StepEvents()
+        if ticket is not None and ticket.interruptible:
+            agent.should_stop = ticket.stop.is_set
+
+            def _on_text(piece: str, live: bool) -> None:
+                partial.append(piece)
+                try:
+                    print(
+                        json.dumps(
+                            {
+                                "kind": "text",
+                                "text": piece,
+                                "live": bool(live),
+                            },
+                            ensure_ascii=False,
+                        ),
+                        flush=True,
+                    )
+                except Exception:  # noqa: BLE001 - a reader never stops work
+                    return
+
+            agent.on_text = _on_text
     router = CommandRouter(
         settings,
         ledger,
@@ -469,6 +495,28 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
         outcome = handle_outcome(
             router, session_store.ledger_key(key), text, actor
         )
+    except RequestInterrupted:
+        partial_text = "".join(partial)
+        if partial_text.strip():
+            append_history(
+                layout,
+                "assistant",
+                partial_text,
+                actor,
+                session=str(session_store.ledger_key(key)),
+                interrupted=True,
+            )
+        emit(
+            args,
+            envelope(
+                False,
+                "interrupted",
+                partial_text,
+                "the request was interrupted",
+                interrupted=True,
+            ),
+        )
+        return 1
     except Exception as exc:  # noqa: BLE001 - one bad turn must not crash
         return fail(args, "say", str(exc))
     finally:
@@ -964,23 +1012,30 @@ def _question_text(args: Any, item: dict[str, Any]) -> str:
 
 
 def questions(settings: Settings, ledger: Ledger, args: Any) -> int:
-    """The decisions the agents wait for the owner to make, oldest first."""
+    """The decisions the agents wait for the owner to make, oldest first.
 
-    try:
-        project = target(ledger, args)
-    except ProjectError as exc:
-        return fail(args, "questions", str(exc))
-    layout = ProjectLayout.detect(project["workspace"])
-    items = [
-        question.payload()
-        for question in question_store.pending(layout)
-    ]
+    With a project set, only that project's pending questions are listed; with
+    no project set, every project's pending questions are listed as one ordered
+    list, each labelled with the project it belongs to.
+    """
+
+    items, project, error = api_questions.pending_questions(
+        ledger,
+        {
+            "project": str(getattr(args, "project_id", "") or ""),
+            "session": getattr(args, "session", None) or "",
+        },
+    )
+    if error:
+        return fail(args, "questions", error)
     if items:
         lines = [_say(args, "client_questions_header", count=len(items))]
         for number, item in enumerate(items, 1):
-            lines.append(
-                f"{number}. " + _question_text(args, item)
-            )
+            label = _question_text(args, item)
+            if project is None:
+                belonging = item.get("project") or {}
+                label = f"[{belonging.get('id', '')}] " + label
+            lines.append(f"{number}. " + label)
             lines.append(f"   [{item['id']}]")
         text = "\n".join(lines)
     else:
@@ -991,7 +1046,7 @@ def questions(settings: Settings, ledger: Ledger, args: Any) -> int:
             True,
             "questions",
             text,
-            project=project_ref(project),
+            project=project,
             questions=items,
         ),
     )

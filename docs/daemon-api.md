@@ -77,6 +77,12 @@ One client operation is one request frame:
 | `operation` | string | yes | One of the operations in [Operations](#operations). |
 | `params` | object | no | The operation's parameters; absent means an empty object. |
 | `context` | object | no | How the operation runs on the client's behalf; absent means the defaults below. |
+| `request_id` | string | no | A client-chosen identifier for this request; non-empty when present. |
+
+A `request_id` names the request while it is in flight so an `interrupt`
+operation can stop it, and the daemon echoes it in the request's result frame.
+An identifier already in flight is refused with `invalid_params` before any work
+starts. A request that names no identifier cannot be interrupted by name.
 
 ### Request context
 
@@ -122,6 +128,7 @@ In reply to `need_stdin` the client sends:
 | `api_version` | integer | The daemon's contract version. |
 | `type` | string | Always `"result"`. |
 | `operation` | string | The operation this result belongs to. |
+| `request_id` | string | The identifier the request named; present only when the request carried one. |
 | `ok` | boolean | `true` for a successful outcome, `false` for a failure. |
 | `exit_code` | integer | The status the operation ended with: `0` on success, non-zero on failure. |
 | `result` | object | The structured result. Present when the operation produced one: every successful base client operation produces one, and an operation failure may carry one. |
@@ -137,7 +144,7 @@ common fields and the operation-specific fields listed under
 |---|---|---|
 | `ok` | boolean | Whether the operation itself succeeded. |
 | `kind` | string | The kind of outcome the operation produced. |
-| `text` | string | The human-readable rendering of the outcome; empty on failure. |
+| `text` | string | The human-readable rendering of the outcome; empty on failure, except that an interrupted request carries the answer text already delivered. |
 | `error` | string | The failure reason; empty on success. |
 
 A client distinguishes success from failure from `ok` alone; it never has to
@@ -157,6 +164,7 @@ carry further fields as listed.
 | `unsupported_operation` | The named operation is not part of this contract. Carries `supported_operations`. |
 | `invalid_params` | A parameter or context field is unknown or wrongly typed. |
 | `operation_failed` | The operation ran and did not succeed. The message states the failure; when the operation produced its own failure result, that object is the frame's `result`. |
+| `interrupted` | The request ended because a client interrupted it. Its `result` carries the interrupted outcome and the answer text already delivered. |
 | `internal_error` | The operation could not complete because of an internal failure. |
 
 A rejected request does not disturb the daemon: the daemon stays running and
@@ -200,6 +208,19 @@ updates in the order they happen. When the client's answer input is answerable,
 a proposed change is reported on the output stream before any file is written
 and its decision is read from the client's input frames; a request whose input
 carries no decision changes no file.
+
+A `say` request that names a `request_id` can be interrupted while it is in
+flight. While its answer is written, the answer's own text is reported on the
+output stream as progress events, each a JSON object with `kind` `text`, `text`
+(one piece of the answer) and `live` (`true` when the piece is the answer's own
+text as it was written, `false` when the answer arrived whole). An interrupted
+`say` request ends with the terminal frame's `ok` `false` and error code
+`interrupted`; its `result` carries `ok` `false`, `kind` `interrupted`,
+`interrupted` `true`, `text` the part of the answer already delivered (empty
+when none was delivered) and `error` stating that the request was interrupted.
+It delivers no further text or step. The delivered part is recorded in the
+conversation as an interrupted answer, and the session keeps its dialogue as
+the context of the next message.
 
 ### `projects`
 
@@ -292,17 +313,30 @@ Result: `folder` and `project` (an object with `id` and `name`, or `null`).
 
 ### `questions`
 
-List the decisions agents wait for the owner to make in a project.
+List the pending decisions agents wait for the owner to make, oldest first, as
+one ordered list.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `project` | string | the session's project | The project whose pending questions are listed. |
 | `session` | string | `local` | The session whose project is used when `project` is absent. |
 
-Result: `project` (an object with `id` and `name`) and `questions`, a list of
-question objects, each with `id`, `agent`, `session`, `prompt`, `options` (a
-list of objects with `label` and `description`), `multi_select`, `free_text`,
-`asked_at`, `status` and `answer`.
+Result: `project` (an object with `id` and `name`, or `null` when no project is
+set) and `questions`, a list of pending question objects, each with `id`,
+`agent`, `session`, `prompt`, `options` (a list of objects with `label` and
+`description`, in the order offered), `multi_select`, `free_text` (`true`: the
+owner's own typed answer is always available), `asked_at`, `status`, `answer`
+(`null` while the question waits) and `project` (the `id` and `name` of the
+project the question belongs to).
+
+With a project set — by the `project` parameter or for the request's session —
+only that project's pending questions are returned and no other project's
+question is visible. With no project set, every project's pending questions are
+returned as one ordered list, each labelled with its project. The daemon's
+active project is never used as the scope. A project id naming no project is
+reported with error `operation_failed`. Listing is read-only: it never answers,
+declines, withdraws or advances a question, and an approval or staging gate is
+never presented as an agent question.
 
 ### `answer`
 
@@ -318,9 +352,64 @@ Record the owner's answer to, or decline of, one pending question.
 | `decline` | boolean | `false` | Declines the question instead of answering it. |
 | `actor` | string | `owner` | The actor the answer is recorded under. |
 
+A single-select question takes exactly one offered option or the owner's own
+text, never both; a multi-select question takes any number of offered options,
+optionally together with the owner's own text; own text alone is accepted, and
+`decline` records a settled decline instead of an answer. An answer with no
+chosen option and no text, an unknown option, more than one option for a
+single-select question, a question id unknown in the project, or an already
+settled question is refused with error `operation_failed` and a message stating
+the reason; the question keeps its state. An explicit project confines
+answering to that project, so another project's question is not found.
+
 Result: `project`, `question` (the question object after the answer) and
-`decision` (the recorded decision). When the answer is not accepted, the failure
-result carries `project` and `question` and the reason as its `error`.
+`decision` (the recorded decision: `question`, `agent`, `prompt`,
+`multi_select`, `declined`, `choices` with each chosen option's `label` and
+`description` in the order offered, `text` and `own_text`). A settled question
+leaves the pending list and cannot be answered or declined again. Its answer or
+decline is attached to that question and to the agent that asked it, reaches
+that agent exactly once, is never applied to another question, and a group of
+questions asked together is delivered only once every question of the group is
+settled. An answer or decline recorded here is the same settled question every
+client sees, and recording it lets the waiting agent continue while the daemon
+keeps running.
+
+### `interrupt`
+
+Ask the daemon to stop a named request that is in flight.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `request_id` | string | required | The identifier of the running request to stop. |
+| `project` | string | the session's project | The project the caller's scope is confined to. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+The daemon accepts the interruption while the named request is still running
+rather than queuing it behind that request. It completes at most the step of
+that request already in progress and starts no later step of it; other requests
+and other projects are unaffected. With a project set, only a running request of
+that project can be interrupted; a request of another project is not visible
+and reads as an unknown request. A project id naming no project is reported
+with error `operation_failed`. A missing or empty `request_id` is refused with
+`invalid_params` before any work changes.
+
+Result: `request_id` (the identifier of the request asked to stop),
+`interrupted` (`true` when this operation stopped the request, `false`
+otherwise), `reason` (`""` when interrupted, otherwise `unknown`, `finished`,
+`not_interruptible` or `already_interrupted`), `operation` (the interrupted
+request's operation when known) and, when a project is set, `project`. The
+operation succeeds (`ok` `true`) in both cases:
+when nothing was interrupted, `interrupted` is `false` and `text` states that
+nothing was interrupted. A request that completed naturally before the
+interruption arrived keeps its natural outcome and reads `finished`; repeating
+an interruption of the same running request reads `already_interrupted` and has
+no further effect.
+
+Interruption stops only the named request's own work. It never answers,
+declines, withdraws or removes a pending agent question and never accepts or
+rejects a pending file-change confirmation; an answer recorded afterwards
+settles its question normally and never restarts or resumes the interrupted
+request.
 
 ### `status`
 
@@ -429,6 +518,13 @@ Result: `kind` `command` and `exit_code`. A non-zero status is reported with
   the step in progress — one model call or one action of the work — and the work
   resumes from the step it reached once the message is handled. Work is never
   interrupted beyond the step in progress.
+- An `interrupt` operation submitted while a request runs is taken up at the
+  next step boundary rather than queued behind the request it names; that
+  request then ends at that boundary. Other requests arriving while a message is
+  handled wait in arrival order and start once that request's outcome is known.
+- Several clients share one question state and one set of running requests: an
+  answer or interruption from one client is observed and acted on by the others
+  while the daemon keeps serving them.
 
 ## Live work-event stream
 
@@ -479,6 +575,8 @@ a client never has to parse it.
 | `activity` | One actual action of a model role or of the runtime: `id` marks the action, `actor` names the role or `runtime`, `action` and `target` say what was done, `state` is `running`, `completed` or `failed`, and `detail` carries the result or cause. The same `id` marks the start and the end of one action; a retried action names the failed action in `retry_of`, and a repeated attempt carries `attempt`. It carries `work` (`task` or `release`) when the recorded action names its work item, and `work_id`, `title` and `history` (`true` for an action recorded before the subscription) when they apply. |
 | `activity_progress` | On-going progress for an `activity` whose `id` is still running: `id`, `actor`, `action`, `target`, `state` `running`, and `elapsed` in seconds, so work in progress is distinguishable from a stalled action. |
 | `progress` | One task status or release stage the work entered: `work` is `task` or `release`, `id` names the task or release, `title` names it, `stage` is the status or stage entered, `activity` says what the work does there, and `final` says whether the work stops in that state. |
+| `question` | A pending agent question in the subscription's scope: `id`, `agent`, `session`, `prompt`, `options` (each with `label` and `description` in the order offered), `multi_select`, `free_text` (`true`: the owner's own typed answer is always available), `asked_at`, `status`, `answer` (`null` while it waits) and `pending` (`true`). A subscriber receives one for every question already waiting when it starts following, and one when an agent asks a new question while it follows. |
+| `question_settled` | A waiting question stopped waiting because an answer or decline was recorded: `id` and the `status` it reached (`answered` or `declined`). |
 | `idle` | Nothing is running for the subscription's scope: `project` is empty when every project is streamed and names the project when one project is streamed. |
 
 ### Ordering, state and disconnection
@@ -503,6 +601,13 @@ a client never has to parse it.
   `activity` events: an owner message is reported as `handle the owner
   message`, a command as `run the command`, and another client operation as
   `serve the client operation`, in the order the daemon handled them.
+- Question events follow the subscription's project scope: a subscription
+  confined to one project receives only that project's questions, and an
+  unconfined subscription receives each question with its `project` field naming
+  the project it belongs to. They share the stream with the work events in the
+  order they happen and never displace them. Reporting a question never answers
+  it or changes any work, merely listing questions announces nothing, and an
+  approval or staging gate is never reported as a question.
 
 ## Daemon life cycle
 

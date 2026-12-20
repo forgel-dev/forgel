@@ -58,6 +58,7 @@ BASE_CLIENT_OPERATIONS = (
     "project-for",
     "questions",
     "answer",
+    "interrupt",
     "status",
     "task",
     "plan",
@@ -289,6 +290,7 @@ class ContractOperationsTest(unittest.TestCase):
                 "project": self.project,
                 "question_id": "no-such-question",
             },
+            "interrupt": {"request_id": "no-such-request"},
             "status": {"project": self.project},
             "task": {
                 "project": self.project,
@@ -1104,9 +1106,13 @@ class ContractSchemaTest(unittest.TestCase):
     """The contract module defines every base operation the client offers."""
 
     def test_every_base_client_operation_is_in_the_contract(self) -> None:
+        # Interruption has no engine command surface: the daemon serves it
+        # itself, named by the request it stops.
         expected = (
-            client.CLIENT_COMMANDS - {"live"}
-        ) | (client.JSON_COMMANDS - {"daemon"})
+            ((client.CLIENT_COMMANDS - {"live"})
+             | (client.JSON_COMMANDS - {"daemon"}))
+            | {"interrupt"}
+        )
         self.assertEqual(set(daemon_api.CLIENT_OPERATIONS), expected)
         for operation in daemon_api.CLIENT_OPERATIONS:
             self.assertIn(operation, daemon_api.OPERATIONS)

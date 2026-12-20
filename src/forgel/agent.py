@@ -59,6 +59,7 @@ from .model import (
     project_model_name,
 )
 from .native_tools import Action, ActionDeclaration, ParsedAction
+from .preemption import RequestInterrupted
 
 CONVERSATION_DIR = ".forgel"
 CONVERSATIONS_DIR = "conversations"
@@ -1245,10 +1246,6 @@ def chat_declaration(change_proposals: bool = False) -> ActionDeclaration:
 
 class AgentError(RuntimeError):
     """The agent could not produce a usable answer."""
-
-
-class RequestInterrupted(Exception):
-    """The caller of a live session stopped the running request."""
 
 
 EXPLAIN_PROMPT = """You are Forgel's project agent. Your job is diagnosis, not

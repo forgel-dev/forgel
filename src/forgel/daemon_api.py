@@ -27,6 +27,9 @@ UNSUPPORTED_OPERATION = "unsupported_operation"
 INVALID_PARAMS = "invalid_params"
 OPERATION_FAILED = "operation_failed"
 INTERNAL_ERROR = "internal_error"
+# The request ended because a client interrupted it; its own result carries the
+# interrupted outcome and the part of the answer already delivered.
+INTERRUPTED = "interrupted"
 
 # The base client operations the contract serves.
 CLIENT_OPERATIONS = frozenset(
@@ -41,6 +44,7 @@ CLIENT_OPERATIONS = frozenset(
         "project-for",
         "questions",
         "answer",
+        "interrupt",
         "status",
         "task",
         "plan",
@@ -82,6 +86,11 @@ _PARAMS: dict[str, dict[str, str]] = {
         "text": "str",
         "decline": "bool",
         "actor": "str",
+    },
+    "interrupt": {
+        "request_id": "str",
+        "project": "str",
+        "session": "str",
     },
     "status": {"project": "str", "session": "str"},
     "task": {
@@ -260,12 +269,22 @@ def validate_request(raw: Any) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise ApiError(INVALID_PARAMS, "params must be an object")
     _check_params(operation, params)
+    request_id = raw.get("request_id")
+    if request_id is None:
+        request_id = ""
+    elif not isinstance(request_id, str) or not request_id.strip():
+        raise ApiError(
+            INVALID_PARAMS, "request_id must be a non-empty string"
+        )
+    else:
+        request_id = request_id.strip()
     context = _check_context(raw.get("context"))
     return {
         "api_version": API_VERSION,
         "type": "request",
         "operation": operation,
         "params": dict(params),
+        "request_id": request_id,
         "context": context,
     }
 
@@ -277,6 +296,7 @@ def result_frame(
     exit_code: int,
     result: Mapping[str, Any] | None = None,
     error: Mapping[str, Any] | None = None,
+    request_id: str = "",
 ) -> dict[str, Any]:
     """Build the terminal frame of one operation."""
 
@@ -287,6 +307,8 @@ def result_frame(
         "ok": bool(ok),
         "exit_code": int(exit_code),
     }
+    if request_id:
+        frame["request_id"] = str(request_id)
     if result is not None:
         frame["result"] = dict(result)
     if error is not None:
@@ -322,7 +344,9 @@ def event_frame(kind: str, **fields: Any) -> dict[str, Any]:
     return frame
 
 
-def error_frame(error: ApiError, operation: str = "") -> dict[str, Any]:
+def error_frame(
+    error: ApiError, operation: str = "", request_id: str = ""
+) -> dict[str, Any]:
     """Build the terminal frame of a rejected request."""
 
     details: dict[str, Any] = {
@@ -330,7 +354,9 @@ def error_frame(error: ApiError, operation: str = "") -> dict[str, Any]:
         "message": error.message,
     }
     details.update(error.details)
-    return result_frame(operation, ok=False, exit_code=1, error=details)
+    return result_frame(
+        operation, ok=False, exit_code=1, error=details, request_id=request_id
+    )
 
 
 def terminal_frame(
@@ -341,20 +367,20 @@ def terminal_frame(
     failure: str = "",
     system_exit: bool = False,
     client_operation: bool = True,
+    request_id: str = "",
 ) -> dict[str, Any]:
     """Build the terminal frame from what the operation produced."""
 
     if client_operation:
         if result is not None:
             ok = bool(result.get("ok"))
-            error = (
-                None
-                if ok
-                else {
-                    "code": OPERATION_FAILED,
+            error = None
+            if not ok:
+                interrupted = str(result.get("kind") or "") == INTERRUPTED
+                error = {
+                    "code": INTERRUPTED if interrupted else OPERATION_FAILED,
                     "message": str(result.get("error") or ""),
                 }
-            )
         elif system_exit:
             ok = False
             error = {
@@ -374,7 +400,12 @@ def terminal_frame(
             ok = True
             error = None
         return result_frame(
-            operation, ok=ok, exit_code=code, result=result, error=error
+            operation,
+            ok=ok,
+            exit_code=code,
+            result=result,
+            error=error,
+            request_id=request_id,
         )
     ok = code == 0 and not failure
     error = None
@@ -389,6 +420,7 @@ def terminal_frame(
         exit_code=code,
         result={"kind": "command", "exit_code": code},
         error=error,
+        request_id=request_id,
     )
 
 

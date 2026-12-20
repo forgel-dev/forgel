@@ -1168,10 +1168,14 @@ The parameterized command surface exposes the mechanism to a client:
   waiting questions remain. A session with no project reports no questions,
   even while questions wait in projects, and one project's questions are never
   reported for another. Reading the state answers nothing and changes no work.
-- `forgel questions` — the open questions of a project in the order they were
-  asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,
-  `prompt`, `options` (each `label` and `description`), `multi_select`,
-  `free_text`, `asked_at`, `status` and `answer`.
+- `forgel questions` — the open questions in the caller's scope, in the order
+  they were asked, as a `questions` list. With a project set (by the command or
+  by the session), only that project's open questions are listed; with no
+  project set, every project's open questions are listed as one ordered list,
+  each labelled with the project it belongs to. Each entry carries `id`,
+  `agent`, `session`, `prompt`, `options` (each `label` and `description`),
+  `multi_select`, `free_text`, `asked_at`, `status`, `answer` and `project`
+  (the `id` and `name` of the project it belongs to).
 - `forgel answer --question <id>` — records the owner's answer. `--option`
   names one offered option by its label or its position counting from zero and
   repeats for a multi-select question; `--text` carries the owner's own words;

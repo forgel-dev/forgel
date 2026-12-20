@@ -13,7 +13,13 @@ import contextlib
 import threading
 from typing import Any, Callable, Iterator
 
+from . import api_requests
+
 _state = threading.local()
+
+
+class RequestInterrupted(Exception):
+    """The caller of a request interrupted its work."""
 
 
 class ProjectSlot:
@@ -99,6 +105,10 @@ class Controller:
         while True:
             current = self.current_slot()
             kind = self._take_one()
+            if kind == "deferred":
+                # A message that arrived while another message was handled
+                # waits for the running request to end.
+                continue
             if not kind:
                 break
             handled = True
@@ -112,38 +122,56 @@ class Controller:
                 "background work resumes from the step it reached",
             )
 
+    def _serve_request(
+        self,
+        slot: ProjectSlot | None,
+        item: tuple[Any, Any, dict[str, Any]],
+    ) -> str:
+        connection, reader, request = item
+        owner_message = request.get("operation") == "say"
+        if owner_message:
+            self._announce(
+                slot,
+                "an owner message was taken up at a step boundary; "
+                "background work is suspended",
+            )
+        self.handling += 1
+        keep_open = False
+        try:
+            keep_open = bool(
+                self.server.execute_request(connection, reader, request)
+            )
+        except Exception:  # noqa: BLE001 - background work continues
+            keep_open = False
+        finally:
+            self.handling -= 1
+            if not keep_open:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+        return "message" if owner_message else "request"
+
     def _take_one(self) -> str:
         slot = self.current_slot()
         if self.server is not None:
+            if self.handling == 0:
+                held = self.server.take_deferred()
+                if held is not None:
+                    return self._serve_request(slot, held)
             item = self.server.take_pending_request()
             if item is not None:
                 connection, reader, request = item
-                owner_message = request.get("operation") == "say"
-                if owner_message:
-                    self._announce(
-                        slot,
-                        "an owner message was taken up at a step boundary; "
-                        "background work is suspended",
-                    )
-                self.handling += 1
-                keep_open = False
-                try:
-                    keep_open = bool(
-                        self.server.execute_request(
-                            connection, reader, request
-                        )
-                    )
-                except Exception:  # noqa: BLE001 - background work continues
-                    keep_open = False
-                finally:
-                    self.handling -= 1
-                    if not keep_open:
-                        try:
-                            connection.close()
-                        except OSError:
-                            pass
-                return "message" if owner_message else "request"
-        if slot is None:
+                if (
+                    request.get("operation") == "say"
+                    and self.handling > 0
+                ):
+                    # An owner message never interrupts the handling of
+                    # another message; it starts once the running one ends.
+                    self.server.defer_request(connection, reader, request)
+                    return "deferred"
+                return self._serve_request(slot, item)
+        if slot is None or self.handling > 0:
             return ""
         from . import pending
 
@@ -315,12 +343,31 @@ def owner_message_guard() -> Iterator[None]:
 
 
 def checkpoint() -> None:
-    """Take up waiting owner messages at the current step boundary."""
+    """Take up waiting client requests at the current step boundary.
+
+    An owner message taken up here suspends the running work until the message
+    is handled; a request that is not an owner message, such as an interruption
+    or an answer, is served without suspending the message being handled.
+    """
 
     controller = _controller()
-    if controller is None or controller.handling > 0:
+    if controller is None:
         return
     controller.drain()
+
+
+def interrupted() -> bool:
+    """Whether the API request executing on this thread was interrupted."""
+
+    handle = api_requests.current_request()
+    return handle is not None and handle.stop.is_set()
+
+
+def check_interrupted() -> None:
+    """Stop the current step when the executing request was interrupted."""
+
+    if interrupted():
+        raise RequestInterrupted("the caller interrupted the request")
 
 
 class PreemptibleModelClient:
@@ -340,8 +387,10 @@ class PreemptibleModelClient:
         model: str | None = None,
     ) -> str:
         checkpoint()
+        check_interrupted()
         answer = self.inner.complete(messages, model=model)
         checkpoint()
+        check_interrupted()
         return answer
 
     def complete_with_tools(
@@ -351,18 +400,32 @@ class PreemptibleModelClient:
         model: str | None = None,
     ) -> Any:
         checkpoint()
+        check_interrupted()
         reply = self.inner.complete_with_tools(messages, tools, model=model)
         checkpoint()
+        check_interrupted()
         return reply
 
     def stream(self, messages: Any, model: str | None = None) -> Any:
         checkpoint()
+        check_interrupted()
         source = self.inner.stream(messages, model=model)
 
         def pieces() -> Iterator[Any]:
             for piece in source:
+                # While a message is being answered, a client interruption or
+                # another client's request reaches the daemon between the
+                # answer's pieces, before the next piece is delivered.
+                if handling_owner_message():
+                    checkpoint()
+                    check_interrupted()
+                check_interrupted()
                 yield piece
+                if handling_owner_message():
+                    checkpoint()
+                    check_interrupted()
             checkpoint()
+            check_interrupted()
 
         return pieces()
 
