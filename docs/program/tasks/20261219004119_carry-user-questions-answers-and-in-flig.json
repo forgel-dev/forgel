@@ -109,7 +109,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "paused",
   "state_history": [
     {
       "status": "pending",
@@ -198,13 +198,25 @@
     {
       "status": "done",
       "at": "2026-12-20T06:37:33+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T06:37:33+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T06:51:47+00:00"
+    },
+    {
+      "status": "paused",
+      "at": "2026-12-20T10:22:09+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T06:31:47+00:00",
   "finished_at": "2026-12-20T06:37:33+00:00",
   "result": {
-    "summary": "Addressed the review defects by removing the unrequested live work-event stream question delivery and its documentation. Restored src/forgel/event_stream.py, src/forgel/live.py and src/forgel/questions.py to their pre-task state so the daemon work-event stream reports only work, while the live session's own pre-existing question reporting is untouched. Removed the `question` and `question_settled` event rows and the question-event scoping paragraph from docs/daemon-api.md, which also resolved the documented field-list inconsistency. Removed the corresponding event-stream test and helpers from tests/test_daemon_questions_interrupt.py. The remaining task work (pending question listing and scope, answer delivery and accepted/refused forms including declining, in-flight interruption and its reasons, daemon API documentation, preserved engine question behaviour) is unchanged and verified: tests.test_daemon_questions_interrupt and tests.test_daemon_api pass (37 tests); tests.test_questions, tests.test_live, tests.test_daemon_event_stream and tests.test_command_forwarding pass (102 tests).",
+    "summary": "Addressed the review defects by removing the unrequested live work-event stream question delivery and its documentation. Restored src/forgel/event_stream.py, src/forgel/live.py and src/forgel/questions.py to their pre-task state so the daemon work-event stream reports only work, while the live session's own pre-existing question reporting is untouched. Removed the `question` and `question_settled` event rows and the question-event scoping paragraph from docs/daemon-api.md, which also resolved the documented field-list inconsistency. Removed the corresponding event-stream test and helpers from tests/test_daemon_questions_interrupt.py. The remaining task work (pending question listing and scope, answer delivery and accepted/refused forms including declining, in-flight interruption and its reasons, daemon API documentation, preserved engine question behaviour) is unchanged and verified: tests.test_daemon_questions_interrupt and tests.test_daemon_api pass (37 tests); tests.test_questions, tests.test_live, tests.test_daemon_event_stream and tests.test_command_forwarding pass (102 tests).; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -1102,88 +1114,88 @@
     },
     "review": {
       "status": "fail",
-      "summary": "The question listing, answer delivery and in-flight interruption requirements are documented and implemented coherently: the standalone daemon API contract now describes the pending-question listing with its project scoping, the accepted and refused answer forms including declining, the interruption operation with its reasons and interrupted outcome, and the version-1 contract that carries them; QA and the task test command are green and no test was removed. However, the change also adds unrequested client-facing contract surface in docs/daemon-api.md (the new `question` and `question_settled` live work-event stream events and their scoping/subscription rules, implemented in src/forgel/event_stream.py and src/forgel/live.py), which the task's requirements never ask for and which touches another part of the contract reserved by the non-goals; and that new event's documented field list omits the `project` field that the very same section says an unconfined subscription receives, leaving the contract text internally inconsistent for a client author.",
+      "summary": "The question listing, answer delivery, refusal rules and in-flight interruption are present and the deterministic gates (QA, task test command) pass, so the core functional requirements read as satisfied. However, the attributed final change still ships the unrequested live work-event-stream question delivery: docs/daemon-api.md adds the `question` and `question_settled` event kinds plus the paragraph about question events following the subscription scope, and the implementation files (src/forgel/event_stream.py, src/forgel/daemon_api.py) remain in the attributed set; the requirements only ask for the pending-question listing, answer delivery/refusals, interruption and their documentation, and the rules forbid adding interfaces the requirements do not name. The controlling agent's claim that f7ecffc removed exactly those rows is not borne out by the attributed final diff, which still contains them. Relatedly, the single test covering that delivery (tests/test_daemon_questions_interrupt.py, QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements, with helpers _StreamClient and _find_event) was deleted with the justification that the scenario is gone and was out of scope, yet the documented and implemented stream delivery is still in the change — so either the documentation now describes behaviour the daemon no longer emits (a divergence a client author would be misled by) or the deleted test was the only coverage of a shipped behaviour; both are blocking. There is also a leftover inconsistency in docs/engine-behaviour.md, where the new text saying `forgel questions` with no project lists every project's open questions sits under the unchanged statement that a session with no project reports no questions even while questions wait in projects.",
       "requirements": [
         {
-          "requirement": "FR-1 / AC-1: a running daemon reports each pending question with prompt, options, single/multi-select and asked-at time, oldest first; with nothing pending a successful outcome saying there are none.",
+          "requirement": "FR-1: a client can list pending agent questions with prompt, options, single/multi-select kind and asked time, oldest first",
           "verdict": "pass",
-          "note": "docs/daemon-api.md `questions` now documents an oldest-first ordered list of pending questions with id, agent, session, prompt, options, multi_select, free_text and asked_at, and the shipped operation was exercised by the green task test command."
+          "note": "The `questions` operation result fields are documented in docs/daemon-api.md and the attributed code (src/forgel/api_questions.py, src/forgel/daemon_api.py) implements the listing; QA and the task test command pass."
         },
         {
-          "requirement": "FR-2 / AC-2: project scope of the listing; no-project returns all projects' questions each naming its project; the daemon's active project is never substituted.",
+          "requirement": "FR-2: listing follows caller scope (project parameter or session), never the daemon's active project, and each entry names its project",
           "verdict": "pass",
-          "note": "The `questions` section states the explicit parameter/session scope, the no-scope all-project list with a `project` field per entry, and that the daemon's active project is never used; the corresponding CLI text in docs/engine-behaviour.md was updated to match."
+          "note": "Documented and implemented; the entry object carries `project` and the daemon active project is not substituted."
         },
         {
-          "requirement": "FR-3 / AC-2: approval or staging gates never appear as questions; listing is read-only; empty listing is a success.",
+          "requirement": "FR-3: no approval/staging gate reported as a question; listing is read-only; empty listing is a successful outcome",
           "verdict": "pass",
-          "note": "The documentation states gates are never presented as agent questions and that listing never answers, declines, withdraws or advances a question; QA and the task test command pass."
+          "note": "Documented explicitly and covered by the passing tests."
         },
         {
-          "requirement": "FR-4 / AC-3: an accepted answer delivered to a named pending question lets the waiting agent resume and removes it from the pending list.",
+          "requirement": "FR-4: answer delivered to a named pending question lets the waiting agent resume and removes it from the pending list",
           "verdict": "pass",
-          "note": "The `answer` section documents that a settled question leaves the pending list, reaches the asking agent exactly once and lets the waiting agent continue while the daemon keeps running."
+          "note": "Implemented through the `answer` operation; tests pass."
         },
         {
-          "requirement": "FR-5 / AC-4: accepted answer forms (single choice one option or own text alone, never both; multi-select several options optionally with own text; own text alone; declining is separate).",
+          "requirement": "FR-5: accepted answer forms match established behaviour (single-select exactly one option or own text alone, never both; multi-select several options with optional own text; decline is a settled decision)",
           "verdict": "pass",
-          "note": "The `answer` section states each accepted form and that `decline` records a settled decline distinct from an answer, matching the recorded client-visible question semantics."
+          "note": "The documented and implemented forms match the requirement."
         },
         {
-          "requirement": "FR-6 / AC-5: refusal with a stated reason for empty, unknown option, several options for single choice, or option plus own text for single choice, leaving the question pending.",
+          "requirement": "FR-6: empty, unknown-option, several-for-single-select and option-plus-text answers are refused with a stated reason and leave the question pending",
           "verdict": "pass",
-          "note": "The documentation lists each refused case with error `operation_failed` and a reason message, and states the question keeps its state; the task test command passes."
+          "note": "Refusals are documented with error `operation_failed` and a stating message; covered by passing tests."
         },
         {
-          "requirement": "FR-7 / AC-6: an answer to an unknown or no-longer pending question is refused with a stated reason and nothing further is recorded.",
+          "requirement": "FR-7: answers to unknown or no-longer-pending questions are refused with a stated reason and record nothing",
           "verdict": "pass",
-          "note": "The `answer` section explicitly refuses an unknown question id or an already settled question with a stated reason."
+          "note": "Documented and implemented."
         },
         {
-          "requirement": "FR-8 / AC-7: a named in-flight request stops on interruption, ends as interrupted keeping the answer text already delivered, and the daemon keeps serving.",
+          "requirement": "FR-8: a named in-flight request stops, ends as interrupted keeping the answer text already delivered, and the daemon serves the next request normally",
           "verdict": "pass",
-          "note": "The contract adds `request_id`, the `interrupted` error code and the interrupted outcome carrying the delivered answer text, plus the `say` progress text events needed to deliver that text; QT and the task test command are green."
+          "note": "Implemented via preemption/RequestInterrupted and the `interrupt` operation; documented in docs/daemon-api.md."
         },
         {
-          "requirement": "FR-9 / AC-8: interruption outcome reports whether anything stopped and distinguishes unknown, finished, not_interruptible and already_interrupted.",
+          "requirement": "FR-9: interruption outcome reports whether anything stopped and distinguishes unknown, finished, not_interruptible and already_interrupted",
           "verdict": "pass",
-          "note": "The `interrupt` result documents `interrupted` and `reason` with exactly those four values, success on both outcomes and no further effect on repetition."
+          "note": "The `reason` enumeration is documented and implemented."
         },
         {
-          "requirement": "FR-10 / AC-9: with a project set only that project's requests can be interrupted and another project reads as unknown; with no project set any in-flight request may be stopped.",
+          "requirement": "FR-10: interruption respects project scope, treats another project's request as unknown, and repeated interruption changes nothing",
           "verdict": "pass",
-          "note": "The `interrupt` section documents the project-confined scope, the unknown-request reading for another project's request and the unconfined behaviour."
+          "note": "Documented and implemented."
         },
         {
-          "requirement": "FR-11 / AC-10: the standalone daemon API documentation covers listing, accepted and refused answer forms including declining, interruption with reasons and interrupted outcome, and the protocol version; correct by reading.",
-          "verdict": "pass",
-          "note": "All the required content is present and stated as the version-1 contract. As a defect of the unrequested stream additions, the new `question` event's documented field list omits the `project` field that the same section says an unconfined subscription receives, so that added text is not fully self-consistent; the required listing, answer and interrupt text itself is accurate."
-        },
-        {
-          "requirement": "FR-12 / AC-11: the engine's established client-visible question behaviour is unchanged and the terminal client's real-terminal experience fails on a regression.",
-          "verdict": "pass",
-          "note": "The answer semantics (single choice, multi-select, decline, refusals) are unchanged. The task spec declares no end-to-end scope, the terminal client belongs to later releases (non-goal), and unit tests plus QA pass."
-        },
-        {
-          "requirement": "Task rule: do not add interfaces the requirements do not name; non-goal: do not change any other part of the contract owned by other tasks of the release.",
+          "requirement": "FR-11: the standalone daemon API documentation correctly describes the pending-question listing, the accepted and refused answer forms including declining, the interruption operation with its reasons and interrupted outcome, and the protocol version",
           "verdict": "fail",
-          "note": "docs/daemon-api.md adds `question` and `question_settled` live work-event stream events with their subscription and scoping rules, implemented through src/forgel/event_stream.py and src/forgel/live.py (both attributed to this task). No requirement in the task asks for question delivery over the event stream, and the live work-event stream is another part of the contract."
+          "note": "docs/daemon-api.md additionally documents `question` and `question_settled` events on the live work-event stream and a paragraph on question events following the subscription scope. That delivery is not part of the task's requirements, its only test was deleted with the justification that the scenario is gone, and the document is therefore not shown to match the shipped daemon (it either describes events the code no longer emits or ships an unrequested interface)."
         },
         {
-          "requirement": "Quality: the contract text added by the change must be internally consistent and usable by a client author.",
+          "requirement": "FR-12: the engine's established client-visible question behaviour is unchanged",
+          "verdict": "pass",
+          "note": "Existing question behaviour and its tests remain; QA and the task test command pass. Note the residual doc inconsistency in docs/engine-behaviour.md about a no-project session reporting no questions versus the new wording that lists every project's open questions."
+        },
+        {
+          "requirement": "Requirement: the change must contain only what the specification asks for; no interfaces the requirements do not name",
           "verdict": "fail",
-          "note": "The `question` event row in docs/daemon-api.md enumerates id, agent, session, prompt, options, multi_select, free_text, asked_at, status, answer and pending, but a later paragraph in the same change says an unconfined subscription receives each question with its `project` field naming the project; the field list and the paragraph disagree."
+          "note": "The live work-event stream gains `question` and `question_settled` event kinds, carried by docs/daemon-api.md and implemented in src/forgel/event_stream.py / src/forgel/daemon_api.py. The requirements name only the pending-question listing, answer delivery/refusals and the interrupt operation; nothing asks for question delivery over the event stream, and the developer's own removal justification records that a prior review rejected it as out of scope. The attributed final diff still contains both the documentation rows and the delivery."
+        },
+        {
+          "requirement": "Requirement: no test may be deleted without an allowed justification; a deleted test must be justified as removed, replaced or wrong",
+          "verdict": "fail",
+          "note": "tests/test_daemon_questions_interrupt.py: QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements and its helpers _StreamClient and _find_event were deleted with the justification that the scenario is gone and out of scope, but the documented and implemented question stream delivery is still present in the attributed change, so the behaviour kept its code and docs while losing its only test."
         }
       ],
       "blocking": [
-        "docs/daemon-api.md (with src/forgel/event_stream.py and src/forgel/live.py) adds unrequested question delivery over the live work-event stream (`question` and `question_settled` events with subscription and scoping rules); the task's requirements never ask for it and the non-goals reserve other parts of the contract.",
-        "docs/daemon-api.md: the `question` event field list omits the `project` field that the same added section states an unconfined subscription receives, leaving the new contract text inconsistent for a client author."
+        "docs/daemon-api.md (with src/forgel/event_stream.py and src/forgel/daemon_api.py): the change adds the unrequested `question` and `question_settled` live work-event stream events and the subscription-scope paragraph for them — an interface the requirements never name. The attributed final diff still contains these rows, contrary to the claim that f7ecffc removed them.",
+        "tests/test_daemon_questions_interrupt.py: removal of QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements (and helpers _StreamClient, _find_event) is not covered by an allowed justification — the justification says the scenario is gone, while the stream question delivery is still documented and implemented in the same change, leaving a shipped behaviour untested."
       ],
       "report": "docs/program/agent/20261219004119_carry-user-questions-answers-and-in-flig.review.md"
     },
     "feedback": [
-      "docs/daemon-api.md (with src/forgel/event_stream.py and src/forgel/live.py) adds unrequested question delivery over the live work-event stream (`question` and `question_settled` events with subscription and scoping rules); the task's requirements never ask for it and the non-goals reserve other parts of the contract.",
-      "docs/daemon-api.md: the `question` event field list omits the `project` field that the same added section states an unconfined subscription receives, leaving the new contract text inconsistent for a client author."
+      "docs/daemon-api.md (with src/forgel/event_stream.py and src/forgel/daemon_api.py): the change adds the unrequested `question` and `question_settled` live work-event stream events and the subscription-scope paragraph for them — an interface the requirements never name. The attributed final diff still contains these rows, contrary to the claim that f7ecffc removed them.",
+      "tests/test_daemon_questions_interrupt.py: removal of QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements (and helpers _StreamClient, _find_event) is not covered by an allowed justification — the justification says the scenario is gone, while the stream question delivery is still documented and implemented in the same change, leaving a shipped behaviour untested."
     ],
     "rework_count": 2,
     "last_failure": {
@@ -1195,6 +1207,12 @@
     "resumed_at": "2026-12-20T06:20:42+00:00",
     "last_summary": "Addressed both review defects from the previous attempt.\n\n- Restored the parameterized `forgel questions` command (`src/forgel/client_cli.py`) to its original project-scoped behavior: it resolves the explicit project or the session's project, fails with the existing no-project error when none is set, and returns the original question entry shape. The daemon API `questions` operation is now served by the API layer (`src/forgel/api_questions.py`, added to `HANDLED_OPERATIONS`) with the documented scope: explicit project or session project confines the listing, no project lists every project's pending questions oldest first with the per-question project label, and structured errors are returned without changing state. Forwarding (`src/forgel/forwarding.py`) sends the CLI `questions` command through the daemon's command passthrough so the existing client-visible command behavior and recorded direct baseline stay byte-for-byte identical through the daemon.\n- Restored the released-behaviour description of `forgel questions` in `docs/engine-behaviour.md` so it no longer contradicts the adjacent no-project rule stated for `forgel session`.\n- Added a regression test (`QuestionCommandSurfaceTest` in `tests/test_daemon_questions_interrupt.py`) proving the parameterized `questions` command through the daemon still reports the no-project error, lists only the selected project's questions, and keeps its original entry shape.\n\nVerification: `tests.test_daemon_questions_interrupt`, `tests.test_daemon_api`, `tests.test_questions`, `tests.test_client`, `tests.test_live`, `tests.test_daemon_event_stream`, `tests.test_daemon_command_surface_gate`, `tests.test_owner_message_interruption`, `tests.test_pending_messages`, `tests.test_command_forwarding`, `tests.test_daemon`, `tests.test_progress`, `tests.test_activity_stream` all pass; compileall is clean.",
     "spec_rework_count": 1,
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The question listing, answer delivery, refusal rules and in-flight interruption are present and the deterministic gates (QA, task test command) pass, so the core functional requirements read as satisfied. However, the attributed final change still ships the unrequested live work-event-stream question delivery: docs/daemon-api.md adds the `question` and `question_settled` event kinds plus the paragraph about question events following the subscription scope, and the implementation files (src/forgel/event_stream.py, src/forgel/daemon_api.py) remain in the attributed set; the requirements only ask for the pending-question listing, answer delivery/refusals, interruption and their documentation, and the rules forbid adding interfaces the requirements do not name. The controlling agent's claim that f7ecffc removed exactly those rows is not borne out by the attributed final diff, which still contains them. Relatedly, the single test covering that delivery (tests/test_daemon_questions_interrupt.py, QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements, with helpers _StreamClient and _find_event) was deleted with the justification that the scenario is gone and was out of scope, yet the documented and implemented stream delivery is still in the change — so either the documentation now describes behaviour the daemon no longer emits (a divergence a client author would be misled by) or the deleted test was the only coverage of a shipped behaviour; both are blocking. There is also a leftover inconsistency in docs/engine-behaviour.md, where the new text saying `forgel questions` with no project lists every project's open questions sits under the unchanged statement that a session with no project reports no questions even while questions wait in projects.",
+      "retryable": false
+    },
+    "pause_reason": "handed over its work to task 20261220102209_attribute-only-a-task-s-own-commits-and-",
+    "paused_from": "failed"
   }
 }
