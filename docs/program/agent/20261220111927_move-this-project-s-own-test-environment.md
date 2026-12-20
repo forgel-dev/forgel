@@ -3,8 +3,8 @@
 - Task: `20261220111927_move-this-project-s-own-test-environment`
 - Status: `done`
 - Repository: `main`
-- Steps: 50
-- Finished: 2026-12-20T11:33:35+00:00
+- Steps: 94
+- Finished: 2026-12-20T11:52:35+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- The single wrapper, structured event format, stage routing, declared e2e wrapper commands and scenario progress helpers from the preceding work remain in place; this task refines the project adapter and progress stream and proves the requirements with focused tests.
-- Ordering is represented as a per-run monotonic `order` field on every emitted progress event.
+- none
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 50
-- Estimated input tokens (all calls): 8501876
-- Provider input/output tokens: 10283709 / 70021
-- Provider cache hit/miss tokens: 10039936 / 243773
-- Estimated prompt at the end: 247314 tokens
+- Model calls: 94
+- Estimated input tokens (all calls): 17643903
+- Provider input/output tokens: 20565947 / 111510
+- Provider cache hit/miss tokens: 20054272 / 511675
+- Estimated prompt at the end: 270963 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md`)
@@ -54,7 +53,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-20T11:19:27+00:00 |
+| Created | 2026-12-20T11:34:57+00:00 |
 | Source | Plan `20261220104242_daemon-api-contract-in-the-engine-and-re` |
 | Author | Forgel requirements writer |
 
@@ -64,17 +63,17 @@
 
 ## Overview
 
-The project's own tests — its unit suite and its declared end-to-end runs — still report the way they always did: each test process reports in its own shape and its output is only summarised once a run has finished. As a result the runtime and the watchdog cannot follow test progress while it happens. The shared test-progress contract and its single wrapper are established elsewhere in this release, but this project itself is not yet on them, and the project's declared end-to-end runs are where that gap is actually observable.
+The project's own test environments — its unit suite and its declared end-to-end scenario runs — predate the single test-progress wrapper and do not report through it. A run therefore exposes its result only as a finished summary: nothing about an individual test or scenario is visible while it runs, and the runtime's watchdog cannot follow the run as it happens. The wrapper and its structured progress contract exist; what is missing is that this project's own test environments are actually brought onto them, at both the unit and the declared end-to-end level.
 
-**Outcome:** This project's own unit suite and every declared end-to-end run of this project are driven through the single test wrapper and a dedicated adapter for this environment. Each unit test, and each end-to-end scenario of every declared run, produces a start event and a finish event carrying outcome and duration as it happens; the stream reaches a live consumer and the watchdog while the run is still going; the reported result is exactly the real result; and no test, scenario or scenario outcome is lost or loosened.
+**Outcome:** The project's own unit suite and every declared end-to-end run report through the single test-progress wrapper using an adapter for their environment. Each test and each named scenario announces itself as it starts and reports its outcome and duration as it finishes, while the run is still in progress, alongside a readable line in the same run output; the run closes with a summary that agrees with those reports. Live progress taken from a run that is still going reflects the tests and scenarios already completed, so the watchdog follows progress as it happens instead of waiting for the end. Each environment's reports come from its own adapter, every invocation of these environments goes through the single wrapper, and no test, scenario or assertion is removed, skipped or loosened by the move.
 
 ## Product Intent
 
-The runtime needs one uniform way to observe test execution: a test environment is brought onto the single wrapper by first giving it an adapter, tests expose progress as it happens without being accumulated until the end, and the project's own test environment is reconfigured to that adapter so the watchdog judges a running run from live progress instead of from a finished summary. The project's declared end-to-end runs are the surface where that live progress is visible to an outside observer.
+Forgel needs one uniform way to observe test execution at every stage: tests at any stage run through a single wrapper that streams structured progress in real time to the watchdog instead of accumulating buffered output. This task delivers that for Forgel's own repository: the project's test environments are brought onto the wrapper by their own adapters and the project's own test environment is reconfigured to use them.
 
 ## User Experience
 
-When this project's tests run at any stage — inside a task, in independent verification, in the release audit or in end-to-end verification — the owner and the runtime see progress moving test by test and scenario by scenario while the run is still in progress, instead of waiting in silence until it ends. The pass/fail result is exactly what it was before, a failing test or scenario is identifiable from the live stream, and a long-running test or scenario shows itself as started rather than as an unresponsive command.
+A developer or the owner running the project's tests sees each test and each named end-to-end scenario named as it starts and reported with its outcome and duration as it finishes, in the same run output, instead of waiting for a final block of results. The runtime's watchdog, following the same run while it proceeds, can tell that the run is advancing rather than stalled, and the closing summary of the run matches the individual reports. Nothing that was tested before stops being tested, and no test or scenario is skipped to make the move easier.
 
 ## Roadmap
 
@@ -82,104 +81,95 @@ When this project's tests run at any stage — inside a task, in independent ver
 
 ## Goals
 
-- This project's own test environment reports through an adapter for the single test wrapper.
-- Tests at every stage that runs this project's tests expose structured progress events as they happen, so the watchdog follows the run while it is going.
-- The unit suite and the declared end-to-end runs keep their exact coverage and outcomes.
-- Every declared end-to-end run of this project emits per-scenario start and finish events with outcome and duration while the run is still in progress.
+- The project's own unit suite and every declared end-to-end run report through the single test-progress wrapper's adapter for their environment.
+- Individual tests and named scenarios announce their start and their finish with outcome and duration as they happen, so progress is visible during the run and reaches the watchdog as it is produced.
+- The closing summary of every wrapped run agrees with its individual reports, and failures stay visible on both.
+- The declared runs, their named scenarios and the unit suite keep their full coverage, and every invocation of these environments goes through the single wrapper.
 
 ## Non-Goals
 
-- Adapters, presets or templates for any other test environment or other project repository.
-- Changes to product behaviour, the daemon API contract, the removal of the built-in Telegram bot, or the watchdog verdict logic, which belong to other tasks of this release.
-- Exposing test progress to end users through the daemon API or through any client.
-- Turning the wrapper into a general-purpose test framework or a replacement for the project's existing test tooling.
-- Removing, rewriting, skipping, relaxing or narrowing any existing test or end-to-end scenario.
-- Adding any automated check that reads documentation text.
-- Changing the set or the definition of the project's declared end-to-end scenarios.
+- Changing the wrapper's progress contract, its event shape or the way the watchdog consumes progress; that belongs to the preceding work in this release and is treated here as fixed.
+- Offering ready-made adapters or presets for test environments other than this project's own; a missing environment is adapted when it is needed, never shipped as a preset.
+- Altering the set of declared end-to-end runs, their named scenarios, their deterministic outcomes or their state-reset isolation.
+- Changing product behaviour of the engine, its client-facing protocol or any deployment surface.
+- Removing, skipping, loosening or rewriting existing tests or scenarios to make progress reporting easier.
+- Adding any automated check that reads documentation text; documentation correctness is established by review of the text.
+- Introducing hard limits, repeat counters or backoffs that interrupt the development loop.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | Any test at any stage (inside a task, in QA, in audit, in e2e) runs only through one internal test-progress wrapper that emits structured real-time progress events suitable for the watchdog. | D-129 (user decision log; owner replan request item 1) |
-| — | Test environment setup rule: the first step is an adapter for the wrapper, tests stream progress in real time without an accumulated buffer and are converted into the internal format simultaneously; no presets — a missing test environment is created in the required form. | D-130 (user decision log; owner replan request item 2) |
-| — | A single wrapper invokes any tests at any stage (task work, QA, audit, e2e), and the project's own test environment is reconfigured to an adapter for it. | D-131 (user decision log; owner replan request items 3 and 4) |
-| — | All existing tasks of the current release are kept; new requirements are added as separate work rather than replacing existing work. | D-132 (user decision log; latest replan request) |
-| — | Every end-to-end scenario must have a deterministic, reliably verifiable outcome (otherwise the criterion is changed or the scenario is removed with justification), and state is fully reset between scenarios or related groups with a reset cost proportionate to the goal. | D-122 (user decision log; binding end-to-end rules) |
-| — | Automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | D-123 (user decision log) |
-| — | No hard limits or retry counters that interrupt the development loop may be introduced. | D-085 / D-104 (user decision log) |
+| — | D-129: any test at any stage — inside a task, in quality checks, in audit or in end-to-end verification — runs only through one internal test-progress wrapper that emits structured real-time progress events suitable for the watchdog. | Owner message, replan request item 1 |
+| — | D-130: test environment setup rule — the first step is an adapter for the wrapper; tests stream progress in real time without buffered accumulation and are converted into the internal format simultaneously; no presets, and a missing test environment is created in the required form. | Owner message, replan request item 2 |
+| — | D-131: a single wrapper invokes any tests at any stage, and the project's own test environment is reconfigured to an adapter for it. | Owner message, replan request items 3 and 4 |
+| — | D-122: every exercised end-to-end scenario has a deterministic, reliably verifiable outcome, and state is fully reset between scenarios or related groups with a reset cost proportionate to the goal. | Earlier owner message introducing the binding end-to-end rules |
+| — | D-123: automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | Earlier owner messages on the rule prohibiting documentation tests |
+| — | D-019 and D-020: end-to-end verification must be a real run of the real product, and verification on stubs or simulated input does not count. | Owner messages, 2026-12-02 |
 
 ## Functional Requirements
 
-- **FR-1**: This project's unit suite, run through the single wrapper, reports progress per test as the tests run: a start event and a finish event carrying the test's identity, its outcome and its duration.
-- **FR-2**: Unit-suite progress is produced during the run: each test's start and finish events are observable at the moment they occur rather than being collected and surfaced together at the end of the suite.
-- **FR-3**: The unit suite's coverage and result are unchanged: the same tests run, a fully passing suite produces a successful result, and a failing test makes the result a failure with the failing test identifiable from the progress stream.
-- **FR-4**: Each declared end-to-end run of this project reports progress per scenario through the wrapper: a start event when the scenario begins and a finish event carrying its outcome and duration, for every scenario of that run.
-- **FR-5**: The declared end-to-end scenario set and the outcome of every scenario are unchanged by the move: failures remain failures and are identifiable from the stream, and no scenario is dropped, skipped or made less strict.
-- **FR-6**: This project's test environment is adapted by one adapter that is the only place where the environment's own reporting is translated into the structured progress event stream; the wrapper itself stays environment-agnostic.
-- **FR-7**: The progress stream is structured and uniform for the unit suite and for every declared end-to-end run, each event carrying the identity of the test or scenario, its status, its duration and its ordering, in a form the watchdog consumes directly.
-- **FR-8**: Progress is exposed as it happens and is readable by a live consumer while the run is still going; it is never accumulated until the end of the run and no translation stage delays it.
-- **FR-9**: The wrapper's reported result equals the real result of what it ran, including a failure of the adaptation itself: nothing is reported as successful while a test or scenario failed, and a fully passing run is not reported as failed.
-- **FR-10**: Progress produced by this project's own runs reaches the watchdog as it happens, so a running and progressing test run is judged alive from live progress; a run that produces no progress and no output at all is still judged by the pre-existing attempt logic, and no new hard limit or repeat counter that interrupts the development loop is introduced.
-- **FR-11**: Every stage that runs this project's tests — inside a task, in independent verification, in the release audit and in end-to-end verification — uses the single wrapper and this project's adapter, with no stage running them outside it.
-- **FR-12**: The change introduces no automated check that reads a documentation file, and no ready-made adapter or preset for any test environment other than this project's own.
+- **FR-1**: R1 — The project's own unit test suite runs through the single test-progress wrapper using an adapter written for that environment and reports through it as the suite proceeds, not only once the whole run has ended.
+- **FR-2**: R2 — For every unit test that runs, the run produces a progress report at the moment the test starts, naming the test and its running status, and a report at the moment it finishes, naming the test, its outcome status and its duration; both are produced as they happen.
+- **FR-3**: R3 — Readable progress accompanies the structured reports in the same run output: a human-readable line naming each test and its outcome is produced as the test starts and as it finishes, so a reader follows the suite test by test.
+- **FR-4**: R4 — The run ends with a closing summary whose outcome and counts agree with the individual reports for tests that passed, failed and were skipped.
+- **FR-5**: R5 — Every declared end-to-end run reports through the project's adapter for that environment, so each named scenario the run exercises produces a start report and a finish report carrying the scenario's identity, its outcome and its duration while the run is still in progress.
+- **FR-6**: R6 — A declared end-to-end run closes with a summary that agrees with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's overall outcome failing.
+- **FR-7**: R7 — The set of declared end-to-end runs and the named scenarios inside them is unchanged by this move: the same runs and the same named scenarios are declared and exercised, none is removed, skipped or weakened, and each declared run still reaches its declared outcome.
+- **FR-8**: R8 — Output collected while a wrapped run is still going carries the progress reports as they were produced, so live progress derived from it lists the tests or scenarios already started and finished before the run has ended, and shows the run as finished only after its closing summary appears.
+- **FR-9**: R9 — A liveness judgement following a wrapped test run sees its ongoing progress reports, so a run that keeps producing progress is distinguished from one that has produced none, and no progress report is held back until the end of the run.
+- **FR-10**: R10 — The project's unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment through its own adapter, and no stage, gate or scenario of the project invokes these test environments outside it.
+- **FR-11**: R11 — No existing test or scenario is deleted, skipped, loosened or replaced by a weaker check as part of this move; coverage of the unit suite and of the declared scenarios is not reduced, and no hard limit or repeat counter that interrupts the development loop is introduced.
 
 ## User Stories
 
-- As the owner, I want this project's own unit and end-to-end tests to report progress while they run, so that a long test run looks alive instead of silently blocking the work.
-- As the runtime, I want the watchdog to receive structured progress events for this project's own runs as they happen, so that liveness is judged from live progress rather than from a finished summary.
-- As the maintainer of this project, I want the translation from our test tooling into the shared progress format to live in one place, so that the stages that run tests do not each carry their own version of it.
+- As the owner, I want every test and every declared scenario to announce itself as it runs, so that a long suite shows progress instead of staying silent until the end.
+- As the runtime's watchdog, I want test progress to reach me as it is produced, so that I can tell a run that is still advancing from one that has stopped producing anything.
+- As a developer, I want the project's own tests to report through the same wrapper the process uses, so that what I see locally matches what the runtime observes.
 
 ## Acceptance Criteria
 
-- **AC-1**: Running this project's unit suite through the wrapper yields one start event and one finish event per executed test, carrying outcome and duration in execution order, and the event totals agree with the suite's own reported result.
-- **AC-2**: A live consumer reading the progress stream while the suite runs observes events for early tests before the last test finishes, so the stream is demonstrably not delivered only at the end.
-- **AC-3**: A deliberately failing test appears in the stream with its failure status and is identifiable, and the overall result is a failure; a fully passing suite yields a successful result.
-- **AC-4**: Every declared end-to-end run of this project emits per-scenario start and finish events with outcome and duration, and in at least one declared run a scenario's start event is observed by the live consumer before that scenario's finish event and before the run ends.
-- **AC-5**: The declared end-to-end scenario set is identical to before this change and every scenario keeps its previous outcome; no scenario is removed, skipped or relaxed, and every scenario outcome remains deterministic and independent of the order in which scenarios run.
-- **AC-6**: Translation of this project's test reporting into the structured event stream is found in exactly one adapter for this environment, and the wrapper carries no environment-specific translation.
-- **AC-7**: Progress is not accumulated: for both the unit suite and the declared end-to-end runs, progress attributable to early tests or scenarios is readable by a consumer before the run ends.
-- **AC-8**: Events from both the unit suite and the declared end-to-end runs are consumed by the watchdog in the same structured shape, each carrying identity, ordering, status and duration.
-- **AC-9**: The reported overall result always matches the underlying run — a failed test, a failed scenario or a failed adaptation produces a failed result and a fully passing run produces success — demonstrated for both the unit suite and a declared end-to-end run.
-- **AC-10**: While a progressing test run executes, progress reaches the watchdog without waiting for completion; a run that produces no progress and no output is still judged by the pre-existing attempt logic, and no new interruption for missing progress was introduced.
-- **AC-11**: Review of the stages that run this project's tests shows each of them — task work, independent verification, release audit, end-to-end verification — going through the single wrapper and this project's adapter, with no direct invocation left behind.
-- **AC-12**: Review confirms that no automated check reads documentation text and that no adapter or preset for any other test environment was added.
+- **AC-1**: AC-1 — A run of the project's unit suite through the wrapper produces, for every test it executes, a start report and a finish report naming the test, the outcome and the duration; the set of tests reported as finished equals the set the run actually executed, and the executed set is not smaller than before the move.
+- **AC-2**: AC-2 — Those reports are present in the output collected while the suite is still executing, showing tests started and finished before the suite ended; the run does not rely on a closing summary alone.
+- **AC-3**: AC-3 — The closing summary agrees with the individual reports in counts of passed, failed and skipped tests, and human-readable lines announcing each test's start and finish appear in the same run output next to the structured reports.
+- **AC-4**: AC-4 — Each declared end-to-end run produces a start report and a finish report for every named scenario it exercises, naming the scenario with its outcome and duration, while that run is still in progress.
+- **AC-5**: AC-5 — Each declared end-to-end run closes with a summary consistent with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's outcome failing, observed without altering the declared runs.
+- **AC-6**: AC-6 — The declared end-to-end runs and their named scenarios are exactly the set declared before this move, and every declared run completes with all of its named scenarios passing.
+- **AC-7**: AC-7 — Live progress derived from the output collected while a wrapped run is still going lists the tests or scenarios already started and finished when no closing summary is present yet, and reports the run as finished only once the summary is present.
+- **AC-8**: AC-8 — A liveness check over a wrapped run that keeps reporting progress does not treat the run as silent, and progress reports appear in the collected run output before the run completes rather than at its end.
+- **AC-9**: AC-9 — Review of how this project starts its tests shows that the unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment reporting through its own adapter.
+- **AC-10**: AC-10 — No test or scenario was removed, skipped or loosened by the move: the unit suite executes at least as many tests as before, the declared scenario set is unchanged, and the change introduces no hard limit or repeat counter that interrupts the development loop.
 
 ## Work Packages
 
-### 1. Unit suite reports per-test progress as it runs
-- This project's unit suite, run through the single wrapper, reports progress per test as the tests run: a start event and a finish event carrying the test's identity, its outcome and its duration.
-- Unit-suite progress is produced during the run: each test's start and finish events are observable at the moment they occur rather than being collected and surfaced together at the end of the suite.
-- The unit suite's coverage and result are unchanged: the same tests run, a fully passing suite produces a successful result, and a failing test makes the result a failure with the failing test identifiable from the progress stream.
-- Running this project's unit suite through the wrapper yields one start event and one finish event per executed test, carrying outcome and duration in execution order, and the event totals agree with the suite's own reported result.
-- A live consumer reading the progress stream while the suite runs observes events for early tests before the last test finishes, so the stream is demonstrably not delivered only at the end.
-- A deliberately failing test appears in the stream with its failure status and is identifiable, and the overall result is a failure; a fully passing suite yields a successful result.
+### 1. Unit suite streams per-test progress
+- R1 — The project's own unit test suite runs through the single test-progress wrapper using an adapter written for that environment and reports through it as the suite proceeds, not only once the whole run has ended.
+- R2 — For every unit test that runs, the run produces a progress report at the moment the test starts, naming the test and its running status, and a report at the moment it finishes, naming the test, its outcome status and its duration; both are produced as they happen.
+- R3 — Readable progress accompanies the structured reports in the same run output: a human-readable line naming each test and its outcome is produced as the test starts and as it finishes, so a reader follows the suite test by test.
+- R4 — The run ends with a closing summary whose outcome and counts agree with the individual reports for tests that passed, failed and were skipped.
+- AC-1 — A run of the project's unit suite through the wrapper produces, for every test it executes, a start report and a finish report naming the test, the outcome and the duration; the set of tests reported as finished equals the set the run actually executed, and the executed set is not smaller than before the move.
+- AC-2 — Those reports are present in the output collected while the suite is still executing, showing tests started and finished before the suite ended; the run does not rely on a closing summary alone.
+- AC-3 — The closing summary agrees with the individual reports in counts of passed, failed and skipped tests, and human-readable lines announcing each test's start and finish appear in the same run output next to the structured reports.
 
-### 2. Declared end-to-end runs report per-scenario progress as they run
-- Each declared end-to-end run of this project reports progress per scenario through the wrapper: a start event when the scenario begins and a finish event carrying its outcome and duration, for every scenario of that run.
-- The declared end-to-end scenario set and the outcome of every scenario are unchanged by the move: failures remain failures and are identifiable from the stream, and no scenario is dropped, skipped or made less strict.
-- Every declared end-to-end run of this project emits per-scenario start and finish events with outcome and duration, and in at least one declared run a scenario's start event is observed by the live consumer before that scenario's finish event and before the run ends.
-- The declared end-to-end scenario set is identical to before this change and every scenario keeps its previous outcome; no scenario is removed, skipped or relaxed, and every scenario outcome remains deterministic and independent of the order in which scenarios run.
+### 2. Declared end-to-end runs stream per-scenario progress
+- R5 — Every declared end-to-end run reports through the project's adapter for that environment, so each named scenario the run exercises produces a start report and a finish report carrying the scenario's identity, its outcome and its duration while the run is still in progress.
+- R6 — A declared end-to-end run closes with a summary that agrees with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's overall outcome failing.
+- R7 — The set of declared end-to-end runs and the named scenarios inside them is unchanged by this move: the same runs and the same named scenarios are declared and exercised, none is removed, skipped or weakened, and each declared run still reaches its declared outcome.
+- AC-4 — Each declared end-to-end run produces a start report and a finish report for every named scenario it exercises, naming the scenario with its outcome and duration, while that run is still in progress.
+- AC-5 — Each declared end-to-end run closes with a summary consistent with its per-scenario reports, and a scenario that fails is reported as failed and makes that run's outcome failing, observed without altering the declared runs.
+- AC-6 — The declared end-to-end runs and their named scenarios are exactly the set declared before this move, and every declared run completes with all of its named scenarios passing.
 
-### 3. One adapter and one uniform live progress stream
-- This project's test environment is adapted by one adapter that is the only place where the environment's own reporting is translated into the structured progress event stream; the wrapper itself stays environment-agnostic.
-- The progress stream is structured and uniform for the unit suite and for every declared end-to-end run, each event carrying the identity of the test or scenario, its status, its duration and its ordering, in a form the watchdog consumes directly.
-- Progress is exposed as it happens and is readable by a live consumer while the run is still going; it is never accumulated until the end of the run and no translation stage delays it.
-- Translation of this project's test reporting into the structured event stream is found in exactly one adapter for this environment, and the wrapper carries no environment-specific translation.
-- Progress is not accumulated: for both the unit suite and the declared end-to-end runs, progress attributable to early tests or scenarios is readable by a consumer before the run ends.
-- Events from both the unit suite and the declared end-to-end runs are consumed by the watchdog in the same structured shape, each carrying identity, ordering, status and duration.
+### 3. Live progress reaches the watchdog during the run
+- R8 — Output collected while a wrapped run is still going carries the progress reports as they were produced, so live progress derived from it lists the tests or scenarios already started and finished before the run has ended, and shows the run as finished only after its closing summary appears.
+- R9 — A liveness judgement following a wrapped test run sees its ongoing progress reports, so a run that keeps producing progress is distinguished from one that has produced none, and no progress report is held back until the end of the run.
+- AC-7 — Live progress derived from the output collected while a wrapped run is still going lists the tests or scenarios already started and finished when no closing summary is present yet, and reports the run as finished only once the summary is present.
+- AC-8 — A liveness check over a wrapped run that keeps reporting progress does not treat the run as silent, and progress reports appear in the collected run output before the run completes rather than at its end.
 
-### 4. Result fidelity and watchdog liveness
-- The wrapper's reported result equals the real result of what it ran, including a failure of the adaptation itself: nothing is reported as successful while a test or scenario failed, and a fully passing run is not reported as failed.
-- Progress produced by this project's own runs reaches the watchdog as it happens, so a running and progressing test run is judged alive from live progress; a run that produces no progress and no output at all is still judged by the pre-existing attempt logic, and no new hard limit or repeat counter that interrupts the development loop is introduced.
-- The reported overall result always matches the underlying run — a failed test, a failed scenario or a failed adaptation produces a failed result and a fully passing run produces success — demonstrated for both the unit suite and a declared end-to-end run.
-- While a progressing test run executes, progress reaches the watchdog without waiting for completion; a run that produces no progress and no output is still judged by the pre-existing attempt logic, and no new interruption for missing progress was introduced.
-
-### 5. Every stage uses the wrapper and no foreign or documentation-reading checks are added
-- Every stage that runs this project's tests — inside a task, in independent verification, in the release audit and in end-to-end verification — uses the single wrapper and this project's adapter, with no stage running them outside it.
-- The change introduces no automated check that reads a documentation file, and no ready-made adapter or preset for any test environment other than this project's own.
-- Review of the stages that run this project's tests shows each of them — task work, independent verification, release audit, end-to-end verification — going through the single wrapper and this project's adapter, with no direct invocation left behind.
-- Review confirms that no automated check reads documentation text and that no adapter or preset for any other test environment was added.
+### 4. One wrapper path with coverage preserved
+- R10 — The project's unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment through its own adapter, and no stage, gate or scenario of the project invokes these test environments outside it.
+- R11 — No existing test or scenario is deleted, skipped, loosened or replaced by a weaker check as part of this move; coverage of the unit suite and of the declared scenarios is not reduced, and no hard limit or repeat counter that interrupts the development loop is introduced.
+- AC-9 — Review of how this project starts its tests shows that the unit suite and every declared end-to-end run are started only through the single test-progress wrapper, each environment reporting through its own adapter.
+- AC-10 — No test or scenario was removed, skipped or loosened by the move: the unit suite executes at least as many tests as before, the declared scenario set is unchanged, and the change introduces no hard limit or repeat counter that interrupts the development loop.
 
 ## End-to-end Scope
 
@@ -187,29 +177,27 @@ When this project's tests run at any stage — inside a task, in independent ver
 
 ## Scope Boundaries
 
-- An adapter for this project's own test environment that translates that environment's own reporting into the single structured progress event stream.
-- Per-test progress for this project's unit suite, and per-scenario progress for each declared end-to-end run of this project, reported as the run happens.
-- Real-time delivery of that progress to a live consumer and to the watchdog, without accumulation until the end of the run.
-- Rerouting every stage that runs this project's tests — task work, independent verification, release audit, end-to-end verification — onto the single wrapper and this adapter.
-- Preserving the existing test coverage, the existing end-to-end scenario set and every scenario's outcome.
-- Keeping every declared end-to-end run of this project executable and passing on the declared set exactly as before, now reporting per-scenario progress through the adapter.
-- Adapters, presets or templates for any other test environment or other project repository.
-- Changes to product behaviour, the daemon API contract, the removal of the built-in Telegram bot, or the watchdog verdict logic, which belong to other tasks of this release.
-- Exposing test progress to end users through the daemon API or through any client.
-- Turning the wrapper into a general-purpose test framework or a replacement for the project's existing test tooling.
-- Removing, rewriting, skipping, relaxing or narrowing any existing test or end-to-end scenario.
-- Adding any automated check that reads documentation text.
-- Changing the set or the definition of the project's declared end-to-end scenarios.
+- Bringing the project's own unit test suite onto the single test-progress wrapper through an adapter for that environment, with per-test start and finish progress reported as it happens.
+- Bringing the project's declared end-to-end scenario runs onto the same wrapper through an adapter for that environment, with per-scenario start and finish progress reported as it happens, including runs that select named scenarios.
+- Making the per-test and per-scenario progress visible in the output captured during a run so that live progress and the watchdog observe it while the run is still going, not only after it finishes.
+- Closing summary of every wrapped run consistent with its individual progress reports, with failing outcomes reflected on the individual report and on the run.
+- Keeping the declared end-to-end runs, their named scenarios and the unit suite unchanged in coverage, and routing every invocation of these environments through the single wrapper.
+- Changing the wrapper's progress contract, its event shape or the way the watchdog consumes progress; that belongs to the preceding work in this release and is treated here as fixed.
+- Offering ready-made adapters or presets for test environments other than this project's own; a missing environment is adapted when it is needed, never shipped as a preset.
+- Altering the set of declared end-to-end runs, their named scenarios, their deterministic outcomes or their state-reset isolation.
+- Changing product behaviour of the engine, its client-facing protocol or any deployment surface.
+- Removing, skipping, loosening or rewriting existing tests or scenarios to make progress reporting easier.
+- Adding any automated check that reads documentation text; documentation correctness is established by review of the text.
+- Introducing hard limits, repeat counters or backoffs that interrupt the development loop.
 
 ## Risks
 
-- The project's current test tooling may only report at the end of a test or of a whole suite; making events observable in real time may require the project's reporting itself to become incremental, and silent accumulation in an intermediate layer would defeat the task.
-- Very large suites may become slow or noisy once every test emits its own events; the volume of the stream must stay manageable for the watchdog.
-- Some declared end-to-end scenarios produce long silent stretches between their own reporting points; without a start event at scenario begin such a run could be judged silent while it is in fact progressing.
-- Rerouting every stage onto the wrapper touches task work, independent verification, release audit and end-to-end verification at once; a stage left invoking the tests directly would silently bypass the progress contract.
-- Weakening, skipping or dropping any existing test or scenario during the move would conflict with recorded decisions and with the binding end-to-end rules.
-- Adding a guard that reads documentation text would violate a recorded decision and re-enter a loop the owner already rejected.
-- Because this task reroutes the project's whole test environment, its verification has to exercise the declared end-to-end runs themselves; unit-level checks alone cannot show that per-scenario events arrive while a declared run is still going.
+- The move is cross-cutting: it touches the unit suite and every declared end-to-end run at once, so an incomplete migration can leave one environment reporting only a closing summary while the others stream progress.
+- Streaming per-test and per-scenario progress without buffering may require the environments to emit progress incrementally, and a very large suite can produce a large volume of output that the runtime must handle without losing the closing summary.
+- The declared end-to-end runs include slow real-terminal scenarios; adding progress reporting must not introduce non-determinism into scenarios that must keep deterministic outcomes.
+- The change overlaps with the test-progress wrapper work in the same release; if how the wrapper selects an adapter or shapes its events is still settling, this project's own adaptation may need to be aligned with it.
+- Reporting through the adapter must preserve failure visibility: a failure reported only in the closing summary would defeat the purpose for the watchdog.
+- Bringing the environments onto the wrapper may tempt a narrower scenario selection or a skipped slow suite to keep runs short; the declared coverage must stay exactly as before.
 
 ## Open Questions
 
@@ -217,51 +205,39 @@ When this project's tests run at any stage — inside a task, in independent ver
 
 ## Assumptions
 
-- The single wrapper and the internal structured event format already exist from the preceding work of this release; this task delivers this project's adapter and reroutes the project's own test environment onto it.
-- This project's test environment consists of its unit suite and its declared end-to-end runs; those are the surfaces that must be adapted.
-- The declared end-to-end runs already go through the wrapper with this environment selected, so this task makes that selection actually translate the project's real reporting into live per-test and per-scenario events instead of passing it through unchanged.
-- Per-scenario granularity is the natural unit for the end-to-end runs, because a scenario is the smallest thing those runs report; per-test granularity applies to the unit suite.
-- The live consumer of progress is the watchdog and the runtime that feeds it; progress does not need to be shown to end users or to any client.
-- The outcome of a run remains the result the wrapper forwards from the run it wrapped.
-- Observing that scenario progress is live is shown by the order of events for a declared run — a scenario's start event observed before its finish event and before the run ends — rather than by wall-clock timing, so the check stays deterministic across machines.
+- The single test-progress wrapper and its structured progress contract, including the rule that each test environment is brought onto it by its own adapter, already exist from the earlier work of this release; this task consumes that contract rather than defining it.
+- The project's unit environment is its existing unit test suite and its end-to-end environment is its declared scenario runs, which already support exercising a chosen subset of named scenarios.
+- Progress reports appear in the same run output that the runtime captures, which is also what live progress and the liveness judgement read, so no separate channel is required.
+- The readable progress lines and the structured reports come from one and the same execution of the run, not from two runs.
+- An adapter for this project's environments is the single place where an environment's own reporting is translated into the wrapper's progress reports.
 
 ## Related Documents
 
-- docs/prompts.md
-- docs/program/decisions.md
-- docs/program/state.md
+- AGENTS.md
+- FORGEL.md
+- PLAN.md
 
 ## Revision History
 
-- 1.0.0 — initial specification for the task that moves this project's own test environment onto the wrapper adapter; grouped into cohesive work packages and restated with observable behaviour only.
-- 1.0.1 — work packages given explicit titles so each package is a named cohesive behavior set.
-- 1.0.2 — rewritten after the release review defect: the end-to-end scope now names the declared end-to-end commands this task touches and, for each command that declares scenarios, those scenarios, instead of declaring no end-to-end scope while the acceptance requires per-scenario live progress; the live-progress observation is stated as event ordering so it stays deterministic.
-- 1.0.3 — work packages carried as explicit structure with integer requirement and acceptance indices, each package covering at most four acceptance criteria; every requirement and every acceptance criterion appears in exactly one package.
+- 1.0.0 — initial specification: move the project's own unit suite and declared end-to-end scenario runs onto the single test-progress wrapper's adapter, reporting per test and per scenario as they run.
+- 1.0.1 — clarified that per-scenario progress is reported as it happens in declared end-to-end runs and that live progress reaching the watchdog during the run is a required outcome, not only a closing summary.
+- 1.0.2 — stated the end-to-end verification scope explicitly, naming the declared runs and the named scenarios this task touches, so the verification scope matches the per-scenario progress requirement and the acceptance criteria.
+- 1.0.3 — grouped requirements and acceptance into four cohesive work packages of at most four acceptance criteria each, gave each package a title, and restated requirements, acceptance, constraints, goals, stories, risks, open questions and assumptions as observable behaviour only.
 
 
 ## Summary
 
-Moved Forgel's own test environment fully onto the single wrapper's project adapter and closed several progress-stream defects.
+Brought the project's own test environments cleanly onto the single test-progress wrapper in line with the rewritten specification, closing the remaining gaps from the previous attempt.
 
 Changes:
-- Consolidated the project's unit-suite and end-to-end scenario reporting translation into one `ForgelAdapter` shared by both adapter labels, with environment-specific command detection inside the adapter and the generic wrapper loop left environment-agnostic.
-- Added an explicit stream ordering field (`order`) to every emitted progress event, so unit and scenario events share identity, status, duration and ordering.
-- Gave the unit runner an internal event prefix separate from the wrapper's public stream, preventing nested wrapper output inside declared end-to-end scenario logs from leaking into the outer stream and inflating counts.
-- Preserved `env VAR=value` prefixes when translating unit-suite commands.
-- Made adapter setup and output-translation failures fail the run with a failed summary and nonzero exit instead of being reported as successful or as no-tests.
-- Closed the child stdout reader reliably.
-
-Tests added in `tests/test_project_test_environment.py`:
-- unit-suite ordered start/finish pairs and summary totals matching unittest's own reported total;
-- env-prefix preservation into the runner;
-- one shared adapter for both project reporting surfaces;
-- adapter setup and translation failures producing failed results;
-- a real declared end-to-end driver reporting a scenario live through the wrapper;
-- nested wrapper events in scenario output not being translated as outer events.
+- Restored one adapter per project environment (`UnittestAdapter` for the unit suite, `ForgelE2EAdapter` for the declared end-to-end scenario scripts) instead of a single shared adapter object, and restored direct environment detection.
+- Removed the non-spec `order` field from emitted progress events so the wrapper's public event shape stays exactly as fixed by the preceding work.
+- Kept the previous attempt's translation fixes: env-prefix preservation for unit commands, an internal runner event prefix isolated from the public stream, adapter failure reporting as a failed run, and reliable stdout closure.
+- Strengthened tests to cover human-readable start/finish lines for passed, failed and skipped tests, live scenario start/finish reporting before the run ends, closing summary agreement with per-test and per-scenario reports, a failing declared driver reported through the wrapper, `live_progress` showing running before the summary and finished only after it, and the declared e2e run set remaining unchanged and wrapped with its own adapter.
 
 Verification:
-- `python3 -m unittest tests.test_project_test_environment tests.test_test_progress` passed (33 tests).
-- Ran the declared `run_control_e2e.py` acceptance scenario through the wrapper and observed live start/finish events and a clean passed summary with one scenario.
+- `python3 -m unittest tests.test_project_test_environment tests.test_test_progress` passed (36 tests).
+- Ran the declared `tests/e2e/run_control_e2e.py` run whole and its `acceptance_e2e` selection through `forgel.test_wrapper --adapter forgel-e2e`, observing live scenario start/finish reports and passing summaries whose counts matched the per-scenario reports.
 
 ## Files Changed
 
@@ -287,267 +263,286 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "src/forgel/test_wrapper.py", "tests/test_project_test_environment.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["grep", "-rn", "-E", "forgel\\.test_wrapper|python3? -m unittest|unittest discover|pytest|run_blog_e2e", "--exclude-dir=.git", "--exclude-dir=docs", "--exclude-dir=__pycache__", "--exclude-dir=.pytest_cache", "."]` → exit 0
+- `["grep", "-rn", "-E", "forgel\\.test_wrapper|python3? -m unittest|unittest discover", "Makefile", "program.yaml", "environment.yaml", "tests/e2e", "src/forgel", "--exclude-dir=__pycache__"]` → exit 0
+- `["ls", "tests/e2e"]` → exit 0
+- `["grep", "-rn", "scenario_progress", "tests/e2e"]` → exit 0
+- `["ls", "sandbox_tests"]` → exit 0
+- `["grep", "-rn", "-E", "scenario-test|e2e-blog|sandbox_tests|Makefile", "tests", "src/forgel"]` → exit 0
+- `["grep", "-rn", "-E", "wrap_command|wrap_local|sandbox_argv|is_test_command|is_wrapped", "src/forgel"]` → exit 0
+- `["grep", "-rn", "-E", "e2e|test", "src/forgel/environment.py"]` → exit 0
+- `["grep", "-rn", "test_wrapper", "src/forgel"]` → exit 0
+- `["grep", "-rn", "-E", "\"order\"|order field|seq|event shape|test_start|summary", "docs/program/specs/20261220111927_add-the-structured-test-progress-stream-.md", "docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.review.md"]` → exit 0
+- `["ls", "docs/program/agent"]` → exit 0
+- `["grep", "-n", "\"order\"", "docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl"]` → exit 1
+- `["grep", "-rn", "-E", "ForgelAdapter|UnittestAdapter|ForgelE2EAdapter|FORGEL_ADAPTER", "--exclude-dir=__pycache__", "--exclude-dir=.forgel", "--exclude-dir=docs", "."]` → exit 0
+- `["grep", "-n", "ProjectEnvironmentSwitchTest\\|scripts\\|e2e_scenarios", "tests/test_project_test_environment.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=acceptance_e2e", "PYTHONPATH=src", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_control_e2e.py"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "src/forgel/test_wrapper.py", "tests/test_project_test_environment.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_control_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_test_progress"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 1, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_start"}
 passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000402, "order": 2, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 3, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_start"}
 running tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child
-passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child (0.060s)
-FORGEL_TEST_EVENT {"duration": 0.060491, "order": 4, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_finish"}
-running tests.test_project_test_environment.AdapterFidelityTest.test_the_project_reports_through_one_adapter
-passed tests.test_project_test_environment.AdapterFidelityTest.test_the_project_reports_through_one_adapter (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 5, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_the_project_reports_through_one_adapter", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.2e-05, "order": 6, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_the_project_reports_through_one_adapter", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 7, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000355, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_start_fails_the_run", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_start"}
+passed tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child (0.057s)
+FORGEL_TEST_EVENT {"duration": 0.057328, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_a_broken_adapter_translation_fails_a_successful_child", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000118, "status": "passed", "test": "tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter", "type": "test_finish"}
+running tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter
+passed tests.test_project_test_environment.AdapterFidelityTest.test_each_project_environment_reports_through_its_own_adapter (0.000s)
+running tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter", "type": "test_start"}
+passed tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter (0.002s)
+running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper
+FORGEL_TEST_EVENT {"duration": 0.002192, "status": "passed", "test": "tests.test_project_test_environment.DeclaredProjectEnvironmentTest.test_the_declared_runs_use_the_wrapper_and_their_own_adapter", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper (0.405s)
+FORGEL_TEST_EVENT {"duration": 0.405162, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_failure_is_reported_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper (1.689s)
-FORGEL_TEST_EVENT {"duration": 1.688741, "order": 8, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 9, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper (1.214s)
+FORGEL_TEST_EVENT {"duration": 1.213964, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_declared_driver_reports_a_scenario_live_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation
 passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000639, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end
-FORGEL_TEST_EVENT {"duration": 0.000624, "order": 10, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_a_project_e2e_command_is_detected_for_its_own_translation", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 11, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end (1.942s)
-FORGEL_TEST_EVENT {"duration": 1.94187, "order": 12, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 13, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end (1.921s)
+FORGEL_TEST_EVENT {"duration": 1.921391, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_e2e_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated (0.212s)
-FORGEL_TEST_EVENT {"duration": 0.212445, "order": 14, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 15, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated (0.143s)
+FORGEL_TEST_EVENT {"duration": 0.142866, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_nested_wrapper_events_in_scenario_output_are_not_translated", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none (1.665s)
-FORGEL_TEST_EVENT {"duration": 1.665294, "order": 16, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 17, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none (1.680s)
+FORGEL_TEST_EVENT {"duration": 1.680314, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_no_new_events_appear_while_a_scenario_produces_none", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events (0.987s)
-FORGEL_TEST_EVENT {"duration": 0.987448, "order": 18, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_finish"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events (0.978s)
+FORGEL_TEST_EVENT {"duration": 0.978402, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_scenario_reports_become_live_structured_events", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 19, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_start"}
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario (0.037s)
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario (0.036s)
+FORGEL_TEST_EVENT {"duration": 0.036304, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_start"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay
-FORGEL_TEST_EVENT {"duration": 0.037195, "order": 20, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_control_driver_reports_each_selected_scenario", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 21, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_start"}
 passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay (0.015s)
-FORGEL_TEST_EVENT {"duration": 0.01484, "order": 22, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 23, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.014811, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_release_session_driver_reports_its_scenarios_and_replay", "type": "test_finish"}
 running tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own
-passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own (0.130s)
-FORGEL_TEST_EVENT {"duration": 0.130229, "order": 24, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_start"}
+passed tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own (0.139s)
+FORGEL_TEST_EVENT {"duration": 0.13889, "status": "passed", "test": "tests.test_project_test_environment.ProjectE2ETranslationTest.test_the_translation_starts_no_test_on_its_own", "type": "test_finish"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 25, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_start"}
 passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail (0.183s)
-FORGEL_TEST_EVENT {"duration": 0.182548, "order": 26, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 27, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.183268, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_failing_test_reports_failed_and_keeps_its_detail", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress (1.038s)
-FORGEL_TEST_EVENT {"duration": 1.037944, "order": 28, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 29, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_start"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress (1.028s)
+FORGEL_TEST_EVENT {"duration": 1.028353, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_running_test_shows_readable_and_structured_progress", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner (0.186s)
-FORGEL_TEST_EVENT {"duration": 0.185925, "order": 30, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 31, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_start"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner (0.188s)
+FORGEL_TEST_EVENT {"duration": 0.187684, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_a_unit_suite_env_prefix_reaches_the_runner", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary", "type": "test_start"}
+running tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary (0.986s)
+FORGEL_TEST_EVENT {"duration": 0.985615, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_live_progress_lists_finished_tests_before_the_summary", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_start"}
 running tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result
-passed tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result (0.184s)
-FORGEL_TEST_EVENT {"duration": 0.18444, "order": 32, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_finish"}
+passed tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result (0.187s)
+FORGEL_TEST_EVENT {"duration": 0.186959, "status": "passed", "test": "tests.test_project_test_environment.UnitSuiteProgressTest.test_the_unit_suite_reports_ordered_pairs_that_match_its_result", "type": "test_finish"}
 running tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 33, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_start"}
 passed tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule (0.003s)
 running tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role
-FORGEL_TEST_EVENT {"duration": 0.003012, "order": 34, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 35, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.010878, "order": 36, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002927, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_every_listed_role_receives_the_test_progress_rule", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_start"}
 passed tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role (0.011s)
 running tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example
+FORGEL_TEST_EVENT {"duration": 0.010512, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_removing_the_rule_fails_the_process_rule_check_for_every_role", "type": "test_finish"}
 passed tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_start"}
 running tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 37, "status": "running", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6e-05, "order": 38, "status": "passed", "test": "tests.test_test_progress.ProcessRuleDeliveryTest.test_the_delivered_rule_names_no_environment_tool_or_example", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 39, "status": "running", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_start"}
-passed tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests (0.003s)
+passed tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001802, "status": "passed", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper
-FORGEL_TEST_EVENT {"duration": 0.002782, "order": 40, "status": "passed", "test": "tests.test_test_progress.ProjectEnvironmentSwitchTest.test_the_project_suite_runs_through_the_wrapper_and_keeps_its_tests", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 41, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_start"}
-passed tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper (0.255s)
-FORGEL_TEST_EVENT {"duration": 0.255386, "order": 42, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 43, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper (0.202s)
+FORGEL_TEST_EVENT {"duration": 0.202276, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_orchestrator_e2e_environment_runs_through_the_wrapper", "type": "test_finish"}
 running tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper (0.242s)
-FORGEL_TEST_EVENT {"duration": 0.241724, "order": 44, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper (0.239s)
+FORGEL_TEST_EVENT {"duration": 0.239306, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_qa_local_runs_checks_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 45, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_start"}
-passed tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper (0.254s)
-FORGEL_TEST_EVENT {"duration": 0.254489, "order": 46, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 47, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper (0.250s)
+FORGEL_TEST_EVENT {"duration": 0.250055, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_coder_runs_test_commands_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper (0.237s)
-FORGEL_TEST_EVENT {"duration": 0.236678, "order": 48, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 49, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_start"}
+passed tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper (0.191s)
+FORGEL_TEST_EVENT {"duration": 0.190724, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_controller_runs_test_commands_through_the_wrapper", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_start"}
 running tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper
-passed tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper (0.237s)
-FORGEL_TEST_EVENT {"duration": 0.236639, "order": 50, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_finish"}
+passed tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper (0.244s)
+FORGEL_TEST_EVENT {"duration": 0.244117, "status": "passed", "test": "tests.test_test_progress.StageWrapperTest.test_the_release_audit_runs_the_unit_suite_through_the_wrapper", "type": "test_finish"}
 running tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 51, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_start"}
-passed tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test (0.195s)
-FORGEL_TEST_EVENT {"duration": 0.195302, "order": 52, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 53, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_start"}
+passed tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test (0.185s)
+FORGEL_TEST_EVENT {"duration": 0.185284, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_a_run_reports_start_finish_and_summary_for_each_test", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_start"}
 running tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status
-passed tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status (0.549s)
-FORGEL_TEST_EVENT {"duration": 0.548608, "order": 54, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 55, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_start"}
+passed tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status (0.533s)
+FORGEL_TEST_EVENT {"duration": 0.533354, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_abnormal_runs_report_their_real_status", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_start"}
 running tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going
-passed tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going (1.419s)
-FORGEL_TEST_EVENT {"duration": 1.41885, "order": 56, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 57, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_start"}
+passed tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going (1.415s)
+FORGEL_TEST_EVENT {"duration": 1.415217, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_finish_entries_arrive_while_the_run_is_still_going", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_start"}
 running tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape
-passed tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape (0.452s)
-FORGEL_TEST_EVENT {"duration": 0.452312, "order": 58, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_finish"}
+passed tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape (0.458s)
+FORGEL_TEST_EVENT {"duration": 0.457546, "status": "passed", "test": "tests.test_test_progress.TestProgressStreamTest.test_two_wrapped_environments_share_the_same_event_shape", "type": "test_finish"}
 running tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 59, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
-passed tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end (2.229s)
-FORGEL_TEST_EVENT {"duration": 2.229109, "order": 60, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 61, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end (2.215s)
+FORGEL_TEST_EVENT {"duration": 2.215421, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_live_progress_reaches_the_liveness_judgement_before_the_end", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_start"}
 running tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue
-passed tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue (0.741s)
-FORGEL_TEST_EVENT {"duration": 0.741304, "order": 62, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 63, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue (0.575s)
+FORGEL_TEST_EVENT {"duration": 0.575454, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_repeated_runs_are_independent_and_leave_no_residue", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_start"}
 running tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained
-passed tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained (0.282s)
-FORGEL_TEST_EVENT {"duration": 0.282103, "order": 64, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "order": 65, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_start"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained (0.199s)
+FORGEL_TEST_EVENT {"duration": 0.199394, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_sandbox_wrapper_is_self_contained", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_start"}
 running tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue
-passed tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue (1.552s)
-FORGEL_TEST_EVENT {"duration": 1.552197, "order": 66, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_finish"}
+passed tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue (1.556s)
+FORGEL_TEST_EVENT {"duration": 1.55603, "status": "passed", "test": "tests.test_test_progress.WrapperOutcomeTest.test_timeout_and_cancellation_end_as_terminated_without_residue", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 33 tests in 16.997s
+Ran 36 tests in 17.449s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "order": 67, "passed": 33, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 36, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: test_progress|test-progress|progress_event|TestProgress|test_progress_wrapper @ . — Find existing test progress wrapper and adapter code
-- search_files: adapters?|adapter @ . src/forgel/**/*.py — Locate adapter modules
-- list_files — Inspect tests layout including e2e folder
-- list_files — List engine modules
-- search_files: test_wrapper|wrapper|TEST_PROGRESS|progress event @ src/forgel — Find wrapper implementation
-- read_file: src/forgel/test_wrapper.py — Read the wrapper and existing adapters
-- read_file: environment.yaml — Read the project's declared test environment and e2e runs
-- read_file: Makefile — Read project test and e2e commands
-- read_file: tests/test_test_progress.py — Read existing test-progress tests
-- search_files: FORGEL_SCENARIO_START|FORGEL_SCENARIO_FINISH @ . — Check whether e2e scripts emit scenario progress reports
-- search_files: test_wrapper @ . tests/**/*.py — Find tests covering wrapper and stage wiring
-- read_file: tests/test_project_test_environment.py — Read the project test-environment tests
-- read_file: tests/e2e/scenario_progress.py — Read the e2e scenario progress helper
-- bash: tail -n 20 docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl 2>/dev/null || true — Check prior session steps for this task
-- run: ['wc', '-l', 'docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'] — Find transcript length to inspect prior session work
-- search_files: scenario_progress|FORGEL_SCENARIO @ tests/e2e — See which e2e scripts use the scenario progress helper
-- search_files: environment\.yaml|test_wrapper|forgel\.test_wrapper @ . src/**/*.py — Find stage wiring that selects wrapper or test commands
-- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Inspect prior steps of this task to understand what remains
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress', '-v'] — Run existing tests around the wrapper and project test environment
-- search_files: 20261220111927 @ . — Find any review, QA or state artifacts for this task
-- search_files: scenario_progress|test_wrapper @ . docs/program/*.md — Check program state/plan for context of this task
-- search_files: 20261220111927 @ docs/program — Locate task records in program state
-- search_files: test wrapper|test_wrapper|adapter @ . docs/program/specs/*.md — Read sibling task specifications for the wrapper scope
-- search_files: wrapper|adapter|test progress @ docs/program — Find release plan and state references to this task
-- list_files — List task specifications for the current release
-- run: ['ls', 'docs/program/specs'] — List task specs to identify sibling wrapper tasks
-- read_file: docs/program/state.md — Check current release task state and notes
-- read_file: docs/program/specs/20261220111927_add-the-structured-test-progress-stream-.md — Read the sibling wrapper task spec to see what this task adds
-- read_file: docs/program/specs/20261219004119_move-this-project-s-own-test-environment.md — Read earlier version of this task spec for context
-- read_file: docs/program/specs/20261219004119_add-a-structured-test-progress-stream-on.md — Read earlier wrapper task spec for context
-- read_file: tests/e2e/run_session_e2e.py — Inspect session e2e scenario reporting
-- read_file: tests/e2e/run_release_session_e2e.py — Inspect release-session e2e scenario reporting
-- read_file: tests/e2e/run_control_e2e.py — Inspect control e2e scenario reporting
-- read_file: tests/e2e/run_self_hosting_e2e.py — Inspect self-hosting e2e scenario reporting
-- read_file: tests/e2e/run_client_e2e.py — Inspect client e2e scenario reporting
-- read_file: tests/e2e/run_client_terminal_e2e.py — Inspect terminal e2e scenario reporting
-- read_file: src/forgel/task_qa.py — Inspect QA stage test invocation path
-- read_file: src/forgel/release_train.py — Placeholder; will search for _run_program_units
-- search_files: def _run_program_units @ src/forgel — Locate release audit unit runner
-- search_files: def _run_qa_environment|run_test|def _run_command @ src/forgel — Locate stage invocation helpers
-- read_file: src/forgel/orchestrator.py — Inspect orchestrator e2e wrapping path
-- read_file: src/forgel/sandbox.py — Inspect sandbox test runner path
-- read_file: src/forgel/release_train.py — Inspect release audit program units runner
-- read_file: src/forgel/orchestrator.py — Inspect orchestrator e2e environment execution
-- read_file: src/forgel/coding_agent.py — Inspect coder command execution path
-- read_file: src/forgel/task_qa.py — Inspect QA sandbox test check path
-- read_file: src/forgel/controller.py — Inspect controller test run path
-- read_file: src/forgel/repo_init.py — Inspect repo init command path
-- search_files: def scenario_selection|SCENARIO_RUNNERS|SCENARIOS|FORGEL_E2E_SCENARIOS @ tests/e2e — Inspect e2e scenario selection and drivers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read terminal e2e driver ending and selection
-- search_files: requested =|def main|selected = @ tests/e2e/run_client_terminal_e2e.py — Find terminal e2e scenario selection
-- read_file: environment/Dockerfile — Check whether wrapper module is available in sandbox
-- search_files: def sandbox_argv|is_wrapped|_exec\(|mount|PYTHONPATH @ src/forgel/sandbox.py — Inspect sandbox mounting and command execution
-- read_file: src/forgel/sandbox.py — Inspect sandbox session creation and wrapper availability
-- search_files: unittest discover -s tests @ . — Find declared unit commands and direct invocations
-- search_files: run_self_hosting_e2e|run_control_e2e|run_release_session_e2e|run_client_terminal_e2e|run_session_e2e|run_client_e2e @ . — Find all references to declared e2e scripts
-- search_files: python3 -m forgel.test_wrapper|python .*tests/e2e/run_ @ tests/e2e/README.md — Check documented e2e commands for direct invocations
-- search_files: tests/e2e/run_ @ . docs/**/*.md — Find documented direct e2e invocations
-- search_files: run_control_e2e @ tests/e2e/README.md — Check control e2e documentation command
-- read_file: tests/test_environment.py — Inspect environment tests around e2e commands
-- read_file: tests/test_e2e.py — Inspect e2e test checks on declared scripts
-- search_files: ADAPTER_UNITTEST|ADAPTER_FORGEL_E2E|ForgelE2EAdapter|UnittestAdapter|scenario_progress @ . — Find all references to project adapters
-- search_files: test_wrapper|scenario_progress @ docs/program/agent — See whether a prior task report mentions these files
-- search_files: 20261220111927_add-the-structured-test-progress-stream @ docs/program — Find task record for sibling wrapper task
-- search_files: 20261219004119_move-this-project-s-own-test-environment|20261220111927_move-this-project-s-own-test-environment @ docs/program — Find any task record for this task
-- run: ['ls', 'docs/program/agent'] — List latest agent artifacts to see mature tasks
-- search_files: move-this-project-s-own-test-environment @ docs/program/agent — Find any prior artifact for this task title
-- run: ['ls', '-la', 'docs/program'] — Inspect program control artifacts and timestamps
-- read_file: docs/program/agent/20261219004119_move-this-project-s-own-test-environment.review.md — Read earlier review of the same feature
-- read_file: docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.review.md — Read review of sibling task to see scope delivered
-- read_file: docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.qa.md — Read QA evidence of sibling task
-- read_file: src/forgel/watchdog.py — Inspect how the watchdog consumes live test progress
-- read_file: docs/liveness.md — Read liveness documentation for test progress contract
-- search_files: live_progress|event_count|recent|test_start|test_finish @ src/forgel — Find all consumers of the test progress event shape
-- read_file: docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md — Read the current task spec from disk including end-to-end scope
-- search_files: parse_event|event_line|start_event|finish_event|summary_event|live_progress @ . — Find tests that assert exact event shape
-- search_files: FORGEL_TEST_EVENT @ . — Find tests consuming wrapper events
-- search_files: "seq"|sequence|"order"|"index" @ src/forgel/progress.py — Check existing event ordering field conventions
-- search_files: "seq":|"sequence":|"order": @ src/forgel — Find ordering field conventions across engine events
-- read_file: tests/e2e/run_client_e2e.py — Estimate runtime and scope of the client e2e declared run
-- read_file: tests/e2e/run_self_hosting_e2e.py — Estimate runtime and scope of self-hosting e2e
-- read_file: tests/e2e/run_control_e2e.py — Inspect control e2e driver structure for a lightweight real-run test
-- read_file: tests/e2e/run_control_e2e.py — Inspect acceptance_e2e scenario to judge cost and feasibility
-- read_file: docs/program/agent/20261219004119_add-a-structured-test-progress-stream-on.review.md — Compare old sibling task review to see what new task added
-- read_file: docs/program/agent/20261219004119_move-this-project-s-own-test-environment.qa.md — Read old task QA evidence to see coverage already proven
-- search_files: FORGEL_E2E_SCENARIOS|::|scenarios @ src/forgel/environment.py — Understand how declared scenario arguments drive the e2e script
-- search_files: e2e_scenarios|scenarios\( @ src/forgel — Find how scenario arguments are passed to e2e commands
-- read_file: src/forgel/task_qa.py — Check how declared e2e scenarios are passed to the runner
-- edit_file: src/forgel/test_wrapper.py — Give every progress event its order in the stream
-- edit_file: src/forgel/test_wrapper.py — Consolidate the project's reporting translation into one adapter and keep env prefixes
-- edit_file: src/forgel/test_wrapper.py — Keep stripping a leading env wrapper even without assignments
-- edit_file: src/forgel/test_wrapper.py — Report an adapter setup failure as a failed run
-- edit_file: src/forgel/test_wrapper.py — Record an adapter translation failure without losing the run
-- edit_file: src/forgel/test_wrapper.py — Make a failed adaptation fail the overall result
-- edit_file: tests/test_project_test_environment.py — Import regex helper for checking unittest's reported total
-- edit_file: tests/test_project_test_environment.py — Cover ordering, result fidelity and adaptation failure of the project adapter
-- edit_file: tests/test_project_test_environment.py — Demonstrate live per-scenario events for a declared end-to-end driver through the wrapper
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', '-v'] — Run the updated project test-environment tests
-- edit_file: src/forgel/test_wrapper.py — Close the child's output stream when reading finishes
-- run: ['python3', '-m', 'unittest', 'tests.test_test_progress', '-v'] — Verify wrapper changes against the general test-progress tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=acceptance_e2e', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_control_e2e.py'] — Exercise a real declared end-to-end scenario through the adapter
-- run: ['env', 'FORGEL_E2E_SCENARIOS=acceptance_e2e', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Run the declared end-to-end acceptance scenario through the wrapper with the available Python executable
-- edit_file: src/forgel/test_wrapper.py — Separate the unit runner's internal events from the wrapper's public stream
-- edit_file: src/forgel/test_wrapper.py — Let the adapter parse its internal runner events without accepting nested public events
-- edit_file: src/forgel/test_wrapper.py — Emit the unit runner's internal events with their own prefix
-- edit_file: src/forgel/test_wrapper.py — Translate only this project's own runner and scenario reports
-- edit_file: src/forgel/test_wrapper.py — Translate only this project's own runner and scenario reports
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', '-v'] — Verify the internal runner prefix change and updated tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=acceptance_e2e', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Confirm the declared scenario stream now contains only its own scenario events
-- edit_file: tests/test_project_test_environment.py — Guard against nested wrapper events leaking into the scenario stream
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress', '-v'] — Run all affected repository tests after the stream isolation fix
-- read_file: src/forgel/test_wrapper.py — Review the final adapter and detection region
-- read_file: src/forgel/test_wrapper.py — Review the event stream and parsing region
-- read_file: src/forgel/test_wrapper.py — Review the run_wrapped adaptation failure handling
-- edit_file: tests/test_project_test_environment.py — Assert the project's two reporting surfaces share one adapter
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Final run of the affected test modules
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/test_wrapper.py', 'tests/test_project_test_environment.py'] — Check the changed Python files compile cleanly
+- read_file: src/forgel/test_wrapper.py — Inspect the existing wrapper implementation from the previous attempt.
+- read_file: tests/test_project_test_environment.py — Inspect the existing project test environment tests.
+- read_file: tests/test_test_progress.py — Inspect the wrapper progress contract tests.
+- read_file: environment.yaml — Check the declared e2e runs and unit test command wiring.
+- read_file: tests/e2e/scenario_progress.py — Inspect the e2e scenario progress helper.
+- read_file: docs/program/specs/20261220111927_move-this-project-s-own-test-environment.md — Read the current rewritten specification.
+- read_file: Makefile — Check how the project starts its unit suite.
+- search_files: unittest discover|python3? -m unittest|forgel\.test_wrapper @ . !docs/** — Find all invocations of the unit suite and wrapper across the project.
+- search_files: test_wrapper|live_progress|test_progress @ src/forgel/watchdog.py — Check how the liveness judgement consumes progress.
+- run: ['grep', '-rn', '-E', 'forgel\\.test_wrapper|python3? -m unittest|unittest discover|pytest|run_blog_e2e', '--exclude-dir=.git', '--exclude-dir=docs', '--exclude-dir=__pycache__', '--exclude-dir=.pytest_cache', '.'] — Find every test invocation in code and configuration outside docs.
+- read_file: .github/workflows/image.yml — Check CI test invocation.
+- list_files — List declared e2e scripts and helpers.
+- read_file: program.yaml — Check declared project repositories and test commands.
+- run: ['grep', '-rn', '-E', 'forgel\\.test_wrapper|python3? -m unittest|unittest discover', 'Makefile', 'program.yaml', 'environment.yaml', 'tests/e2e', 'src/forgel', '--exclude-dir=__pycache__'] — Find test invocations in the active code and config only.
+- run: ['ls', 'tests/e2e'] — List e2e scripts and helpers.
+- run: ['grep', '-rn', 'scenario_progress', 'tests/e2e'] — Check that every declared e2e scenario script reports each scenario through the helper.
+- run: ['ls', 'sandbox_tests'] — See whether the scenario-test target runs a real test suite.
+- read_file: src/forgel/watchdog.py — Inspect how watchdog liveness evidence includes test progress.
+- run: ['grep', '-rn', '-E', 'scenario-test|e2e-blog|sandbox_tests|Makefile', 'tests', 'src/forgel'] — See if tests assert on Makefile targets or sandbox suite.
+- read_file: tests/e2e/run_control_e2e.py — Check the declared scenario driver reports each scenario and failing outcome.
+- read_file: tests/e2e/gate_report.py — Check how declared e2e runs summarize scenarios.
+- read_file: tests/e2e/run_self_hosting_e2e.py — Check self-hosting scenario reporting.
+- read_file: tests/e2e/run_client_e2e.py — Check client e2e scenario reporting.
+- read_file: tests/e2e/run_session_e2e.py — Check session e2e scenario reporting.
+- read_file: tests/e2e/run_release_session_e2e.py — Check release session e2e scenario reporting.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Check client terminal e2e scenario reporting.
+- run: ['grep', '-rn', '-E', 'wrap_command|wrap_local|sandbox_argv|is_test_command|is_wrapped', 'src/forgel'] — Check every engine path that runs tests goes through the wrapper.
+- run: ['grep', '-rn', '-E', 'e2e|test', 'src/forgel/environment.py'] — Check how declared e2e and test commands are parsed and used.
+- run: ['grep', '-rn', 'test_wrapper', 'src/forgel'] — List files integrating the test wrapper.
+- run: ['grep', '-rn', '-E', '"order"|order field|seq|event shape|test_start|summary', 'docs/program/specs/20261220111927_add-the-structured-test-progress-stream-.md', 'docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.review.md'] — Check the fixed progress contract from the preceding task for the order field.
+- run: ['ls', 'docs/program/agent'] — Locate prior review/report for this task to see baseline.
+- run: ['grep', '-n', '"order"', 'docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'] — Check whether the order field was added during this task's previous attempt.
+- read_file: docs/program/agent/20261220111927_add-the-structured-test-progress-stream-.md — Read previous task report to see the fixed wrapper contract and baseline adapters.
+- bash: python3 - <<'PY'
+import json
+path='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'
+for i,line in enumerate(open(path),1):
+    try: obj=json.loads(line)
+    except Exception: continue
+    s=json.dumps(obj)
+    if '"tool"' in s and ('edit_file' in s or 'write_file' in s):
+        # print compact info
+        print(i, obj.get('tool'), obj.get('path'), 'old_len', len(obj.get('old','')), 'new_len', len(obj.get('new','')))
+        if obj.get('path','').endswith('test_wrapper.py'):
+            print('  OLD:', repr(obj.get('old','')[:200]))
+            print('  NEW:', repr(obj.get('new','')[:400]))
+PY — Inspect the previous attempt's edits to distinguish baseline from changes.
+- run: ['python3', '-c', "import json\np='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'\nfor i,line in enumerate(open(p),1):\n try: o=json.loads(line)\n except Exception: continue\n if o.get('tool') in ('edit_file','write_file'):\n  print(i,o.get('tool'),o.get('path'),'old',len(o.get('old','')),'new',len(o.get('new','')))\n  if str(o.get('path','')).endswith('test_wrapper.py'):\n   print(' OLD',repr(o.get('old','')[:160]))\n   print(' NEW',repr(o.get('new','')[:300]))"] — Inspect the previous attempt's edits to distinguish baseline from changes.
+- bash: python3 -c "
+import json
+p='docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl'
+for i,line in enumerate(open(p),1):
+    try: o=json.loads(line)
+    except Exception: continue
+    if o.get('tool') in ('edit_file','write_file'):
+        print(i,o.get('tool'),o.get('path'),'old',len(o.get('old','')),'new',len(o.get('new','')))
+" — List the previous attempt's edits to identify baseline changes.
+- search_files: payload\["order"\]|"order" @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Check whether the previous attempt's transcript records adding the order field.
+- search_files: ForgelAdapter|UnittestAdapter|FORGEL_RUNNER_EVENT @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Check previous attempt edits around adapters.
+- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Inspect transcript structure to locate prior attempts.
+- search_files: test_wrapper\.py: lines|class UnittestAdapter|class ForgelE2EAdapter|class ForgelAdapter|ADAPTER_OBJECTS @ docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Locate the baseline wrapper content recorded in the previous attempt.
+- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Inspect the baseline wrapper observation from the previous attempt.
+- read_file: docs/program/agent/20261220111927_move-this-project-s-own-test-environment.transcript.jsonl — Read the baseline wrapper source recorded before previous edits.
+- run: ['grep', '-rn', '-E', 'ForgelAdapter|UnittestAdapter|ForgelE2EAdapter|FORGEL_ADAPTER', '--exclude-dir=__pycache__', '--exclude-dir=.forgel', '--exclude-dir=docs', '.'] — Find all references to adapter classes before restoring separate adapters.
+- edit_file: src/forgel/test_wrapper.py — Keep the wrapper's fixed event shape unchanged by removing the added order field.
+- edit_file: src/forgel/test_wrapper.py — Restore a separate adapter for each of the project's two test environments.
+- edit_file: src/forgel/test_wrapper.py — Map each environment label to its own adapter instance.
+- edit_file: src/forgel/test_wrapper.py — Detect each environment's own adapter without a shared adapter object.
+- edit_file: tests/test_project_test_environment.py — Assert stream ordering without changing the wrapper event shape.
+- edit_file: tests/test_project_test_environment.py — Verify human-readable start and finish lines for every test outcome.
+- edit_file: tests/test_project_test_environment.py — Reflect the requirement that each test environment uses its own adapter.
+- read_file: tests/test_project_test_environment.py — Locate scenario live progress test assertions to extend.
+- read_file: tests/test_project_test_environment.py — Locate the declared driver wrapper test to update and extend.
+- read_file: tests/test_project_test_environment.py — Locate the environment switch test to strengthen declared set checks.
+- edit_file: tests/test_project_test_environment.py — Check readable scenario finish lines alongside the structured events.
+- edit_file: tests/test_project_test_environment.py — Verify a failing declared scenario yields a failed report and failing run without the order field.
+- edit_file: tests/test_project_test_environment.py — Cover live progress semantics for in-flight runs and closing summaries.
+- edit_file: tests/test_project_test_environment.py — Check the declared e2e run set was not reduced or changed.
+- read_file: tests/test_project_test_environment.py — Read the environment switch test to apply the remaining edit.
+- read_file: tests/test_project_test_environment.py — Find the declared environment test snippet for the edit.
+- search_files: class ProjectEnvironmentSwitchTest|assertIn\(name, scripts\) @ tests/test_project_test_environment.py — Locate the environment switch test lines.
+- run: ['grep', '-n', 'ProjectEnvironmentSwitchTest\\|scripts\\|e2e_scenarios', 'tests/test_project_test_environment.py'] — Locate the environment switch test in the file.
+- search_files: ProjectEnvironmentSwitch|e2e_scenarios|PROJECT_E2E_SCRIPTS @ tests/test_project_test_environment.py — Find the environment test after edits.
+- read_file: tests/test_project_test_environment.py — Inspect the tail of the test file.
+- edit_file: tests/test_project_test_environment.py — Load the declared project environment for the coverage checks.
+- edit_file: tests/test_project_test_environment.py — Assert the declared e2e runs and named scenario selections stay unchanged and wrapped.
+- edit_file: tests/test_project_test_environment.py — Parse the declared command strings with shell splitting.
+- edit_file: tests/test_project_test_environment.py — Use shell splitting consistently for declared commands.
+- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress', '-v'] — Run the task tests after restoring separate adapters and the fixed event shape.
+- search_files: order @ tests/test_project_test_environment.py — Find any remaining order field assertions.
+- search_files: order @ src/forgel/test_wrapper.py — Find any remaining order field in the wrapper.
+- read_file: tests/test_project_test_environment.py — Read the broken adapter test snippet.
+- edit_file: tests/test_project_test_environment.py — Drop the last assertion on the removed order field.
+- edit_file: tests/test_project_test_environment.py — Prove scenario start and finish reports arrive while the declared run is still going.
+- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Run the task tests after the final test updates.
+- read_file: src/forgel/environment.py — Check how declared scenario selection commands are materialized.
+- search_files: e2e_scenarios|FORGEL_E2E_SCENARIOS|scenarios_for @ src/forgel — Find how declared scenario selections turn into env values.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=acceptance_e2e', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Exercise a declared end-to-end scenario through the wrapper to verify live progress and passing summary.
+- read_file: src/forgel/test_wrapper.py — Review the restored per-environment adapters and detection.
+- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/test_wrapper.py', 'tests/test_project_test_environment.py'] — Check the changed files compile cleanly.
+- edit_file: src/forgel/test_wrapper.py — Remove a leftover adapter method left from the shared-adapter experiment.
+- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_control_e2e.py'] — Run the declared control end-to-end run whole through the wrapper to verify per-scenario progress and summary.
+- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_test_progress'] — Final run of the task tests after the last wrapper edit.
