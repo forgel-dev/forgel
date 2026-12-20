@@ -13,13 +13,14 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from . import daemon_api, questions as question_store
+from .i18n import t as _t
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .projects import ProjectError, resolve_project
 from .session import get_session_project
 
 # The operations this module serves inside the daemon.
-HANDLED_OPERATIONS = frozenset({"interrupt"})
+HANDLED_OPERATIONS = frozenset({"questions", "interrupt"})
 
 
 def _project_ref(project: Mapping[str, Any]) -> dict[str, str]:
@@ -97,6 +98,51 @@ def pending_questions(
     return items, ref, ""
 
 
+def _question_text(item: Mapping[str, Any]) -> str:
+    """One pending question and its options, for a person reading the list."""
+
+    lines = [str(item.get("prompt") or "")]
+    if item.get("multi_select"):
+        lines.append("   " + _t("en", "client_question_multi"))
+    for index, option in enumerate(item.get("options") or []):
+        label = f"{chr(97 + index)}) {option.get('label', '')}"
+        description = str(option.get("description") or "").strip()
+        if description:
+            label += " — " + description
+        lines.append("   " + label)
+    lines.append("   " + _t("en", "client_question_free_text"))
+    return "\n".join(lines)
+
+
+def list_questions(
+    home: Path | str, params: Mapping[str, Any]
+) -> dict[str, Any]:
+    """List every pending question of the caller's scope, oldest first."""
+
+    ledger = Ledger(Path(home) / "ledger.sqlite3")
+    try:
+        items, project, error = pending_questions(ledger, params)
+    finally:
+        ledger.close()
+    if error:
+        return _envelope(False, "questions", "", error)
+    if items:
+        lines = [_t("en", "client_questions_header", count=len(items))]
+        for number, item in enumerate(items, 1):
+            label = _question_text(item)
+            if project is None:
+                belonging = item.get("project") or {}
+                label = f"[{belonging.get('id', '')}] " + label
+            lines.append(f"{number}. " + label)
+            lines.append(f"   [{item['id']}]")
+        text = "\n".join(lines)
+    else:
+        text = _t("en", "client_questions_none")
+    return _envelope(
+        True, "questions", text, project=project, questions=items
+    )
+
+
 def interrupt_request(
     home: Path | str,
     params: Mapping[str, Any],
@@ -152,6 +198,8 @@ def execute(
 ) -> dict[str, Any]:
     """Carry out one API operation this module serves."""
 
+    if operation == "questions":
+        return list_questions(home, params)
     if operation == "interrupt":
         return interrupt_request(home, params, registry)
     raise daemon_api.ApiError(

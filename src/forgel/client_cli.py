@@ -26,7 +26,6 @@ import threading
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import api_questions
 from . import api_requests
 from . import language
 from . import model_adapters
@@ -1012,30 +1011,23 @@ def _question_text(args: Any, item: dict[str, Any]) -> str:
 
 
 def questions(settings: Settings, ledger: Ledger, args: Any) -> int:
-    """The decisions the agents wait for the owner to make, oldest first.
+    """The decisions the agents wait for the owner to make, oldest first."""
 
-    With a project set, only that project's pending questions are listed; with
-    no project set, every project's pending questions are listed as one ordered
-    list, each labelled with the project it belongs to.
-    """
-
-    items, project, error = api_questions.pending_questions(
-        ledger,
-        {
-            "project": str(getattr(args, "project_id", "") or ""),
-            "session": getattr(args, "session", None) or "",
-        },
-    )
-    if error:
-        return fail(args, "questions", error)
+    try:
+        project = target(ledger, args)
+    except ProjectError as exc:
+        return fail(args, "questions", str(exc))
+    layout = ProjectLayout.detect(project["workspace"])
+    items = [
+        question.payload()
+        for question in question_store.pending(layout)
+    ]
     if items:
         lines = [_say(args, "client_questions_header", count=len(items))]
         for number, item in enumerate(items, 1):
-            label = _question_text(args, item)
-            if project is None:
-                belonging = item.get("project") or {}
-                label = f"[{belonging.get('id', '')}] " + label
-            lines.append(f"{number}. " + label)
+            lines.append(
+                f"{number}. " + _question_text(args, item)
+            )
             lines.append(f"   [{item['id']}]")
         text = "\n".join(lines)
     else:
@@ -1046,7 +1038,7 @@ def questions(settings: Settings, ledger: Ledger, args: Any) -> int:
             True,
             "questions",
             text,
-            project=project,
+            project=project_ref(project),
             questions=items,
         ),
     )

@@ -12,6 +12,7 @@ socket endpoint without the engine's command surface.
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 import socket
@@ -1716,6 +1717,70 @@ class InterruptionTest(_DaemonCase):
             self.assertEqual(
                 [item["id"] for item in result["result"]["questions"]],
                 [asked.id],
+            )
+
+
+class QuestionCommandSurfaceTest(_DaemonCase):
+    """Work package 8: the existing questions command keeps its behaviour."""
+
+    def _command(
+        self, argv: list[str]
+    ) -> tuple[int, str, str]:
+        """Run one CLI command through the forwarding layer."""
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_HOME": str(self.home),
+                "FORGEL_PEAK_POLICY": "always",
+                "FORGEL_MODEL_API_KEY": "",
+            },
+            clear=False,
+        ):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(
+                err
+            ):
+                code = forwarding.forward(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_questions_command_keeps_its_project_scope(self) -> None:
+        mine = questions.ask(
+            self.layout_a, questions.PRODUCT, "Where?", OPTIONS
+        )
+        questions.ask(self.layout_b, questions.PRODUCT, "Beta?", OPTIONS)
+        with _daemon(self.home) as path:
+            self.assertTrue(path.exists())
+            code, out, err = self._command(
+                ["questions", "--json", "--home", str(self.home)]
+            )
+            self.assertEqual(code, 1, out)
+            payload = json.loads(out.strip())
+            self.assertFalse(payload["ok"])
+            self.assertIn("no project selected", payload["error"])
+            self.assertIn("error:", err)
+
+            code, out, _err = self._command(
+                [
+                    "questions",
+                    "--project",
+                    self.project_a,
+                    "--json",
+                    "--home",
+                    str(self.home),
+                ]
+            )
+            self.assertEqual(code, 0, out)
+            payload = json.loads(out.strip())
+            self.assertTrue(payload["ok"], payload)
+            self.assertEqual(
+                [item["id"] for item in payload["questions"]], [mine.id]
+            )
+            # The parameterized command keeps its own entry shape: the API's
+            # per-question project label belongs to the API operation only.
+            self.assertNotIn("project", payload["questions"][0])
+            self.assertEqual(
+                payload["project"], {"id": self.project_a, "name": "alpha"}
             )
 
 

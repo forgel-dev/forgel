@@ -1088,6 +1088,12 @@ def forward(arguments: Sequence[str]) -> int:
             surface="json" if "--json" in arguments else "text",
             stdin=_stdin_context(),
         )
+        if request.get("operation") == "questions":
+            # The parameterized questions command keeps its own project-scoped
+            # behaviour inside the daemon; the questions operation of the
+            # contract serves the documented API scope itself.
+            request["operation"] = daemon_api.COMMAND_OPERATION
+            request["params"] = {"argv": list(arguments)}
         sender.send(request)
         while True:
             try:
