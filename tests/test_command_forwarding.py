@@ -32,7 +32,14 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from forgel import cli, client, daemon as daemon_module, entry, forwarding
+from forgel import (
+    cli,
+    client,
+    daemon as daemon_module,
+    daemon_api,
+    entry,
+    forwarding,
+)
 from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.forwarding import DaemonRequestServer
@@ -464,6 +471,20 @@ def record_baseline(path: Path = BASELINE_PATH) -> dict[str, Any]:
     return data
 
 
+def _request_frame(
+    argv: list[str],
+    env: dict[str, str],
+    cwd: Path,
+) -> dict[str, Any]:
+    return daemon_api.request_from_argv(
+        argv,
+        cwd=str(cwd),
+        env=dict(env),
+        surface="json" if "--json" in argv else "text",
+        stdin={"present": False, "isatty": False, "answerable": True},
+    )
+
+
 def _open_request(
     path: Path,
     argv: list[str],
@@ -473,14 +494,7 @@ def _open_request(
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     connection.settimeout(30)
     connection.connect(str(path))
-    frame = {
-        "type": "request",
-        "argv": list(argv),
-        "cwd": str(cwd),
-        "env": dict(env),
-        "stdin_isatty": False,
-        "stdin_present": False,
-    }
+    frame = _request_frame(argv, env, cwd)
     connection.sendall(
         (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
     )
@@ -500,12 +514,29 @@ def _read_reply(connection: socket.socket) -> tuple[int, str, str]:
             if frame.get("type") == "output":
                 target = err if frame.get("stream") == "stderr" else out
                 target.append(str(frame.get("data") or ""))
-            elif frame.get("type") == "done":
-                code = int(frame.get("code") or 0)
+            elif frame.get("type") == "result":
+                code = int(frame.get("exit_code") or 0)
                 break
     finally:
         connection.close()
     return (0 if code is None else code, "".join(out), "".join(err))
+
+
+def _parsed_command(argv: list[str]) -> dict[str, Any]:
+    """Parse one command line into the arguments it names."""
+
+    if daemon_api.client_operation(argv):
+        args = client.build_parser().parse_args(list(argv))
+        flag = str(getattr(args, "project_flag", "") or "")
+        positional = str(getattr(args, "project_id", "") or "")
+        args.project_id = flag or positional
+        args.project_flag = ""
+        data = vars(args)
+        data.pop("func", None)
+        return data
+    data = vars(cli.build_parser().parse_args(list(argv)))
+    data.pop("func", None)
+    return data
 
 
 def _start_loop_server(
@@ -596,7 +627,12 @@ class ForwardingProtocolTest(unittest.TestCase):
                         err.getvalue(), "err:" + operation + "\n", operation
                     )
                     ident, served = calls[-1]
-                    self.assertEqual(served, argv, operation)
+                    self.assertEqual(served[0], operation, (operation, served))
+                    self.assertEqual(
+                        _parsed_command(served),
+                        _parsed_command(argv),
+                        (operation, served, argv),
+                    )
                     self.assertEqual(ident, loop_ident, operation)
                     self.assertNotEqual(
                         ident, threading.get_ident(), operation

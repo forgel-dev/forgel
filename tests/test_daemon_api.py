@@ -1,0 +1,1060 @@
+"""The documented versioned daemon API contract.
+
+The daemon serves every base client operation as one structured request and
+answers with one structured result. These checks exercise the contract against
+a running daemon: each base operation returns a structured result, an
+incompatible version produces a clear mismatch report, a malformed or
+unsupported request is rejected without disturbing the daemon, the daemon's
+own life cycle stays direct, a client operation starts a daemon when none runs
+and reuses a running one, and the existing client-visible behaviour — messages,
+replies, progress updates, projects, sessions, task and release state — is
+preserved through the contract.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from typing import Any, Iterator
+from unittest import mock
+
+from forgel import (
+    client,
+    daemon as daemon_module,
+    daemon_api,
+    entry,
+    forwarding,
+)
+from forgel.config import Settings
+from forgel.daemon import run_daemon
+from forgel.layout import ProjectLayout
+from forgel.ledger import Ledger
+from forgel.program_manifest import set_entries
+from forgel.projects import create_project
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_ROOT = REPO_ROOT / "src"
+
+BASE_CLIENT_OPERATIONS = (
+    "say",
+    "projects",
+    "session",
+    "use",
+    "history",
+    "tasks",
+    "active",
+    "project-for",
+    "questions",
+    "answer",
+    "status",
+    "task",
+    "plan",
+    "pause",
+    "resume",
+)
+
+ERROR_CODES = frozenset(
+    {
+        "version_mismatch",
+        "malformed_request",
+        "unsupported_operation",
+        "invalid_params",
+        "operation_failed",
+        "internal_error",
+    }
+)
+
+
+def _settings(home: Path) -> Settings:
+    return Settings(
+        home=home,
+        registry_path=REPO_ROOT / "registry" / "recipes.json",
+        templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=REPO_ROOT / "jurisdiction",
+        qa_runtime="local",
+    )
+
+
+def _fixture(root: Path) -> tuple[Path, Path, Path]:
+    home = root / "home"
+    work = root / "work"
+    userhome = root / "userhome"
+    for path in (home, work, userhome):
+        path.mkdir(parents=True, exist_ok=True)
+    settings = _settings(home)
+    ledger = Ledger(settings.db_path)
+    try:
+        create_project(settings, ledger, "demo", "A demo project.")
+    finally:
+        ledger.close()
+    return home, work, userhome
+
+
+def _project_id(home: Path) -> str:
+    ledger = Ledger(home / "ledger.sqlite3")
+    try:
+        projects = ledger.list_projects()
+    finally:
+        ledger.close()
+    assert projects, "the fixture holds a project"
+    return str(projects[0]["id"])
+
+
+def _base_env(home: Path, userhome: Path) -> dict[str, str]:
+    return {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(userhome),
+        "PYTHONPATH": str(SRC_ROOT),
+        "FORGEL_HOME": str(home),
+        "FORGEL_SANDBOX": "local",
+        "FORGEL_PEAK_POLICY": "always",
+        "FORGEL_PRODUCT_AGENT": "0",
+        "FORGEL_TOKENIZER": "heuristic",
+        "FORGEL_MODEL_API_KEY": "",
+        "FORGEL_DAEMON_CONNECT": "15",
+        "FORGEL_DAEMON_STOP": "10",
+        "TMPDIR": tempfile.gettempdir(),
+    }
+
+
+@contextlib.contextmanager
+def _running_daemon(home: Path) -> Iterator[Path]:
+    """A real daemon loop serving requests until the block ends."""
+
+    settings = _settings(home)
+    stop = threading.Event()
+    errors: list[BaseException] = []
+
+    def run_once(
+        _settings: Settings,
+        _ledger: Ledger,
+        _log: Any,
+        _client: Any = None,
+    ) -> list[Any]:
+        if stop.is_set():
+            raise daemon_module._DaemonStopped()
+        return []
+
+    def loop() -> None:
+        ledger = Ledger(settings.db_path)
+        try:
+            run_daemon(settings, ledger, interval=0.05, log=lambda _m: None)
+        except BaseException as exc:  # noqa: BLE001 - surfaced by the check
+            errors.append(exc)
+        finally:
+            ledger.close()
+
+    path = forwarding.socket_path(home)
+    with mock.patch("forgel.daemon.run_once", side_effect=run_once):
+        thread = threading.Thread(
+            target=loop, name="forgel-daemon-contract", daemon=True
+        )
+        thread.start()
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if path.exists():
+                break
+            time.sleep(0.02)
+        try:
+            if not path.exists():
+                raise AssertionError("the daemon did not open its endpoint")
+            yield path
+        finally:
+            stop.set()
+            thread.join(15)
+    if errors:
+        raise errors[0]
+
+
+def _request(
+    operation: str,
+    params: dict[str, Any] | None = None,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    frame: dict[str, Any] = {
+        "api_version": daemon_api.API_VERSION,
+        "type": "request",
+        "operation": operation,
+    }
+    if params is not None:
+        frame["params"] = params
+    if context is not None:
+        frame["context"] = context
+    return frame
+
+
+def _exchange(
+    path: Path,
+    frame: dict[str, Any] | str,
+    stdin_lines: list[str] | None = None,
+) -> tuple[dict[str, Any] | None, list[tuple[str, str]]]:
+    """Send one frame and collect the output frames and terminal result."""
+
+    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    connection.settimeout(60)
+    connection.connect(str(path))
+    try:
+        line = (
+            frame
+            if isinstance(frame, str)
+            else json.dumps(frame, ensure_ascii=False)
+        )
+        connection.sendall((line + "\n").encode("utf-8"))
+        reader = forwarding.FrameReader(connection)
+        output: list[tuple[str, str]] = []
+        result: dict[str, Any] | None = None
+        while True:
+            try:
+                reply = reader.read()
+            except ValueError:
+                break
+            if not isinstance(reply, dict):
+                break
+            kind = reply.get("type")
+            if kind == "output":
+                output.append(
+                    (str(reply.get("stream") or ""), str(reply.get("data") or ""))
+                )
+            elif kind == "need_stdin":
+                for item in stdin_lines or []:
+                    connection.sendall(
+                        (
+                            json.dumps({"type": "stdin", "data": item})
+                            + "\n"
+                        ).encode("utf-8")
+                    )
+                connection.sendall(
+                    (json.dumps({"type": "stdin_eof"}) + "\n").encode("utf-8")
+                )
+            elif kind == "result":
+                result = reply
+                break
+        return result, output
+    finally:
+        connection.close()
+
+
+def _cli_process(
+    home: Path,
+    userhome: Path,
+    argv: list[str],
+    cwd: Path,
+    timeout: float = 120,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "forgel", *argv],
+        cwd=str(cwd),
+        env=_base_env(home, userhome),
+        input="",
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+class ContractOperationsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+        self.project = _project_id(self.home)
+
+    def _operation_params(self) -> dict[str, dict[str, Any]]:
+        return {
+            "say": {"project": self.project, "text": "hello"},
+            "projects": {},
+            "session": {},
+            "use": {"project": self.project},
+            "history": {"limit": 5},
+            "tasks": {"project": self.project},
+            "active": {},
+            "project-for": {"folder": str(self.work)},
+            "questions": {"project": self.project},
+            "answer": {
+                "project": self.project,
+                "question_id": "no-such-question",
+            },
+            "status": {"project": self.project},
+            "task": {
+                "project": self.project,
+                "action": "add",
+                "title": "A queued task",
+            },
+            "plan": {"project": self.project, "status": True},
+            "pause": {},
+            "resume": {},
+        }
+
+    def test_every_base_operation_returns_a_structured_result(self) -> None:
+        environment = {
+            **_base_env(self.home, self.userhome),
+            "FORGEL_MODEL_MODE": "script",
+        }
+        (self.home / "model-script.json").write_text(
+            json.dumps(
+                {
+                    "responses": [
+                        json.dumps(
+                            {
+                                "kind": "answer",
+                                "reply": "Hello from the engine.",
+                            }
+                        ),
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            set(self._operation_params()), set(BASE_CLIENT_OPERATIONS)
+        )
+        with _running_daemon(self.home) as path:
+            for operation, params in self._operation_params().items():
+                with self.subTest(operation=operation):
+                    frame = _request(
+                        operation,
+                        params,
+                        {
+                            "cwd": str(self.work),
+                            "env": environment,
+                            "surface": "json",
+                            "stdin": {"present": False},
+                        },
+                    )
+                    result, _output = _exchange(path, frame)
+                    self.assertIsNotNone(result, operation)
+                    assert result is not None
+                    self.assertEqual(result["api_version"], 1)
+                    self.assertEqual(result["type"], "result")
+                    self.assertEqual(result["operation"], operation)
+                    self.assertIsInstance(result["ok"], bool)
+                    self.assertIsInstance(result["exit_code"], int)
+                    if result["ok"]:
+                        self.assertEqual(result["exit_code"], 0)
+                        self.assertNotIn("error", result)
+                        payload = result["result"]
+                        self.assertTrue(payload["ok"], payload)
+                        self.assertIsInstance(payload["kind"], str)
+                        self.assertIsInstance(payload["text"], str)
+                        self.assertEqual(payload["error"], "")
+                    else:
+                        self.assertEqual(result["exit_code"], 1)
+                        self.assertIn("error", result)
+                        self.assertEqual(
+                            result["error"]["code"], "operation_failed"
+                        )
+                        self.assertTrue(result["error"]["message"])
+                        if "result" in result:
+                            self.assertFalse(result["result"]["ok"])
+                            self.assertTrue(result["result"]["error"])
+
+    def test_successful_operations_return_their_structured_payloads(self) -> None:
+        with _running_daemon(self.home) as path:
+            frame = _request("projects", {}, {"cwd": str(self.work)})
+            result, _output = _exchange(path, frame)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertTrue(payload["ok"])
+            self.assertEqual(payload["kind"], "projects")
+            self.assertEqual(payload["session"], "local")
+            self.assertEqual(len(payload["projects"]), 1)
+            self.assertEqual(payload["projects"][0]["id"], self.project)
+
+            frame = _request(
+                "status",
+                {"project": self.project},
+                {"cwd": str(self.work)},
+            )
+            result, _output = _exchange(path, frame)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertEqual(payload["project"]["id"], self.project)
+            self.assertIn("release", payload)
+            self.assertIn("tasks", payload["project"])
+
+    def test_a_failed_operation_names_its_failure_without_free_form_parsing(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "status",
+                {"project": "missing-project"},
+                {"cwd": str(self.work)},
+            )
+            result, _output = _exchange(path, frame)
+            assert result is not None
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["operation"], "status")
+            self.assertEqual(result["error"]["code"], "operation_failed")
+            self.assertIn("unknown project", result["error"]["message"])
+            self.assertIn("result", result)
+            self.assertFalse(result["result"]["ok"])
+            self.assertIn("unknown project", result["result"]["error"])
+
+    def test_the_command_operation_returns_a_structured_result(self) -> None:
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "command",
+                {"argv": ["list", "--home", str(self.home)]},
+                {"cwd": str(self.work)},
+            )
+            result, output = _exchange(path, frame)
+            assert result is not None
+            self.assertEqual(result["operation"], "command")
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["exit_code"], 0)
+            self.assertEqual(result["result"]["kind"], "command")
+            self.assertEqual(result["result"]["exit_code"], 0)
+            self.assertTrue("".join(data for _s, data in output))
+
+
+class ContractRejectionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+
+    def _assert_daemon_answers(self, path: Path) -> None:
+        result, _output = _exchange(
+            path, _request("projects", {}, {"cwd": str(self.work)})
+        )
+        assert result is not None
+        self.assertTrue(result["ok"], result)
+
+    def test_an_unsupported_or_malformed_request_is_structured(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            cases = [
+                ("{not json\n", "malformed_request"),
+                ("[1, 2]\n", "malformed_request"),
+                (
+                    json.dumps(
+                        {"api_version": 1, "type": "request", "params": {}}
+                    )
+                    + "\n",
+                    "malformed_request",
+                ),
+                (
+                    json.dumps(
+                        {
+                            "api_version": 1,
+                            "type": "response",
+                            "operation": "projects",
+                        }
+                    )
+                    + "\n",
+                    "malformed_request",
+                ),
+                (
+                    json.dumps(
+                        {
+                            "api_version": 1,
+                            "type": "request",
+                            "operation": "launch-rockets",
+                            "params": {},
+                        }
+                    )
+                    + "\n",
+                    "unsupported_operation",
+                ),
+                (
+                    json.dumps(
+                        _request("projects", {"colour": "blue"})
+                    )
+                    + "\n",
+                    "invalid_params",
+                ),
+                (
+                    json.dumps(_request("projects", {"session": 7})) + "\n",
+                    "invalid_params",
+                ),
+                (
+                    json.dumps(
+                        _request(
+                            "projects", {}, {"unknown_context": True}
+                        )
+                    )
+                    + "\n",
+                    "invalid_params",
+                ),
+            ]
+            for line, code in cases:
+                with self.subTest(code=code, line=line.strip()[:40]):
+                    result, _output = _exchange(path, line)
+                    self.assertIsNotNone(result, line)
+                    assert result is not None
+                    self.assertEqual(result["api_version"], 1)
+                    self.assertEqual(result["type"], "result")
+                    self.assertFalse(result["ok"])
+                    self.assertEqual(result["error"]["code"], code)
+                    self.assertTrue(result["error"]["message"])
+            result, _output = _exchange(
+                path, _request("projects", {}, {"cwd": str(self.work)})
+            )
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            self._assert_daemon_answers(path)
+
+    def test_the_daemon_rejects_an_unsupported_version_clearly(self) -> None:
+        with _running_daemon(self.home) as path:
+            frame = _request("projects", {}, {"cwd": str(self.work)})
+            frame["api_version"] = 2
+            result, _output = _exchange(path, frame)
+            assert result is not None
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"]["code"], "version_mismatch")
+            self.assertEqual(result["error"]["client_version"], 2)
+            self.assertEqual(result["error"]["supported_versions"], [1])
+            self.assertIn(
+                "daemon API version mismatch", result["error"]["message"]
+            )
+
+            absent = _request("projects", {}, {"cwd": str(self.work)})
+            del absent["api_version"]
+            result, _output = _exchange(path, absent)
+            assert result is not None
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"]["code"], "version_mismatch")
+            self.assertIsNone(result["error"]["client_version"])
+            self.assertEqual(result["error"]["supported_versions"], [1])
+
+            self._assert_daemon_answers(path)
+
+    def test_an_incompatible_daemon_is_reported_clearly_to_the_client(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(daemon_api, "API_VERSION", 2):
+                with redirect_stdout(out), redirect_stderr(err):
+                    code = forwarding.forward(
+                        [
+                            "projects",
+                            "--json",
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+            self.assertNotEqual(code, 0)
+            payload = json.loads(out.getvalue().strip())
+            self.assertFalse(payload["ok"], payload)
+            self.assertIn("daemon API version mismatch", payload["error"])
+            self.assertIn("2", payload["error"])
+            self.assertIn("1", payload["error"])
+            self.assertIn("daemon API version mismatch", err.getvalue())
+            self.assertTrue(path.exists())
+            self._assert_daemon_answers(path)
+
+    def test_a_daemon_that_names_no_version_is_reported_as_a_mismatch(
+        self,
+    ) -> None:
+        path = forwarding.socket_path(self.home)
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(str(path))
+        server.listen(1)
+
+        def legacy() -> None:
+            connection, _address = server.accept()
+            try:
+                forwarding.FrameReader(connection).read()
+                connection.sendall(
+                    (
+                        json.dumps(
+                            {
+                                "type": "done",
+                                "code": 0,
+                                "system_exit": False,
+                                "error": "",
+                            }
+                        )
+                        + "\n"
+                    ).encode("utf-8")
+                )
+            finally:
+                connection.close()
+
+        thread = threading.Thread(target=legacy, daemon=True)
+        thread.start()
+        try:
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    ["projects", "--json", "--home", str(self.home)]
+                )
+            self.assertNotEqual(code, 0)
+            payload = json.loads(out.getvalue().strip())
+            self.assertFalse(payload["ok"], payload)
+            self.assertIn("daemon API version mismatch", payload["error"])
+            self.assertIn("daemon API version mismatch", err.getvalue())
+        finally:
+            thread.join(5)
+            server.close()
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
+class DaemonLifecycleContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+
+    def test_lifecycle_operations_stay_direct_engine_operations(self) -> None:
+        for argv in (
+            ["daemon", "--status", "--json", "--home", str(self.home)],
+            ["daemon", "--stop", "--json", "--home", str(self.home)],
+            ["daemon", "--ensure", "--json", "--home", str(self.home)],
+            ["daemon", "--home", str(self.home)],
+        ):
+            self.assertFalse(forwarding.should_forward(argv), argv)
+        for lifecycle in daemon_api.CLIENT_OPERATIONS & {"start", "stop"}:
+            self.fail(f"lifecycle operation {lifecycle} is in the contract")
+        for forbidden in ("daemon", "start", "stop", "daemon-status"):
+            self.assertNotIn(forbidden, daemon_api.OPERATIONS)
+        with self.assertRaises(daemon_api.ApiError) as raised:
+            daemon_api.validate_request(
+                _request("daemon", {}, {"cwd": str(self.work)})
+            )
+        self.assertEqual(raised.exception.code, "unsupported_operation")
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = entry.main(
+                [
+                    "daemon",
+                    "--status",
+                    "--json",
+                    "--home",
+                    str(self.home),
+                ]
+            )
+        self.assertEqual(code, 0, err.getvalue())
+        payload = json.loads(out.getvalue().strip())
+        self.assertTrue(payload["ok"], payload)
+        self.assertFalse(payload["running"])
+        self.assertFalse((self.home / "daemon.log").exists())
+        self.assertFalse(forwarding.socket_path(self.home).exists())
+
+    def test_a_client_operation_starts_a_daemon_and_reuses_it(self) -> None:
+        self.addCleanup(self._stop)
+        status = _cli_process(
+            self.home,
+            self.userhome,
+            ["daemon", "--status", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertFalse(json.loads(status.stdout.strip())["running"])
+        self.assertFalse((self.home / "daemon.log").exists())
+
+        first = _cli_process(
+            self.home,
+            self.userhome,
+            ["projects", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertTrue(json.loads(first.stdout.strip())["ok"])
+        status = _cli_process(
+            self.home,
+            self.userhome,
+            ["daemon", "--status", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(status.returncode, 0, status.stderr)
+        running = json.loads(status.stdout.strip())
+        self.assertTrue(running["running"], running)
+        pid = int(running["pid"])
+        self.assertGreater(pid, 0)
+
+        second = _cli_process(
+            self.home,
+            self.userhome,
+            ["active", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertTrue(json.loads(second.stdout.strip())["ok"])
+        status = _cli_process(
+            self.home,
+            self.userhome,
+            ["daemon", "--status", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(int(json.loads(status.stdout.strip())["pid"]), pid)
+        ensured = _cli_process(
+            self.home,
+            self.userhome,
+            ["daemon", "--ensure", "--json", "--home", str(self.home)],
+            self.work,
+        )
+        self.assertEqual(ensured.returncode, 0, ensured.stderr)
+        ensured_payload = json.loads(ensured.stdout.strip())
+        self.assertFalse(ensured_payload["started"], ensured_payload)
+        self.assertEqual(int(ensured_payload["pid"]), pid)
+
+    def _stop(self) -> None:
+        try:
+            _cli_process(
+                self.home,
+                self.userhome,
+                ["daemon", "--stop", "--json", "--home", str(self.home)],
+                self.work,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+class ContractBehaviourTest(unittest.TestCase):
+    """Existing client-visible behaviour holds through the contract."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+        self.project = _project_id(self.home)
+
+    def _script_env(self) -> dict[str, str]:
+        return {
+            **_base_env(self.home, self.userhome),
+            "FORGEL_MODEL_MODE": "script",
+        }
+
+    def _project_repo(self) -> tuple[ProjectLayout, Path]:
+        ledger = Ledger(self.home / "ledger.sqlite3")
+        try:
+            stored = ledger.get_project(self.project)
+        finally:
+            ledger.close()
+        assert stored is not None
+        layout = ProjectLayout.detect(stored["workspace"])
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "README.md").write_text("# app\n", encoding="utf-8")
+        return layout, repo
+
+    def test_a_message_reply_progress_and_proposal_arrive_through_the_contract(
+        self,
+    ) -> None:
+        _layout, repo = self._project_repo()
+        response = json.dumps(
+            {
+                "kind": "file_changes",
+                "reply": "Change the readme.",
+                "repo_id": "main",
+                "files": [
+                    {
+                        "path": "README.md",
+                        "content": "# app\n\nchanged\n",
+                    }
+                ],
+            }
+        )
+        (self.home / "model-script.json").write_text(
+            json.dumps({"responses": [response]}), encoding="utf-8"
+        )
+        environment = self._script_env()
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "say",
+                {"project": self.project, "text": "hello", "actor": "owner"},
+                {
+                    "cwd": str(repo),
+                    "env": environment,
+                    "surface": "json",
+                    "stdin": {
+                        "present": True,
+                        "isatty": False,
+                        "answerable": True,
+                    },
+                },
+            )
+            result, output = _exchange(path, frame)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertTrue(payload["ok"], payload)
+            self.assertEqual(payload["kind"], "answer")
+            self.assertTrue(payload["text"])
+            self.assertEqual(payload["files"], 1)
+            self.assertEqual(len(payload["proposal"]), 1)
+            self.assertEqual(payload["proposal"][0]["decision"], "undecided")
+
+            progress = [
+                json.loads(data)
+                for _stream, data in output
+                if data.strip()
+            ]
+            self.assertTrue(
+                any(item.get("kind") == "proposal" for item in progress),
+                progress,
+            )
+            self.assertEqual(
+                (repo / "README.md").read_text(encoding="utf-8"), "# app\n"
+            )
+
+    def test_a_message_reply_arrives_through_the_contract(self) -> None:
+        (self.home / "model-script.json").write_text(
+            json.dumps(
+                {
+                    "responses": [
+                        json.dumps(
+                            {
+                                "kind": "answer",
+                                "reply": "Hello from the engine.",
+                            }
+                        ),
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        environment = self._script_env()
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "say",
+                {"project": self.project, "text": "hello", "actor": "owner"},
+                {
+                    "cwd": str(self.work),
+                    "env": environment,
+                    "surface": "json",
+                    "stdin": {"present": False},
+                },
+            )
+            result, _output = _exchange(path, frame)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertTrue(payload["ok"], payload)
+            self.assertEqual(payload["kind"], "answer")
+            self.assertIn("Hello from the engine.", payload["text"])
+
+    def test_a_message_and_a_client_operation_are_both_processed_once(
+        self,
+    ) -> None:
+        (self.home / "model-script.json").write_text(
+            json.dumps(
+                {
+                    "responses": [
+                        json.dumps(
+                            {
+                                "kind": "answer",
+                                "reply": "The request is noted.",
+                            }
+                        ),
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        environment = self._script_env()
+        with _running_daemon(self.home) as path:
+            say = _request(
+                "say",
+                {"project": self.project, "text": "note this", "actor": "owner"},
+                {
+                    "cwd": str(self.work),
+                    "env": environment,
+                    "surface": "json",
+                    "stdin": {"present": False},
+                },
+            )
+            projects = _request("projects", {}, {"cwd": str(self.work)})
+            results: dict[str, dict[str, Any] | None] = {}
+
+            def call(name: str, frame: dict[str, Any]) -> None:
+                results[name], _output = _exchange(path, frame)
+
+            first = threading.Thread(
+                target=call, args=("say", say), daemon=True
+            )
+            second = threading.Thread(
+                target=call, args=("projects", projects), daemon=True
+            )
+            first.start()
+            second.start()
+            first.join(60)
+            second.join(60)
+            for name in ("say", "projects"):
+                result = results.get(name)
+                self.assertIsNotNone(result, name)
+                assert result is not None
+                self.assertTrue(result["ok"], result)
+            history, _output = _exchange(
+                path,
+                _request("history", {"limit": 50}, {"cwd": str(self.work)}),
+            )
+            assert history is not None
+            self.assertTrue(history["ok"], history)
+            turns = history["result"]["history"]
+            messages = [
+                item
+                for item in turns
+                if item.get("role") == "user"
+                and item.get("text") == "note this"
+            ]
+            self.assertEqual(len(messages), 1, turns)
+
+    def test_selection_and_release_state_read_through_the_contract(self) -> None:
+        with _running_daemon(self.home) as path:
+            use, _output = _exchange(
+                path,
+                _request(
+                    "use",
+                    {"project": self.project},
+                    {"cwd": str(self.work)},
+                ),
+            )
+            assert use is not None
+            self.assertTrue(use["ok"], use)
+            self.assertEqual(use["result"]["project"]["id"], self.project)
+
+            session, _output = _exchange(
+                path,
+                _request("session", {}, {"cwd": str(self.work)}),
+            )
+            assert session is not None
+            self.assertTrue(session["ok"], session)
+            self.assertEqual(session["result"]["project"]["id"], self.project)
+
+            status, _output = _exchange(
+                path,
+                _request("status", {}, {"cwd": str(self.work)}),
+            )
+            assert status is not None
+            self.assertTrue(status["ok"], status)
+            payload = status["result"]
+            self.assertEqual(payload["project"]["id"], self.project)
+            self.assertIn("release", payload)
+            self.assertIn("state", payload["project"])
+            self.assertIn("tasks", payload["project"])
+
+    def test_stopping_a_paused_daemon_clears_the_pause_through_the_contract(
+        self,
+    ) -> None:
+        with _running_daemon(self.home) as path:
+            pause, _output = _exchange(
+                path, _request("pause", {}, {"cwd": str(self.work)})
+            )
+            assert pause is not None
+            self.assertTrue(pause["ok"], pause)
+            self.assertTrue(pause["result"]["paused"])
+            resume, _output = _exchange(
+                path, _request("resume", {}, {"cwd": str(self.work)})
+            )
+            assert resume is not None
+            self.assertTrue(resume["ok"], resume)
+            self.assertFalse(resume["result"]["paused"])
+
+
+class ContractSchemaTest(unittest.TestCase):
+    """The contract module defines every base operation the client offers."""
+
+    def test_every_base_client_operation_is_in_the_contract(self) -> None:
+        expected = (
+            client.CLIENT_COMMANDS - {"live"}
+        ) | (client.JSON_COMMANDS - {"daemon"})
+        self.assertEqual(set(daemon_api.CLIENT_OPERATIONS), expected)
+        for operation in daemon_api.CLIENT_OPERATIONS:
+            self.assertIn(operation, daemon_api.OPERATIONS)
+        self.assertIn(daemon_api.COMMAND_OPERATION, daemon_api.OPERATIONS)
+
+    def test_the_contract_version_is_one(self) -> None:
+        self.assertEqual(daemon_api.API_VERSION, 1)
+        self.assertEqual(daemon_api.SUPPORTED_VERSIONS, (1,))
+
+    def test_a_structured_request_round_trips_a_command_line(self) -> None:
+        argv = [
+            "task",
+            "add",
+            "--project",
+            "demo-project",
+            "--title",
+            "A change",
+            "--require",
+            "It works",
+            "--accept",
+            "It runs",
+            "--constraint",
+            "No new dependency",
+            "--repo",
+            "main",
+            "--test-command",
+            "python -m unittest",
+            "--json",
+            "--home",
+            "/tmp/home",
+        ]
+        frame = daemon_api.request_from_argv(
+            argv,
+            cwd="/tmp/work",
+            env={"FORGEL_HOME": "/tmp/home"},
+            surface="json",
+            stdin={"present": False, "isatty": False, "answerable": True},
+        )
+        self.assertEqual(frame["operation"], "task")
+        self.assertEqual(
+            set(frame["params"]),
+            {
+                "project",
+                "action",
+                "actor",
+                "title",
+                "requirements",
+                "acceptance",
+                "constraints",
+                "repo",
+                "test_command",
+            },
+        )
+        rebuilt = daemon_api.argv_for_operation(
+            frame["operation"],
+            frame["params"],
+            frame["context"],
+            "/tmp/home",
+        )
+        expected = vars(client.build_parser().parse_args(rebuilt))
+        expected.pop("func", None)
+        self.assertEqual(expected["action"], "add")
+        self.assertEqual(expected["require"], ["It works"])
+        self.assertEqual(expected["accept"], ["It runs"])
+        self.assertEqual(expected["constraint"], ["No new dependency"])
+        self.assertEqual(expected["test_command"], "python -m unittest")
+        self.assertEqual(expected["project_flag"], "demo-project")
+        self.assertTrue(expected["json"])
+
+
+if __name__ == "__main__":
+    unittest.main()

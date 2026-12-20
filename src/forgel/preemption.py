@@ -118,12 +118,7 @@ class Controller:
             item = self.server.take_pending_request()
             if item is not None:
                 connection, reader, request = item
-                arguments = request.get("argv")
-                owner_message = (
-                    isinstance(arguments, list)
-                    and bool(arguments)
-                    and arguments[0] == "say"
-                )
+                owner_message = request.get("operation") == "say"
                 if owner_message:
                     self._announce(
                         slot,

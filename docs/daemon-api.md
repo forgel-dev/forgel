@@ -1,0 +1,420 @@
+# Daemon API contract
+
+This document is the standalone contract of the Forgel daemon API. A client
+author implements a client from this document alone: it names the endpoint, the
+frames, the compatibility version, every base client operation with its
+parameters and result fields, and every structured error outcome. Nothing here
+depends on reading engine code.
+
+The daemon's own life cycle — starting it, stopping it and asking its status —
+is not part of this contract. Those three operations stay direct engine
+operations (see [Daemon life cycle](#daemon-life-cycle)).
+
+## Endpoint
+
+The daemon listens on a local socket endpoint in its engine home directory. The
+endpoint is a stream socket named `daemon.sock` inside the engine home; when
+that path would exceed the platform's socket address limit, the daemon uses a
+shorter endpoint name derived from the home path in the system temporary
+directory.
+
+A client operation invoked while no daemon is running starts a daemon first and
+completes through it. When a daemon is already running, that daemon serves the
+operation and no second daemon is started.
+
+## Transport
+
+Both directions exchange newline-delimited JSON frames over the endpoint: one
+UTF-8 JSON object per line. A frame is independent of the frames around it.
+
+## Compatibility version
+
+Every request and every reply frame names the contract version in the integer
+field `api_version`. This daemon supports version `1`.
+
+- A request whose `api_version` is one this daemon supports is served.
+- A request whose `api_version` is missing or is not one this daemon supports is
+  rejected with the structured error `version_mismatch`. The error names the
+  version the request carried (`client_version`, `null` when it named none) and
+  the versions the daemon supports (`supported_versions`), and its message
+  states that the daemon and client API versions do not match.
+- A client that receives a reply which does not name a version it supports
+  reports the same version mismatch to its caller and does not guess at the
+  reply's meaning.
+
+A version is introduced or withdrawn by changing this document and the daemon
+together. A compatible extension uses a new version rather than adding fields
+to a version this document already defines.
+
+## Request frame
+
+One client operation is one request frame:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `api_version` | integer | yes | The contract version the client speaks. |
+| `type` | string | yes | Always `"request"`. |
+| `operation` | string | yes | One of the operations in [Operations](#operations). |
+| `params` | object | no | The operation's parameters; absent means an empty object. |
+| `context` | object | no | How the operation runs on the client's behalf; absent means the defaults below. |
+
+### Request context
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `cwd` | string | the daemon's engine home | The folder the operation runs in. |
+| `env` | object | the daemon's environment | Name-to-string environment variables for the operation. |
+| `surface` | string | `"json"` | `"json"` keeps the output stream for progress events and returns the outcome in the result; `"text"` writes the human-readable rendering of the outcome to the output stream while it is produced. The structured result is returned in both cases. |
+| `stdin` | object | absent | Whether the operation receives the client's answer input: `present` (boolean, default `false`), `isatty` (boolean, default `false`) and `answerable` (boolean, default `true`). |
+
+A parameter outside the operation's parameter list, a wrongly typed parameter
+or an unknown context field is rejected with the structured error
+`invalid_params`.
+
+## Reply frames
+
+While the operation runs the daemon may send output frames and at most one
+input request frame; the operation ends with exactly one terminal result frame.
+
+| `type` | Meaning |
+|---|---|
+| `output` | A piece of the operation's output or a progress event. Fields: `stream` (`"stdout"` or `"stderr"`) and `data` (string). The client relays or renders it in the order received. |
+| `need_stdin` | The operation reads the client's answer input. The client answers with input frames or states that it has no input. |
+| `result` | The terminal frame of the operation: its successful result or its structured failure. |
+
+Every reply frame carries `api_version` of the daemon that produced it.
+
+### Input frames
+
+In reply to `need_stdin` the client sends:
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `stdin` | `data` (string) | A piece of answer input. |
+| `stdin_eof` | — | No more answer input follows. |
+
+### Result frame
+
+| Field | Type | Meaning |
+|---|---|---|
+| `api_version` | integer | The daemon's contract version. |
+| `type` | string | Always `"result"`. |
+| `operation` | string | The operation this result belongs to. |
+| `ok` | boolean | `true` for a successful outcome, `false` for a failure. |
+| `exit_code` | integer | The status the operation ended with: `0` on success, non-zero on failure. |
+| `result` | object | The structured result. Present when the operation produced one: every successful base client operation produces one, and an operation failure may carry one. |
+| `error` | object | Present when `ok` is `false`; see [Errors](#errors). |
+
+## Result envelope
+
+The structured result of a base client operation is one object with these
+common fields and the operation-specific fields listed under
+[Operations](#operations):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `ok` | boolean | Whether the operation itself succeeded. |
+| `kind` | string | The kind of outcome the operation produced. |
+| `text` | string | The human-readable rendering of the outcome; empty on failure. |
+| `error` | string | The failure reason; empty on success. |
+
+A client distinguishes success from failure from `ok` alone; it never has to
+parse `text` or any other free-form text. The text carried alongside a failed
+operation is for people; the failure reason is `error`.
+
+## Errors
+
+A failed outcome is structured: the result frame's `ok` is `false` and its
+`error` object carries a stable `code` and a human-readable `message`. A code may
+carry further fields as listed.
+
+| `code` | Meaning |
+|---|---|
+| `version_mismatch` | The request's contract version is missing or not supported. Carries `client_version` and `supported_versions`. |
+| `malformed_request` | The frame is not one JSON object, is not of type `"request"`, names no operation, or carries a non-object `params`. |
+| `unsupported_operation` | The named operation is not part of this contract. Carries `supported_operations`. |
+| `invalid_params` | A parameter or context field is unknown or wrongly typed. |
+| `operation_failed` | The operation ran and did not succeed. The message states the failure; when the operation produced its own failure result, that object is the frame's `result`. |
+| `internal_error` | The operation could not complete because of an internal failure. |
+
+A rejected request does not disturb the daemon: the daemon stays running and
+answers the next request with its normal result.
+
+An operation that fails is reported with `ok` `false` and one of the codes above
+— never as a silent or partial success, and never as ambiguous output. A
+malformed request, an unknown operation or an incompatible version is rejected
+with the same structured outcome.
+
+## Operations
+
+The operations below are the base client operations. Each has its own parameters
+and its result fields; every parameter is optional unless marked required, and
+a parameter left out takes its stated default.
+
+### `say`
+
+Send one free-text message and receive the reply, the progress updates the
+existing client shows and the outcome the message produced.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `text` | string | `""` | The message text. |
+| `project` | string | the session's project | The project the message belongs to. |
+| `session` | string | `local` | The client session the message belongs to. |
+| `actor` | string | `local` | The actor the message is recorded under. |
+
+Result: `kind` is the outcome's kind — `answer`, `action`, `plan` or
+`file_changes`; `text` is the reply. Alongside the common envelope the result
+carries, as they apply, `actions` (the actions the message became), `request`
+(the request the message made), `changes` and `repo` (the proposed file
+changes and the repository they apply to), `queued` (`true` when the message
+was queued for later handling), `task` and `task_id` (the task the message
+touched), and — after proposed changes were settled — `proposal` (one entry per
+proposal with its `proposal` identifier and `decision`: `accept`, `reject` or
+`undecided`) and `files` (the number of files the proposal covered).
+
+While the message is handled, the output stream carries the existing progress
+updates in the order they happen. When the client's answer input is answerable,
+a proposed change is reported on the output stream before any file is written
+and its decision is read from the client's input frames; a request whose input
+carries no decision changes no file.
+
+### `projects`
+
+List the projects known to the engine and which one the session selects.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `session` | string | `local` | The session whose selection is reported. |
+
+Result: `session` and `projects`, a list of objects with `id`, `name`,
+`generation`, `state` and `selected` (boolean).
+
+### `session`
+
+Read the session's selected project, or set it, or release it.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `session` | string | `local` | The session to read or change. |
+| `project` | string | — | Selects this project for the session. |
+| `release` | boolean | `false` | Releases the session's selected project. |
+
+Result: `session`, `project` (an object with `id` and `name`, or `null` when the
+session selects none) and `questions` (the pending questions of the selected
+project, empty when it selects none).
+
+### `use`
+
+Select the active project for a session.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | required | The project to select. |
+| `session` | string | `local` | The session that selects it. |
+
+Result: `session` and `project` (an object with `id` and `name`).
+
+### `history`
+
+Read the recent conversation of a session.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `session` | string | `local` | The session whose conversation is read. |
+| `limit` | integer | `20` | The maximum number of turns returned. |
+
+Result: `session`, `project` (an object with `id` and `name`, or `null`) and
+`history`, a list of turns in the order they happened. A turn carries `role`
+(`user`, `assistant`, `tool`, `question` or `answer`), `text` and `at`; a tool
+turn may carry `tool`, `path`, `repo` and `state`; an interrupted answer carries
+`interrupted`; a question turn carries `agent`, `question`, `options` and
+`multi_select`; an answer turn carries `agent`, `question`, `choices`,
+`own_text` and `declined`.
+
+### `tasks`
+
+Read the task queue of a project.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose tasks are listed. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `project` (an object with `id` and `name`) and `tasks`, a list of task
+objects, each with `id`, `title`, `status`, `repo_id`, `plan_id`, `release_id`,
+`summary`, `requirements`, `acceptance`, `constraints`, `spec` and
+`created_at`.
+
+### `active`
+
+Read the project holding the engine's active work.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `session` | string | `local` | The session the request belongs to. |
+
+Result: `project` — an object with `id` and `name`, or `null` when no project
+holds active work.
+
+### `project-for`
+
+Read the project that owns a folder.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `folder` | string | required | The folder to resolve. |
+| `session` | string | `local` | The session the request belongs to. |
+
+Result: `folder` and `project` (an object with `id` and `name`, or `null`).
+
+### `questions`
+
+List the decisions agents wait for the owner to make in a project.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose pending questions are listed. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `project` (an object with `id` and `name`) and `questions`, a list of
+question objects, each with `id`, `agent`, `session`, `prompt`, `options` (a
+list of objects with `label` and `description`), `multi_select`, `free_text`,
+`asked_at`, `status` and `answer`.
+
+### `answer`
+
+Record the owner's answer to, or decline of, one pending question.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project holding the question. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+| `question_id` | string | required | The question being answered. |
+| `options` | list of strings | `[]` | The labels of the selected options. |
+| `text` | string | `""` | The owner's own answer text. |
+| `decline` | boolean | `false` | Declines the question instead of answering it. |
+| `actor` | string | `owner` | The actor the answer is recorded under. |
+
+Result: `project`, `question` (the question object after the answer) and
+`decision` (the recorded decision). When the answer is not accepted, the failure
+result carries `project` and `question` and the reason as its `error`.
+
+### `status`
+
+Read the project's status, its tasks and its current release.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose status is read. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `project`, an object with `id`, `name`, `layout`, `recipe`,
+`generation`, `checkpoint`, `state`, `task` (the latest task object or `null`),
+`tasks` (the task objects), `staging` (`status` and `url`, or `null`),
+`approvals` (for `staging` and `production`: `decision`, `actor` and `at`, or
+`null`), `reconciliation`, `proposals` (the number of proposals) and `events`
+(the recent stage events, each with `stage` and `status`); and `release` — the
+current release as an object with `id`, `title` and `status`, or `null` when
+the project has none.
+
+### `task`
+
+Decide or queue a task.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose task is changed. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+| `action` | string | required | One of `accept`, `reject`, `retry`, `cancel`, `add`, `review`. |
+| `task_id` | string | `""` | The task the action applies to; not used by `add`. |
+| `actor` | string | `owner` | The actor the decision is recorded under. |
+| `notes` | string | `""` | Notes for the decision; a reason is required to reject. |
+| `title` | string | `""` | The new task's title; used by `add`. |
+| `requirements` | list of strings | `[]` | The new task's requirements; used by `add`. |
+| `acceptance` | list of strings | `[]` | The new task's acceptance criteria; used by `add`. |
+| `constraints` | list of strings | `[]` | The new task's constraints; used by `add`. |
+| `repo` | string | `""` | The repository the new task changes; used by `add`. |
+| `test_command` | string | `""` | The new task's test command; used by `add`. |
+
+Result: `project` and `task` (the task object after the action).
+
+### `plan`
+
+Plan a goal for a project, or show the project's plan.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project being planned. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+| `goal` | string | `""` | The goal to plan; required unless `status` is set. |
+| `status` | boolean | `false` | Reports the project's current plan instead of planning. |
+| `max_tasks` | integer | `8` | The most tasks the plan may hold. |
+| `release_class` | string | `minor` | The release class: `patch`, `minor` or `major`. |
+| `dry_run` | boolean | `false` | Plans without changing the project's plan. |
+
+Result: `project` and `plan`. For `status`, `plan` carries the plan's status
+summary: `plan_id`, `goal`, `status` (`none`, `running`, `review`, `paused`,
+`stalled` or `done`), `counts` (the number of tasks per status) and `tasks`
+(each with `id`, `title`, `status` and `blocked_by`); a project with no plan
+reports `status` `none`, an empty `plan_id` and no tasks. For planning, `plan`
+carries `id`, `goal`, `notes`, `dry_run`, `artifact` and `tasks` (each with
+`title`, `repo_id` and `task_id`); a plan that waits for an owner answer
+carries `id` (empty), `goal`, `paused` (`true`) and `questions`.
+
+### `pause`
+
+Pause new daemon work.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `session` | string | `local` | The session the request belongs to. |
+
+Result: `paused` (`true`) and `kind` `control`.
+
+### `resume`
+
+Resume daemon work, optionally continuing the session's selected project.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose session continues. |
+| `session` | string | `local` | The session that continues. |
+
+Result: `paused` (`false`), `session` and, when a project is continued,
+`project` (an object with `id` and `name`); `kind` is `control`.
+
+### `command`
+
+Run one engine command line through the daemon. This operation carries the
+engine's own command surface for engine operations that are not base client
+operations; a client implements the base client operations above.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `argv` | list of strings | required | The engine command line without the program name. |
+
+Result: `kind` `command` and `exit_code`. A non-zero status is reported with
+`ok` `false` and the error code `operation_failed`.
+
+## Ordering and concurrency
+
+- One operation is carried out at a time in the daemon's single main loop;
+  operations are served in the order they arrive and never overlap one another.
+- An operation and an owner message (`say`) submitted while work runs are both
+  processed: neither is lost, reordered or duplicated.
+- An owner message taken up while background work runs suspends that work after
+  the step in progress — one model call or one action of the work — and the work
+  resumes from the step it reached once the message is handled. Work is never
+  interrupted beyond the step in progress.
+
+## Daemon life cycle
+
+Starting the daemon, stopping the daemon and asking its status remain direct
+engine operations and are not contract operations. The pure reports and the
+long-lived interactive and server sessions stay direct engine operations as
+well. A client does not need to run the daemon's life-cycle operations before
+an operation: when a client operation is invoked while no daemon is running, a
+daemon is started first and the operation completes through it, and when a
+daemon is already running that daemon serves the operation without a second
+daemon appearing.

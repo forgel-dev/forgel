@@ -1,10 +1,11 @@
-"""Forward command-line operations into the daemon's single main loop.
+"""Serve client operations through the versioned daemon API contract.
 
-The invoking process only hands an operation to the running daemon and relays
-the outcome or the failure unchanged. The daemon takes the request up between
-loop iterations on its main thread, executes the operation there and streams
-the reply back. Daemon lifecycle operations (start, state and stop) never pass
-through this module; they control the loop rather than being served by it.
+The invoking process only hands a structured request to the running daemon and
+relays the outcome or the failure unchanged. The daemon takes the request up
+between loop iterations on its main thread, executes the operation there and
+answers with the contract's structured result. Daemon lifecycle operations
+(start, state and stop) never pass through this module; they control the loop
+rather than being served by it.
 """
 
 from __future__ import annotations
@@ -24,8 +25,9 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from typing import Any, Callable, Iterator, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
+from . import daemon_api
 from .i18n import t as _t
 from .language import detect as detect_language
 
@@ -99,8 +101,8 @@ class FrameReader:
                     continue
                 try:
                     return json.loads(line.decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    return None
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise ValueError("the frame is not valid JSON") from exc
             chunk = self.connection.recv(65536)
             if not chunk:
                 return None
@@ -146,7 +148,12 @@ class _SocketOutput(io.TextIOBase):
             text = str(text)
         if text:
             self._sender.send(
-                {"type": "output", "stream": self._name, "data": text}
+                {
+                    "api_version": daemon_api.API_VERSION,
+                    "type": "output",
+                    "stream": self._name,
+                    "data": text,
+                }
             )
         return len(text)
 
@@ -196,9 +203,18 @@ class _SocketInput(io.TextIOBase):
             return
         if not self._asked:
             self._asked = True
-            self._sender.send({"type": "need_stdin"})
+            self._sender.send(
+                {
+                    "api_version": daemon_api.API_VERSION,
+                    "type": "need_stdin",
+                }
+            )
         while True:
-            frame = _read_frame(self._reader)
+            try:
+                frame = _read_frame(self._reader)
+            except ValueError:
+                self._eof = True
+                return
             if frame is None:
                 self._eof = True
                 return
@@ -255,6 +271,7 @@ class DaemonRequestServer:
     """Accept forwarded operations and run them on the daemon's main thread."""
 
     def __init__(self, home: Path | str, log: Callable[[str], None]) -> None:
+        self.home = Path(home)
         self.path = socket_path(home)
         self.log = log
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -289,35 +306,40 @@ class DaemonRequestServer:
 
     def _read_request(
         self, connection: socket.socket
-    ) -> tuple[FrameReader, dict[str, Any] | None, str]:
+    ) -> tuple[FrameReader, dict[str, Any] | None, daemon_api.ApiError | None]:
         reader = FrameReader(connection)
-        request = _read_frame(reader)
-        if request is None or request.get("type") != "request":
-            return reader, None, "the daemon received no request"
-        arguments = request.get("argv")
-        if not isinstance(arguments, list) or not all(
-            isinstance(item, str) for item in arguments
-        ):
-            return reader, None, "the daemon received an invalid request"
-        return reader, request, ""
+        try:
+            raw = reader.read()
+        except ValueError as exc:
+            return reader, None, daemon_api.ApiError(
+                daemon_api.MALFORMED_REQUEST, str(exc)
+            )
+        if raw is None:
+            return reader, None, daemon_api.ApiError(
+                daemon_api.MALFORMED_REQUEST,
+                "the daemon received no request",
+            )
+        try:
+            return reader, daemon_api.validate_request(raw), None
+        except daemon_api.ApiError as exc:
+            return reader, None, exc
 
     def _send_request_error(
-        self, connection: socket.socket, message: str
+        self,
+        connection: socket.socket,
+        error: daemon_api.ApiError,
+        operation: str = "",
     ) -> None:
-        _Sender(connection).send(
-            {
-                "type": "done",
-                "code": 1,
-                "system_exit": False,
-                "error": message,
-            }
-        )
+        _Sender(connection).send(daemon_api.error_frame(error, operation))
 
     def _reject_invalid(
-        self, connection: socket.socket, error: str
+        self,
+        connection: socket.socket,
+        error: daemon_api.ApiError,
+        operation: str = "",
     ) -> None:
         try:
-            self._send_request_error(connection, error)
+            self._send_request_error(connection, error, operation)
         except OSError:
             pass
         finally:
@@ -341,6 +363,7 @@ class DaemonRequestServer:
                 connection.settimeout(REQUEST_SECONDS)
                 reader, request, error = self._read_request(connection)
                 if request is None:
+                    assert error is not None
                     self._send_request_error(connection, error)
                 else:
                     self._execute_request(connection, reader, request)
@@ -375,6 +398,7 @@ class DaemonRequestServer:
                     pass
                 continue
             if request is None:
+                assert error is not None
                 self._reject_invalid(connection, error)
                 continue
             return connection, reader, request
@@ -387,31 +411,31 @@ class DaemonRequestServer:
     ) -> None:
         self._execute_request(connection, reader, request)
 
-    def _handle(self, connection: socket.socket) -> None:
-        connection.setblocking(True)
-        connection.settimeout(REQUEST_SECONDS)
-        reader, request, error = self._read_request(connection)
-        if request is None:
-            self._send_request_error(connection, error)
-            return
-        self._execute_request(connection, reader, request)
-
     def _execute_request(
         self,
         connection: socket.socket,
         reader: FrameReader,
         request: dict[str, Any],
     ) -> None:
+        from . import client_cli, entry, preemption
+
         sender = _Sender(connection)
-        arguments = list(request.get("argv") or [])
+        operation = str(request.get("operation") or "")
+        params = request.get("params") or {}
+        context = request.get("context") or {}
         connection.settimeout(None)
-        cwd = str(request.get("cwd") or os.getcwd())
-        environment = request.get("env")
+        arguments = daemon_api.argv_for_operation(
+            operation, params, context, self.home
+        )
+        client_operation = operation != daemon_api.COMMAND_OPERATION
+        cwd = str(context.get("cwd") or self.home)
+        environment = context.get("env")
         if not isinstance(environment, dict):
             environment = None
-        isatty = bool(request.get("stdin_isatty", False))
-        present = bool(request.get("stdin_present", True))
-        answerable = bool(request.get("stdin_answerable", True))
+        stdin_context = context.get("stdin") or {}
+        isatty = bool(stdin_context.get("isatty", False))
+        present = bool(stdin_context.get("present", False))
+        answerable = bool(stdin_context.get("answerable", True))
 
         old_cwd = os.getcwd()
         old_env = dict(os.environ)
@@ -419,59 +443,72 @@ class DaemonRequestServer:
         code = 0
         system_exit = False
         failure = ""
-        from . import preemption
+        result: dict[str, Any] | None = None
 
         guard = (
             preemption.owner_message_guard()
-            if arguments and arguments[0] == "say"
+            if operation == "say"
             else contextlib.nullcontext()
         )
+        capture = client_cli.capture_result() if client_operation else None
         try:
             with guard:
-                try:
-                    os.chdir(cwd)
-                    if environment is not None:
-                        os.environ.clear()
-                        os.environ.update(
-                            {
-                                str(key): str(value)
-                                for key, value in environment.items()
-                            }
-                        )
-                    sys.stdin = (
-                        _SocketInput(
-                            reader, sender, isatty, present, answerable
-                        )
-                        if present
-                        else None
-                    )
-                    sys.stdout = _SocketOutput(sender, "stdout")
-                    sys.stderr = _SocketOutput(sender, "stderr")
-                    from . import entry
-
+                capture_context = (
+                    capture if capture is not None else contextlib.nullcontext()
+                )
+                with capture_context as captured:
                     try:
-                        code = int(entry.execute(arguments))
-                    except SystemExit as exc:
-                        system_exit = True
-                        value = exc.code
-                        if value is None:
-                            code = 0
-                        elif isinstance(value, int):
-                            code = int(value)
-                        else:
-                            sys.stderr.write(str(value) + "\n")
+                        os.chdir(cwd)
+                        if environment is not None:
+                            os.environ.clear()
+                            os.environ.update(
+                                {
+                                    str(key): str(value)
+                                    for key, value in environment.items()
+                                }
+                            )
+                        sys.stdin = (
+                            _SocketInput(
+                                reader, sender, isatty, present, answerable
+                            )
+                            if present
+                            else None
+                        )
+                        sys.stdout = _SocketOutput(sender, "stdout")
+                        sys.stderr = _SocketOutput(sender, "stderr")
+                        try:
+                            code = int(entry.execute(arguments))
+                        except SystemExit as exc:
+                            system_exit = True
+                            value = exc.code
+                            if value is None:
+                                code = 0
+                            elif isinstance(value, int):
+                                code = int(value)
+                            else:
+                                failure = str(value)
+                                try:
+                                    sys.stderr.write(failure + "\n")
+                                except OSError:
+                                    pass
+                                code = 1
+                        except Exception as exc:  # noqa: BLE001 - keep daemon up
+                            failure = f"{type(exc).__name__}: {exc}"
+                            try:
+                                sys.stderr.write(traceback.format_exc())
+                            except OSError:
+                                pass
                             code = 1
-                    except Exception as exc:  # noqa: BLE001 - keep daemon up
+                    except Exception as exc:  # noqa: BLE001 - keep daemon
                         failure = f"{type(exc).__name__}: {exc}"
-                        sys.stderr.write(traceback.format_exc())
                         code = 1
-                except Exception as exc:  # noqa: BLE001 - report, keep daemon
-                    failure = f"{type(exc).__name__}: {exc}"
-                    code = 1
-                    try:
-                        sys.stderr.write(failure + "\n")
-                    except OSError:
-                        pass
+                        try:
+                            sys.stderr.write(failure + "\n")
+                        except OSError:
+                            pass
+                    recorded = getattr(captured, "result", None)
+                    if isinstance(recorded, dict):
+                        result = recorded
         finally:
             try:
                 os.chdir(old_cwd)
@@ -485,12 +522,14 @@ class DaemonRequestServer:
                 old_stderr,
             )
         sender.send(
-            {
-                "type": "done",
-                "code": code,
-                "system_exit": system_exit,
-                "error": failure,
-            }
+            daemon_api.terminal_frame(
+                operation,
+                result=result,
+                code=code,
+                failure=failure,
+                system_exit=system_exit,
+                client_operation=client_operation,
+            )
         )
 
     def close(self) -> None:
@@ -638,7 +677,7 @@ def _start_daemon(
 
 def _connect_or_start(
     arguments: Sequence[str],
-) -> tuple[socket.socket, Path]:
+) -> tuple[socket.socket, Path, Path]:
     from .config import Settings
     from .ledger import Ledger
 
@@ -646,7 +685,7 @@ def _connect_or_start(
     path = socket_path(settings.home)
     connection = _connect(path)
     if connection is not None:
-        return connection, path
+        return connection, path, settings.home
     from .daemon import _live_daemon_owner
 
     ledger = Ledger(settings.db_path)
@@ -655,7 +694,7 @@ def _connect_or_start(
         if owner is not None:
             connection = _wait_connect(path, 2.0)
             if connection is not None:
-                return connection, path
+                return connection, path, settings.home
             raise DaemonUnavailable(
                 "the recorded background worker is not answering "
                 f"on {path}"
@@ -685,15 +724,87 @@ def _connect_or_start(
         raise DaemonUnavailable(
             f"the daemon did not accept requests on {path}" + detail
         )
-    return connection, path
+    return connection, path, settings.home
+
+
+def _stdin_context() -> dict[str, bool]:
+    stdin_present = sys.stdin is not None
+    try:
+        stdin_isatty = bool(sys.stdin.isatty()) if stdin_present else False
+    except (AttributeError, OSError, ValueError):
+        stdin_isatty = False
+    stdin_answerable = False
+    if stdin_present and not stdin_isatty:
+        try:
+            mode = os.fstat(sys.stdin.fileno()).st_mode
+        except (AttributeError, OSError, ValueError):
+            stdin_answerable = True
+        else:
+            stdin_answerable = not stat.S_ISCHR(mode)
+    return {
+        "present": stdin_present,
+        "isatty": stdin_isatty,
+        "answerable": stdin_answerable,
+    }
+
+
+# Failure codes that reject the request itself rather than report an
+# operation that ran; they are reported in the surface's failure shape.
+_PROTOCOL_CODES = frozenset(
+    {
+        daemon_api.VERSION_MISMATCH,
+        daemon_api.MALFORMED_REQUEST,
+        daemon_api.UNSUPPORTED_OPERATION,
+        daemon_api.INVALID_PARAMS,
+        daemon_api.INTERNAL_ERROR,
+    }
+)
+
+
+def _result_outcome(
+    arguments: Sequence[str],
+    request: Mapping[str, Any],
+    frame: Mapping[str, Any],
+    out_stream: Any,
+) -> int:
+    """Relay the daemon's structured result; return the operation's status."""
+
+    operation = str(request.get("operation") or "")
+    result = frame.get("result")
+    error = frame.get("error") if isinstance(frame.get("error"), dict) else {}
+    raw_code = frame.get("exit_code")
+    try:
+        exit_code = int(raw_code) if raw_code is not None else 1
+    except (TypeError, ValueError):
+        exit_code = 1
+    if frame.get("ok"):
+        if (
+            operation != daemon_api.COMMAND_OPERATION
+            and isinstance(result, dict)
+            and "--json" in arguments
+        ):
+            out_stream.write(json.dumps(result, ensure_ascii=False) + "\n")
+            out_stream.flush()
+        return exit_code
+    if isinstance(result, dict) and operation != daemon_api.COMMAND_OPERATION:
+        if "--json" in arguments:
+            out_stream.write(json.dumps(result, ensure_ascii=False) + "\n")
+            out_stream.flush()
+        return exit_code or 1
+    code = str(error.get("code") or "")
+    if code in _PROTOCOL_CODES:
+        _failure_envelope(
+            arguments, str(error.get("message") or "the request failed")
+        )
+    return exit_code or 1
 
 
 def forward(arguments: Sequence[str]) -> int:
-    """Hand one operation to the daemon and relay its outcome unchanged."""
+    """Send one operation to the daemon through the contract and relay it."""
 
     _prepare_environment(arguments)
     try:
-        connection, _path = _connect_or_start(arguments)
+        connection, _path, _home = _connect_or_start(arguments)
     except DaemonUnavailable as exc:
         _failure_envelope(arguments, str(exc))
         return 1
@@ -709,32 +820,22 @@ def forward(arguments: Sequence[str]) -> int:
     out_stream = sys.stdout
     err_stream = sys.stderr
     try:
-        stdin_present = sys.stdin is not None
-        try:
-            stdin_isatty = bool(sys.stdin.isatty()) if stdin_present else False
-        except (AttributeError, OSError, ValueError):
-            stdin_isatty = False
-        stdin_answerable = False
-        if stdin_present and not stdin_isatty:
-            try:
-                mode = os.fstat(sys.stdin.fileno()).st_mode
-            except (AttributeError, OSError, ValueError):
-                stdin_answerable = True
-            else:
-                stdin_answerable = not stat.S_ISCHR(mode)
-        sender.send(
-            {
-                "type": "request",
-                "argv": list(arguments),
-                "cwd": os.getcwd(),
-                "env": dict(os.environ),
-                "stdin_isatty": stdin_isatty,
-                "stdin_present": stdin_present,
-                "stdin_answerable": stdin_answerable,
-            }
+        request = daemon_api.request_from_argv(
+            arguments,
+            cwd=os.getcwd(),
+            env=dict(os.environ),
+            surface="json" if "--json" in arguments else "text",
+            stdin=_stdin_context(),
         )
+        sender.send(request)
         while True:
-            frame = _read_frame(reader)
+            try:
+                frame = _read_frame(reader)
+            except ValueError:
+                _failure_envelope(
+                    arguments, "the daemon sent an unreadable reply"
+                )
+                return 1
             if frame is None:
                 _failure_envelope(
                     arguments,
@@ -742,9 +843,13 @@ def forward(arguments: Sequence[str]) -> int:
                     "an outcome",
                 )
                 return 1
+            mismatch = daemon_api.daemon_version_mismatch(frame)
+            if mismatch:
+                _failure_envelope(arguments, mismatch)
+                return 1
             kind = frame.get("type")
             if kind == "need_stdin":
-                if stdin_present and stdin_thread is None:
+                if sys.stdin is not None and stdin_thread is None:
                     stdin_thread = threading.Thread(
                         target=_forward_stdin,
                         args=(sender,),
@@ -752,7 +857,7 @@ def forward(arguments: Sequence[str]) -> int:
                         daemon=True,
                     )
                     stdin_thread.start()
-                elif not stdin_present:
+                elif sys.stdin is None:
                     sender.send({"type": "stdin_eof"})
                 continue
             if kind == "output":
@@ -765,11 +870,15 @@ def forward(arguments: Sequence[str]) -> int:
                 target.write(data)
                 target.flush()
                 continue
-            if kind == "done":
-                code = int(frame.get("code") or 0)
-                if frame.get("system_exit"):
-                    raise SystemExit(code)
-                return code
+            if kind == "result":
+                return _result_outcome(
+                    arguments, request, frame, out_stream
+                )
+            _failure_envelope(
+                arguments,
+                f"the daemon sent an unknown reply '{kind}'",
+            )
+            return 1
     except OSError as exc:
         _failure_envelope(
             arguments, f"the daemon connection failed: {exc}"

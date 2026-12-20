@@ -11,7 +11,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from forgel import forwarding
+from forgel import daemon_api, forwarding
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -147,9 +147,8 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         connection.settimeout(30)
         connection.connect(str(path))
-        frame = {
-            "type": "request",
-            "argv": [
+        frame = daemon_api.request_from_argv(
+            [
                 "say",
                 "--json",
                 "--text",
@@ -161,11 +160,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
                 "--home",
                 str(self.home),
             ],
-            "cwd": str(self.repo),
-            "env": dict(os.environ),
-            "stdin_isatty": False,
-            "stdin_present": False,
-        }
+            cwd=str(self.repo),
+            env=dict(os.environ),
+            surface="json",
+            stdin={"present": False, "isatty": False, "answerable": True},
+        )
         connection.sendall(
             (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
         )
@@ -174,6 +173,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
     def _read_say(self, connection: socket.socket) -> dict:
         reader = forwarding.FrameReader(connection)
         output: list[str] = []
+        result: dict | None = None
         try:
             while True:
                 reply = reader.read()
@@ -181,10 +181,14 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
                     break
                 if reply.get("type") == "output":
                     output.append(str(reply.get("data") or ""))
-                elif reply.get("type") == "done":
+                elif reply.get("type") == "result":
+                    if isinstance(reply.get("result"), dict):
+                        result = reply["result"]
                     break
         finally:
             connection.close()
+        if result is not None:
+            return result
         lines = [line for line in "".join(output).splitlines() if line.strip()]
         self.assertTrue(lines, "no reply arrived")
         return json.loads(lines[-1])

@@ -17,13 +17,14 @@ command.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import stat
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from . import language
 from . import model_adapters
@@ -124,6 +125,40 @@ def envelope(
     return data
 
 
+class _ResultSink:
+    """Records the closing envelope of one operation served by the daemon."""
+
+    def __init__(self) -> None:
+        self.result: dict[str, Any] | None = None
+
+
+_result_state = threading.local()
+
+
+@contextlib.contextmanager
+def capture_result() -> Iterator[_ResultSink]:
+    """Record the structured result of the operation executed now."""
+
+    sink = _ResultSink()
+    previous = getattr(_result_state, "sink", None)
+    _result_state.sink = sink
+    try:
+        yield sink
+    finally:
+        _result_state.sink = previous
+
+
+def _result_sink() -> _ResultSink | None:
+    sink = getattr(_result_state, "sink", None)
+    return sink if isinstance(sink, _ResultSink) else None
+
+
+def _record_result(data: dict[str, Any]) -> None:
+    sink = _result_sink()
+    if sink is not None:
+        sink.result = data
+
+
 def write(data: dict[str, Any]) -> None:
     """Write exactly one JSON object."""
 
@@ -133,7 +168,10 @@ def write(data: dict[str, Any]) -> None:
 def emit(args: Any, data: dict[str, Any]) -> None:
     """JSON with ``--json``; the human-readable text otherwise."""
 
+    _record_result(data)
     if getattr(args, "json", False):
+        if _result_sink() is not None:
+            return
         write(data)
     else:
         print(data.get("text") or "")
@@ -267,8 +305,12 @@ def fail(args: Any, kind: str, message: str) -> int:
     """Report an error; a JSON client still gets exactly one object."""
 
     print(_say(args, "cli_error", error=message), file=sys.stderr)
+    data = envelope(False, kind, "", message)
+    _record_result(data)
     if getattr(args, "json", False):
-        write(envelope(False, kind, "", message))
+        if _result_sink() is not None:
+            return 1
+        write(data)
     return 1
 
 
