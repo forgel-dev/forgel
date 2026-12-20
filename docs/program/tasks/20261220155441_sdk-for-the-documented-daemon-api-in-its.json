@@ -133,10 +133,39 @@
   ],
   "created_at": "2026-12-20T15:54:41+00:00",
   "started_at": "2026-12-20T16:21:50+00:00",
-  "finished_at": "2026-12-20T16:25:21+00:00",
+  "finished_at": "2026-12-20T16:25:32+00:00",
   "result": {
-    "summary": "cancelled by the user",
-    "cancelled_at": "2026-12-20T16:25:21+00:00"
+    "summary": "task cancelled by the runtime",
+    "cancelled_at": "2026-12-20T16:25:21+00:00",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 0,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 30433,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "572d85a84a01c28541508bbef8a47bfc8ba9bf68",
+      "head": "572d85a84a01c28541508bbef8a47bfc8ba9bf68",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261220155441_sdk-for-the-documented-daemon-api-in-its.md"
   },
   "request": ""
 }
