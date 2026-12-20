@@ -576,8 +576,6 @@ a client never has to parse it.
 | `activity` | One actual action of a model role or of the runtime: `id` marks the action, `actor` names the role or `runtime`, `action` and `target` say what was done, `state` is `running`, `completed` or `failed`, and `detail` carries the result or cause. The same `id` marks the start and the end of one action; a retried action names the failed action in `retry_of`, and a repeated attempt carries `attempt`. It carries `work` (`task` or `release`) when the recorded action names its work item, and `work_id`, `title` and `history` (`true` for an action recorded before the subscription) when they apply. |
 | `activity_progress` | On-going progress for an `activity` whose `id` is still running: `id`, `actor`, `action`, `target`, `state` `running`, and `elapsed` in seconds, so work in progress is distinguishable from a stalled action. |
 | `progress` | One task status or release stage the work entered: `work` is `task` or `release`, `id` names the task or release, `title` names it, `stage` is the status or stage entered, `activity` says what the work does there, and `final` says whether the work stops in that state. |
-| `question` | A pending agent question in the subscription's scope: `id`, `agent`, `session`, `prompt`, `options` (each with `label` and `description` in the order offered), `multi_select`, `free_text` (`true`: the owner's own typed answer is always available), `asked_at`, `status`, `answer` (`null` while it waits) and `pending` (`true`). A subscriber receives one for every question already waiting when it starts following, and one when an agent asks a new question while it follows. |
-| `question_settled` | A waiting question stopped waiting because an answer or decline was recorded: `id` and the `status` it reached (`answered` or `declined`). |
 | `idle` | Nothing is running for the subscription's scope: `project` is empty when every project is streamed and names the project when one project is streamed. |
 
 ### Ordering, state and disconnection
@@ -602,13 +600,6 @@ a client never has to parse it.
   `activity` events: an owner message is reported as `handle the owner
   message`, a command as `run the command`, and another client operation as
   `serve the client operation`, in the order the daemon handled them.
-- Question events follow the subscription's project scope: a subscription
-  confined to one project receives only that project's questions, and an
-  unconfined subscription receives each question with its `project` field naming
-  the project it belongs to. They share the stream with the work events in the
-  order they happen and never displace them. Reporting a question never answers
-  it or changes any work, merely listing questions announces nothing, and an
-  approval or staging gate is never reported as a question.
 
 ## Daemon life cycle
 

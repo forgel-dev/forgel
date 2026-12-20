@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from . import activity, daemon_api, progress, questions, release_train, tasks
+from . import activity, daemon_api, progress, release_train, tasks
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .project_resolution import (
@@ -389,12 +389,12 @@ class _Subscriber:
         hub: "DaemonEventStream",
         connection: socket.socket,
         project: str,
-        watches: Iterable[Any],
+        watch: Any,
     ) -> None:
         self._hub = hub
         self.connection = connection
         self.project = project
-        self._watches = list(watches)
+        self._watch = watch
         self._events: queue.Queue[dict[str, Any]] = queue.Queue(
             maxsize=QUEUED_EVENTS
         )
@@ -432,8 +432,7 @@ class _Subscriber:
 
     def start(self) -> None:
         self._sender.start()
-        for watch in self._watches:
-            watch.start()
+        self._watch.start()
 
     def _send_loop(self) -> None:
         try:
@@ -473,11 +472,10 @@ class _Subscriber:
             self.connection.close()
         except OSError:
             pass
-        for watch in self._watches:
-            try:
-                watch.stop()
-            except Exception:  # noqa: BLE001 - closing never stops on a report
-                pass
+        try:
+            self._watch.stop()
+        except Exception:  # noqa: BLE001 - closing never stops on a report
+            pass
         self._hub.remove(self)
 
 
@@ -572,16 +570,8 @@ class DaemonEventStream:
             watch.attach()
         except Exception as exc:  # noqa: BLE001 - the stream still opens
             self.log(f"[daemon] event stream attach failed: {exc}")
-        asking = questions.QuestionWatch(
-            targets, emit, interval=progress.INTERVAL
-        )
-        try:
-            # The waiting questions already in scope follow the work state.
-            asking.attach()
-        except Exception as exc:  # noqa: BLE001 - the stream still opens
-            self.log(f"[daemon] question watch attach failed: {exc}")
         subscriber = _Subscriber(
-            self, connection, selected, [watch, asking]
+            self, connection, selected, watch
         )
         holder["subscriber"] = subscriber
         try:
