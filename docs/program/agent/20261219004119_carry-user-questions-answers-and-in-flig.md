@@ -3,8 +3,8 @@
 - Task: `20261219004119_carry-user-questions-answers-and-in-flig`
 - Status: `done`
 - Repository: `main`
-- Steps: 258
-- Finished: 2026-12-20T06:29:17+00:00
+- Steps: 289
+- Finished: 2026-12-20T06:37:33+00:00
 
 ## Requirements
 
@@ -20,23 +20,22 @@
 
 ## Assumptions
 
-- The rewritten specification restates the accepted answer forms to match the engine's established behaviour, so a single-choice question refuses an option combined with own text and the contract documents that refusal.
-- Documentation correctness is established by reading; no test reads documentation files.
+- The question and question_settled events on the live work-event stream were unrequested and outside the task's non-goals, so the event-stream wiring and its documentation were reverted entirely; the live session's existing question reporting stays as it was before the task.
 
 ## Test Removals
 
-- none
+- tests.test_daemon_questions_interrupt.QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements: removed -> none; the test covered the unrequested question delivery over the live work-event stream that the review rejected as out of scope, and the accompanying helpers _StreamClient and _find_event were removed with it
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 258
-- Estimated input tokens (all calls): 42050358
-- Provider input/output tokens: 55993439 / 232195
-- Provider cache hit/miss tokens: 55493248 / 500191
-- Estimated prompt at the end: 101016 tokens
+- Model calls: 289
+- Estimated input tokens (all calls): 44034020
+- Provider input/output tokens: 58282723 / 255071
+- Provider cache hit/miss tokens: 57694976 / 587747
+- Estimated prompt at the end: 103917 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219004119_carry-user-questions-answers-and-in-flig.md`)
@@ -240,7 +239,7 @@ The owner is asked a question by an agent and the question appears to any client
 
 ## Summary
 
-Verified the implementation against the rewritten specification (v2.1.0): single-choice questions accept exactly one offered option or the owner's own text alone (never both), multi-select questions accept any number of options optionally with own text, own text alone is accepted, and declining is a separate settled decision. The question listing, answer delivery, refusal cases, in-flight interruption, event-stream announcements and project scoping are implemented on the versioned daemon API (v1). In this retry I added the missing daemon-API test covering refusal of an offered option combined with own text for a single-choice question (FR-6/AC-5), and clarified the daemon API contract's refusal list to state that form explicitly (FR-11/AC-10). Verified with tests.test_daemon_questions_interrupt and tests.test_daemon_api (38 tests, OK).
+Addressed the review defects by removing the unrequested live work-event stream question delivery and its documentation. Restored src/forgel/event_stream.py, src/forgel/live.py and src/forgel/questions.py to their pre-task state so the daemon work-event stream reports only work, while the live session's own pre-existing question reporting is untouched. Removed the `question` and `question_settled` event rows and the question-event scoping paragraph from docs/daemon-api.md, which also resolved the documented field-list inconsistency. Removed the corresponding event-stream test and helpers from tests/test_daemon_questions_interrupt.py. The remaining task work (pending question listing and scope, answer delivery and accepted/refused forms including declining, in-flight interruption and its reasons, daemon API documentation, preserved engine question behaviour) is unchanged and verified: tests.test_daemon_questions_interrupt and tests.test_daemon_api pass (37 tests); tests.test_questions, tests.test_live, tests.test_daemon_event_stream and tests.test_command_forwarding pass (102 tests).
 
 ## Files Changed
 
@@ -324,189 +323,257 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
+- `["git", "diff", "--stat", "--", "src/forgel/event_stream.py", "src/forgel/live.py", "src/forgel/questions.py"]` → exit 0
+- `["git", "log", "--oneline", "-5"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-20", "--", "src/forgel/event_stream.py", "src/forgel/live.py", "src/forgel/questions.py"]` → exit 0
+- `["git", "show", "--stat", "8bc779f"]` → exit 0
+- `["git", "show", "--stat", "a7b7e2c"]` → exit 0
+- `["git", "show", "a7b7e2c", "--", "src/forgel/event_stream.py", "src/forgel/live.py", "src/forgel/questions.py"]` → exit 0
+- `["git", "show", "a7b7e2c", "--", "src/forgel/live.py"]` → exit 0
+- `["git", "show", "a7b7e2c", "--", "docs/daemon-api.md"]` → exit 0
+- `["git", "log", "--oneline", "a7b7e2c..HEAD", "--", "src/forgel/live.py", "src/forgel/event_stream.py", "src/forgel/questions.py", "docs/daemon-api.md", "tests/test_daemon_questions_interrupt.py"]` → exit 0
+- `["git", "show", "a7b7e2c", "--", "tests/test_daemon_api.py", "src/forgel/daemon_api.py", "src/forgel/api_questions.py", "docs/engine-behaviour.md"]` → exit 0
+- `["git", "show", "--stat", "4998bb5"]` → exit 0
+- `["git", "show", "--stat", "016d65c"]` → exit 0
+- `["git", "diff", "a7b7e2c^", "--", "src/forgel/event_stream.py"]` → exit 0
+- `["git", "diff", "a7b7e2c^", "--", "src/forgel/live.py", "src/forgel/questions.py"]` → exit 0
+- `["git", "diff", "a7b7e2c^", "--", "docs/daemon-api.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_live", "tests.test_daemon_event_stream", "tests.test_command_forwarding"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "tests.test_daemon_api"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.802s)
-FORGEL_TEST_EVENT {"duration": 0.801749, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.832s)
+FORGEL_TEST_EVENT {"duration": 0.8323, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.356s)
-FORGEL_TEST_EVENT {"duration": 0.355818, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.390s)
+FORGEL_TEST_EVENT {"duration": 0.389941, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.342s)
-FORGEL_TEST_EVENT {"duration": 0.34248, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_start"}
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.313s)
+FORGEL_TEST_EVENT {"duration": 0.312586, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (20.418s)
-FORGEL_TEST_EVENT {"duration": 20.417816, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (20.433s)
+FORGEL_TEST_EVENT {"duration": 20.433257, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (1.000s)
-FORGEL_TEST_EVENT {"duration": 1.000208, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (1.049s)
+FORGEL_TEST_EVENT {"duration": 1.04896, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.621s)
-FORGEL_TEST_EVENT {"duration": 0.621484, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.664s)
+FORGEL_TEST_EVENT {"duration": 0.664165, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.05495, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.097s)
+FORGEL_TEST_EVENT {"duration": 0.097041, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.103s)
-FORGEL_TEST_EVENT {"duration": 0.103312, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.111s)
+FORGEL_TEST_EVENT {"duration": 0.110759, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.125s)
-FORGEL_TEST_EVENT {"duration": 0.12491, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.148s)
+FORGEL_TEST_EVENT {"duration": 0.148072, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.099s)
-FORGEL_TEST_EVENT {"duration": 0.098841, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.081s)
+FORGEL_TEST_EVENT {"duration": 0.080819, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.162s)
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.174s)
+FORGEL_TEST_EVENT {"duration": 0.174224, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once
-FORGEL_TEST_EVENT {"duration": 0.162071, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.105612, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.115s)
+FORGEL_TEST_EVENT {"duration": 0.114728, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope
-passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.084s)
-FORGEL_TEST_EVENT {"duration": 0.084141, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.097s)
+FORGEL_TEST_EVENT {"duration": 0.096622, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.087s)
-FORGEL_TEST_EVENT {"duration": 0.086727, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.097s)
+FORGEL_TEST_EVENT {"duration": 0.096737, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.066s)
-running tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors
-FORGEL_TEST_EVENT {"duration": 0.065618, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.114s)
+FORGEL_TEST_EVENT {"duration": 0.113863, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.101s)
-running tests.test_daemon_questions_interrupt.QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements
-FORGEL_TEST_EVENT {"duration": 0.101161, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements (1.684s)
-FORGEL_TEST_EVENT {"duration": 1.683529, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionStreamTest.test_the_event_stream_announces_questions_and_settlements", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.112s)
+FORGEL_TEST_EVENT {"duration": 0.111623, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_start"}
 running tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once (0.387s)
-FORGEL_TEST_EVENT {"duration": 0.386536, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_finish"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once (0.512s)
+FORGEL_TEST_EVENT {"duration": 0.511955, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_start"}
 running tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract (0.429s)
-FORGEL_TEST_EVENT {"duration": 0.42893, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_finish"}
-running tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract (0.469s)
+FORGEL_TEST_EVENT {"duration": 0.468528, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_start"}
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract (0.429s)
-FORGEL_TEST_EVENT {"duration": 0.429119, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_finish"}
+running tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract (0.468s)
+FORGEL_TEST_EVENT {"duration": 0.467777, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_start"}
 running tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract (0.128s)
-FORGEL_TEST_EVENT {"duration": 0.128355, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_start"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract (0.081s)
+FORGEL_TEST_EVENT {"duration": 0.080858, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_finish"}
 running tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract (0.119s)
-FORGEL_TEST_EVENT {"duration": 0.119427, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_start"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract (0.134s)
+FORGEL_TEST_EVENT {"duration": 0.134093, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing
-passed tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052583, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_finish"}
+passed tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.064147, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result
-passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.543s)
-FORGEL_TEST_EVENT {"duration": 0.542814, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_start"}
+passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.529s)
 running tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads
-passed tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.065037, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.528811, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_start"}
+passed tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.071998, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result
-passed tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result (0.087s)
-FORGEL_TEST_EVENT {"duration": 0.086542, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_finish"}
-running tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch
+passed tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result (0.140s)
+FORGEL_TEST_EVENT {"duration": 0.139688, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.021557, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_finish"}
-passed tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch (0.022s)
-running tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client
+running tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch
+passed tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch (0.023s)
+FORGEL_TEST_EVENT {"duration": 0.023001, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_start"}
-passed tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client (0.058s)
-FORGEL_TEST_EVENT {"duration": 0.057951, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_finish"}
+running tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client
+passed tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client (0.125s)
+FORGEL_TEST_EVENT {"duration": 0.125201, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_start"}
 running tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured
-passed tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured (0.067s)
-FORGEL_TEST_EVENT {"duration": 0.066716, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured (0.076s)
+FORGEL_TEST_EVENT {"duration": 0.075665, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_finish"}
 running tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly
-FORGEL_TEST_EVENT {"duration": 0.102493, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly (0.104s)
+FORGEL_TEST_EVENT {"duration": 0.103703, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_start"}
-passed tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly (0.102s)
 running tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line
-passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.016s)
-FORGEL_TEST_EVENT {"duration": 0.015729, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
+passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.014043, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.8e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_start"}
 running tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract
 passed tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract (0.000s)
 running tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one
 passed tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one (0.000s)
 running tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it
-passed tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it (6.428s)
-FORGEL_TEST_EVENT {"duration": 6.428439, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_finish"}
-running tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations
+passed tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it (7.021s)
+FORGEL_TEST_EVENT {"duration": 7.020652, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_start"}
-passed tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations (0.025s)
-FORGEL_TEST_EVENT {"duration": 0.025199, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_finish"}
+running tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations
+passed tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations (0.026s)
+FORGEL_TEST_EVENT {"duration": 0.026102, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_start"}
 running tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint
-passed tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint (4.120s)
-FORGEL_TEST_EVENT {"duration": 4.119953, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_finish"}
-running tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable
+passed tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint (4.267s)
+FORGEL_TEST_EVENT {"duration": 4.267219, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_start"}
-passed tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable (0.064s)
+running tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable
+passed tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable (0.131s)
 running tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable
-FORGEL_TEST_EVENT {"duration": 0.064151, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.130985, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_start"}
-passed tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable (0.113s)
-FORGEL_TEST_EVENT {"duration": 0.11332, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_finish"}
+passed tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable (0.128s)
+FORGEL_TEST_EVENT {"duration": 0.127846, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 38 tests in 39.470s
+Ran 37 tests in 39.212s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 38, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 37, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_file: docs/daemon-api.md
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api'] — Confirm the task test command still passes on the current tree.
-- read_file: docs/program/specs/20261219004119_carry-user-questions-answers-and-in-flig.md
-- read_file: src/forgel/questions.py
-- read_file: src/forgel/api_questions.py
-- read_file: src/forgel/daemon_api.py
-- search_files: def answer_question|answer|decline|questions @ src/forgel/daemon_api.py
-- read_file: tests/test_daemon_questions_interrupt.py
-- search_files: single-select|not both|one thing|own words|own text @ tests
-- search_files: option.*own text|own text.*option|single-choice|single-select @ docs/daemon-api.md
-- read_file: tests/test_questions.py
-- read_file: tests/test_questions.py
-- search_files: def answer|def _answer|decline|question_id @ src/forgel/client_cli.py
-- search_files: def answer|answer|questions @ src/forgel/forwarding.py
-- read_file: src/forgel/client_cli.py
-- search_files: own text|own words|single-select|single-choice|never both @ docs
-- edit_file: docs/daemon-api.md — State every refused answer form explicitly, including an option combined with own text for a single-select question, per FR-11 and FR-6.
-- edit_file: tests/test_daemon_questions_interrupt.py — Cover the new specification's refusal of an offered option together with own text for a single-choice question through the daemon API.
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api'] — Verify the new refusal case and full task test set pass.
+- search_files: question_settled|\"question\"|'question' @ src/forgel/event_stream.py — Find the unrequested question events in the event stream implementation.
+- search_files: question_settled|\"question\"|'question'|event_stream @ src/forgel/live.py — Find the unrequested question events in the live event module.
+- search_files: question_settled|`question` @ docs/daemon-api.md — Locate the added live event documentation to remove it.
+- search_files: question_settled|event_stream|publish_question|\"question\"|'question' @ src/forgel — Find all implementation references to the question events.
+- read_file: src/forgel/live.py — Inspect the live event documentation/contract for the added question events.
+- search_files: QUESTION|question @ src/forgel/event_stream.py — Find how the event stream emits question events.
+- read_file: docs/daemon-api.md — Read the live event stream section documenting the added question events.
+- read_file: src/forgel/questions.py — Inspect the question event constants definition.
+- search_files: QuestionWatch|QUESTION_SETTLED|questions\.QUESTION|question_events|publish_question|question @ src/forgel/event_stream.py — Find all question-event integration in the event stream.
+- search_files: QuestionWatch|QUESTION_SETTLED|questions\.QUESTION|question @ src/forgel/questions.py — Find the QuestionWatch implementation added for the live stream.
+- search_files: QuestionWatch|QUESTION_SETTLED|question_settled|event_stream @ src/forgel/live.py — Find question-event integration in live.py.
+- search_files: QuestionWatch|question_settled|event.*question|question.*event @ tests — Find tests covering the unrequested question events.
+- bash: git diff --stat -- src/forgel/event_stream.py src/forgel/live.py src/forgel/questions.py — See the scope of this task's changes to the event stream files.
+- bash: git diff -- src/forgel/live.py — Inspect exactly what this task changed in live.py.
+- bash: git diff -- src/forgel/event_stream.py — Inspect exactly what this task changed in event_stream.py.
+- run: ['git', 'diff', '--stat', '--', 'src/forgel/event_stream.py', 'src/forgel/live.py', 'src/forgel/questions.py'] — See the scope of this task's changes to the event stream files.
+- run: ['git', 'log', '--oneline', '-5'] — Identify the latest commit to see whether the previous attempt's changes were committed.
+- run: ['git', 'status', '--short'] — Check whether the previous attempt's changes are committed or pending.
+- run: ['git', 'log', '--oneline', '-20', '--', 'src/forgel/event_stream.py', 'src/forgel/live.py', 'src/forgel/questions.py'] — Find which commits touched the event stream and questions files.
+- run: ['git', 'show', '--stat', '8bc779f'] — See what the last task commit changed.
+- run: ['git', 'show', '--stat', 'a7b7e2c'] — See which files the task's implementation commit changed.
+- run: ['git', 'show', 'a7b7e2c', '--', 'src/forgel/event_stream.py', 'src/forgel/live.py', 'src/forgel/questions.py'] — Inspect the task's changes to event stream and live modules.
+- run: ['git', 'show', 'a7b7e2c', '--', 'src/forgel/live.py'] — Read the complete task diff for live.py to revert only unrequested parts.
+- run: ['git', 'show', 'a7b7e2c', '--', 'docs/daemon-api.md'] — Read the complete documentation diff to remove the unrequested event stream section.
+- run: ['git', 'log', '--oneline', 'a7b7e2c..HEAD', '--', 'src/forgel/live.py', 'src/forgel/event_stream.py', 'src/forgel/questions.py', 'docs/daemon-api.md', 'tests/test_daemon_questions_interrupt.py'] — Check whether later commits changed the event stream files after the implementation.
+- run: ['git', 'show', 'a7b7e2c', '--', 'tests/test_daemon_api.py', 'src/forgel/daemon_api.py', 'src/forgel/api_questions.py', 'docs/engine-behaviour.md'] — Review the rest of the task diff for event-stream references.
+- search_files: question_settled|event stream|live event|QuestionWatch|event.*question @ tests/test_daemon_questions_interrupt.py — Locate event stream tests and comments in the new test module.
+- run: ['git', 'show', '--stat', '4998bb5'] — Inspect the earlier retry commit contents.
+- run: ['git', 'show', '--stat', '016d65c'] — Inspect the latest agent commit contents before review.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the test module header and imports.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the event-steam question test to remove it cleanly.
+- read_file: tests/test_daemon_questions_interrupt.py — Check remainder of the test module for event-stream helpers.
+- search_files: _StreamClient|_find_event|QuestionStreamTest @ tests/test_daemon_questions_interrupt.py — Check whether stream helpers are used outside the removed test class.
+- search_files: class _StreamClient|def _find_event @ tests/test_daemon_questions_interrupt.py — Locate helper definitions to decide whether they remain needed.
+- read_file: tests/test_daemon_questions_interrupt.py — Read stream helper definitions in the test module.
+- search_files: "event"|event=|subscribe @ tests/test_daemon_questions_interrupt.py — Find all other event-stream usages in the test module.
+- read_file: src/forgel/event_stream.py — Read the subscriber implementation to revert the watcher list to a single watch.
+- read_file: src/forgel/event_stream.py — Read the subscription setup to remove the question watch.
+- edit_file: src/forgel/event_stream.py — Remove the questions import used only for the unrequested live question events.
+- edit_file: src/forgel/event_stream.py — Restore the subscriber to a single work watcher.
+- edit_file: src/forgel/event_stream.py — Start only the work watcher.
+- edit_file: src/forgel/event_stream.py — Stop only the work watcher on close.
+- edit_file: src/forgel/event_stream.py — Remove the unrequested question watcher from the live work-event stream subscription.
+- run: ['git', 'diff', 'a7b7e2c^', '--', 'src/forgel/event_stream.py'] — Verify event_stream.py matches its pre-task state.
+- read_file: src/forgel/live.py — Read imports and constants to restore live.py's original question watch.
+- read_file: src/forgel/live.py — Read the session watch construction to restore its default interval.
+- read_file: src/forgel/live.py — Read the area before open_session to reinsert the original QuestionWatch.
+- edit_file: src/forgel/live.py — Restore live.py's own question watch imports.
+- edit_file: src/forgel/live.py — Restore the live session's question event constants.
+- edit_file: src/forgel/live.py — Restore the default cadence of the live session question watch.
+- edit_file: src/forgel/live.py — Restore the live session's own question watch, keeping existing session behaviour unchanged.
+- read_file: src/forgel/questions.py — Read questions.py imports and constants to revert the watch additions.
+- read_file: src/forgel/questions.py — Read the end of questions.py to remove the moved QuestionWatch class.
+- edit_file: src/forgel/questions.py — Remove imports used only by the moved question watch.
+- edit_file: src/forgel/questions.py — Remove the moved question event constants.
+- edit_file: src/forgel/questions.py — Remove the question watch moved into questions.py for the unrequested stream.
+- run: ['git', 'diff', 'a7b7e2c^', '--', 'src/forgel/live.py', 'src/forgel/questions.py'] — Verify live.py and questions.py are restored to their pre-task state.
+- edit_file: docs/daemon-api.md — Remove the unrequested question event rows from the live work-event stream contract.
+- edit_file: docs/daemon-api.md — Remove the unrequested question event scoping paragraph that was also inconsistent with the field list.
+- read_file: docs/daemon-api.md — Verify the live work-event stream section no longer documents question events.
+- run: ['git', 'diff', 'a7b7e2c^', '--', 'docs/daemon-api.md'] — Review the remaining documentation changes for consistency.
+- edit_file: tests/test_daemon_questions_interrupt.py — Remove the stream test helpers that only served the unrequested question event test.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the boundary before QuestionStreamTest for removal.
+- read_file: tests/test_daemon_questions_interrupt.py — Read the boundary after QuestionStreamTest for removal.
+- edit_file: tests/test_daemon_questions_interrupt.py — Remove the test asserting the unrequested live event-stream question announcements.
+- edit_file: tests/test_daemon_questions_interrupt.py — Update the test module docstring to match its remaining scope.
+- search_files: Callable|forwarding\. @ tests/test_daemon_questions_interrupt.py — Check imports still used after removing the stream helpers.
+- search_files: question_settled|QUESTION_SETTLED|QuestionWatch|questions\.QUESTION|event.*question @ src/forgel — Check remaining references to the removed question event machinery.
+- search_files: question_settled|`question` \| @ docs — Check documentation no longer describes question events in the work-event stream.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_api'] — Run the task's test suite after reverting the unrequested event-stream changes.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_live', 'tests.test_daemon_event_stream', 'tests.test_command_forwarding'] — Verify the restored live session question behaviour and work-event stream tests still pass.
+- search_files: question.*event|event.*question|question_settled @ docs/engine-behaviour.md — Check the engine behaviour documentation for any stale reference to question events on the work stream.
