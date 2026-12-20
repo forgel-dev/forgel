@@ -16,7 +16,7 @@ import shlex
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import watchdog
+from . import test_wrapper, watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
 from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
@@ -293,8 +293,11 @@ class RepoInitAgent:
             for key in SAFE_ENV_KEYS
             if key in os.environ
         }
+        run_command = command
+        if test_wrapper.is_test_command(command):
+            run_command, env = test_wrapper.wrap_local(command, env)
         code, text = watchdog.run_command(
-            command,
+            run_command,
             cwd=repo,
             env=env,
             context=watchdog.CallContext(

@@ -5,7 +5,7 @@ export PYTHONPATH := src
 .PHONY: test lint chat clean e2e-blog install-cli scenario scenario-execute scenario-test
 
 test:
-	$(PYTHON) -m unittest discover -s tests -v
+	$(PYTHON) -m forgel.test_wrapper --adapter unittest -- $(PYTHON) -m unittest discover -s tests -v
 
 lint:
 	$(PYTHON) -m compileall -q -x 'templates' src tests

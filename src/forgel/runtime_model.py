@@ -325,6 +325,21 @@ E2E_RULES: tuple[str, ...] = (
     "criterion, implementation, verification, review and release audit.",
 )
 
+# Test progress is started through one wrapper on every stage. The rule is
+# general process state: it names no test environment, tool, example or
+# incident, so every role receives the same adapter-first boundary.
+TEST_PROGRESS_RULES: tuple[str, ...] = (
+    "A test environment is brought onto the single test wrapper by first "
+    "creating an adapter that translates that environment's own reporting "
+    "into the structured progress event stream; the adapter is the single "
+    "place where that environment's output is translated.",
+    "Tests run through the wrapper expose progress as it happens, without "
+    "accumulated buffering.",
+    "No ready-made per-environment adapters or presets are offered; when no "
+    "ready test environment exists, a task is created to build one in the "
+    "required form.",
+)
+
 CONTROL: tuple[str, ...] = (
     "pause and resume, the peak-hour policy, retries with backoff, and a "
     "durable ledger plus git artifacts as the state of record.",
@@ -690,6 +705,12 @@ def process_model(
         "release audit):"
     )
     for item in E2E_RULES:
+        lines.append(f"- {item}")
+    lines.append(
+        "Test progress rules (binding on every role that plans, writes "
+        "requirements, implements, verifies, reviews or audits work):"
+    )
+    for item in TEST_PROGRESS_RULES:
         lines.append(f"- {item}")
     lines.append("Control ownership and visibility:")
     lines.append(render_control_state(layout))

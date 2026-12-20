@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import activity, contract, git_ops, language, prerelease, preemption, tasks, watchdog
+from . import activity, contract, git_ops, language, prerelease, preemption, tasks, test_wrapper, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -3589,8 +3589,13 @@ Files:
         extra_env: Mapping[str, str] | None = None,
         log: Callable[[str], None] | None = None,
     ) -> tuple[int, str]:
+        test = test_wrapper.is_test_command(command)
         if runner is not None:
             try:
+                if test:
+                    run_test = getattr(runner, "run_test", None)
+                    if callable(run_test):
+                        return run_test(list(command))
                 return runner.run(list(command))
             except SandboxError as exc:
                 return 125, _cap(f"sandbox error: {exc}")
@@ -3600,6 +3605,8 @@ Files:
         env = _safe_env(layout)
         if extra_env:
             env.update(extra_env)
+        if test:
+            argv, env = test_wrapper.wrap_local(argv, env)
         code, output = watchdog.run_command(
             argv,
             cwd=repo,
@@ -3607,7 +3614,7 @@ Files:
             context=watchdog.CallContext(
                 kind="command",
                 caller="coding agent",
-                detail=shlex.join(argv),
+                detail=shlex.join(list(command)),
                 cwd=str(repo),
             ),
             diagnoser=watchdog.diagnoser_from(self.client),

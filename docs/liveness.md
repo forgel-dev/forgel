@@ -31,6 +31,11 @@ Where the model client supports tool calls, the judge can also read more of the
 captured output, request the tree history, a stack sample of any process in it
 and that process's open files.
 
+When the watched call is a test run started through the test wrapper, the
+record also carries its live structured test progress: the tests that started
+and finished while the call is still running, their status and duration, and
+the summary once the run ends.
+
 Progress is a change in those facts, not a line a test printed. The call is
 alive while anything in its tree changes — CPU grows, a process appears or
 exits, I/O or output grows, a watched call's transfer counters grow — or while

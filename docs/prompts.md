@@ -60,6 +60,15 @@ setting: it is on by default, is turned off only by an explicit owner command
 or an explicit owner decision in chat, and when it is off the e2e step is
 skipped and the process works without it.
 
+The same block carries the test progress rules: a test environment is brought
+onto the single test wrapper by first creating an adapter that translates that
+environment's own reporting into the structured progress event stream, and the
+adapter is the single place where that environment's output is translated;
+tests run through the wrapper expose progress as it happens, without
+accumulated buffering; and no ready-made per-environment adapters or presets
+are offered, so when no ready test environment exists a task is created to
+build one in the required form.
+
 The map also states, for the receiving role, where it is, whom it hands
 control to and under which outcome, and which stage hands control back to it.
 An agent passes only the instruction for the next owner; the next owner reads

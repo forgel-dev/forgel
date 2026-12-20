@@ -20,7 +20,7 @@ Six end-to-end drivers live here:
 the self-hosting smoke:
 
 ```bash
-env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
+python3 -m forgel.test_wrapper --adapter overall -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
 ```
 
 The driver is an offline smoke of Forgel on itself:
@@ -50,7 +50,7 @@ asserts exit code 0, so the suite covers both gates.
 The second `e2e` command is the cross-repository integration gate:
 
 ```bash
-env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
+python3 -m forgel.test_wrapper --adapter overall -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
 ```
 
 It runs the **real engine** from this repository and the **real client** from
@@ -82,7 +82,7 @@ not see this because they run against a fake engine.
 The third `e2e` command drives one continuous interactive session:
 
 ```bash
-env PYTHONPATH=src python tests/e2e/run_session_e2e.py
+python3 -m forgel.test_wrapper --adapter overall -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py
 ```
 
 It runs the real `forgel live` command as another process's child and speaks its
@@ -112,7 +112,7 @@ The fifth `e2e` command proves the whole release behaviour in one real
 interactive session:
 
 ```bash
-env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
+python3 -m forgel.test_wrapper --adapter overall -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
 ```
 
 It runs the real `forgel live` session as another program's child on a real
@@ -252,7 +252,7 @@ The sixth `e2e` command drives the **installed** client on a **real interactive
 terminal**:
 
 ```bash
-env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
+python3 -m forgel.test_wrapper --adapter overall -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 ```
 
 The run happens in an isolated environment of its own, with its own fixtures and

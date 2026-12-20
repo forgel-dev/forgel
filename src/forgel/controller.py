@@ -25,6 +25,7 @@ from . import (
     activity,
     conversation as conversation_store,
     tasks,
+    test_wrapper,
     watchdog,
 )
 from .control_flow import CONTROLLER_OPERATIONS
@@ -1171,14 +1172,26 @@ def _tool_observation(
         repo = _controller_repo(layout, data, repo_id)
         if repo is None:
             return "error: no repository to run in"
+        test = test_wrapper.is_test_command(command)
         try:
             if runner is not None:
-                code, output = runner.run(command)
+                if test:
+                    run_test = getattr(runner, "run_test", None)
+                    if callable(run_test):
+                        code, output = run_test(command)
+                    else:
+                        code, output = runner.run(command)
+                else:
+                    code, output = runner.run(command)
             else:
+                argv = list(command)
+                env = None
+                if test:
+                    argv, env = test_wrapper.wrap_local(argv, None)
                 code, output = watchdog.run_command(
-                    command,
+                    argv,
                     cwd=repo,
-                    env=None,
+                    env=env,
                     context=watchdog.CallContext(
                         kind="tool",
                         caller="controlling agent",

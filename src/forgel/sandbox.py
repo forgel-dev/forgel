@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence
 
 from .config import Settings
-from . import watchdog
+from . import test_wrapper, watchdog
 from .environment import Environment, command_argv, mount_env_name
 from .layout import ProjectLayout
 
@@ -493,6 +493,18 @@ class DockerSession:
         if not self._running:
             raise SandboxError("the sandbox session is not running")
         return self._exec(list(command), what=" ".join(command))
+
+    def run_test(self, command: Sequence[str]) -> tuple[int, str]:
+        """Run one test command through the single test wrapper."""
+
+        if self._dead:
+            raise SandboxError(
+                "the sandbox session ended after a command the judge stopped"
+            )
+        if not self._running:
+            raise SandboxError("the sandbox session is not running")
+        wrapped = test_wrapper.sandbox_argv(list(command))
+        return self._exec(wrapped, what=" ".join(command))
 
     def _exec(self, command: list[str], what: str = "") -> tuple[int, str]:
         code, output = self.sandbox._watch(

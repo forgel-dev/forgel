@@ -209,6 +209,18 @@ endpoint, request or response format, schema, command, file, identifier or
 runtime step. The permission above to document a stable interface applies to
 user documentation; it does not apply to a requirements document.
 
+## Test Progress Rules (Non-Negotiable)
+
+- A test environment is brought onto the single test wrapper by first
+  creating an adapter that translates that environment's own reporting into
+  the structured progress event stream; the adapter is the single place where
+  that environment's output is translated.
+- Tests run through the wrapper expose progress as it happens, without
+  accumulated buffering.
+- No ready-made per-environment adapters or presets are offered; when no ready
+  test environment exists, a task is created to build one in the required
+  form.
+
 ## End-to-End Verification Rules (Non-Negotiable)
 
 End-to-end verification tests the real user experience on the full product

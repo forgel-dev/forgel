@@ -25,7 +25,7 @@ from typing import Any
 
 from .approvals import awaits_approval, latest_approval
 from .artifacts import copy_template, read_json, write_json, write_text
-from . import watchdog
+from . import test_wrapper, watchdog
 from .complexity import evaluate, measure_patch, write_report
 from .config import Settings
 from .environment import (
@@ -105,11 +105,14 @@ class Orchestrator:
         cwd: str | Path,
         env: dict[str, str] | None = None,
         what: str = "",
+        wrap_test: bool = False,
     ) -> tuple[int, str]:
         """Run one project command under the liveness judge, without a deadline."""
 
         from .watchdog import CallContext
 
+        if wrap_test:
+            argv, env = test_wrapper.wrap_local(argv, env)
         return watchdog.run_command(
             argv,
             cwd=str(cwd),
@@ -1202,7 +1205,11 @@ See `docs/program/jurisdiction/requirements.md` and
                     argv = shlex.split(command)
                     if not argv:
                         raise StageError("environment command is empty")
-                    returncode, text = session.run(argv)
+                    run_test = getattr(session, "run_test", None)
+                    if callable(run_test):
+                        returncode, text = run_test(argv)
+                    else:
+                        returncode, text = session.run(argv)
                     output += text
                     if returncode != 0:
                         return returncode, output, label
@@ -1245,6 +1252,7 @@ See `docs/program/jurisdiction/requirements.md` and
                     cwd=workdir,
                     env={**os.environ, **environment.env_map},
                     what=command,
+                    wrap_test=True,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
                 output += f"cannot run command: {exc}\n"
@@ -1264,6 +1272,7 @@ See `docs/program/jurisdiction/requirements.md` and
             [sys.executable, str(script)],
             cwd=script.parent,
             what=f"QA script {script.name}",
+            wrap_test=True,
         )
 
     def _run_qa_docker(
@@ -1340,6 +1349,7 @@ See `docs/program/jurisdiction/requirements.md` and
             [node, str(runner), "--base-url", base_url],
             cwd=layout.root,
             what="browser QA runner",
+            wrap_test=True,
         )
         output += (
             f"\n$ node {affected['runner']} --base-url ...\n" + text

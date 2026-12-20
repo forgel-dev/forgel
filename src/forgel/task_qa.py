@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from . import capabilities, watchdog
+from . import capabilities, test_wrapper, watchdog
 from . import activity
 from .artifacts import write_text
 from .config import Settings
@@ -319,6 +319,7 @@ def _run_local(
             for mount in active.mounts:
                 env[mount_env_name(mount)] = str(layout.repo_path(mount))
         env = command_env(env)
+        argv, env = test_wrapper.wrap_local(argv, env)
         output += f"$ {command}\n# cwd: {workdir}\n"
         code, text = watchdog.run_command(
             argv,
@@ -406,8 +407,12 @@ def _run_sandbox(
                 if not argv:
                     results.append((check, 2, output + "empty command\n"))
                     continue
+                run_test = getattr(session, "run_test", None)
                 try:
-                    code, text = session.run(argv)
+                    if callable(run_test):
+                        code, text = run_test(argv)
+                    else:
+                        code, text = session.run(argv)
                 except SandboxError as exc:
                     results.append(
                         (check, 1, output + f"sandbox error: {exc}")

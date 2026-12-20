@@ -1,0 +1,857 @@
+"""The single test wrapper and its structured, real-time progress stream.
+
+Every stage starts tests through this wrapper. It runs one wrapped test
+environment, translates that environment's reporting into structured progress
+events, emits each event as it happens and finishes with a summary. A consumer
+needs no knowledge of the wrapped environment: the event shape is the same for
+an environment that reports every test and for one that reports only an overall
+result.
+
+Adapter-first setup: a test environment is brought onto the wrapper by first
+creating an adapter that translates that environment's own reporting into the
+progress events. The adapters below are the single place where output is
+translated. There are no ready-made per-environment presets: the module ships
+the adapter for Forgel's own test environment and a minimal adapter for an
+environment that reports only an overall result.
+
+This module is self-contained and uses only the standard library, so it runs in
+a host process, from an installed package and inside a project sandbox.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, Sequence
+
+EVENT_PREFIX = "FORGEL_TEST_EVENT "
+MODULE = "forgel.test_wrapper"
+ADAPTER_UNITTEST = "unittest"
+ADAPTER_OVERALL = "overall"
+ADAPTERS = (ADAPTER_UNITTEST, ADAPTER_OVERALL)
+
+STATUS_RUNNING = "running"
+STATUS_PASSED = "passed"
+STATUS_FAILED = "failed"
+STATUS_SKIPPED = "skipped"
+STATUS_TERMINATED = "terminated"
+STATUS_NO_TESTS = "no_tests"
+
+EVENT_START = "test_start"
+EVENT_FINISH = "test_finish"
+EVENT_SUMMARY = "summary"
+
+EXIT_TIMEOUT = 124
+EXIT_CANCELLED = 130
+EXIT_NO_TESTS = 2
+
+
+# --------------------------------------------------------------------------
+# The progress event stream
+# --------------------------------------------------------------------------
+
+
+def start_event(test: str) -> dict[str, Any]:
+    """A test has started: identity, current status and elapsed duration."""
+
+    return {
+        "type": EVENT_START,
+        "test": str(test),
+        "status": STATUS_RUNNING,
+        "duration": 0.0,
+    }
+
+
+def finish_event(
+    test: str, status: str, duration: float
+) -> dict[str, Any]:
+    """A test has finished: identity, outcome status and duration."""
+
+    return {
+        "type": EVENT_FINISH,
+        "test": str(test),
+        "status": str(status),
+        "duration": round(max(0.0, float(duration)), 6),
+    }
+
+
+def summary_event(
+    status: str,
+    passed: int,
+    failed: int,
+    skipped: int,
+    terminated: int = 0,
+) -> dict[str, Any]:
+    """The closing summary with its counts and overall outcome."""
+
+    return {
+        "type": EVENT_SUMMARY,
+        "status": str(status),
+        "passed": int(passed),
+        "failed": int(failed),
+        "skipped": int(skipped),
+        "terminated": int(terminated),
+    }
+
+
+def event_line(event: dict[str, Any]) -> str:
+    return EVENT_PREFIX + json.dumps(
+        event, sort_keys=True, ensure_ascii=False
+    )
+
+
+def parse_event(line: str) -> dict[str, Any] | None:
+    if not line.startswith(EVENT_PREFIX):
+        return None
+    try:
+        data = json.loads(line[len(EVENT_PREFIX):])
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("type") not in {
+        EVENT_START,
+        EVENT_FINISH,
+        EVENT_SUMMARY,
+    }:
+        return None
+    return data
+
+
+class EventStream:
+    """Write progress events one line at a time, flushed as they happen."""
+
+    def __init__(self, stream: Any = None) -> None:
+        self.stream = stream or sys.stdout
+        self._lock = threading.Lock()
+
+    def emit(self, event: dict[str, Any]) -> None:
+        line = event_line(event)
+        with self._lock:
+            self.stream.write(line + "\n")
+            self.stream.flush()
+
+
+def live_progress(
+    text: str, limit: int = 40
+) -> dict[str, Any] | None:
+    """The live test progress found in captured command output.
+
+    Used by the runtime's liveness judgement: the wrapper flushes every event
+    while the run proceeds, so the captured output carries the progress as it
+    happens instead of only a closing summary.
+    """
+
+    events = []
+    for line in str(text).splitlines():
+        event = parse_event(line)
+        if event is not None:
+            events.append(event)
+    if not events:
+        return None
+    summary = next(
+        (
+            event
+            for event in reversed(events)
+            if event.get("type") == EVENT_SUMMARY
+        ),
+        None,
+    )
+    finished = [
+        event for event in events if event.get("type") == EVENT_FINISH
+    ]
+    return {
+        "status": "finished" if summary is not None else "running",
+        "event_count": len(events),
+        "finished": len(finished),
+        "recent": events[-limit:],
+        "summary": summary,
+    }
+
+
+# --------------------------------------------------------------------------
+# Adapters: the single place where environment reporting becomes events
+# --------------------------------------------------------------------------
+
+# Forgel's own test environment uses the Python standard test runner.
+# The runner is translated by the adapter below: its lifecycle callbacks are
+# turned into one start event and one finish event per test.
+UNITTEST_RUNNER_SOURCE = r'''
+import json
+import sys
+import time
+import unittest
+
+PREFIX = "FORGEL_TEST_EVENT "
+
+
+def emit(event):
+    sys.stdout.write(PREFIX + json.dumps(event, sort_keys=True) + "\n")
+    sys.stdout.flush()
+
+
+class EmittingResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._started = {}
+        self._outcome = {}
+
+    def _key(self, test):
+        try:
+            return test.id()
+        except Exception:
+            return str(test)
+
+    def _begin(self, test):
+        key = self._key(test)
+        if key not in self._started:
+            self._started[key] = time.monotonic()
+            self._outcome.setdefault(key, "passed")
+            emit({
+                "type": "test_start",
+                "test": key,
+                "status": "running",
+                "duration": 0.0,
+            })
+
+    def _result(self, test, status):
+        key = self._key(test)
+        self._begin(test)
+        if self._outcome.get(key) != "failed":
+            self._outcome[key] = status
+
+    def startTest(self, test):
+        super().startTest(test)
+        self._begin(test)
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self._result(test, "passed")
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self._result(test, "failed")
+
+    def addError(self, test, err):
+        super().addError(test, err)
+        self._result(test, "failed")
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        self._result(test, "skipped")
+
+    def addExpectedFailure(self, test, err):
+        super().addExpectedFailure(test, err)
+        self._result(test, "skipped")
+
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+        self._result(test, "failed")
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            self._result(test, "failed")
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        key = self._key(test)
+        if key in self._started:
+            started = self._started.pop(key)
+            status = self._outcome.pop(key, "passed")
+            emit({
+                "type": "test_finish",
+                "test": key,
+                "status": status,
+                "duration": round(max(0.0, time.monotonic() - started), 6),
+            })
+
+    def stopTestRun(self):
+        super().stopTestRun()
+        for key, started in list(self._started.items()):
+            status = self._outcome.pop(key, "skipped")
+            emit({
+                "type": "test_finish",
+                "test": key,
+                "status": status,
+                "duration": round(max(0.0, time.monotonic() - started), 6),
+            })
+        self._started.clear()
+
+
+class EmittingRunner(unittest.TextTestRunner):
+    def _makeResult(self):
+        return EmittingResult(self.stream, self.descriptions, self.verbosity)
+
+
+def main(argv):
+    result = unittest.main(
+        module=None,
+        argv=[sys.argv[0], *argv],
+        testRunner=EmittingRunner,
+        exit=False,
+    ).result
+    return 0 if result.wasSuccessful() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+'''
+
+
+def _strip_env_prefix(argv: Sequence[str]) -> list[str]:
+    """Drop a leading ``env VAR=value ...`` prefix to see the real command."""
+
+    items = [str(item) for item in argv]
+    if items and Path(items[0]).name == "env":
+        items = items[1:]
+        while items and "=" in items[0] and not items[0].startswith("-"):
+            name, _value = items[0].split("=", 1)
+            if not name or not name.replace("_", "a").isalnum():
+                break
+            items = items[1:]
+    return items
+
+
+def unittest_arguments(argv: Sequence[str]) -> list[str] | None:
+    """The arguments after ``python -m unittest``, or ``None``."""
+
+    items = _strip_env_prefix(argv)
+    if len(items) < 3:
+        return None
+    executable = Path(items[0]).name
+    if not executable.startswith("python"):
+        return None
+    if items[1] != "-m" or items[2] != "unittest":
+        return None
+    return items[3:]
+
+
+class UnittestAdapter:
+    """Forgel's own test environment adapter.
+
+    It runs the same Python standard test runner the project's suite runs and
+    translates its per-test lifecycle into the structured progress events.
+    """
+
+    name = ADAPTER_UNITTEST
+
+    def child_command(
+        self, argv: Sequence[str]
+    ) -> tuple[list[str], bool]:
+        args = unittest_arguments(argv)
+        if args is None:
+            args = []
+        return (
+            [sys.executable, "-c", UNITTEST_RUNNER_SOURCE, *args],
+            True,
+        )
+
+    def collect_line(self, line: str) -> dict[str, Any] | None:
+        return parse_event(line.rstrip("\n"))
+
+
+class OverallAdapter:
+    """Minimal adapter for an environment reporting only an overall result.
+
+    It announces the wrapped command as one test and reports its real status
+    and duration from the command's own exit status.
+    """
+
+    name = ADAPTER_OVERALL
+
+    def child_command(
+        self, argv: Sequence[str]
+    ) -> tuple[list[str], bool]:
+        return list(argv), False
+
+    def collect_line(self, line: str) -> dict[str, Any] | None:
+        return None
+
+
+ADAPTER_OBJECTS: dict[str, Any] = {
+    ADAPTER_UNITTEST: UnittestAdapter(),
+    ADAPTER_OVERALL: OverallAdapter(),
+}
+
+
+def adapter_for(name: str) -> Any:
+    return ADAPTER_OBJECTS.get(name) or ADAPTER_OBJECTS[ADAPTER_OVERALL]
+
+
+def detect_adapter(argv: Sequence[str]) -> str:
+    if unittest_arguments(argv) is not None:
+        return ADAPTER_UNITTEST
+    return ADAPTER_OVERALL
+
+
+# --------------------------------------------------------------------------
+# Detection and command construction used by every stage
+# --------------------------------------------------------------------------
+
+
+def is_wrapped(argv: Sequence[str]) -> bool:
+    """Whether the command already starts this wrapper."""
+
+    items = [str(item) for item in argv]
+    for index, item in enumerate(items):
+        if (
+            item == MODULE
+            and index > 0
+            and items[index - 1] == "-m"
+        ):
+            return True
+    return False
+
+
+def is_test_command(argv: Sequence[str]) -> bool:
+    """Whether a command starts the project's tests."""
+
+    items = _strip_env_prefix([str(item) for item in argv])
+    if not items:
+        return False
+    if is_wrapped(items):
+        return True
+    executable = Path(items[0]).name
+    rest = items[1:]
+    if executable in {"pytest", "tox", "nox"}:
+        return True
+    if executable.startswith("python"):
+        if "-m" in rest:
+            index = rest.index("-m")
+            module = rest[index + 1] if index + 1 < len(rest) else ""
+            if module in {"unittest", "pytest", "tox", "nox"}:
+                return True
+    if executable in {"npm", "yarn", "pnpm"} and "test" in rest:
+        return True
+    if executable in {"make", "gmake"} and any(
+        item == "test" or item.startswith("test-") for item in rest
+    ):
+        return True
+    if executable in {"sh", "bash", "dash", "zsh"}:
+        joined = " ".join(items)
+        if any(
+            marker in joined
+            for marker in (
+                "unittest",
+                "pytest",
+                "/tests/",
+                " tests/",
+                "tests/e2e",
+            )
+        ):
+            return True
+    if any(
+        item.endswith(".py") and ("test" in Path(item).name or "tests" in Path(item).parts)
+        for item in items
+    ):
+        return True
+    return False
+
+
+def wrap_command(argv: Sequence[str], adapter: str | None = None) -> list[str]:
+    """The argv of the single wrapper for one test command."""
+
+    command = [str(item) for item in argv]
+    if is_wrapped(command):
+        return command
+    chosen = adapter or detect_adapter(command)
+    return [
+        sys.executable,
+        "-m",
+        MODULE,
+        "--adapter",
+        chosen,
+        "--",
+        *command,
+    ]
+
+
+def _engine_root() -> str:
+    return str(Path(__file__).resolve().parent.parent)
+
+
+def _with_engine_path(env: dict[str, str]) -> dict[str, str]:
+    root = _engine_root()
+    current = env.get("PYTHONPATH", "")
+    parts = [item for item in current.split(os.pathsep) if item]
+    if root not in parts:
+        parts.append(root)
+    env["PYTHONPATH"] = os.pathsep.join(parts)
+    return env
+
+
+def wrap_local(
+    argv: Sequence[str],
+    env: dict[str, str] | None = None,
+    adapter: str | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Wrap one test command for a host process and make the engine visible."""
+
+    command = [str(item) for item in argv]
+    if env is None:
+        target_env = dict(os.environ)
+    else:
+        target_env = dict(env)
+    if is_wrapped(command):
+        return command, _with_engine_path(target_env)
+    chosen = adapter or detect_adapter(command)
+    wrapped = [
+        sys.executable,
+        "-m",
+        MODULE,
+        "--adapter",
+        chosen,
+        "--",
+        *command,
+    ]
+    return wrapped, _with_engine_path(target_env)
+
+
+def sandbox_argv(
+    argv: Sequence[str], adapter: str | None = None
+) -> list[str]:
+    """Wrap one test command so it runs inside a project sandbox.
+
+    The wrapper is self-contained, so its source travels into the sandbox and
+    runs with the sandbox's own interpreter, without mounting the engine.
+    """
+
+    command = [str(item) for item in argv]
+    if is_wrapped(command):
+        return command
+    chosen = adapter or detect_adapter(command)
+    source = Path(__file__).read_text(encoding="utf-8")
+    return [
+        "python3",
+        "-c",
+        source,
+        "--adapter",
+        chosen,
+        "--",
+        *command,
+    ]
+
+
+# --------------------------------------------------------------------------
+# Running one wrapped test command
+# --------------------------------------------------------------------------
+
+
+def _terminate(proc: subprocess.Popen[Any], grace: float = 5.0) -> None:
+    """Stop the child's whole process group; nothing it started stays alive."""
+
+    if proc.poll() is not None:
+        return
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        else:
+            proc.terminate()
+    except (OSError, ProcessLookupError):
+        return
+    try:
+        proc.wait(timeout=grace)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        else:
+            proc.kill()
+    except (OSError, ProcessLookupError):
+        pass
+    try:
+        proc.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _pump(stream: Any, target: Any) -> None:
+    try:
+        for line in iter(stream.readline, ""):
+            target.write(line)
+            target.flush()
+    except (OSError, ValueError):
+        pass
+    finally:
+        try:
+            stream.close()
+        except (OSError, ValueError):
+            pass
+
+
+def run_wrapped(
+    command: Sequence[str],
+    *,
+    adapter: str | None = None,
+    timeout: float | None = None,
+    stream: EventStream | None = None,
+    stderr: Any = None,
+) -> int:
+    """Run one wrapped test command and return the wrapper's own exit code."""
+
+    events = stream or EventStream()
+    error_stream = stderr or sys.stderr
+    chosen = adapter_for(adapter or detect_adapter(command))
+    child_argv, per_test = chosen.child_command(command)
+
+    counts = {"passed": 0, "failed": 0, "skipped": 0, "terminated": 0}
+    running: dict[str, float] = {}
+    finished: list[dict[str, Any]] = []
+    lock = threading.Lock()
+    pending_cancel: dict[str, int] = {}
+    stop = threading.Event()
+
+    def record(event: dict[str, Any]) -> None:
+        kind = event.get("type")
+        if kind == EVENT_START:
+            name = str(event.get("test", ""))
+            if name and name not in running:
+                running[name] = time.monotonic()
+        elif kind == EVENT_FINISH:
+            name = str(event.get("test", ""))
+            status = str(event.get("status") or STATUS_FAILED)
+            if status not in {
+                STATUS_PASSED,
+                STATUS_SKIPPED,
+                STATUS_FAILED,
+                STATUS_TERMINATED,
+            }:
+                status = (
+                    STATUS_PASSED
+                    if status in {"ok", "pass"}
+                    else STATUS_FAILED
+                )
+            event = dict(event)
+            event["status"] = status
+            event.setdefault("duration", 0.0)
+            running.pop(name, None)
+            if status == STATUS_PASSED:
+                counts["passed"] += 1
+            elif status == STATUS_SKIPPED:
+                counts["skipped"] += 1
+            elif status == STATUS_TERMINATED:
+                counts["terminated"] += 1
+            else:
+                counts["failed"] += 1
+            finished.append(event)
+        events.emit(event)
+
+    def on_signal(signum: int, _frame: Any) -> None:
+        pending_cancel["signal"] = signum
+        stop.set()
+
+    previous_handlers: dict[int, Any] = {}
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        try:
+            previous_handlers[signum] = signal.getsignal(signum)
+            signal.signal(signum, on_signal)
+        except (ValueError, OSError):
+            pass
+
+    synthetic = ""
+    if not per_test:
+        synthetic = shlex.join([str(item) for item in command])
+        record(start_event(synthetic))
+
+    proc: subprocess.Popen[Any] | None = None
+    readers: list[threading.Thread] = []
+    outcome = STATUS_PASSED
+    timed_out = False
+    cancelled_signal = 0
+    try:
+        try:
+            proc = subprocess.Popen(
+                child_argv,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE if per_test else subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            events.emit(
+                finish_event(
+                    synthetic or shlex.join([str(item) for item in command]),
+                    STATUS_FAILED,
+                    0.0,
+                )
+            )
+            counts["failed"] += 1
+            events.emit(summary_event(STATUS_FAILED, 0, 1, 0, 0))
+            error_stream.write(f"cannot start command: {exc}\n")
+            error_stream.flush()
+            return 127
+
+        assert proc.stdout is not None
+
+        def read_stdout() -> None:
+            try:
+                for raw in iter(proc.stdout.readline, ""):
+                    line = raw.rstrip("\n")
+                    event = chosen.collect_line(line)
+                    if event is not None:
+                        with lock:
+                            record(event)
+                    elif line:
+                        error_stream.write(raw)
+                        error_stream.flush()
+            except (OSError, ValueError):
+                pass
+
+        reader = threading.Thread(target=read_stdout, daemon=True)
+        reader.start()
+        readers.append(reader)
+        if per_test and proc.stderr is not None:
+            err_reader = threading.Thread(
+                target=_pump, args=(proc.stderr, error_stream), daemon=True
+            )
+            err_reader.start()
+            readers.append(err_reader)
+
+        started = time.monotonic()
+        deadline = started + timeout if timeout else None
+        while True:
+            if stop.wait(0.05):
+                cancelled_signal = pending_cancel.get("signal", signal.SIGINT)
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                timed_out = True
+                break
+            if proc.poll() is not None:
+                break
+        if timed_out or cancelled_signal:
+            _terminate(proc)
+        try:
+            returncode = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            _terminate(proc)
+            returncode = proc.wait()
+        for thread in readers:
+            thread.join(timeout=2)
+    finally:
+        for signum, handler in previous_handlers.items():
+            try:
+                signal.signal(signum, handler)
+            except (ValueError, OSError):
+                pass
+
+    now = time.monotonic()
+    terminated = bool(
+        timed_out or cancelled_signal or returncode < 0
+    )
+    if synthetic:
+        started_at = running.pop(synthetic, now)
+        if terminated:
+            status = STATUS_TERMINATED
+            outcome = STATUS_TERMINATED
+        elif returncode == 0:
+            status = STATUS_PASSED
+            outcome = STATUS_PASSED
+        else:
+            status = STATUS_FAILED
+            outcome = STATUS_FAILED
+        with lock:
+            record(finish_event(synthetic, status, now - started_at))
+    else:
+        for name in list(running):
+            started_at = running.pop(name)
+            status = STATUS_TERMINATED if terminated else STATUS_FAILED
+            with lock:
+                record(finish_event(name, status, now - started_at))
+        if terminated:
+            outcome = STATUS_TERMINATED
+        elif not finished:
+            outcome = STATUS_NO_TESTS
+        elif counts["failed"] or returncode != 0:
+            outcome = STATUS_FAILED
+        else:
+            outcome = STATUS_PASSED
+
+    events.emit(
+        summary_event(
+            outcome,
+            counts["passed"],
+            counts["failed"],
+            counts["skipped"],
+            counts["terminated"],
+        )
+    )
+
+    if timed_out:
+        return EXIT_TIMEOUT
+    if cancelled_signal:
+        return EXIT_CANCELLED
+    if returncode < 0 and terminated:
+        return 128 + abs(returncode)
+    if outcome == STATUS_NO_TESTS:
+        return returncode if returncode > 0 else EXIT_NO_TESTS
+    if outcome == STATUS_PASSED:
+        return 0
+    return returncode if returncode > 0 else 1
+
+
+# --------------------------------------------------------------------------
+# Command line
+# --------------------------------------------------------------------------
+
+
+def parse_args(argv: Sequence[str]) -> tuple[str | None, float | None, list[str]]:
+    args = [str(item) for item in argv]
+    adapter: str | None = None
+    timeout: float | None = None
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item == "--":
+            index += 1
+            break
+        if item == "--adapter":
+            if index + 1 >= len(args):
+                raise SystemExit("--adapter needs a value")
+            adapter = args[index + 1]
+            index += 2
+            continue
+        if item.startswith("--adapter="):
+            adapter = item.split("=", 1)[1]
+            index += 1
+            continue
+        if item == "--timeout":
+            if index + 1 >= len(args):
+                raise SystemExit("--timeout needs a value")
+            timeout = float(args[index + 1])
+            index += 2
+            continue
+        if item.startswith("--timeout="):
+            timeout = float(item.split("=", 1)[1])
+            index += 1
+            continue
+        break
+    command = args[index:]
+    if adapter is not None and adapter not in ADAPTERS:
+        raise SystemExit(f"unknown adapter: {adapter}")
+    if not command:
+        raise SystemExit("the wrapped test command is required")
+    return adapter, timeout, command
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    adapter, timeout, command = parse_args(
+        sys.argv[1:] if argv is None else argv
+    )
+    return run_wrapped(
+        command,
+        adapter=adapter,
+        timeout=timeout,
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())
