@@ -195,7 +195,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -256,10 +256,14 @@
     {
       "status": "pending",
       "at": "2026-12-20T14:23:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T14:23:50+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
-  "started_at": "",
+  "started_at": "2026-12-20T14:23:50+00:00",
   "finished_at": "",
   "result": {
     "summary": "Fixed the failing daemon command surface scenario and verified the declared release-session end-to-end run and the task tests through the wrapper.\n\nChanges:\n- Imported the `tail` diagnostic helper from `gate_report` in `tests/e2e/run_release_session_e2e.py` so installer failure paths raise their real diagnostic instead of `NameError`.\n- Made the daemon command surface scenario deterministic and offline: it now serves the engine's runtime dependencies from the local wheel directory of the existing test package-index helper (`tests.install_channel.DistributionChannel`) and pins `PIP_NO_INDEX`, `PIP_FIND_LINKS` and `PIP_CONFIG_FILE`, while filtering host `PIP_*` variables. This removes the intermittent PyPI dependency that caused the first run to fail and the repeated run to pass.\n- Added regression tests in `tests/test_project_test_environment.py` covering the offline dependency environment and the installer failure diagnostic.\n\nVerification:\n- Ran `daemon_command_surface` through the wrapper in both first and repeated order: passed in 29.56s and 28.82s with matching signatures.\n- Ran the full declared release-session end-to-end command through the wrapper: green, 41 passed / 0 failed, including `daemon_command_surface` on both orders.\n- Ran the task test command through the wrapper: 38 passed, 0 failed.; escalated unrelated changes for the planner: tests/e2e/run_release_session_e2e.py, tests/test_project_test_environment.py; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: tests/test_project_test_environment.py",
@@ -833,7 +837,6 @@
       "message": "task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: tests/test_project_test_environment.py",
       "retryable": null
     },
-    "retry_after": "2026-12-20T11:36:19+00:00",
     "feedback": [
       "Declared end-to-end run tests/e2e/run_release_session_e2e.py is red in the QA check: scenario `daemon_command_surface` reports 'the scenario could not be exercised: NameError: name 'tail' is not defined' (first run) while the repeated run in the other order passes. Fix this so the scenario is exercised and the run is green.",
       "Root cause of the NameError: DaemonCommandSurfaceRun.install_engine in tests/e2e/run_release_session_e2e.py calls `tail(...)` on its two failure paths (~lines 6121 and 6131) but `tail` is neither defined nor imported in that module (the helper lives in tests/e2e/gate_report.py). Define or import it so the installer-failure path raises its real diagnostic message instead of a NameError.",
@@ -842,25 +845,141 @@
     ],
     "spec_issues": [],
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261220111927_move-this-project-s-own-test-environment.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=control_extraction,acceptance_e2e python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_project_test_environment tests.test_test_progress",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "environment e2e",
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=control_extraction,acceptance_e2e python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_project_test_environment tests.test_test_progress",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "the task repository still has the task's uncommitted files: tests/test_project_test_environment.py",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "finalized": {
       "commit": "37022a75a3d8b0f992f20463a1b3dad53e2d81f9",
@@ -871,6 +990,101 @@
       "reverted": [],
       "ignored": []
     },
-    "resume_stage": "qa"
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is a focused, self-consistent completion of this project's own test environment on the wrapper. It separates the runner's internal event prefix from the wrapper's public event prefix (keeping the public event shape and live-progress consumer untouched), makes the unit adapter preserve a leading `env VAR=value` prefix so the wrapped suite really receives its environment, hardens the wrapper so an adapter that cannot be applied or that raises while translating output turns into a reported, failing run instead of a silent pass, and adds tests that exercise per-test start/finish streaming, ordered start/finish pairing, readable lines, summary agreement with real `Ran N tests` counts, and env-prefix propagation. The declared e2e set and commands are untouched, no test or scenario is removed, skipped or weakened, and no interrupt counter or hard limit is introduced. The adversarial path (adaptation error) is an in-scope robustness detail of the adapter path, not a new interface.",
+      "requirements": [
+        {
+          "requirement": "R1 — The project's own unit test suite runs through the single test-progress wrapper using an adapter written for that environment and reports as the suite proceeds.",
+          "verdict": "pass",
+          "note": "The unit suite is started through the wrapper with the unittest adapter, whose child runner translates each test lifecycle callback to an event flushed immediately; the added tests prove mid-run delivery."
+        },
+        {
+          "requirement": "R2 — Every unit test produces a start report naming the test and running status, and a finish report naming the test, outcome and duration, both as they happen.",
+          "verdict": "pass",
+          "note": "The runner emits test_start at startTest and test_finish with status and duration at stopTest; a new test asserts one start before each finish, three starts for three finishes, and non-negative durations."
+        },
+        {
+          "requirement": "R3 — Readable progress lines naming each test and its outcome accompany the structured reports in the same run output.",
+          "verdict": "pass",
+          "note": "The runner writes 'running <id>' and '<status> <id> (<duration>)' to stderr as flushed lines; the tests assert these lines appear next to the structured events in the same run."
+        },
+        {
+          "requirement": "R4 — The run closes with a summary whose outcome and counts agree with the individual reports for passed, failed and skipped tests.",
+          "verdict": "pass",
+          "note": "A new test with one pass, one failure and one skip asserts summary status failed, counts 1/1/1, and that the count total equals the runner's own 'Ran N tests'."
+        },
+        {
+          "requirement": "R5 — Every declared end-to-end run reports per named scenario through the project's adapter, with start and finish reports carrying identity, outcome and duration while the run is in progress.",
+          "verdict": "pass",
+          "note": "The declared e2e commands invoke the wrapper with the forgel-e2e adapter, which translates the scripts' native scenario start/finish reports; the adapter path for scenario events is unchanged and QA's declared e2e runs passed."
+        },
+        {
+          "requirement": "R6 — A declared end-to-end run closes with a summary consistent with its per-scenario reports, and a failing scenario makes the run failing.",
+          "verdict": "pass",
+          "note": "The wrapper derives the e2e summary from the collected per-scenario events and marks the run failed when any scenario is failed; the adapter failure path now also cannot mask a failing run as passing."
+        },
+        {
+          "requirement": "R7 — The declared end-to-end runs and their named scenarios are unchanged.",
+          "verdict": "pass",
+          "note": "The net change touches only the wrapper and its test file; the declared e2e commands, scenarios and their outcomes are untouched."
+        },
+        {
+          "requirement": "R8 — Output collected while a wrapped run is still going carries the progress reports as produced; live progress lists started/finished items and shows finished only after the closing summary.",
+          "verdict": "pass",
+          "note": "The wrapper flushes each event line on emit and live_progress reports 'running' until a summary event is present; the added mid-run reader test observes progress while the child is still alive."
+        },
+        {
+          "requirement": "R9 — A liveness judgement over a wrapped run sees ongoing progress reports as they are produced.",
+          "verdict": "pass",
+          "note": "Events are written and flushed one per line as tests finish; the live_progress consumer and the watchdog contract are unchanged by this task, as required by the non-goals."
+        },
+        {
+          "requirement": "R10 — The unit suite and every declared end-to-end run are started only through the single wrapper, each environment through its own adapter.",
+          "verdict": "pass",
+          "note": "The unit adapter and the e2e adapter remain separate classes registered under their own adapter names, and the suite declaration in the environment contract runs through the wrapper; the diff does not add any bypass path."
+        },
+        {
+          "requirement": "R11 — No existing test or scenario is deleted, skipped, loosened or replaced; no hard limit or repeat counter that interrupts the development loop is introduced.",
+          "verdict": "pass",
+          "note": "The attributed diff only adds tests (no removals), and the wrapper changes add no retry counters, timeouts or limits."
+        },
+        {
+          "requirement": "AC-1/AC-2/AC-3 — unit suite start/finish reports per test, present before the run ends, with human-readable lines and a matching closing summary.",
+          "verdict": "pass",
+          "note": "Covered by the added tests: mid-run start/finish observation before process exit, ordered start/finish pairing, status and duration per test, readable lines, and summary counts checked against the runner's own count."
+        },
+        {
+          "requirement": "AC-4/AC-5/AC-6 — declared e2e runs report per scenario as they run, close with a consistent summary reflecting failures, and keep their declared set unchanged.",
+          "verdict": "pass",
+          "note": "The e2e adapter and declared commands are untouched by the net change and QA's declared e2e runs passed; the adapter-failure hardening preserves failure visibility."
+        },
+        {
+          "requirement": "AC-7/AC-8 — live progress derived from in-flight output and the liveness check see progress before the run completes.",
+          "verdict": "pass",
+          "note": "Line-by-line flushing is unchanged and proven by the mid-run reader test; live_progress reports a run finished only when its summary event is present."
+        },
+        {
+          "requirement": "AC-9/AC-10 — review shows both environments started only through the wrapper with their own adapters, and no test or scenario is removed, skipped or loosened.",
+          "verdict": "pass",
+          "note": "Review of the wrapper shows separate unittest and forgel-e2e adapters under the single wrapper entry point, no bypass is added, and the diff contains no test deletions or weakening."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261220111927_move-this-project-s-own-test-environment.review.md"
+    },
+    "prerelease": {
+      "version": "0.15.0-alpha.12",
+      "tag": "v0.15.0-alpha.12",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.15.0-alpha.12"
+      },
+      "status": "pushed"
+    }
   }
 }

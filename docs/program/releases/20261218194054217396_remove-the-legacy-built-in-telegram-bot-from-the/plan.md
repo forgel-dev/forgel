@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API contract in the engine and removal of the legacy Telegram bot
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-18T20:01:55+00:00
 - Plan: `20261220104242_daemon-api-contract-in-the-engine-and-re`
 
@@ -62,14 +62,14 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
 - `20261219004119_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, cancelled)
 - `20261220102209_attribute-only-a-task-s-own-commits-and-` — Attribute only a task's own commits and review its final net change (main, cancelled)
-- `20261220111927_add-the-structured-test-progress-stream-` — Add the structured test-progress stream, the single test wrapper and the adapter-first rule (main, pending)
-- `20261220111927_carry-user-questions-answers-and-request` — Carry user questions, answers and request interruption over the daemon API (main, pending)
-- `20261220111927_deliver-the-documented-versioned-daemon-` — Deliver the documented, versioned daemon API contract and serve all client operations through it (main, pending)
-- `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, pending)
+- `20261220111927_add-the-structured-test-progress-stream-` — Add the structured test-progress stream, the single test wrapper and the adapter-first rule (main, done)
+- `20261220111927_carry-user-questions-answers-and-request` — Carry user questions, answers and request interruption over the daemon API (main, done)
+- `20261220111927_deliver-the-documented-versioned-daemon-` — Deliver the documented, versioned daemon API contract and serve all client operations through it (main, done)
+- `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, done)
 - `20261220111927_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, pending)
-- `20261220111927_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, pending)
-- `20261220111927_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, pending)
-- `20261220111927_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, pending)
+- `20261220111927_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, done)
+- `20261220111927_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
+- `20261220111927_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, done)
 
 ## Audit
 

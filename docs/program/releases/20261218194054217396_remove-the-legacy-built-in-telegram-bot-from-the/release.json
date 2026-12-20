@@ -28,7 +28,7 @@
     ]
   },
   "created_at": "2026-12-18T20:01:55+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261219004119_add-a-structured-test-progress-stream-on",
     "20261220111927_add-the-structured-test-progress-stream-",
@@ -76,7 +76,7 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replanned",
+  "detail": "",
   "state_history": [
     {
       "status": "planned",
@@ -89,6 +89,10 @@
     {
       "status": "planned",
       "at": "2026-12-20T11:19:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T14:14:04+00:00"
     }
   ],
   "plan_notes": "the release review correction returned no respec changes",
@@ -111,5 +115,6 @@
     "20261219004119_deliver-the-documented-versioned-daemon-",
     "20261219004119_stream-real-time-work-events-over-the-da"
   ],
-  "next_at": ""
+  "next_at": "",
+  "error_retries": 0
 }
