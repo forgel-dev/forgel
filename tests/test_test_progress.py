@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel import test_wrapper, watchdog
+from forgel import runtime_model, test_wrapper, watchdog
 from forgel.config import Settings
 from forgel.coding_agent import CodingAgent
 from forgel.controller import _tool_observation
@@ -688,6 +688,50 @@ class ProcessRuleDeliveryTest(unittest.TestCase):
                     "task is created to build one in the required form",
                 ):
                     self.assertIn(fragment, text, role)
+
+    def test_removing_the_rule_fails_the_process_rule_check_for_every_role(
+        self,
+    ) -> None:
+        roles = (
+            "planner",
+            "requirements writer",
+            "coding agent",
+            "qa",
+            "reviewer",
+            "release audit",
+            "controlling agent",
+        )
+        shipped = runtime_model.TEST_PROGRESS_RULES
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = ProjectLayout.detect(tmp)
+
+            def problems(role: str) -> list[str]:
+                text = process_model(
+                    layout, {"id": "demo"}, role=role
+                )
+                found = []
+                if "Test progress rules" not in text:
+                    found.append("heading")
+                for rule in shipped:
+                    if rule not in text:
+                        found.append(rule)
+                return found
+
+            for role in roles:
+                self.assertEqual(problems(role), [], role)
+            scenarios = [()] + [
+                shipped[:index] + shipped[index + 1:]
+                for index in range(len(shipped))
+            ]
+            for remaining in scenarios:
+                with patch.object(
+                    runtime_model, "TEST_PROGRESS_RULES", remaining
+                ):
+                    for role in roles:
+                        self.assertTrue(
+                            problems(role),
+                            f"{role} passed with rule set {remaining!r}",
+                        )
 
     def test_the_delivered_rule_names_no_environment_tool_or_example(
         self,
