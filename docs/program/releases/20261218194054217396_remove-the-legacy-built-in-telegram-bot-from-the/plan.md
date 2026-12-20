@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API contract in the engine and removal of the legacy Telegram bot
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-18T20:01:55+00:00
 - Plan: `20261218232316_daemon-api-contract-in-the-engine-and-re`
 
@@ -40,7 +40,7 @@ Replan the current release, keeping every task it already has unchanged and addi
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.13.0
+- `main` — pending, preset python, base 0.14.0, releases 0.15.0
 
 ## Tasks
 

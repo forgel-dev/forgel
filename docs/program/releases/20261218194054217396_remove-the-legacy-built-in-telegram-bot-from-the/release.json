@@ -28,7 +28,7 @@
     ]
   },
   "created_at": "2026-12-18T20:01:55+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261219004119_add-a-structured-test-progress-stream-on",
     "20261219004119_move-this-project-s-own-test-environment",
@@ -41,11 +41,11 @@
   "repos": {
     "main": {
       "base_sha": "2ae4c44a1775b5b56b8ff334362b45331751807f",
-      "base_version": "0.13.0",
+      "base_version": "0.14.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.15.0",
+      "version": "0.15.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -70,11 +70,15 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replanned",
+  "detail": "",
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-18T20:01:55+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T01:25:18+00:00"
     }
   ],
   "plan_notes": "the release review correction returned no respec changes",
@@ -87,5 +91,6 @@
     "20261218200154_remove-the-legacy-built-in-telegram-bot-",
     "20261218200154_verify-the-daemon-api-contract-in-a-real"
   ],
-  "carried_tasks": []
+  "carried_tasks": [],
+  "next_at": ""
 }

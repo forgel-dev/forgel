@@ -1,0 +1,272 @@
+{
+  "id": "20261220012518030116_daemon-api-contract-in-the-engine-and-removal-of",
+  "at": "2026-12-20T01:25:18+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "direct continuation",
+  "reason": "The planned release is the work already set up and replanned with tasks ready to execute, and the recorded roadmap entries either build on it (SDK, Forgel Code, Telegram bot) or come after it, so continuing it directly is the right next step.",
+  "chosen": {
+    "id": "release:20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+    "project": "forgel-1d2bf685",
+    "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+    "request": "Remove the legacy built-in Telegram bot from the engine, deliver a documented daemon API contract that all client operations use (with the daemon's own start/stop/status remaining direct command-line operations), deliver an SDK for that API in its own new repository, rewrite Forgel Code on the SDK with unchanged user-facing behaviour, and add a new Telegram bot in its own new repository that talks to the daemon through the SDK.\n\nRequirements added to this release during the replan:\nReplan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.",
+    "release_class": "minor",
+    "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+    "scope": {
+      "release": {
+        "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+        "functionality": "The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine.; Replan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.",
+        "position": 1,
+        "count": 4
+      },
+      "later": [
+        {
+          "title": "SDK for the daemon API in its own new repository",
+          "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals."
+        },
+        {
+          "title": "Forgel Code rewritten on the SDK",
+          "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path."
+        },
+        {
+          "title": "New Telegram bot in its own new repository over the SDK",
+          "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API."
+        }
+      ]
+    },
+    "created_at": "2026-12-18T20:01:55+00:00",
+    "status": "planned",
+    "tasks": [
+      "20261219004119_add-a-structured-test-progress-stream-on",
+      "20261219004119_move-this-project-s-own-test-environment",
+      "20261219004119_deliver-the-documented-versioned-daemon-",
+      "20261219004119_stream-real-time-work-events-over-the-da",
+      "20261219004119_carry-user-questions-answers-and-in-flig",
+      "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+      "20261219004119_verify-the-daemon-api-contract-and-test-"
+    ],
+    "repos": {
+      "main": {
+        "base_sha": "2ae4c44a1775b5b56b8ff334362b45331751807f",
+        "base_version": "0.13.0",
+        "base_source": "changelog 0.1.0",
+        "preset": "python",
+        "planned_version": "",
+        "version": "",
+        "status": "pending",
+        "tag": "",
+        "sha": "",
+        "release": "",
+        "detail": ""
+      }
+    },
+    "audit": {
+      "rounds": 0,
+      "verdict": "",
+      "summary": "",
+      "report": "",
+      "task_ids": [
+        "20261219004119_add-a-structured-test-progress-stream-on",
+        "20261219004119_move-this-project-s-own-test-environment",
+        "20261219004119_deliver-the-documented-versioned-daemon-",
+        "20261219004119_stream-real-time-work-events-over-the-da",
+        "20261219004119_carry-user-questions-answers-and-in-flig",
+        "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+        "20261219004119_verify-the-daemon-api-contract-and-test-"
+      ]
+    },
+    "control_push": {},
+    "finalized_at": "",
+    "detail": "replanned",
+    "state_history": [
+      {
+        "status": "planned",
+        "at": "2026-12-18T20:01:55+00:00"
+      }
+    ],
+    "plan_notes": "the release review correction returned no respec changes",
+    "superseded_tasks": [
+      "20261218200154_define-the-versioned-daemon-api-contract",
+      "20261218200154_serve-every-client-operation-as-a-struct",
+      "20261218200154_expose-the-real-time-event-stream-over-t",
+      "20261218200154_deliver-agent-questions-and-answers-thro",
+      "20261218200154_support-interrupting-an-in-flight-reques",
+      "20261218200154_remove-the-legacy-built-in-telegram-bot-",
+      "20261218200154_verify-the-daemon-api-contract-in-a-real"
+    ],
+    "carried_tasks": [],
+    "kind": "planned_release",
+    "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "id": "release:20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+      "project": "forgel-1d2bf685",
+      "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+      "request": "Remove the legacy built-in Telegram bot from the engine, deliver a documented daemon API contract that all client operations use (with the daemon's own start/stop/status remaining direct command-line operations), deliver an SDK for that API in its own new repository, rewrite Forgel Code on the SDK with unchanged user-facing behaviour, and add a new Telegram bot in its own new repository that talks to the daemon through the SDK.\n\nRequirements added to this release during the replan:\nReplan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.",
+      "release_class": "minor",
+      "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+      "scope": {
+        "release": {
+          "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+          "functionality": "The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine.; Replan the current release, keeping every task it already has unchanged and adding the following requirements about the test environment and test progress tracking to it:\n\n1. Internal test-progress tracking format. Every test run at every stage — inside a task, in QA, in the release audit and in end-to-end verification — is executed only through this tracker. The format is a stream of structured events describing test progress in real time: which test started, which test finished, its status, its duration and similar per-test progress facts. The events must be suitable for passing on to the watchdog that judges whether a running command is alive.\n\n2. The test-environment setup rule is fixed at the level of prompts and process. The first step when bringing up a test environment is to create an adapter to this wrapper. Tests run in the same stream with progress-friendly output on standard output or in a file, written in real time as progress happens, never accumulated in a buffer, and converted into the internal format at the same time. No presets are made: when no ready test environment exists, the task is to create one in the shape the product needs.\n\n3. One single wrapper through which any tests are invoked at every stage — inside a task, in QA and in the audit. The wrapper combines the internal structured format with the watchdog, to which the progress-carrying output is handed; inside the wrapper everything necessary is run and, through the adapter, progress is reported in the internal format.\n\n4. Applied to this project itself: after items 1–3 are delivered, an adapter for this project's own test environment is prepared and the project's test environment is reconfigured onto it.",
+          "position": 1,
+          "count": 4
+        },
+        "later": [
+          {
+            "title": "SDK for the daemon API in its own new repository",
+            "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals."
+          },
+          {
+            "title": "Forgel Code rewritten on the SDK",
+            "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path."
+          },
+          {
+            "title": "New Telegram bot in its own new repository over the SDK",
+            "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API."
+          }
+        ]
+      },
+      "created_at": "2026-12-18T20:01:55+00:00",
+      "status": "planned",
+      "tasks": [
+        "20261219004119_add-a-structured-test-progress-stream-on",
+        "20261219004119_move-this-project-s-own-test-environment",
+        "20261219004119_deliver-the-documented-versioned-daemon-",
+        "20261219004119_stream-real-time-work-events-over-the-da",
+        "20261219004119_carry-user-questions-answers-and-in-flig",
+        "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+        "20261219004119_verify-the-daemon-api-contract-and-test-"
+      ],
+      "repos": {
+        "main": {
+          "base_sha": "2ae4c44a1775b5b56b8ff334362b45331751807f",
+          "base_version": "0.13.0",
+          "base_source": "changelog 0.1.0",
+          "preset": "python",
+          "planned_version": "",
+          "version": "",
+          "status": "pending",
+          "tag": "",
+          "sha": "",
+          "release": "",
+          "detail": ""
+        }
+      },
+      "audit": {
+        "rounds": 0,
+        "verdict": "",
+        "summary": "",
+        "report": "",
+        "task_ids": [
+          "20261219004119_add-a-structured-test-progress-stream-on",
+          "20261219004119_move-this-project-s-own-test-environment",
+          "20261219004119_deliver-the-documented-versioned-daemon-",
+          "20261219004119_stream-real-time-work-events-over-the-da",
+          "20261219004119_carry-user-questions-answers-and-in-flig",
+          "20261219004119_remove-the-legacy-built-in-telegram-bot-",
+          "20261219004119_verify-the-daemon-api-contract-and-test-"
+        ]
+      },
+      "control_push": {},
+      "finalized_at": "",
+      "detail": "replanned",
+      "state_history": [
+        {
+          "status": "planned",
+          "at": "2026-12-18T20:01:55+00:00"
+        }
+      ],
+      "plan_notes": "the release review correction returned no respec changes",
+      "superseded_tasks": [
+        "20261218200154_define-the-versioned-daemon-api-contract",
+        "20261218200154_serve-every-client-operation-as-a-struct",
+        "20261218200154_expose-the-real-time-event-stream-over-t",
+        "20261218200154_deliver-agent-questions-and-answers-thro",
+        "20261218200154_support-interrupting-an-in-flight-reques",
+        "20261218200154_remove-the-legacy-built-in-telegram-bot-",
+        "20261218200154_verify-the-daemon-api-contract-in-a-real"
+      ],
+      "carried_tasks": [],
+      "kind": "planned_release",
+      "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+      "queue_position": 1
+    },
+    {
+      "title": "Native tool calling for the roles that turn an owner request into work",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:1:native-tool-calling-for-the-roles-that-turn-an-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 2
+    },
+    {
+      "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:2:native-tool-calling-for-the-remaining-model-usin",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 3
+    },
+    {
+      "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+      "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551",
+      "id": "roadmap:3:user-messages-handled-inside-the-daemon-step-lev",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 4
+    },
+    {
+      "title": "SDK for the daemon API in its own new repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:4:sdk-for-the-daemon-api-in-its-own-new-repository",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 5
+    },
+    {
+      "title": "Forgel Code rewritten on the SDK",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:5:forgel-code-rewritten-on-the-sdk",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 5,
+      "queue_position": 6
+    },
+    {
+      "title": "New Telegram bot in its own new repository over the SDK",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:6:new-telegram-bot-in-its-own-new-repository-over-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 6,
+      "queue_position": 7
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the"
+}
