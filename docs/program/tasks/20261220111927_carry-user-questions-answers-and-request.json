@@ -3,11 +3,47 @@
   "title": "Carry user questions, answers and request interruption over the daemon API",
   "spec": "docs/program/specs/20261220111927_carry-user-questions-answers-and-request.md",
   "summary": "Agent questions, the user's answers (including multi-select and free text) and interruption of an in-flight request are first-class daemon API operations with the documented result and error envelopes, so a client can drive them without relying on any other channel.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "R1 — A caller can read the pending questions an agent has put to the owner: each question presents the prompt, the agent that asked it, its ready-made options in the asked order with a short description, whether more than one option may be chosen, that a free-text answer is always available, and the project it belongs to.",
+    "R2 — When a project is set — named for the request or selected for the session — only that project's pending questions are shown, oldest first, each labelled with that project; the project the daemon itself is working on is never substituted for it.",
+    "R3 — When no project is set, the pending questions of every project are shown as one ordered list, and each question names the project it belongs to.",
+    "R4 — A project in the scope of the reading that cannot be resolved is reported as a failure of the reading, never as an empty list; a scope that holds no pending question succeeds and says in plain words that there are none.",
+    "R5 — A pending question can be answered by choosing one offered option, by choosing several options when the question allows more than one, by free text, or by chosen options together with free text.",
+    "R6 — An answer that does not fit the question — an option the question does not offer, several options for a question that allows one, or a multi-select answer with nothing chosen and no free text — is refused with a clear reason and leaves the question pending and unanswered.",
+    "R7 — Every answer is attached to the question it answers and to the agent that asked it and is never applied to another question; the answers to questions an agent waits on together are handed to that agent only once all of them are settled, and an answer handed over once is never handed over again.",
+    "R8 — A pending question can be declined; a decline records no decision, so the question leaves the pending list and can still be answered later, and a declined planning question resumes the plan when it is answered later.",
+    "R9 — A question that already carries an answer is closed: any further answer or decline against it is refused with a clear reason and the recorded answer stays unchanged, and a settled question cannot be declined again.",
+    "R10 — Answering or declining a question that does not exist, or that belongs to a project outside the caller's scope, fails with a clear reason and never changes another project's question.",
+    "R11 — A request a client started can be stopped by the identifier the client gave it; the request ends at its next step boundary with the interrupted outcome, which carries the answer text already delivered.",
+    "R12 — Every request to stop reports whether it stopped the request and, when it did not, why — distinguishing that no running request carries that identifier, that the request already ended, that the request cannot be stopped, and that it is already being stopped.",
+    "R13 — A request to stop that names no identifier is refused with a clear reason before anything is stopped; the same identifier cannot be in flight twice at the same time and may be used again once the earlier request has ended.",
+    "R14 — With a project set on the request to stop, a running request of another project is out of reach and reads as unknown, so one project never stops or affects another project's work.",
+    "R15 — Every outcome of reading, answering, declining and stopping states clearly whether it succeeded and, when it failed, carries a stable reason and a human-readable message; failure is never reported as success or as partial success, and a caller never has to read free-form text to tell success from failure.",
+    "R16 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, instead of failing obscurely; a version the daemon supports is always served.",
+    "R17 — A refused request to read, answer, decline or stop leaves the daemon running and serving the next request with its normal outcome.",
+    "R18 — The standalone daemon API document describes how a client reads pending questions, answers them by one option, several options and free text, declines them and stops a running request, including the outcomes and reasons it will receive, the rule that a decline records no decision and leaves the question answerable later, and the rule that an answered question is closed, so a client author can implement these capabilities without reading engine source."
+  ],
+  "acceptance": [
+    "A1 — Reading with a project set returns exactly that project's pending questions, oldest first, each showing the prompt, asking agent, ordered options with label and description, whether several may be chosen, that free text is available, and its project label; a project named for the request and a project selected for the session each scope the reading, and the daemon's own project is never substituted when neither is set.",
+    "A2 — Reading with no project set returns the pending questions of all projects as one ordered list, each entry naming its project, and a project without pending questions contributes no entry.",
+    "A3 — Reading for a project that cannot be resolved is reported as a failure, not as an empty list, and the daemon keeps serving later requests.",
+    "A4 — Reading that finds no pending question in scope succeeds and states in plain words that there are none.",
+    "A5 — An answer choosing one option, an answer choosing several options on a multi-select question, an answer given as free text, and an answer combining options with free text are each accepted, recorded on that question and asking agent, and handed to the asking agent; the answers of questions an agent waits on together are handed over only once the last of them is settled, and a handed-over answer is never handed over again.",
+    "A6 — An answer naming an option the question does not offer, offering several options for a one-option question, or giving an empty multi-select answer with no free text is refused with a clear reason, and the question stays pending with no answer recorded.",
+    "A7 — Declining a pending question removes it from the pending list without recording a decision, and a declined planning question that is answered later resumes the plan with that answer; a question that already carries an answer refuses any further answer or decline and keeps its recorded answer unchanged.",
+    "A8 — Answering or declining a question that does not exist, or one of another project outside the caller's scope, fails with a clear reason and leaves the other project's question unchanged.",
+    "A9 — Stopping a running request by the identifier it was started with ends it at its next step boundary, and its outcome is the interrupted one carrying the answer text delivered so far; the daemon keeps running and serves the next request normally.",
+    "A10 — Stopping a request that cannot be stopped, one that already ended, one already being stopped, or one whose identifier no running request carries each reports that nothing was stopped together with the matching reason; stopping the same running request twice reports the second attempt as already being stopped and affects nothing else.",
+    "A11 — A request to stop naming no identifier, and a new request reusing an identifier still in flight, are refused with a clear reason before any work starts; the same identifier is accepted once the earlier request has ended.",
+    "A12 — A request to stop made with a project set never reaches a running request of another project: that request reads as unknown and keeps running, and the outcome names no request of the other project.",
+    "A13 — Every successful and every failed reading, answer, decline and request to stop states whether it succeeded and, on failure, gives a stable reason and a readable message; a failure is never reported as success.",
+    "A14 — A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, while a supported version is always served.",
+    "A15 — After any refused reading, answer, decline or request to stop the daemon still runs and serves the next request normally, shown by a run that interleaves a refused and an accepted request.",
+    "A16 — The standalone daemon API document, judged by review of its text, describes reading pending questions, answering them by one option, several options and free text, declining them and stopping a running request with the outcomes and reasons a client receives, and states that a decline records no decision and leaves the question answerable later while an answered question is closed; a reader without access to engine source can implement these capabilities from it."
+  ],
   "work_packages": [
     {
-      "title": "Question discovery",
+      "title": "Pending questions of the caller's scope",
       "requirements": [
         0,
         1,
@@ -22,12 +58,14 @@
       ]
     },
     {
-      "title": "Answer submission",
+      "title": "Answers, multi-select, free text, declines and their refusals",
       "requirements": [
         4,
         5,
         6,
-        7
+        7,
+        8,
+        9
       ],
       "acceptance": [
         4,
@@ -37,27 +75,27 @@
       ]
     },
     {
-      "title": "Request interruption",
+      "title": "Stopping a running request and its outcomes",
       "requirements": [
-        8,
-        9,
         10,
-        11
-      ],
-      "acceptance": [
-        8,
-        9,
-        10,
-        11
-      ]
-    },
-    {
-      "title": "Consistency, documentation and preservation",
-      "requirements": [
+        11,
         12,
-        13,
+        13
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Uniform outcomes, version clarity and the standalone contract",
+      "requirements": [
         14,
-        15
+        15,
+        16,
+        17
       ],
       "acceptance": [
         12,
