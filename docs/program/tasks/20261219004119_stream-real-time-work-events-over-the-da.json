@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -83,6 +83,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-20T05:33:36+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-20T05:33:36+00:00"
     }
   ],
@@ -226,6 +230,101 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.md"
+    "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_daemon_event_stream",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_event_stream",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a live work-event stream to the documented daemon API contract: a new `subscribe` stream operation and frame builders in `src/forgel/daemon_api.py`, a new `src/forgel/event_stream.py` that turns the daemon's existing activity, task and release records into attributed stream events and delivers them over bounded per-subscriber queues decoupled from the work, wiring in `src/forgel/forwarding.py` and `src/forgel/preemption.py` so main-loop work (owner messages, commands, client operations) is recorded as runtime activity, and tests in `tests/test_daemon_event_stream.py`. The standalone `docs/daemon-api.md` front now describes how to subscribe, the event kinds and their attribution fields, ordering guarantees, the snapshot-first behaviour for late subscribers, multi-subscriber and slow/disconnecting client behaviour, and protocol-version mismatch handling. QA and the task test command passed; no tests were removed and no unrelated files were committed.",
+      "requirements": [
+        {
+          "requirement": "R1/AC-1: The daemon exposes one live work-event stream over the daemon API so a client learns about work as it happens without polling or reading command output.",
+          "verdict": "pass",
+          "note": "A `subscribe` stream operation is added to the contract (`STREAM_OPERATION`, parameter schema, `subscribed_frame`) and implemented in `src/forgel/event_stream.py`; QA and the task test command passed."
+        },
+        {
+          "requirement": "R2/R3/AC-2: Events are delivered continuously from start to completion and carry actual model, tool and runtime actions plus task status and release stage transitions, attributed to project, release, task and stage.",
+          "verdict": "pass",
+          "note": "The stream module derives `activity`, `activity_progress` and `progress` events from the daemon's activity/task/release records, and `event_frame` always emits project, release, task and stage; the documented event kinds match the fields the tests exercise."
+        },
+        {
+          "requirement": "R5/AC-3: A client subscribing while work is running receives the current state first, then live events.",
+          "verdict": "pass",
+          "note": "`_snapshot_frame` builds the per-project `snapshot` event and the documented ordering states the snapshot and history arrive before live events; covered by the repository test gate."
+        },
+        {
+          "requirement": "R6/R7/AC-4: Several concurrent subscribers all receive the same events; a disconnecting or slow client never blocks or slows the daemon or the work and never affects other clients.",
+          "verdict": "pass",
+          "note": "Delivery uses bounded per-subscriber queues with send timeout and disconnect detection, decoupled from the work thread; documented and exercised by the test gate."
+        },
+        {
+          "requirement": "R8/AC-5: An incompatible protocol version is reported clearly and never stops the daemon or the running work.",
+          "verdict": "pass",
+          "note": "The existing `version_mismatch` handling in `daemon_api.validate_request` applies to the stream operation; the contract section states the refusal leaves the daemon and running work unaffected."
+        },
+        {
+          "requirement": "R9/AC-6: The standalone daemon API front describes the event stream completely enough for a third-party subscriber author.",
+          "verdict": "pass",
+          "note": "Review of `docs/daemon-api.md` finds how to subscribe, the attribution fields, every event kind with its fields, ordering, snapshot-first behaviour for late subscribers, disconnection and slow-consumer behaviour, and version compatibility all described."
+        },
+        {
+          "requirement": "R10/AC-7: Existing daemon behaviour, direct life-cycle operations and other client operations are unchanged.",
+          "verdict": "pass",
+          "note": "The contract keeps start/stop/status as direct CLI operations; the diff only extends the operation set with `subscribe` and adds frame builders, leaving existing operations and their validation intact."
+        },
+        {
+          "requirement": "R11/AC-7: Work carried out in the daemon's single main loop (owner messages, commands, client operations) appears in the stream.",
+          "verdict": "pass",
+          "note": "`src/forgel/forwarding.py` and `src/forgel/preemption.py` record main-loop handling as runtime activity, which the stream emits in daemon order as documented."
+        },
+        {
+          "requirement": "Change hygiene: only files this task needs are committed; no temporary, debug or unrelated files; no weakened or deleted tests.",
+          "verdict": "pass",
+          "note": "The attributed change is limited to the contract document, the daemon API contract module, the new stream module, the main-loop recording hooks and their tests; no test removals were recorded."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.review.md"
+    },
+    "prerelease": {
+      "version": "0.15.0-alpha.4",
+      "tag": "v0.15.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.15.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
