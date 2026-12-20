@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -79,11 +79,15 @@
     {
       "status": "failed",
       "at": "2026-12-20T14:10:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-20T14:12:05+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-20T13:54:07+00:00",
-  "finished_at": "2026-12-20T13:59:50+00:00",
+  "finished_at": "2026-12-20T14:12:05+00:00",
   "result": {
     "summary": "Fixed the watchdog verdict logic on both the command and model paths. A judge answer without a usable verdict is now a distinct outcome that is re-asked immediately, never counted, and never stops the watched call; only five consecutive judge calls with no answer at all stop the call with the shared model-unavailability reason. The command path stops the command as an unavailable failure, the model path raises ModelUnavailable, and the model call budget is renewed at every judge check so missing or invalid verdicts cannot interrupt a long-running model call. Updated docs/liveness.md and module documentation to state the corrected rule, and added/updated tests covering re-asks, the five-call stop, counter reset, identical behavior on both paths, and the judge answer/no-answer distinction.; the reviewer produced no verdict",
     "files_changed": [
@@ -398,6 +402,15 @@
         "tag": "v0.15.0-alpha.11"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
