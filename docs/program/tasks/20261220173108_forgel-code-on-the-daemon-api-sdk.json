@@ -1,0 +1,123 @@
+{
+  "id": "20261220173108_forgel-code-on-the-daemon-api-sdk",
+  "title": "Forgel Code on the daemon API SDK",
+  "spec": "docs/program/specs/20261220173108_forgel-code-on-the-daemon-api-sdk.md",
+  "summary": "Rewrite the Forgel Code client so that all of its operations go through the daemon API SDK, keeping every user-facing behaviour of the client unchanged.",
+  "requirements": [
+    "Every operation the client performs on the owner's behalf — submitting input, receiving replies and live progress, receiving and answering agent questions, interrupting work in progress, choosing or inspecting a project, and viewing tasks and releases — is carried out through the daemon via the SDK, and the client has no other route to the engine.",
+    "For the operations carried out on the new path the client's user-visible behaviour is identical to before: the same input, the same visible results in the same screen regions, replies shown as they arrive, questions with single choice, multiple choice and free text, interruption, the two project modes, and the same terminal rendering.",
+    "The client stays a thin interface: model access, the sandbox, independent checks, review and release approval remain in the engine, and the client depends on no engine internals.",
+    "While the daemon runs, every operation the client needs is available through the published, versioned daemon contract to a client that holds the SDK alone, so no client operation depends on the engine's direct commands.",
+    "The engine's direct operations keep the daemon's own life cycle — starting, stopping and reporting status — and every other parameterised operation the engine accepts is handled inside the daemon's single processing loop for an operator; no shipped client uses that surface.",
+    "A client whose protocol version the running daemon does not accept receives an explicit answer naming the version the daemon supports, and the client shows that condition to the owner instead of an obscure failure, a hang or a partial result.",
+    "The client is exercised as a real interactive session in a real terminal against a real locally running daemon reached through the SDK, with no stand-in, simulated input, recorded transcript or bypass of the client's own interface standing in for either side.",
+    "The client's operations are covered by end-to-end scenarios with deterministic, verifiable outcomes — typed input and commands with suggestions, streamed replies and live progress, questions with options, multiple choice and free text, interruption, project selection and no project, task and release views, session exit — with state fully reset between scenarios or related groups and any regression failing the run.",
+    "The documentation of the daemon contract and of the client describes the operations, results, errors, live events, questions and answers, interruption and versioning, and describes the client working over that contract through the SDK rather than the engine's direct commands; its text is accepted or returned by review."
+  ],
+  "acceptance": [
+    "In a real-terminal session against a running daemon, input typed in the client reaches the engine and its reply and live progress appear in the client while the work is still running.",
+    "In the same session the owner can answer an agent question by picking an option, by selecting several options or by typing free text, and can interrupt a request in progress; the visible result matches the behaviour before the change.",
+    "Project selection set by command, project selection taken from the folder and the case where no project is set, together with the task list, task detail and the client's startup identity, appear exactly as before the change.",
+    "Review finds that every operation of the client that faces the daemon is carried out through the SDK, with no use of the engine's direct commands and no use of the daemon contract outside the SDK.",
+    "Against a running daemon, every operation the client performs completes through the published daemon contract without the client using the engine's direct commands.",
+    "An operator can still start, stop and check the daemon directly, and other operations the engine accepts are handled inside the daemon's single processing loop.",
+    "A client whose protocol version the daemon does not accept receives an explicit incompatibility answer naming the supported version, and the client reports that condition to the owner.",
+    "Review of the documentation confirms that the published daemon contract is sufficient for a third-party implementer of the same client operations without engine internals, and that the client is described as working over that contract through the SDK; no automated check reads documentation.",
+    "The declared real-terminal scenarios for the client — input, commands and suggestions, streamed replies and live progress, questions and answers, interruption, project modes, task and release views, session exit — pass against a real running daemon on the new path and fail when any of these behaviours regresses.",
+    "The real-terminal run uses the real client interface and the real daemon with neither replaced by a stand-in, and resets state between scenarios or related groups so that scenario order cannot change an outcome.",
+    "Review confirms the client remains a thin interface holding no model access, sandbox, independent checks, review or release approval."
+  ],
+  "work_packages": [
+    {
+      "title": "Client operations carried out through the SDK",
+      "requirements": [
+        0,
+        2,
+        3
+      ],
+      "acceptance": [
+        3,
+        4,
+        10
+      ]
+    },
+    {
+      "title": "Unchanged client experience on the new path",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Daemon life cycle and protocol compatibility",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Real-terminal end-to-end verification of the client",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Documentation of the daemon contract and the client path",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T17:31:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T18:14:38+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T18:16:47+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T17:31:08+00:00",
+  "started_at": "2026-12-20T18:14:38+00:00",
+  "finished_at": "2026-12-20T18:16:47+00:00",
+  "result": {
+    "summary": "cancelled by the user",
+    "cancelled_at": "2026-12-20T18:16:47+00:00"
+  },
+  "request": ""
+}
