@@ -582,6 +582,53 @@ class QuestionListingTest(_DaemonCase):
                 [asked.id],
             )
 
+            # Declining an unknown question or another project's question
+            # fails and leaves that project's question untouched.
+            for params in (
+                {
+                    "project": self.project_a,
+                    "question_id": "no-such-question",
+                    "decline": True,
+                },
+                {
+                    "project": self.project_b,
+                    "question_id": asked.id,
+                    "decline": True,
+                },
+            ):
+                result, _output = _exchange(
+                    path, _request("answer", params)
+                )
+                assert result is not None
+                self.assertFalse(result["ok"], (params, result))
+                self.assertEqual(
+                    result["error"]["code"], "operation_failed"
+                )
+                self.assertTrue(result["error"]["message"])
+            stored = questions.get(self.layout_a, asked.id)
+            self.assertEqual(stored.status, questions.PENDING)
+            self.assertIsNone(stored.answer)
+
+    def test_reading_an_empty_scope_succeeds_and_says_there_are_none(
+        self,
+    ) -> None:
+        with _daemon(self.home) as path:
+            for params in (
+                {"project": self.project_a},
+                {"session": "none-selected"},
+            ):
+                result, _output = _exchange(
+                    path, _request("questions", params)
+                )
+                assert result is not None
+                self.assertTrue(result["ok"], result)
+                payload = result["result"]
+                self.assertTrue(payload["ok"], payload)
+                self.assertEqual(payload["questions"], [])
+                self.assertEqual(payload["error"], "")
+                self.assertTrue(payload["text"].strip())
+                self.assertIn("No decision", payload["text"])
+
     def test_listing_is_read_only_and_gates_are_never_questions(self) -> None:
         self.ledger.set_checkpoint(self.project_a, "approval")
         gate = approvals.record_approval(
@@ -1048,6 +1095,17 @@ class QuestionAnswerTest(_DaemonCase):
             self.assertEqual(
                 declined["result"]["question"]["status"], questions.DECLINED
             )
+            decision = declined["result"]["decision"]
+            self.assertTrue(decision["declined"])
+            self.assertEqual(decision["choices"], [])
+            self.assertEqual(decision["text"], "")
+            self.assertFalse(decision["own_text"])
+            listing, _output = _exchange(
+                path, _request("questions", {"project": self.project_a})
+            )
+            assert listing is not None
+            self.assertTrue(listing["ok"], listing)
+            self.assertEqual(listing["result"]["questions"], [])
             declined_again, _output = _exchange(
                 path,
                 _request(
@@ -1084,6 +1142,14 @@ class QuestionAnswerTest(_DaemonCase):
             self.assertEqual(
                 answered["result"]["question"]["status"], questions.ANSWERED
             )
+            self.assertFalse(answered["result"]["decision"]["declined"])
+            self.assertEqual(
+                [
+                    item["label"]
+                    for item in answered["result"]["decision"]["choices"]
+                ],
+                ["Local file"],
+            )
             rejected_decline, _output = _exchange(
                 path,
                 _request(
@@ -1112,6 +1178,123 @@ class QuestionAnswerTest(_DaemonCase):
             self.assertEqual(
                 questions.deliveries(self.layout_a, questions.PRODUCT), []
             )
+
+    def test_a_declined_planner_question_resumes_the_plan_when_answered(
+        self,
+    ) -> None:
+        from forgel.planner import plan_project
+        from forgel.program_manifest import set_entries
+        from forgel.tasks import list_tasks
+
+        set_entries(
+            self.layout_a,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        (self.layout_a.repo_path("main")).mkdir(parents=True, exist_ok=True)
+        asked = questions.ask(
+            self.layout_a,
+            questions.PLANNER,
+            "Should the endpoint be public?",
+            [
+                {"label": "public", "description": "Anyone can call it"},
+                {
+                    "label": "team only",
+                    "description": "Only the team calls it",
+                },
+            ],
+        )
+        with _daemon(self.home) as path:
+            declined, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "decline": True,
+                    },
+                ),
+            )
+            assert declined is not None
+            self.assertTrue(declined["ok"], declined)
+            paused = plan_project(
+                self.settings,
+                self.ledger,
+                self.record_a,
+                "Should the endpoint be public?",
+                client=ScriptedModelClient([]),
+                log=lambda _message: None,
+            )
+            self.assertTrue(paused.paused)
+            self.assertEqual(paused.tasks, [])
+            self.assertIn("no decision was given", paused.paused_reason)
+
+            words = "Public, because the team checks it from outside."
+            answered, _output = _exchange(
+                path,
+                _request(
+                    "answer",
+                    {
+                        "project": self.project_a,
+                        "question_id": asked.id,
+                        "text": words,
+                    },
+                ),
+            )
+            assert answered is not None
+            self.assertTrue(answered["ok"], answered)
+            self.assertEqual(
+                answered["result"]["question"]["status"], questions.ANSWERED
+            )
+        next_client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "notes": "One step.",
+                        "tasks": [
+                            {
+                                "title": "Add a health endpoint",
+                                "summary": "Expose GET /health",
+                                "repo_id": "main",
+                            }
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "problem": "No health endpoint",
+                        "outcome": "GET /health returns 200",
+                        "scope": ["the health endpoint"],
+                        "non_goals": [],
+                        "requirements": ["Expose GET /health"],
+                        "acceptance": ["GET /health returns 200"],
+                        "constraints": [],
+                        "assumptions": [],
+                        "risks": [],
+                    }
+                ),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+        resumed = plan_project(
+            self.settings,
+            self.ledger,
+            self.record_a,
+            "Should the endpoint be public?",
+            client=next_client,
+            log=lambda _message: None,
+        )
+        self.assertFalse(resumed.paused)
+        self.assertTrue(list_tasks(self.layout_a))
+        self.assertIn(words, next_client.requests[0][1].content)
 
     def test_simultaneous_answers_settle_a_question_exactly_once(self) -> None:
         asked = questions.ask(
@@ -1237,6 +1420,8 @@ class InterruptionTest(_DaemonCase):
                 path,
                 self._say_frame(self.project_a, "second message", "req-3"),
             )
+            self.assertTrue(client.wait_started(2))
+            client.release_one()
             second_result = second.finish()
             assert second_result is not None
             self.assertTrue(second_result["ok"], second_result)
@@ -1554,6 +1739,14 @@ class InterruptionTest(_DaemonCase):
             self.assertTrue(say_result["ok"], say_result)
             self.assertEqual(say_result["result"]["kind"], "answer")
 
+            # Once the earlier request ended its identifier is usable again.
+            reused = _exchange_async(
+                path, _request("projects", {}, request_id="req-dup")
+            )
+            reused_result = reused()
+            self.assertTrue(reused_result["ok"], reused_result)
+            self.assertEqual(reused_result["request_id"], "req-dup")
+
     def test_interruption_outcomes_are_distinct_and_only_accepted_stops(
         self,
     ) -> None:
@@ -1681,6 +1874,11 @@ class InterruptionTest(_DaemonCase):
                 self.assertEqual(
                     result["error"]["code"], "version_mismatch"
                 )
+                self.assertEqual(result["error"]["client_version"], 99)
+                self.assertEqual(result["error"]["supported_versions"], [1])
+                self.assertIn("99", result["error"]["message"])
+                self.assertIn("1", result["error"]["message"])
+                self.assertIn("mismatch", result["error"]["message"])
 
             result, _output = _exchange(path, "not a json object")
             assert result is not None

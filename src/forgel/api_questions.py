@@ -129,10 +129,8 @@ def list_questions(
     if items:
         lines = [_t("en", "client_questions_header", count=len(items))]
         for number, item in enumerate(items, 1):
-            label = _question_text(item)
-            if project is None:
-                belonging = item.get("project") or {}
-                label = f"[{belonging.get('id', '')}] " + label
+            belonging = item.get("project") or {}
+            label = f"[{belonging.get('id', '')}] " + _question_text(item)
             lines.append(f"{number}. " + label)
             lines.append(f"   [{item['id']}]")
         text = "\n".join(lines)

@@ -334,9 +334,12 @@ only that project's pending questions are returned and no other project's
 question is visible. With no project set, every project's pending questions are
 returned as one ordered list, each labelled with its project. The daemon's
 active project is never used as the scope. A project id naming no project is
-reported with error `operation_failed`. Listing is read-only: it never answers,
-declines, withdraws or advances a question, and an approval or staging gate is
-never presented as an agent question.
+reported with error `operation_failed`: a scope that cannot be resolved is a
+failed reading, never an empty list. A scope that holds no pending question
+still succeeds and its `text` states in plain words that no decision is waiting.
+Listing is read-only: it never answers, declines, withdraws or advances a
+question, and an approval or staging gate is never presented as an agent
+question.
 
 ### `answer`
 
@@ -368,10 +371,12 @@ Result: `project`, `question` (the question object after the answer) and
 `decision` (the recorded decision: `question`, `agent`, `prompt`,
 `multi_select`, `declined`, `choices` with each chosen option's `label` and
 `description` in the order offered, `text` and `own_text`). An answered
-question leaves the pending list and cannot be answered or declined again. A
-declined question leaves the pending list and cannot be declined again; because
-a decline gives no decision, a later answer given for it is still recorded. Its
-answer or decline is attached to that question and to the agent that asked it,
+question is closed: it leaves the pending list and every further answer or
+decline against it is refused, leaving the recorded answer unchanged. A decline
+records no decision: the declined question leaves the pending list and cannot be
+declined again, and it stays answerable later, so a later answer given for it is
+still recorded and settles it. Its answer or decline is attached to that
+question and to the agent that asked it,
 reaches
 that agent exactly once, is never applied to another question, and a group of
 questions asked together is delivered only once every question of the group is
