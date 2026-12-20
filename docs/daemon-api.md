@@ -3,8 +3,8 @@
 This document is the standalone contract of the Forgel daemon API. A client
 author implements a client from this document alone: it names the endpoint, the
 frames, the compatibility version, every base client operation with its
-parameters and result fields, and every structured error outcome. Nothing here
-depends on reading engine code.
+parameters and result fields, every structured error outcome and the live
+work-event stream. Nothing here depends on reading engine code.
 
 The daemon's own life cycle — starting it, stopping it and asking its status —
 is not part of this contract. Those three operations stay direct engine
@@ -60,9 +60,11 @@ field `api_version`. This daemon supports version `1`.
   reports the same version mismatch to its caller and does not guess at the
   reply's meaning.
 
+The live work-event stream described below is part of version `1`.
+
 A version is introduced or withdrawn by changing this document and the daemon
-together. A compatible extension uses a new version rather than adding fields
-to a version this document already defines.
+together. After a version is published, a compatible extension uses a new
+version rather than adding fields to it.
 
 ## Request frame
 
@@ -98,6 +100,8 @@ input request frame; the operation ends with exactly one terminal result frame.
 |---|---|
 | `output` | A piece of the operation's output or a progress event. Fields: `stream` (`"stdout"` or `"stderr"`) and `data` (string). The client relays or renders it in the order received. |
 | `need_stdin` | The operation reads the client's answer input. The client answers with input frames or states that it has no input. |
+| `subscribed` | Acknowledges an accepted `subscribe` request: it carries the `operation` and the selected `project` (empty when every project is streamed). |
+| `event` | One event of the live work-event stream; see [Live work-event stream](#live-work-event-stream). |
 | `result` | The terminal frame of the operation: its successful result or its structured failure. |
 
 Every reply frame carries `api_version` of the daemon that produced it.
@@ -425,6 +429,80 @@ Result: `kind` `command` and `exit_code`. A non-zero status is reported with
   the step in progress — one model call or one action of the work — and the work
   resumes from the step it reached once the message is handled. Work is never
   interrupted beyond the step in progress.
+
+## Live work-event stream
+
+The daemon exposes one live work-event stream through this contract. A
+connected subscriber receives events describing the work the daemon performs
+while it performs it — the actions of models and of the runtime at every work
+stage, task status changes and release stage changes — without asking for
+status and without reading command output.
+
+The stream is part of the versioned contract. A subscriber that names an
+incompatible `api_version` receives the structured `version_mismatch` result
+frame described under [Compatibility version](#compatibility-version), and the
+daemon and its running work continue unaffected.
+
+### Subscribing
+
+A client opens the stream with one `subscribe` request frame on a connection:
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | absent | Stream only this project. Absent streams every project's work. A parameter naming an unknown project is rejected with `operation_failed`. |
+
+The request carries `api_version` and `type` `"request"` like every other
+request. On acceptance the daemon sends one `subscribed` frame and then sends
+`event` frames on the same connection, in the order the work happens, until the
+client closes the connection. A subscription has no terminal result frame.
+
+Every event frame carries `api_version` and `type` `"event"`. It always carries
+these attribution fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `project` | string | The project the event belongs to; empty only when the event applies to no project, such as `idle` over every project. |
+| `release` | string | The release the event belongs to; empty when the event belongs to no release or the work has none. |
+| `task` | string | The task the event belongs to; empty when the event belongs to no task. |
+| `stage` | string | The work stage the event belongs to: the action's stage for an activity, the status entered for a task status change, the stage entered for a release stage change, and the active work's stage for a snapshot; empty when none applies. |
+
+An event also carries `event` naming its kind. When the record the event
+reports carries a moment, the event also carries `at` as an ISO-8601 timestamp.
+Events of every kind may carry `text`, the human-readable rendering for people;
+a client never has to parse it.
+
+### Event kinds
+
+| `event` | Meaning and fields |
+|---|---|
+| `snapshot` | The current state of one project in scope; a subscriber receives one for each project in scope before any other event. Carries `work` (the active work kind, `task`, `release` or empty), `tasks` (each with `id`, `title`, `status` and `release`) and `releases` (each with `id`, `title` and `status`). Its `task`, `release` and `stage` fields name the work the project is on right now, or are empty when nothing is running. |
+| `activity` | One actual action of a model role or of the runtime: `id` marks the action, `actor` names the role or `runtime`, `action` and `target` say what was done, `state` is `running`, `completed` or `failed`, and `detail` carries the result or cause. The same `id` marks the start and the end of one action; a retried action names the failed action in `retry_of`, and a repeated attempt carries `attempt`. It carries `work` (`task` or `release`) when the recorded action names its work item, and `work_id`, `title` and `history` (`true` for an action recorded before the subscription) when they apply. |
+| `activity_progress` | On-going progress for an `activity` whose `id` is still running: `id`, `actor`, `action`, `target`, `state` `running`, and `elapsed` in seconds, so work in progress is distinguishable from a stalled action. |
+| `progress` | One task status or release stage the work entered: `work` is `task` or `release`, `id` names the task or release, `title` names it, `stage` is the status or stage entered, `activity` says what the work does there, and `final` says whether the work stops in that state. |
+| `idle` | Nothing is running for the subscription's scope: `project` is empty when every project is streamed and names the project when one project is streamed. |
+
+### Ordering, state and disconnection
+
+- Events for one work item arrive in the order in which the daemon performed
+  the work: an action that started before another event is reported first, and
+  a transition is reported only after the work's own state already holds the
+  state it names.
+- A client that subscribes while work is already running first receives the
+  `snapshot` of the current state, then the recent recorded actions marked
+  `history` and the stage running work has already reached, and then the live
+  events. It never receives an incomplete picture of the work already done.
+- The same work is reported to every subscribed client. Several clients may
+  subscribe at once; subscribing or disconnecting never affects another client
+  or the running work.
+- A disconnecting client is dropped; a client that cannot consume events as
+  fast as they arrive never blocks or slows the daemon or its work. Such a
+  client may miss events it fell behind on, and the stream stays available to
+  the remaining clients and to later subscribers.
+- Work that the daemon carries out inside its single main loop, including owner
+  messages and commands processed there, appears in the stream as runtime
+  `activity` events: an owner message is reported as `handle the owner
+  message`, a command as `run the command`, and another client operation as
+  `serve the client operation`, in the order the daemon handled them.
 
 ## Daemon life cycle
 

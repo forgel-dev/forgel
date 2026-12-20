@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from . import daemon_api
+from . import daemon_api, event_stream
 from .i18n import t as _t
 from .language import detect as detect_language
 
@@ -302,6 +302,7 @@ class DaemonRequestServer:
         if chosen is None:
             raise failure or OSError("no daemon endpoint is usable")
         self.path, self.socket = chosen
+        self.stream = event_stream.DaemonEventStream(home, log)
 
     @staticmethod
     def _bind(path: Path) -> tuple[Path, socket.socket]:
@@ -394,6 +395,7 @@ class DaemonRequestServer:
                 return
             except OSError:
                 return
+            keep_open = False
             try:
                 connection.setblocking(True)
                 connection.settimeout(REQUEST_SECONDS)
@@ -402,14 +404,17 @@ class DaemonRequestServer:
                     assert error is not None
                     self._send_request_error(connection, error)
                 else:
-                    self._execute_request(connection, reader, request)
+                    keep_open = self._execute_request(
+                        connection, reader, request
+                    )
             except OSError:
                 pass
             finally:
-                try:
-                    connection.close()
-                except OSError:
-                    pass
+                if not keep_open:
+                    try:
+                        connection.close()
+                    except OSError:
+                        pass
 
     def take_pending_request(
         self,
@@ -444,21 +449,38 @@ class DaemonRequestServer:
         connection: socket.socket,
         reader: FrameReader,
         request: dict[str, Any],
-    ) -> None:
-        self._execute_request(connection, reader, request)
+    ) -> bool:
+        return self._execute_request(connection, reader, request)
 
     def _execute_request(
         self,
         connection: socket.socket,
         reader: FrameReader,
         request: dict[str, Any],
-    ) -> None:
+    ) -> bool:
         from . import client_cli, entry, preemption
 
         sender = _Sender(connection)
         operation = str(request.get("operation") or "")
         params = request.get("params") or {}
         context = request.get("context") or {}
+        if operation == daemon_api.STREAM_OPERATION:
+            connection.settimeout(None)
+            try:
+                return self.stream.subscribe(connection, request)
+            except Exception as exc:  # noqa: BLE001 - keep the daemon up
+                self.log(f"[daemon] event stream subscription failed: {exc}")
+                try:
+                    self._send_request_error(
+                        connection,
+                        daemon_api.ApiError(
+                            daemon_api.INTERNAL_ERROR, str(exc)
+                        ),
+                        operation,
+                    )
+                except OSError:
+                    pass
+                return False
         connection.settimeout(None)
         arguments = daemon_api.argv_for_operation(
             operation, params, context, self.home
@@ -487,6 +509,9 @@ class DaemonRequestServer:
             else contextlib.nullcontext()
         )
         capture = client_cli.capture_result() if client_operation else None
+        operation_handle = event_stream.begin_operation(
+            self.home, operation, params, context
+        )
         try:
             with guard:
                 capture_context = (
@@ -557,6 +582,7 @@ class DaemonRequestServer:
                 old_stdout,
                 old_stderr,
             )
+        event_stream.finish_operation(operation_handle, code, failure)
         sender.send(
             daemon_api.terminal_frame(
                 operation,
@@ -567,8 +593,10 @@ class DaemonRequestServer:
                 client_operation=client_operation,
             )
         )
+        return False
 
     def close(self) -> None:
+        self.stream.close()
         try:
             self.socket.close()
         except OSError:

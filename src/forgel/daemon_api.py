@@ -53,7 +53,10 @@ CLIENT_OPERATIONS = frozenset(
 # are not base client operations.
 COMMAND_OPERATION = "command"
 
-OPERATIONS = CLIENT_OPERATIONS | {COMMAND_OPERATION}
+# The operation that opens the live work-event stream.
+STREAM_OPERATION = "subscribe"
+
+OPERATIONS = CLIENT_OPERATIONS | {COMMAND_OPERATION, STREAM_OPERATION}
 
 # Every parameter of every operation and its JSON type.
 _PARAMS: dict[str, dict[str, str]] = {
@@ -107,6 +110,7 @@ _PARAMS: dict[str, dict[str, str]] = {
     "pause": {"session": "str"},
     "resume": {"project": "str", "session": "str"},
     COMMAND_OPERATION: {"argv": "str_list"},
+    STREAM_OPERATION: {"project": "str"},
 }
 
 _KIND_NAMES = {
@@ -287,6 +291,34 @@ def result_frame(
         frame["result"] = dict(result)
     if error is not None:
         frame["error"] = dict(error)
+    return frame
+
+
+def subscribed_frame(operation: str, project: str = "") -> dict[str, Any]:
+    """Build the acknowledgement frame that opens one event stream."""
+
+    return {
+        "api_version": API_VERSION,
+        "type": "subscribed",
+        "operation": operation,
+        "ok": True,
+        "project": str(project),
+    }
+
+
+def event_frame(kind: str, **fields: Any) -> dict[str, Any]:
+    """Build one event frame of the live work-event stream."""
+
+    frame = {
+        "api_version": API_VERSION,
+        "type": "event",
+        "event": str(kind),
+        "project": str(fields.pop("project", "")),
+        "release": str(fields.pop("release", "")),
+        "task": str(fields.pop("task", "")),
+        "stage": str(fields.pop("stage", "")),
+    }
+    frame.update(fields)
     return frame
 
 

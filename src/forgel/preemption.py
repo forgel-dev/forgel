@@ -126,16 +126,22 @@ class Controller:
                         "background work is suspended",
                     )
                 self.handling += 1
+                keep_open = False
                 try:
-                    self.server.execute_request(connection, reader, request)
+                    keep_open = bool(
+                        self.server.execute_request(
+                            connection, reader, request
+                        )
+                    )
                 except Exception:  # noqa: BLE001 - background work continues
-                    pass
+                    keep_open = False
                 finally:
                     self.handling -= 1
-                    try:
-                        connection.close()
-                    except OSError:
-                        pass
+                    if not keep_open:
+                        try:
+                            connection.close()
+                        except OSError:
+                            pass
                 return "message" if owner_message else "request"
         if slot is None:
             return ""
