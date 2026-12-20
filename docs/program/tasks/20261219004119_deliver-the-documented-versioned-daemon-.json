@@ -3,26 +3,57 @@
   "title": "Deliver the documented versioned daemon API contract and serve every client operation through it",
   "spec": "docs/program/specs/20261219004119_deliver-the-documented-versioned-daemon-.md",
   "summary": "The daemon exposes one documented, versioned API contract for client operations — operations, results, error envelopes and protocol versioning — and every client operation is served as a structured request through it while client-visible behaviour stays as it is. The daemon's own start, stop and status remain direct command-line operations, and a client operation invoked while no daemon is running starts one first and completes through it.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Contract document: one versioned documented daemon API contract exists and defines the operations a client can invoke, the result each returns, the errors a client can receive, the place of user questions and answers and of interruption of work in flight in the contract, and protocol versioning.",
+    "Contract document: the document is standalone — a client author can implement a client from it alone, without reading engine code — and it states the stable contract and behaviour only, with no volatile implementation or environment detail.",
+    "Daemon endpoint rule: the contract states the complete, deterministic and stable rule by which a client locates the daemon endpoint in every case, including the alternate endpoint used when the standard location is not directly usable, in environment-neutral terms with no platform-specific path, length or limit detail.",
+    "Daemon endpoint rule: following that documented rule alone, a client connects to a running daemon in every supported configuration, and the daemon's actual endpoint behaviour matches the documented rule everywhere the endpoint is offered.",
+    "Structured service: every client operation reachable today is served by the running daemon as a structured request that returns either a structured result or a structured error describing why the request failed.",
+    "Structured service: the set of operations covers the interactions current clients have with the engine, so no client capability is lost, and the client-visible outcome of each operation is unchanged.",
+    "Life-cycle and version rules: starting, stopping and checking the daemon status remain direct command-line operations of the engine, while every client operation goes through the daemon.",
+    "Life-cycle and version rules: when a client operation is invoked and no daemon is running, a daemon is started and the operation completes through it.",
+    "Life-cycle and version rules: when a client and the daemon name incompatible protocol versions, the client is told clearly that the versions are incompatible instead of failing obscurely.",
+    "Unchanged already-existing capabilities: capabilities that already exist and that clients rely on keep their current behaviour unchanged and are served through the structured contract — the question-and-answer loop and its decision input for proposed changes, session and project state, reading tasks, projects and releases, cancelling work as it exists today, and the boundary at which a user message is taken up.",
+    "Unchanged already-existing capabilities: preserving those capabilities means no behavioural change — only the shaping of requests and responses moves to the structured contract; no existing capability is removed, weakened or re-split, and no new streaming, question-and-answer or interruption feature is delivered."
+  ],
+  "acceptance": [
+    "Review of the contract document confirms that operations, results, errors, the place of questions and answers and of interruption, and protocol versioning are defined, and that a client can be implemented from the document alone.",
+    "Review of the contract document confirms it states the stable contract and behaviour only and carries no volatile implementation or environment detail.",
+    "Review of the contract document confirms it states the exact rule for locating the daemon endpoint for the standard case and for the alternate case in stable, environment-neutral terms, with no platform-specific path, length or limit detail.",
+    "In the running product a client that follows only the documented endpoint rule connects to a running daemon in each supported configuration, and the daemon's endpoint behaviour matches the documented rule; observed in the declared end-to-end run for the daemon surface and the repository tests.",
+    "In the running product each operation current clients rely on reaches the daemon as a structured request and returns a structured result, and a failing request returns a structured error that identifies the failure; observed in the declared end-to-end run for the daemon surface.",
+    "The repository tests confirm that the operations current clients rely on remain available with unchanged client-visible results.",
+    "In the running product starting, stopping and checking the daemon status are direct command-line operations, while every client operation in the contract is performed through the daemon; observed in the declared end-to-end run for the daemon surface.",
+    "In the running product a client operation invoked while no daemon is running results in a daemon being started and the operation completing through it; observed in the declared end-to-end run for the daemon surface.",
+    "In the running product a client naming an incompatible protocol version receives a clear report that the versions are incompatible; observed in the declared end-to-end run for the daemon surface.",
+    "The repository tests for the already-existing question-and-answer decision input and for the boundary at which a user message is taken up pass without weakening.",
+    "The declared end-to-end run for the daemon surface and the repository tests show the same observable outcomes for the already-existing capabilities through the structured contract as before the change."
+  ],
   "work_packages": [
     {
-      "title": "Contract definition and version compatibility",
+      "title": "Contract document",
       "requirements": [
         0,
-        1,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Daemon endpoint rule",
+      "requirements": [
         2,
         3
       ],
       "acceptance": [
-        0,
-        1,
         2,
         3
       ]
     },
     {
-      "title": "Structured operation serving and error outcomes",
+      "title": "Structured service of every client operation",
       "requirements": [
         4,
         5
@@ -33,25 +64,25 @@
       ]
     },
     {
-      "title": "Daemon life-cycle boundaries and on-demand start",
+      "title": "Life-cycle, auto-start and version reporting",
       "requirements": [
         6,
-        7
+        7,
+        8
       ],
       "acceptance": [
         6,
-        7
+        7,
+        8
       ]
     },
     {
-      "title": "Behaviour preservation and existing processing",
+      "title": "Unchanged already-existing capabilities",
       "requirements": [
-        8,
         9,
         10
       ],
       "acceptance": [
-        8,
         9,
         10
       ]
@@ -77,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -90,13 +121,21 @@
     {
       "status": "done",
       "at": "2026-12-20T05:09:39+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T05:09:39+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-20T05:11:55+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T04:50:40+00:00",
   "finished_at": "2026-12-20T05:09:39+00:00",
   "result": {
-    "summary": "Delivered the documented, versioned daemon API contract and moved every base client operation onto it.\n\nDocumentation: added `docs/daemon-api.md`, a standalone contract describing the local endpoint, newline-delimited JSON frames, the compatibility version (1) with mismatch reporting, request/context fields, reply frames (output progress, need_stdin, terminal result), input frames, the result envelope, the stable error codes, every base client operation with its parameters and result fields, ordering/step-level interruption guarantees, and the separation of the daemon's start/stop/status (plus pure reports and long-lived sessions) as direct engine operations. It contains no volatile implementation detail.\n\nImplementation:\n- New `src/forgel/daemon_api.py` owns the contract: version and supported versions, operation/parameter schemas, request validation with structured `ApiError` codes (`version_mismatch`, `malformed_request`, `unsupported_operation`, `invalid_params`), result/error/terminal frame builders, version-mismatch reporting for clients, and lossless mapping between a command line and a structured request (and back).\n- `src/forgel/forwarding.py`: the command surface now sends a versioned structured request and interprets structured result frames; the daemon validates every request (rejecting malformed, unsupported or incompatible-version requests with a structured error while staying responsive), executes base client operations through the engine's client command path and returns the captured structured envelope as the result frame, serves the non-client engine command surface as the documented `command` operation, relays output/progress frames, keeps on-demand daemon start/reuse and direct lifecycle operations, and reports an incompatible daemon (wrong version or a reply without a supported version) with a clear version-mismatch message.\n- `src/forgel/client_cli.py`: added a result sink so the closing envelope of a served operation is captured for the structured result frame without changing the visible output of the command itself.\n- `src/forgel/preemption.py`: recognises an owner message by the contract operation so step-level interruption and ordering are preserved.\n\nTests: added `tests/test_daemon_api.py` (each base operation returns a structured result; success/failure distinguishable without parsing text; malformed, unsupported and wrong-version requests return structured errors and leave the daemon responsive; incompatible daemon reported clearly in both directions; lifecycle stays direct; on-demand start and reuse of a running daemon; message reply, progress/proposal updates, selection, task/release state and message+operation ordering through the contract; request/argv round trip). Updated `tests/test_command_forwarding.py` and `tests/test_owner_message_interruption.py` to speak the structured contract while keeping every existing assertion, plus the recorded direct-baseline parity test still passes. Ran `python3 -m compileall -q -x templates src tests` and `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (45 tests OK).",
+    "summary": "Delivered the documented, versioned daemon API contract and moved every base client operation onto it.\n\nDocumentation: added `docs/daemon-api.md`, a standalone contract describing the local endpoint, newline-delimited JSON frames, the compatibility version (1) with mismatch reporting, request/context fields, reply frames (output progress, need_stdin, terminal result), input frames, the result envelope, the stable error codes, every base client operation with its parameters and result fields, ordering/step-level interruption guarantees, and the separation of the daemon's start/stop/status (plus pure reports and long-lived sessions) as direct engine operations. It contains no volatile implementation detail.\n\nImplementation:\n- New `src/forgel/daemon_api.py` owns the contract: version and supported versions, operation/parameter schemas, request validation with structured `ApiError` codes (`version_mismatch`, `malformed_request`, `unsupported_operation`, `invalid_params`), result/error/terminal frame builders, version-mismatch reporting for clients, and lossless mapping between a command line and a structured request (and back).\n- `src/forgel/forwarding.py`: the command surface now sends a versioned structured request and interprets structured result frames; the daemon validates every request (rejecting malformed, unsupported or incompatible-version requests with a structured error while staying responsive), executes base client operations through the engine's client command path and returns the captured structured envelope as the result frame, serves the non-client engine command surface as the documented `command` operation, relays output/progress frames, keeps on-demand daemon start/reuse and direct lifecycle operations, and reports an incompatible daemon (wrong version or a reply without a supported version) with a clear version-mismatch message.\n- `src/forgel/client_cli.py`: added a result sink so the closing envelope of a served operation is captured for the structured result frame without changing the visible output of the command itself.\n- `src/forgel/preemption.py`: recognises an owner message by the contract operation so step-level interruption and ordering are preserved.\n\nTests: added `tests/test_daemon_api.py` (each base operation returns a structured result; success/failure distinguishable without parsing text; malformed, unsupported and wrong-version requests return structured errors and leave the daemon responsive; incompatible daemon reported clearly in both directions; lifecycle stays direct; on-demand start and reuse of a running daemon; message reply, progress/proposal updates, selection, task/release state and message+operation ordering through the contract; request/argv round trip). Updated `tests/test_command_forwarding.py` and `tests/test_owner_message_interruption.py` to speak the structured contract while keeping every existing assertion, plus the recorded direct-baseline parity test still passes. Ran `python3 -m compileall -q -x templates src tests` and `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption` (45 tests OK).; task review failed",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -393,7 +432,127 @@
         "f03caf6109561b51f71367e7f38d5fdb01524a44"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.md"
+    "failure": {
+      "kind": "review",
+      "message": "The change adds a documented versioned daemon contract and structured serving of client operations, and the declared test command passes, but it also delivers work the task specification explicitly places out of scope (owner-message preemption / interruption, carried by src/forgel/preemption.py and tests/test_owner_message_interruption.py, and an interactive question-and-answer input flow in the contract), and the contract is not fully standalone: it promises a shortened endpoint name in the temporary directory without specifying how it is derived, and it carries a volatile environment/implementation detail about socket address limits and the temporary directory, so a third-party client author cannot connect from the document alone in that case.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change adds a documented versioned daemon contract and structured serving of client operations, and the declared test command passes, but it also delivers work the task specification explicitly places out of scope (owner-message preemption / interruption, carried by src/forgel/preemption.py and tests/test_owner_message_interruption.py, and an interactive question-and-answer input flow in the contract), and the contract is not fully standalone: it promises a shortened endpoint name in the temporary directory without specifying how it is derived, and it carries a volatile environment/implementation detail about socket address limits and the temporary directory, so a third-party client author cannot connect from the document alone in that case.",
+      "requirements": [
+        {
+          "requirement": "FR-1: The daemon exposes one documented, versioned contract defining operations, successful result, failed result and compatibility version.",
+          "verdict": "pass",
+          "note": "docs/daemon-api.md defines frames, result envelope, error codes and api_version 1; matching serving code and tests exist."
+        },
+        {
+          "requirement": "FR-2: The contract covers every base client operation current clients rely on.",
+          "verdict": "pass",
+          "note": "The operations section enumerates say, projects, session, use, history, tasks, active, project-for, questions, answer, status, task and the remaining base actions."
+        },
+        {
+          "requirement": "FR-3: The contract is standalone; a third-party client author can implement a client without reading engine code.",
+          "verdict": "fail",
+          "note": "The Endpoint section says that when the standard socket path is too long the daemon uses 'a shorter endpoint name derived from the home path in the system temporary directory', without stating the derivation. A client author cannot locate the endpoint in that case from the document alone."
+        },
+        {
+          "requirement": "FR-4: Version compatibility is enforced; incompatible versions produce a clear mismatch report.",
+          "verdict": "pass",
+          "note": "version_mismatch with client_version, supported_versions and a version-mismatch message is documented and covered by tests/test_daemon_api.py."
+        },
+        {
+          "requirement": "FR-5: Every base client operation is served as a structured request and returns a structured result; success and failure are distinguishable without parsing free text.",
+          "verdict": "pass",
+          "note": "Result frame carries ok/exit_code/result/error; the result envelope carries the 'ok' flag that distinguishes outcomes."
+        },
+        {
+          "requirement": "FR-6: Failed operations return a stable structured error; malformed or unsupported requests are rejected without crashing the daemon.",
+          "verdict": "pass",
+          "note": "malformed_request, unsupported_operation, invalid_params, operation_failed and internal_error are defined and covered by tests."
+        },
+        {
+          "requirement": "FR-7: Start, stop and status remain direct engine operations; all other client operations go through the contract.",
+          "verdict": "pass",
+          "note": "Life cycle is explicitly excluded from the contract and documented as direct engine operations."
+        },
+        {
+          "requirement": "FR-8: With no daemon running a client operation starts one and completes through it; with a daemon running no duplicate appears.",
+          "verdict": "pass",
+          "note": "Documented in the Endpoint section and exercised by the declared test command, which passed."
+        },
+        {
+          "requirement": "FR-9: Existing client-visible behaviour is preserved through the contract.",
+          "verdict": "pass",
+          "note": "Operations mirror the existing client commands and the QA/acceptance gates pass."
+        },
+        {
+          "requirement": "FR-10: Client operations and user messages are processed together without loss, reordering, duplication or interruption beyond the step in progress; existing step-level interruption behaviour is unchanged.",
+          "verdict": "fail",
+          "note": "The specification's Non-Goals exclude 'in-flight interruption' from this task, yet the change introduces src/forgel/preemption.py and tests/test_owner_message_interruption.py, i.e. new interruption/preemption work rather than unchanged behaviour."
+        },
+        {
+          "requirement": "FR-11: Base client actions remain available through the contract without relying on engine text command output.",
+          "verdict": "pass",
+          "note": "All base actions are exposed as contract operations with structured parameters and results."
+        },
+        {
+          "requirement": "AC-1: Review confirms the contract is standalone and implementable without engine code.",
+          "verdict": "fail",
+          "note": "Unspecified derivation of the shortened endpoint name breaks implementability from the document alone."
+        },
+        {
+          "requirement": "AC-2: Review confirms the contract covers each base capability and contains no volatile implementation detail.",
+          "verdict": "fail",
+          "note": "docs/daemon-api.md describes the platform socket address limit and a fallback into the system temporary directory — environment/implementation specifics that the documentation rules forbid; the rule requires the detail to be removed, not kept."
+        },
+        {
+          "requirement": "AC-3..AC-11: Runtime behaviour checks (supported version round-trip, mismatch report, structured results per operation, malformed request handling, life cycle separation, on-demand start without duplicates, behaviour preservation, ordering, text-output independence).",
+          "verdict": "pass",
+          "note": "QA verdict is pass (local + environment.yaml) and the declared task test command passes; I do not reproduce those checks."
+        }
+      ],
+      "blocking": [
+        "Out-of-scope feature: src/forgel/preemption.py (with tests/test_owner_message_interruption.py) delivers owner-message preemption / in-flight interruption, which the task's Non-Goals explicitly reserve for a separate task of the same release.",
+        "docs/daemon-api.md is not standalone: the shortened endpoint name in the temporary directory is described without its derivation, so a third-party client cannot connect from the document alone (FR-3/AC-1).",
+        "docs/daemon-api.md carries a volatile implementation/environment detail (platform socket address limit, fallback location in the system temporary directory), which violates AC-2 and the documentation rules."
+      ],
+      "report": "docs/program/agent/20261219004119_deliver-the-documented-versioned-daemon-.review.md"
+    },
+    "feedback": [
+      "Out-of-scope feature: src/forgel/preemption.py (with tests/test_owner_message_interruption.py) delivers owner-message preemption / in-flight interruption, which the task's Non-Goals explicitly reserve for a separate task of the same release.",
+      "docs/daemon-api.md is not standalone: the shortened endpoint name in the temporary directory is described without its derivation, so a third-party client cannot connect from the document alone (FR-3/AC-1).",
+      "docs/daemon-api.md carries a volatile implementation/environment detail (platform socket address limit, fallback location in the system temporary directory), which violates AC-2 and the documentation rules."
+    ]
   }
 }
