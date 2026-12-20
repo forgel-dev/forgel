@@ -67,18 +67,125 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "cancelled",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-19T00:41:19+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T10:22:12+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T10:40:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T10:40:05+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-20T10:40:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-20T10:40:37+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T11:19:27+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-20T10:40:37+00:00",
+  "finished_at": "2026-12-20T11:20:01+00:00",
   "result": {
-    "summary": "plan note: the release review correction returned no respec changes",
-    "plan_note": "the release review correction returned no respec changes"
+    "summary": "task cancelled by the runtime",
+    "plan_note": "the release review correction returned no respec changes",
+    "resume_count": 2,
+    "resumed_at": "2026-12-20T10:40:36+00:00",
+    "last_summary": "plan note: the release review correction returned no respec changes",
+    "files_changed": [],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-l",
+          "-i",
+          "telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-i",
+          "telegram",
+          "--",
+          "src",
+          "tests",
+          "compose.yaml",
+          "deploy",
+          ".env.example",
+          ".env.deploy.example",
+          "README.md",
+          "docs",
+          "PLAN.md",
+          "CONTRIBUTING.md",
+          "Makefile",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 4,
+      "estimated_input_tokens": 195706,
+      "provider_input_tokens": 106216,
+      "provider_output_tokens": 1935,
+      "cache_hit_tokens": 89600,
+      "cache_miss_tokens": 16616,
+      "estimated_tokens": 107229,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "227c74b246c2ea0585d3386940b08a3528710fb7",
+      "head": "0c1e68888a885d2ecb2bafd36d990b2ad884960a",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261219004119_remove-the-legacy-built-in-telegram-bot-.md"
   }
 }
