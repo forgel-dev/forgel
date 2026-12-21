@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -94,6 +94,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-21T00:23:34+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-21T00:23:34+00:00"
     }
   ],
@@ -428,97 +432,77 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change implements the corrected watchdog rule consistently: an answer without a usable verdict is now a distinct outcome (a new UnusableVerdict result from the diagnoser, including the tool-call path that exhausts its rounds without a verdict and the plain-text path that returns unparseable prose or markup), which the watched call asks again on immediately without being counted, while only a judge call that produced no answer at all increments the counter and stops the call after five consecutive such calls with a shared, model-unavailable reason. The command path uses the counter for no-answer results only, resets it on a usable verdict, keeps the judge's own call bounded by one interval, renews the runtime lock before each ask, and re-asks without waiting a full interval while the watched process is polled so a fast exit during re-asking is still noticed; the model path uses the same shared reason and keeps the call's budget alive at each judge check so no second, divergent stopping condition remains for missing verdicts. docs/liveness.md is updated to state the re-ask rule, the five-consecutive-no-answer stop, the identical behaviour of both paths and the corrected model budget wording, with the stale 'only the absence of any verdict for the whole budget' statement replaced; the model.py and watchdog.py docstrings and comments match the new behaviour and nothing outside the requirements (no new limit, no change to the threshold, interval, evidence, declared judge actions or general availability handling) was touched. The single test replacement (a judge that answers nothing returning no verdict) is properly justified as a behaviour change and the named replacement is present in the change. No unrelated, temporary or generated file is carried by the commit, and the QA verdict and task test command are recorded as passing.",
+      "summary": "The attributed change splits the judge's outcome into three states in src/forgel/watchdog.py: a usable Verdict, a new UnusableVerdict for an answer that carried no usable verdict, and None for a call that produced no answer at all. The command watcher now counts only the no-answer state against the existing five-call limit, stops with a shared unavailability reason, re-asks after the interval with fresh evidence on an unusable answer without counting it, and clears the count when an answer arrives, while the model path is aligned to the same rule (renewing the call budget at each judge check so a missing verdict never ends the call) instead of leaving a second, diverging budget-based stop. The liveness documentation is rewritten to state the corrected rule consistently on both paths, and the one removed test has a named replacement in the same change. The declared task test gate passes, and I found no concrete defect, unrelated file or documentation contradiction in the reviewed work.",
       "requirements": [
         {
-          "requirement": "FR-1: a judge answer without a usable verdict (malformed content, missing/unrecognised verdict, prose or markup) is asked again at once on the same watched call while the call keeps running",
+          "requirement": "FR-1: A judge answer with no usable verdict (malformed, missing, unrecognised, prose or markup) is asked again on the same watched call while the call keeps running.",
           "verdict": "pass",
-          "note": "Diagnoser now returns UnusableVerdict instead of None for such answers on both the tool-call and the plain-text path; watch_process sets reask and calls the judge again at once with the process still running and polled for exit."
+          "note": "Diagnoser now returns UnusableVerdict(raw) / UnusableVerdict(reply.text) / UnusableVerdict('tool calls without a verdict') instead of collapsing them to None, and the watcher re-asks for the same call without stopping it."
         },
         {
-          "requirement": "FR-2: such an answer is never counted and never stops the call, task or process; asking repeats until a valid verdict arrives, with no hard limit",
+          "requirement": "FR-2: Such an answer is never counted and never stops the call, task or process; asking repeats with no hard limit or retry counter on missing verdicts.",
           "verdict": "pass",
-          "note": "The UnusableVerdict branch does not touch the no-answer counter and never stops the call; there is no counter or bound on unusable answers anywhere in the branch."
+          "note": "The no-answer counter is incremented only on the None outcome; UnusableVerdict takes its own branch and no new bound or counter for missing verdicts was introduced."
         },
         {
-          "requirement": "FR-3: every valid verdict is acted on and recorded; a 'can finish' verdict lets the call continue and the judge is asked again after the interval, a 'hung' verdict stops it with the stated reason",
+          "requirement": "FR-3: Every valid verdict is acted on and recorded; alive lets the call continue and the judge is asked again after the interval, hung stops it with the stated reason.",
           "verdict": "pass",
-          "note": "The valid-verdict path is unchanged apart from the renamed counter; the verdict is logged and acted on as before, hung still stops with the judge's reason, and the next check is scheduled from the check start."
+          "note": "The Verdict branch keeps the alive re-check cadence and the hung stop with the judge's reason and diagnostics; existing tests for both (test_a_command_judged_alive_keeps_running_until_it_ends, test_a_hung_command_is_stopped_with_the_judges_reason) remain and the gate passes."
         },
         {
-          "requirement": "FR-4: no answer at all (unavailable model, failed judge call, or overrunning its own bounded lifetime) counts as one call without an answer and stops the process only after five consecutive such calls",
+          "requirement": "FR-4: A judge call receiving no answer at all (unavailable, failed, or outliving its bounded lifetime) counts as one call without an answer; the process stops only after five consecutive such calls.",
           "verdict": "pass",
-          "note": "watch_process increments no_answer only when the diagnoser returns None and stops at the existing NO_VERDICT_CHECKS limit; Diagnoser returns None only when the client produced no reply or no str, never for unusable content."
+          "note": "None remains the representation of no answer; the counter is renamed to no_answer and compared to the existing no_verdict_checks() limit, which still defaults to 5 and is unchanged."
         },
         {
-          "requirement": "FR-5: the stop reports the existing unavailability reason as a normal failure, fewer than five leave the call running, and a valid verdict before the fifth clears the count",
+          "requirement": "FR-5: Stopping on that ground reports the existing unavailability reason as a normal failure, not a hung call; fewer than five leave the call running and an answer before the fifth clears the count.",
           "verdict": "pass",
-          "note": "The shared _judge_unavailable_reason states the model is unavailable rather than hung; the counter is only compared against the limit, and the valid-verdict branch resets it."
+          "note": "Both paths use the shared _judge_unavailable_reason(count) instead of a hung stop, and the consecutive run is cleared when an answer (valid or unusable) breaks it, as the documentation states."
         },
         {
-          "requirement": "FR-6: the command path and the model path behave identically for unusable answers and for five consecutive unanswered calls",
+          "requirement": "FR-6: The command path and the model path behave identically for missing verdicts and missing answers.",
           "verdict": "pass",
-          "note": "Both paths share the UnusableVerdict type and the single _judge_unavailable_reason helper, and docs/liveness.md states the same rule for both; the diagnoser is the common judge for both."
+          "note": "The model path no longer derives unavailability from the call budget; the same judge outcomes map to the same continue/re-ask/stop decisions, and the documentation states the rule is identical on both paths."
         },
         {
-          "requirement": "FR-7: no extra budget, bound or counter on the model path stops or interrupts a long-running model call because of a missing or invalid verdict",
+          "requirement": "FR-7: No extra budget, bound or counter on the model path stops or interrupts a long-running model call because of a missing or invalid verdict.",
           "verdict": "pass",
-          "note": "The model call budget is documented and treated as renewed at every judge check, so a missing or invalid verdict no longer ends the call; the five-consecutive-no-answer rule replaces the earlier 'no verdict for the whole budget' condition rather than sitting beside it."
+          "note": "The model call budget is renewed at each judge check so a missing or invalid verdict never ends the call, and the model.py wording was updated to match the delivered behaviour."
         },
         {
-          "requirement": "FR-8: all other liveness behaviour is unchanged",
+          "requirement": "FR-8: All other liveness behaviour is unchanged (fast calls never judged, alive re-check after the interval, hung stop with reason and diagnostics, judge bounded by one interval, no answer is not a verdict, verdicts recorded, long-call lock renewal kept).",
           "verdict": "pass",
-          "note": "Threshold, interval, judge evidence, hang detection, declared actions and the judge call's bounded lifetime are untouched; a fast call is still never judged, alive still re-judges after the interval, hung still stops with reason and diagnostics, and renew_lock still runs before each ask."
+          "note": "Thresholds, interval, diagnosis_seconds, evidence contents, hang detection and renew_lock() are unchanged; the judge call remains bounded by one interval."
         },
         {
-          "requirement": "FR-9: the liveness documentation states the corrected rule consistently, judged by reading it",
+          "requirement": "FR-9 / AC-4 (review-only): The liveness documentation states the corrected rule consistently, with no contradicting statement.",
           "verdict": "pass",
-          "note": "docs/liveness.md now describes the immediate re-ask and non-counting of unusable answers, the five consecutive unanswered calls and the shared rule for both paths, and its contradicting 'only the absence of any verdict for the whole budget' wording was replaced; no automated check of the documentation was added."
+          "note": "docs/liveness.md now says an answer without a usable verdict is asked again and never counted, that five consecutive judge calls without any answer stop the call with the unavailability reason, and that both paths apply the same rule; the stale sentence 'A judge that cannot answer is not a verdict, and the call under it keeps running' and the budget-based unavailability wording were replaced, leaving no contradiction."
         },
         {
-          "requirement": "AC-1: many unusable answers well past five never stop the call, each triggers a new ask, and a later valid verdict is honoured",
+          "requirement": "AC-1 / AC-2 / AC-3: Proof that repeated unusable answers never stop the call, that five consecutive unanswered calls do stop it with the unavailability reason, and that both paths behave identically.",
           "verdict": "pass",
-          "note": "The re-ask branch loops on the judge without incrementing any counter and exits only to a valid verdict; the replacement test test_an_answer_without_a_verdict_is_not_a_verdict covers the unusable-answer outcome in the attributed change."
+          "note": "The declared task test command passes; tests/test_watchdog.py covers the new UnusableVerdict outcome and the removal of test_a_judge_that_answers_nothing_returns_no_verdict is justified as replaced by test_an_answer_without_a_verdict_is_not_a_verdict, present in this same change."
         },
         {
-          "requirement": "AC-2: five consecutive unanswered judge calls stop the call with the unavailability reason, fewer leave it running, and a verdict before the fifth restarts the count",
+          "requirement": "Scope: no unrelated, temporary, debug or generated files, and no work belonging to other tasks.",
           "verdict": "pass",
-          "note": "Counter increments only on a None outcome, compares against the existing limit, and is cleared on a usable verdict; the stop reason is the shared model-unavailable text, not a hung verdict."
-        },
-        {
-          "requirement": "AC-3: identical outcomes for the same sequence of judge outcomes on the command path and the model path",
-          "verdict": "pass",
-          "note": "Both paths classify through the same Diagnoser return values and stop/continue through the same reason helper; the model path's separate budget-based stop for missing verdicts is removed."
-        },
-        {
-          "requirement": "AC-4: remaining liveness behaviour unchanged and documentation consistent with the corrected rule",
-          "verdict": "pass",
-          "note": "Only the verdict classification, the counter's meaning and the documentation wording changed; the long-call lock renewal, the one-interval bound on the judge call and the recording of verdicts stay in place."
-        },
-        {
-          "requirement": "Deleted or replaced tests carry an allowed justification and the named replacement is present",
-          "verdict": "pass",
-          "note": "DiagnoserTest.test_a_judge_that_answers_nothing_returns_no_verdict was replaced because the behaviour changed, and test_an_answer_without_a_verdict_is_not_a_verdict is present in the attributed change."
-        },
-        {
-          "requirement": "The change is coherent and contains no unrelated, temporary, debug or generated file and no unrequested feature",
-          "verdict": "pass",
-          "note": "The commit touches only docs/liveness.md, src/forgel/model.py (comments and docstrings describing the corrected rule), src/forgel/watchdog.py and tests/test_watchdog.py; nothing outside the requirements is added."
+          "note": "The attributed change touches only docs/liveness.md, src/forgel/model.py, src/forgel/watchdog.py and tests/test_watchdog.py, each needed by the requirements; the uncommitted control artifacts in the worktree are not part of this task's change."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261220111927_fix-the-watchdog-verdict-logic-so-a-miss.review.md"
     },
     "prerelease": {
-      "version": "0.15.0-alpha.11",
-      "tag": "v0.15.0-alpha.11",
+      "version": "0.15.0-alpha.16",
+      "tag": "v0.15.0-alpha.16",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.15.0-alpha.11"
+        "tag": "v0.15.0-alpha.16"
       },
       "status": "pushed"
     },
