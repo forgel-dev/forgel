@@ -201,7 +201,8 @@ class UnusableVerdict:
     """The judge answered, but its answer carried no usable verdict.
 
     Such an answer is neither a verdict nor a call without an answer: the
-    watchdog asks the judge again at once and never counts it.
+    watchdog asks the judge again at the next check, with fresh evidence, and
+    never counts it.
     """
 
     text: str = ""
@@ -1267,24 +1268,23 @@ def watch_process(
     previous_at = started
     evidence: dict[str, Any] | None = None
     check_started = started
-    reask = False
     code: int
     try:
         while True:
-            if reask:
-                code = proc.poll()
-                if code is not None:
-                    break
-            else:
-                try:
-                    code = proc.wait(timeout=0.25)
-                    break
-                except subprocess.TimeoutExpired:
-                    pass
+            wait_for = 0.25
+            if diagnoser is not None:
+                wait_for = max(
+                    0.01, min(0.25, next_check - time.monotonic())
+                )
+            try:
+                code = proc.wait(timeout=wait_for)
+                break
+            except subprocess.TimeoutExpired:
+                pass
             now = time.monotonic()
             if diagnoser is None:
                 continue
-            if not reask and now < next_check:
+            if now < next_check:
                 continue
             if evidence is None:
                 check_started = now
@@ -1314,7 +1314,6 @@ def watch_process(
             renew_lock()
             verdict = diagnoser(context, evidence)
             if verdict is None:
-                reask = False
                 no_answer += 1
                 if no_answer >= no_answer_limit:
                     _stop(proc)
@@ -1345,22 +1344,23 @@ def watch_process(
                         + "\n\n"
                         + capture.text()
                     )
-                next_check = check_started + interval
+                next_check = time.monotonic() + interval
                 evidence = None
                 continue
             if not isinstance(verdict, Verdict):
-                # An answer without a usable verdict is asked again at once:
-                # it is never counted and never stops the call.
+                # An answer without a usable verdict is asked again after the
+                # interval, with fresh evidence: it is never counted and
+                # never stops the call.
                 no_answer = 0
-                reask = True
                 if log is not None:
                     log(
                         "[watchdog] answer without a verdict after %ss; "
                         "asking again" % evidence.get("elapsed_seconds")
                     )
+                next_check = time.monotonic() + interval
+                evidence = None
                 continue
             no_answer = 0
-            reask = False
             if log is not None:
                 log(
                     "[watchdog] %s after %ss: %s"
@@ -1392,7 +1392,7 @@ def watch_process(
                     + "\n\n"
                     + capture.text()
                 )
-            next_check = check_started + interval
+            next_check = time.monotonic() + interval
             evidence = None
         reader.join(timeout=5)
         return code, capture.text()
@@ -1449,7 +1449,6 @@ def guard_call(
     evidence: dict[str, Any] | None = None
     check_started = started
     previous = started
-    reask = False
     try:
         while True:
             if diagnoser is None:
@@ -1458,17 +1457,14 @@ def guard_call(
                 if "error" in box:
                     raise box["error"]
                 return box.get("value")
-            if reask:
-                worker.join(0)
-            else:
-                remaining = max(0.05, next_check - time.monotonic())
-                worker.join(remaining)
+            remaining = max(0.01, next_check - time.monotonic())
+            worker.join(remaining)
             if not worker.is_alive():
                 if "error" in box:
                     raise box["error"]
                 return box.get("value")
             now = time.monotonic()
-            if not reask and now < next_check:
+            if now < next_check:
                 continue
             if evidence is None:
                 check_started = now
@@ -1489,28 +1485,28 @@ def guard_call(
                 renew()
             verdict = diagnoser(context, evidence)
             if verdict is None:
-                reask = False
                 no_answer += 1
                 if no_answer >= no_answer_limit:
                     raise ModelUnavailable(
                         _judge_unavailable_reason(no_answer)
                     )
-                next_check = check_started + interval
+                next_check = time.monotonic() + interval
                 evidence = None
                 continue
             if not isinstance(verdict, Verdict):
-                # An answer without a usable verdict is asked again at once:
-                # it is never counted and never stops the call.
+                # An answer without a usable verdict is asked again after the
+                # interval, with fresh evidence: it is never counted and
+                # never stops the call.
                 no_answer = 0
-                reask = True
                 if log is not None:
                     log(
                         "[watchdog] answer without a verdict after %ss; "
                         "asking again" % evidence.get("elapsed_seconds")
                     )
+                next_check = time.monotonic() + interval
+                evidence = None
                 continue
             no_answer = 0
-            reask = False
             if log is not None:
                 log(
                     "[watchdog] %s after %ss: %s"
@@ -1522,7 +1518,7 @@ def guard_call(
                 )
             if verdict.hung:
                 raise WatchdogStopped(verdict.reason)
-            next_check = check_started + interval
+            next_check = time.monotonic() + interval
             evidence = None
     finally:
         observer.stop()

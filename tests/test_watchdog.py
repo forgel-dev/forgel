@@ -220,21 +220,111 @@ class WatchedCommandTest(unittest.TestCase):
     def test_repeated_answers_without_a_verdict_never_stop_a_running_command(
         self,
     ) -> None:
-        judge = FakeJudge(
-            [watchdog.UnusableVerdict("still no verdict")] * 2000,
-            delay=0.01,
-        )
+        gate = self.cwd / "enough-bad-answers"
+        times: list[float] = []
+        seen: list[dict] = []
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                times.append(time.monotonic())
+                seen.append(dict(evidence))
+                if self.calls == 8:
+                    gate.write_text("done", encoding="utf-8")
+                return watchdog.UnusableVerdict(
+                    f"still no verdict {self.calls}"
+                )
+
         code, output = self.run_watched(
-            _python("import time; time.sleep(1.0); print('done')"),
-            judge=judge,
+            _python(
+                "import pathlib, sys, time\n"
+                f"gate = pathlib.Path({str(gate)!r})\n"
+                "deadline = time.monotonic() + 30\n"
+                "while not gate.exists() and time.monotonic() < deadline:\n"
+                "    sys.stdout.write('tick\\n')\n"
+                "    sys.stdout.flush()\n"
+                "    time.sleep(0.02)\n"
+                "print('done')\n"
+            ),
+            judge=Judge(),
             env={
-                "FORGEL_WATCHDOG_AFTER": "0.05",
-                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.1",
             },
         )
         self.assertEqual(code, 0)
         self.assertIn("done", output)
-        self.assertGreater(len(judge.calls), 5, len(judge.calls))
+        self.assertNotIn("the watchdog stopped the command", output)
+        self.assertGreaterEqual(len(seen), 8, len(seen))
+        # Re-asks are spaced by the configured interval, never a tight loop,
+        # and every ask sees fresh facts about the call.
+        span = times[7] - times[0]
+        self.assertGreaterEqual(span, 7 * 0.1 * 0.5)
+        self.assertGreater(
+            float(seen[-1]["elapsed_seconds"]),
+            float(seen[0]["elapsed_seconds"]),
+        )
+        self.assertTrue(
+            all(
+                int(item.get("output_growth_bytes") or 0) > 0
+                for item in seen
+            ),
+            [item.get("output_growth_bytes") for item in seen],
+        )
+
+    def test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks(
+        self,
+    ) -> None:
+        times: list[float] = []
+        seen: list[dict] = []
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                times.append(time.monotonic())
+                seen.append(dict(evidence))
+                if self.calls <= 4:
+                    return watchdog.UnusableVerdict("sloppy answer")
+                growth = int(evidence.get("output_growth_bytes") or 0)
+                return Verdict(
+                    hung=growth <= 0,
+                    reason="no new output" if growth <= 0 else "output growing",
+                )
+
+        code, output = self.run_watched(
+            _python(
+                "import sys, time\n"
+                "deadline = time.monotonic() + 1.0\n"
+                "while time.monotonic() < deadline:\n"
+                "    sys.stdout.write('tick\\n')\n"
+                "    sys.stdout.flush()\n"
+                "    time.sleep(0.02)\n"
+                "print('done')\n"
+            ),
+            judge=Judge(),
+            env={
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.1",
+            },
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+        self.assertNotIn("the watchdog stopped the command", output)
+        self.assertGreaterEqual(len(seen), 5)
+        self.assertLess(
+            float(seen[0]["elapsed_seconds"]),
+            float(seen[4]["elapsed_seconds"]),
+        )
+        span = times[4] - times[0]
+        self.assertGreaterEqual(span, 4 * 0.1 * 0.5)
+        for item in seen:
+            self.assertGreater(int(item.get("output_growth_bytes") or 0), 0)
 
     def test_a_valid_verdict_clears_the_count_of_unanswered_calls(
         self,
@@ -797,23 +887,89 @@ class WatchedModelClientTest(unittest.TestCase):
     def test_repeated_answers_without_a_verdict_never_stop_a_model_call(
         self,
     ) -> None:
-        judge = FakeJudge(
-            [watchdog.UnusableVerdict("still no verdict")] * 2000,
-            delay=0.01,
-        )
+        done = threading.Event()
+        times: list[float] = []
+        seen: list[dict] = []
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                times.append(time.monotonic())
+                seen.append(dict(evidence))
+                if self.calls == 8:
+                    done.set()
+                return watchdog.UnusableVerdict(
+                    f"still no verdict {self.calls}"
+                )
+
         client = WatchedModelClient(
-            SlowClient(0.3, answer="finished"), diagnoser=judge
+            SlowClient(0.0, until=done, answer="finished"),
+            diagnoser=Judge(),
         )
         with mock.patch.dict(
             os.environ,
             {
                 "FORGEL_WATCHDOG_AFTER": "0.05",
-                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.1",
             },
         ):
             answer = client.complete([ModelMessage("user", "hello")])
         self.assertEqual(answer, "finished")
-        self.assertGreater(len(judge.calls), 5)
+        self.assertEqual(len(seen), 8, len(seen))
+        # Re-asks are spaced by the configured interval and see fresh facts.
+        span = times[-1] - times[0]
+        self.assertGreaterEqual(span, 7 * 0.1 * 0.5)
+        self.assertGreater(
+            float(seen[-1]["elapsed_seconds"]),
+            float(seen[0]["elapsed_seconds"]),
+        )
+        self.assertGreater(float(seen[-1]["since_last_check"]), 0.0)
+
+    def test_repeated_answers_see_fresh_evidence_on_the_model_path(
+        self,
+    ) -> None:
+        done = threading.Event()
+        times: list[float] = []
+        seen: list[dict] = []
+
+        class Judge:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, context, evidence):
+                self.calls += 1
+                times.append(time.monotonic())
+                seen.append(dict(evidence))
+                if self.calls <= 4:
+                    return watchdog.UnusableVerdict("sloppy answer")
+                done.set()
+                return Verdict(hung=False, reason="alive")
+
+        client = WatchedModelClient(
+            SlowClient(0.0, until=done, answer="finished"),
+            diagnoser=Judge(),
+        )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.1",
+            },
+        ):
+            answer = client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(answer, "finished")
+        self.assertEqual(len(seen), 5, len(seen))
+        self.assertLess(
+            float(seen[0]["elapsed_seconds"]),
+            float(seen[4]["elapsed_seconds"]),
+        )
+        span = times[4] - times[0]
+        self.assertGreaterEqual(span, 4 * 0.1 * 0.5)
+        for item in seen:
+            self.assertIn("call_progress", item)
 
     def test_five_calls_without_an_answer_stop_the_model_call_as_unavailable(
         self,

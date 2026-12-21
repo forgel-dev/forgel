@@ -56,10 +56,10 @@ surrounding work reports a failed step instead of waiting forever.
 
 An answer from the judge that carries no usable verdict — malformed content,
 a missing or unrecognised verdict, or prose or markup instead of a verdict — is
-not a verdict: the runtime asks the judge again at once on the same call and
-never counts that answer. The call under it keeps running meanwhile, and
-asking repeats until a valid verdict arrives; no limit or retry counter exists
-for answers without a verdict.
+not a verdict: the runtime asks the judge again after the same interval, with a
+fresh record of the call, and never counts that answer. The call under it keeps
+running meanwhile, and asking repeats until a valid verdict arrives; no limit
+or retry counter exists for answers without a verdict.
 
 A judge call that receives no answer at all — the model is unavailable, the
 call fails, or it does not answer before its own bounded lifetime ends — is
