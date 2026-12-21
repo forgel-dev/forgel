@@ -994,6 +994,9 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertEqual(stored["status"], "tagged", stored.get("detail"))
+        self.assertEqual(stored.get("detail"), "")
+        self.assertEqual(stored.get("next_at"), "")
+        self.assertEqual(stored.get("control_push"), {})
         self.assertEqual(
             _run(control, "status", "--porcelain").stdout.strip(), ""
         )
@@ -1005,6 +1008,7 @@ class ReleaseTrainTest(unittest.TestCase):
             _run(remote, "show", f"main:{record}").stdout
         )
         self.assertEqual(published.get("status"), "tagged")
+        self.assertTrue(published.get("versions_finalized"))
 
     def test_a_failed_control_push_does_not_report_publication(
         self,
@@ -1028,6 +1032,11 @@ class ReleaseTrainTest(unittest.TestCase):
 
         self.assertNotIn(stored["status"], {"tagged", "released"})
         self.assertTrue(stored.get("detail"))
+        self.assertTrue(stored.get("next_at"))
+        push_record = dict(stored.get("control_push") or {})
+        self.assertEqual(push_record.get("status"), "failed")
+        self.assertTrue(push_record.get("detail"))
+        self.assertTrue(push_record.get("next_at"))
         self.assertNotEqual(
             _run(control, "rev-parse", "HEAD").stdout.strip(),
             _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
@@ -1043,6 +1052,7 @@ class ReleaseTrainTest(unittest.TestCase):
             ledger=self.ledger,
         )
         self.assertEqual(retried["status"], "tagged", retried.get("detail"))
+        self.assertEqual(retried.get("next_at"), "")
         self.assertEqual(
             _run(control, "status", "--porcelain").stdout.strip(), ""
         )
@@ -1050,6 +1060,83 @@ class ReleaseTrainTest(unittest.TestCase):
             _run(control, "rev-parse", "HEAD").stdout.strip(),
             _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
         )
+
+    def test_the_control_push_retry_path_completes_or_records_incomplete(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        self._audited(release)
+        control, remote = self._control_remote()
+        finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=ControlFinalizerClient([]),
+            ledger=self.ledger,
+        )
+        record = f"docs/program/releases/{release['id']}/release.json"
+        stored = load_release(self.layout, str(release["id"])) or release
+        stored["control_push"] = {"status": "failed", "next_at": ""}
+        stored["provider_retry_at"] = "2099-01-01T00:00:00+00:00"
+        save_release(self.layout, stored)
+        hook = remote / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+
+        failed = load_release(self.layout, str(release["id"])) or {}
+        self.assertNotIn(failed.get("status"), {"tagged", "released"})
+        self.assertTrue(failed.get("detail"))
+        self.assertTrue(failed.get("next_at"))
+        self.assertEqual(
+            (failed.get("control_push") or {}).get("status"), "failed"
+        )
+        self.assertTrue((failed.get("control_push") or {}).get("next_at"))
+        self.assertNotEqual(
+            _run(control, "rev-parse", "HEAD").stdout.strip(),
+            _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
+        )
+
+        hook.unlink()
+        failed["status"] = "tagged"
+        failed["detail"] = ""
+        failed["next_at"] = ""
+        failed["control_push"] = {"status": "failed", "next_at": ""}
+        failed["provider_retry_at"] = "2099-01-01T00:00:00+00:00"
+        save_release(self.layout, failed)
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+
+        retried = load_release(self.layout, str(release["id"])) or {}
+        self.assertEqual(retried.get("status"), "tagged")
+        self.assertEqual(retried.get("control_push"), {})
+        self.assertEqual(
+            _run(control, "status", "--porcelain").stdout.strip(), ""
+        )
+        self.assertEqual(
+            _run(control, "rev-parse", "HEAD").stdout.strip(),
+            _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
+        )
+        published = json.loads(
+            _run(remote, "show", f"main:{record}").stdout
+        )
+        self.assertEqual(published.get("status"), "tagged")
 
     def test_a_failed_audit_without_blocking_findings_publishes(self) -> None:
         release, _task = self._release()

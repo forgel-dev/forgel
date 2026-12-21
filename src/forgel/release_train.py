@@ -5689,6 +5689,7 @@ def finalize_release(
         **dict(release.get("repos") or {}),
         **results,
     }
+    control_problem = ""
     with activity.action(
         layout,
         actor=activity.ACTOR_RUNTIME,
@@ -5741,8 +5742,8 @@ def finalize_release(
     )
     control = layout.control
     control_push = _push_repo(settings, control)
-    problem = control_problem
-    if not problem and control_push.get("status") == "failed":
+    problem = ""
+    if control_push.get("status") == "failed":
         problem = str(control_push.get("detail") or "control push failed")
     if not problem:
         problem = _control_state_problem(settings, control)
