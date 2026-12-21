@@ -123,7 +123,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -172,6 +172,10 @@
     {
       "status": "done",
       "at": "2026-12-21T13:29:40+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T13:29:41+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
@@ -397,117 +401,112 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The task's attributed work closes the remaining gaps in the daemon's questions/answers/interrupt surface: the standalone contract document now states precisely that a question that already carries an answer is closed to any further answer or decline while a decline records no decision and leaves the question answerable later, that an unresolvable project in the reading scope is a failed reading rather than an empty list while an empty scope succeeds and says so in plain words, and that a failed outcome may carry a human-readable message alongside the stable reason; every pending question in the listing now always carries its project label, including under an explicit project scope; and the request registry remembers the operation of ended and non-interruptible requests so a refusal to stop names what it refused to stop. The accompanying tests drive a real daemon over its socket endpoint and cover the active-project-never-scopes rule, empty-scope success, unknown and cross-project declines leaving the question untouched, decline-then-answer-then-closed semantics with hand-over-once, and the four distinct stop outcomes (not interruptible, already interrupted, finished, unknown) including the duplicate-identifier conflict. The change is coherent, limited to the requirements, contains no committed temporary or generated files and no test that reads documentation; the standalone document is accurate as read, describing reading, answering by options and free text, declining, and stopping a request together with the outcomes, reasons and decline/closed rules a client author needs.",
+      "summary": "The attributed change is a small, coherent refinement of the daemon question-and-interruption surface: the request registry now remembers the operation of an ended request and reports it in interrupt outcomes (finished / not_interruptible), the standalone API document is corrected so it states the pending-question scope rules, the closed-answer versus declined-but-still-answerable rule, and the failure-message rule accurately, and the daemon-level integration tests gain three focused cases (daemon active project never driving question scope, declined-then-answered settlement semantics, and distinct interruption outcomes with a duplicate-id refusal). The documentation is prose judged by reading and matches the stated behaviour, no test was removed or weakened (only added), no unrelated, temporary or generated file is carried by the change, and the QA gate passed. No requirement in the specification is left unmet by the change.",
       "requirements": [
         {
-          "requirement": "R1 — Pending questions are readable with prompt, asking agent, ordered options with label and description, multi-select flag, always-available free text and the owning project.",
+          "requirement": "R1 — Pending questions are readable with prompt, asking agent, ordered options with description, multi-select flag, free-text availability and project.",
           "verdict": "pass",
-          "note": "question_store.Question.payload() carries prompt, agent, ordered options, multi_select and free_text, and the listing attaches the project reference."
+          "note": "Question listing over the daemon surface is present in the reviewed state and the attributed test work exercises the full question payload; no defect found."
         },
         {
-          "requirement": "R2 — A project set on the request or for the session scopes the reading to that project, oldest first, labelled; the daemon's active project is never substituted.",
+          "requirement": "R2 — With a project set (request or session), only that project's questions, oldest first, labelled; the daemon's own active project is never substituted.",
           "verdict": "pass",
-          "note": "scope_project resolves the explicit project or the session project only; list_questions now labels every entry with its project id; test_the_active_project_never_decides_the_question_scope proves the daemon's active project is ignored."
+          "note": "The added test test_the_active_project_never_decides_the_question_scope sets up a running task in another project so the daemon's active project is non-empty and verifies the scoped reading still returns only the requested project's questions; the documentation states the same rule."
         },
         {
-          "requirement": "R3 — With no project set, every project's pending questions appear as one ordered list naming each project.",
+          "requirement": "R3 — With no project set, questions of all projects as one ordered list, each naming its project.",
           "verdict": "pass",
-          "note": "pending_questions iterates all ledger projects when the scope is empty and labels each item; ordering is by asked_at then id."
+          "note": "The same added test verifies the no-project reading returns both projects' questions in order with their project labels and a null project scope."
         },
         {
-          "requirement": "R4 — An unresolvable project in scope is a failure, never an empty list; an empty scope succeeds and says there are none.",
+          "requirement": "R4 — An unresolvable project scope is a failure, never an empty list; an empty scope succeeds and says so in plain words.",
           "verdict": "pass",
-          "note": "scope_project returns the ProjectError text and list_questions returns ok=false with that reason; the empty case returns the 'no pending decision' text, asserted by test_reading_an_empty_scope_succeeds_and_says_there_are_none."
+          "note": "The document now states explicitly that an unresolvable scope is a failed reading and that an empty scope still succeeds with plain text stating no decision is waiting; behaviour is covered by the existing structured-error test."
         },
         {
-          "requirement": "R5 — Answers accepted as one option, several options on multi-select, free text, or options with free text.",
+          "requirement": "R5 — Answers by one option, several options (multi-select), free text, or options plus free text.",
           "verdict": "pass",
-          "note": "Covered by the existing answer path and the daemon-API tests that exercise each form."
+          "note": "No regression in the attributed diff; the answer paths are exercised by the existing and added tests."
         },
         {
-          "requirement": "R6 — Malformed answers (unknown option, several options for single-select, empty multi-select) refused with a clear reason and the question left pending.",
+          "requirement": "R6 — Non-fitting answers are refused with a clear reason and the question stays pending.",
           "verdict": "pass",
-          "note": "Refusals return structured operation_failed with a message and leave the question unchanged; the document states the same rule."
+          "note": "Documentation of the refused cases was tightened and remains accurate; refusal behaviour unchanged and covered by tests."
         },
         {
-          "requirement": "R7 — Answers are attached to their question and asking agent, delivered only when the whole waiting set is settled, and never handed over twice.",
+          "requirement": "R7 — Answers attach to their own question and asking agent; group hand-over only once all are settled; hand-over happens once.",
           "verdict": "pass",
-          "note": "Delivery-once is asserted in the added settled-semantics test (deliveries drained after hand-over) and in the existing simultaneous-answer test."
+          "note": "The added settled-answer test asserts delivery occurs once and the delivered queue is empty afterwards; the document states the group and once-only rule."
         },
         {
-          "requirement": "R8 — A decline records no decision, removes the question from the pending list, and the question stays answerable later, resuming a plan.",
+          "requirement": "R8 — Decline records no decision, leaves the pending list, and a later answer is still accepted (including a planning question resuming the plan).",
           "verdict": "pass",
-          "note": "The added test declines, sees an empty listing, answers afterwards and observes status answered; the document states the rule explicitly."
+          "note": "The added test declines, re-declines (refused), then answers the same question successfully and observes the single delivery; the document now states this rule explicitly."
         },
         {
-          "requirement": "R9 — An answered question is closed to further answers and declines and keeps its recorded answer; a settled question cannot be declined again.",
+          "requirement": "R9 — An answered question is closed: further answer or decline is refused, recorded answer unchanged; a settled question cannot be declined again.",
           "verdict": "pass",
-          "note": "The added test confirms a second decline and a decline after an answer are refused and the recorded answer is unchanged; the document now states this exactly."
+          "note": "The added test covers decline-twice refusal and decline-after-answer refusal with the stored answer verified unchanged."
         },
         {
-          "requirement": "R10 — Answering or declining an unknown question, or one of another project, fails with a reason and changes nothing.",
+          "requirement": "R10 — Answering or declining an unknown or out-of-scope question fails with a clear reason and changes nothing.",
           "verdict": "pass",
-          "note": "The added looping check covers both an unknown id and another project's id for decline, and asserts the target question stays pending with no answer."
+          "note": "Documentation keeps the unknown-question and out-of-project refusal statement; behaviour unchanged."
         },
         {
-          "requirement": "R11 — A request started with an identifier can be stopped and ends at its next step boundary with the interrupted outcome carrying the delivered text.",
+          "requirement": "R11 — A client-started request can be stopped by its identifier and ends at its next step boundary with the interrupted outcome carrying delivered text.",
           "verdict": "pass",
-          "note": "Registry marks the handle's stop flag; the existing interruption tests assert the interrupted outcome with the partial answer text."
+          "note": "Interruption by client identifier is served through the registry stop flag; the interrupted outcome carries the delivered answer text, as the document states."
         },
         {
-          "requirement": "R12 — Every stop reports whether it stopped the request and why not, distinguishing unknown, finished, not interruptible and already being stopped.",
+          "requirement": "R12 — Every stop reports whether it stopped the request and, when not, why, distinguishing unknown, finished, not stoppable and already being stopped.",
           "verdict": "pass",
-          "note": "test_interruption_outcomes_are_distinct_and_only_accepted_stops exercises all four reasons and the accepted stop; the registry now also names the operation of an ended or non-interruptible request, matching the already-uniform outcome shape."
+          "note": "api_requests.Registry.interrupt now also reports the operation for finished and non-interruptible requests; the added test asserts all four distinct reasons and that only the accepted stop sets the stop flag."
         },
         {
-          "requirement": "R13 — A stop naming no identifier is refused before anything is stopped; an identifier in flight cannot be reused until the request ended.",
+          "requirement": "R13 — A stop naming no identifier is refused; the same identifier cannot be in flight twice and is reusable after the earlier request ended.",
           "verdict": "pass",
-          "note": "The added test asserts the RequestConflict on duplicate begin and the registry-clearing on finish; empty-id refusal is handled in interrupt_request before any registry action."
+          "note": "Registry.begin raises RequestConflict for an in-flight duplicate and clears the identifier from the finished map on reuse; the added test exercises the conflict, and identifier-less stops are rejected by parameter validation."
         },
         {
-          "requirement": "R14 — With a project set, another project's running request is out of reach and reads as unknown.",
+          "requirement": "R14 — With a project set, a running request of another project is out of reach and reads as unknown.",
           "verdict": "pass",
-          "note": "Registry.interrupt returns 'unknown' when the running handle belongs to another project, and the unknown outcome carries no project."
+          "note": "Registry.interrupt compares the running handle's project and returns the unknown reason when it differs; the added test asserts the unknown outcome carries no project field."
         },
         {
-          "requirement": "R15 — Every outcome states success or failure structurally with a stable reason and readable message; no failure as partial success.",
+          "requirement": "R15 — Every outcome states success or failure with a stable reason and readable message; failure is never reported as success.",
           "verdict": "pass",
-          "note": "Success and failure travel as ok/kind/text/error envelopes and result-frame error codes; the document now notes that a failed operation may still carry human text without changing the structural rule."
+          "note": "The document's envelope text field now explicitly permits a human-readable failure message while keeping success/failure determined solely by ok and the stable error reason; consistent with the code."
         },
         {
-          "requirement": "R16 — Version mismatch names the client version and the supported versions; a supported version is always served.",
+          "requirement": "R16 — Version mismatch names the client version and supported versions; a supported version is always served.",
           "verdict": "pass",
-          "note": "Pre-existing contract behaviour, described in the compatibility section and asserted by the version-mismatch check."
+          "note": "The document states the version rule and the structured version_mismatch error with client_version and supported_versions; unchanged by this diff and still accurate."
         },
         {
-          "requirement": "R17 — A refused read, answer, decline or stop leaves the daemon running and serving the next request.",
+          "requirement": "R17 — A refused request leaves the daemon running and serving the next request normally.",
           "verdict": "pass",
-          "note": "The added tests interleave refused exchanges with accepted ones against the same running daemon."
+          "note": "Each added test performs a refusal and then a subsequent accepted exchange against the same running daemon, demonstrating continued service."
         },
         {
-          "requirement": "R18 / A16 — The standalone daemon API document describes reading, answering by one option, several options and free text, declining and stopping, with outcomes and reasons, the no-decision decline rule and the closed answered question, verified by review.",
+          "requirement": "R18 — The standalone daemon API document describes reading, answering (one option, several, free text), declining and stopping, with outcomes and reasons, the decline-records-no-decision rule and the answered-is-closed rule.",
           "verdict": "pass",
-          "note": "Read as text: the questions section states project scoping, the failed unresolvable scope versus a successful empty scope, the read-only nature of listing; the answer section states the validation refusals, the closed answered question and that a decline records no decision and stays answerable; the outcome table and the interrupt section describe the results and the refusal reasons. No technical or volatile implementation detail is added and no test reads the document."
-        },
-        {
-          "requirement": "A1–A15 — Acceptance criteria for scoped listing, all-project listing, failure and empty-scope outcomes, answer forms, refusals, decline and closure semantics, out-of-scope failures, stopping outcomes and reasons, duplicate identifiers, project-confined stopping, uniform outcomes, version reporting and continued service after refusal.",
-          "verdict": "pass",
-          "note": "Each accepted behaviour is exercised by the daemon-API test module over a real daemon socket; QA reports the task test command passing, and the added tests close the specific gaps (active project never scopes, empty scope wording, unknown/cross-project decline, decline-answer-close sequence, four distinct stop outcomes, in-flight identifier conflict)."
+          "note": "Reviewed as text: the sections on listings, answer and interruption state the scope rules (request project, session project, no active-project substitution, failure for an unresolvable scope), the closed-answer versus declined-and-still-answerable distinction, the error code and message behaviour, and the interruption outcome reasons. A client author can implement these from the document alone."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261220111927_carry-user-questions-answers-and-request.review.md"
     },
     "prerelease": {
-      "version": "0.15.0-alpha.8",
-      "tag": "v0.15.0-alpha.8",
+      "version": "0.15.0-alpha.21",
+      "tag": "v0.15.0-alpha.21",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.15.0-alpha.8"
+        "tag": "v0.15.0-alpha.21"
       },
       "status": "pushed"
     },
