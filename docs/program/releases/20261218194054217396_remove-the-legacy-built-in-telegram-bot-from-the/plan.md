@@ -76,7 +76,7 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261220173107_sdk-repository-for-the-daemon-api` — SDK repository for the daemon API (main, cancelled)
 - `20261220173108_forgel-code-on-the-daemon-api-sdk` — Forgel Code on the daemon API SDK (main, cancelled)
 - `20261220173108_telegram-bot-on-the-daemon-api-sdk` — Telegram bot on the daemon API SDK (main, cancelled)
-- `20261221100204_attribute-and-review-the-delivered-relea` — Attribute and review the delivered release-audit gate and reviewer flow (main, pending)
+- `20261221100204_attribute-and-review-the-delivered-relea` — Attribute and review the delivered release-audit gate and reviewer flow (main, done)
 - `20261221100204_report-the-release-audit-and-finalizer-s` — Report the release audit and finalizer steps in the live activity stream again (main, pending)
 - `20261221100204_restore-release-finalization-final-versi` — Restore release finalization: final version in product files and a clean, pushed control repository (main, pending)
 
