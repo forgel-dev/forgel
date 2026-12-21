@@ -1,0 +1,259 @@
+{
+  "id": "20261221232049_move-the-product-agent-onto-native-tool-",
+  "title": "Move the product agent onto native tool calling",
+  "spec": "docs/program/specs/20261221232049_move-the-product-agent-onto-native-tool-.md",
+  "summary": "The product agent declares its allowed actions — updating the product description, sizing a request by volume and raising an owner contradiction question — through the native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, with the text fallback kept when tools are unavailable.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Native declaration and safe handling of calls",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "Structured execution parity",
+      "requirements": [
+        2
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Free-text fallback",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "No new interruption and preserved surroundings",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Coverage by the product agent's own tests",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        4
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_product",
+    "tests.test_question_native"
+  ],
+  "assumptions": [],
+  "plan_id": "20261221230511_product-agent-planner-requirements-write",
+  "plan_goal": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Model provider native tool-calling capability",
+      "interface": "Request a model turn through the repository's existing model-client seam with the product agent's declared tool schemas. In unit tests and the token-free scripted sandbox, use the injected scripted model provider: one scripted response returns native structured calls for the declared actions, while the fallback case is a provider response with no tool capability conveying the same declaration as plain text. Run through `make test`; the token-free scripted suite is also available as `make scenario-test`.",
+      "docs": "AGENTS.md — Guardrails and Change Workflow; repository model-client/test-model source.",
+      "mode": "direct",
+      "evidence": "AGENTS.md Guardrails states: “Scenario replays ... use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.” This establishes an in-repository scripted model interface for deterministic model turns, separate from the real provider. The model-client seam is therefore the concrete local/test interface for supplying declared tools and scripted structured-call or plain-text responses; no external provider is needed for the dependency's unit-test use.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T23:20:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T23:39:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:48:02+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T23:20:49+00:00",
+  "started_at": "2026-12-21T23:39:27+00:00",
+  "finished_at": "2026-12-21T23:48:02+00:00",
+  "result": {
+    "summary": "Moved the product agent onto the shared native tool-calling foundation. The product agent now declares its stage actions once via an `ActionDeclaration` (`product_declaration()`): the read-only repository/web research actions (`list_files`, `read_file`, `search_files`, `web_search`, `web_fetch`), `update_product`, `size_request`, and the shared owner-question action `ask_owner` from the question mechanism. No action of another role's stage is offered.\n\nOn a tool-capable model service the declared actions are offered as native tool definitions and structured calls are carried out in order through one product turn runner (`_run_turn`), with each result fed back before the next model turn. Unknown actions, malformed arguments and semantically invalid arguments are not carried out and are reported back with a failure naming the offered actions. Research calls feed their observations back and continue; `update_product`, `size_request` and `ask_owner` record the agent's outcome and end the run. There is no turn, call or repetition cap or counter. Both `refresh` and `size` use the same declaration and rules, and produce the same recorded product description, decisions, sizing, roadmap entries and owner questions as the free-text path: existing decisions and roadmap items are still protected, explicit replacements are recorded without a question, contradictions produce one question with options, and split requests place later releases on the roadmap.\n\nOn a service without tool support the product agent keeps the free-text path, never attempts a tool call, and the same declaration accepts the structured action objects present in the free-text answer (including reporting an undeclared action object with the offered action names). The fixed free-text answer shape moved from the shared system prompts into the free-text-only instruction so the native instruction asks for declared tool calls, and the free-text legacy answer shapes still work on both paths. The coding agent, controller, chat agent and the shared foundation were not changed.\n\nTests added to `tests/test_product.py` cover: the exact offered action set and native vs free-text instructions on both entry points; unoffered and unusable calls reported with the offered actions; native product update parity with free-text, including history protection and explicit replacement without a question; native contradiction question with options; native one-release and several-release sizing parity including roadmap entries; every research action carried out natively in order; free-text structured action objects for update, sizing and question with no tool call attempted; free-text undeclared action reporting; and 25 repeated calls on both paths continuing without a counter. The existing product question test in `tests/test_question_native.py` was updated to assert the full stage declaration is offered instead of only the question action.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "src/forgel/product.py",
+      "tests/test_product.py",
+      "tests/test_question_native.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_question_native",
+          "tests.test_questions",
+          "tests.test_roadmap_edits",
+          "tests.test_native_tools"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_product.ProductNativeToolTest.test_a_free_text_undeclared_action_object_names_the_offered_actions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_free_text_undeclared_action_object_names_the_offered_actions\", \"type\": \"test_start\"}\npassed tests.test_product.ProductNativeToolTest.test_a_free_text_undeclared_action_object_names_the_offered_actions (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.0259, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_free_text_undeclared_action_object_names_the_offered_actions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_contradiction_records_one_question_with_options\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_native_contradiction_records_one_question_with_options\npassed tests.test_product.ProductNativeToolTest.test_a_native_contradiction_records_one_question_with_options (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023041, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_contradiction_records_one_question_with_options\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_explicit_replacement_is_recorded_without_a_question\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_native_explicit_replacement_is_recorded_without_a_question\npassed tests.test_product.ProductNativeToolTest.test_a_native_explicit_replacement_is_recorded_without_a_question (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.023668, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_explicit_replacement_is_recorded_without_a_question\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_native_product_update_records_the_same_state_as_free_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_product_update_records_the_same_state_as_free_text\", \"type\": \"test_start\"}\npassed tests.test_product.ProductNativeToolTest.test_a_native_product_update_records_the_same_state_as_free_text (0.039s)\nrunning tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_one_release_matches_the_free_text_path\nFORGEL_TEST_EVENT {\"duration\": 0.039028, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_product_update_records_the_same_state_as_free_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_one_release_matches_the_free_text_path\", \"type\": \"test_start\"}\npassed tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_one_release_matches_the_free_text_path (0.039s)\nFORGEL_TEST_EVENT {\"duration\": 0.038735, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_one_release_matches_the_free_text_path\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_several_releases_records_the_roadmap\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_several_releases_records_the_roadmap\npassed tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_several_releases_records_the_roadmap (0.037s)\nFORGEL_TEST_EVENT {\"duration\": 0.037472, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_sizing_as_several_releases_records_the_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_update_cannot_rewrite_an_existing_decision\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_native_update_cannot_rewrite_an_existing_decision\npassed tests.test_product.ProductNativeToolTest.test_a_native_update_cannot_rewrite_an_existing_decision (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022438, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_native_update_cannot_rewrite_an_existing_decision\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_service_without_tool_support_uses_structured_action_objects\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_a_service_without_tool_support_uses_structured_action_objects\npassed tests.test_product.ProductNativeToolTest.test_a_service_without_tool_support_uses_structured_action_objects (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.048365, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_a_service_without_tool_support_uses_structured_action_objects\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_an_unoffered_or_unusable_call_is_reported_with_the_offered_actions\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_an_unoffered_or_unusable_call_is_reported_with_the_offered_actions\npassed tests.test_product.ProductNativeToolTest.test_an_unoffered_or_unusable_call_is_reported_with_the_offered_actions (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.019397, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_an_unoffered_or_unusable_call_is_reported_with_the_offered_actions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_every_research_action_is_carried_out_natively_in_order\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_every_research_action_is_carried_out_natively_in_order\npassed tests.test_product.ProductNativeToolTest.test_every_research_action_is_carried_out_natively_in_order (0.025s)\nFORGEL_TEST_EVENT {\"duration\": 0.025447, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_every_research_action_is_carried_out_natively_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_repeated_calls_continue_without_a_counter_until_the_model_decides\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductNativeToolTest.test_repeated_calls_continue_without_a_counter_until_the_model_decides\npassed tests.test_product.ProductNativeToolTest.test_repeated_calls_continue_without_a_counter_until_the_model_decides (0.092s)\nFORGEL_TEST_EVENT {\"duration\": 0.091682, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_repeated_calls_continue_without_a_counter_until_the_model_decides\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductNativeToolTest.test_the_offered_actions_are_the_product_stage_actions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductNativeToolTest.test_the_offered_actions_are_the_product_stage_actions\", \"type\": \"test_start\"}\npassed tests.test_product.ProductNativeToolTest.test_the_offered_actions_are_the_product_stage_actions (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.022937, \"status\": \"passed\", \"test\": \"tests.test_product.ProductNativeToolTest.test_the_offered_actions_are_the_product_stage_actions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_compact_request_is_sized_as_one_release\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_a_compact_request_is_sized_as_one_release\npassed tests.test_product.ProductTest.test_a_compact_request_is_sized_as_one_release (0.018s)\nFORGEL_TEST_EVENT {\"duration\": 0.017823, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_compact_request_is_sized_as_one_release\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_a_contradiction_returns_a_question_and_keeps_the_list\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_contradiction_returns_a_question_and_keeps_the_list\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_contradiction_returns_a_question_and_keeps_the_list (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.018683, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_contradiction_returns_a_question_and_keeps_the_list\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_large_product_block_is_delivered_whole\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_a_large_product_block_is_delivered_whole\npassed tests.test_product.ProductTest.test_a_large_product_block_is_delivered_whole (0.015s)\nFORGEL_TEST_EVENT {\"duration\": 0.015247, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_large_product_block_is_delivered_whole\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_later_release_has_its_own_bounded_scope\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_a_later_release_has_its_own_bounded_scope\npassed tests.test_product.ProductTest.test_a_later_release_has_its_own_bounded_scope (0.020s)\nrunning tests.test_product.ProductTest.test_a_one_release_request_has_no_bounded_scope\nFORGEL_TEST_EVENT {\"duration\": 0.020338, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_later_release_has_its_own_bounded_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_one_release_request_has_no_bounded_scope\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_one_release_request_has_no_bounded_scope (0.021s)\nrunning tests.test_product.ProductTest.test_a_one_release_request_records_no_later_release\nFORGEL_TEST_EVENT {\"duration\": 0.02072, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_one_release_request_has_no_bounded_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_one_release_request_records_no_later_release\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_one_release_request_records_no_later_release (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.021523, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_one_release_request_records_no_later_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_recorded_split_sizing_reaches_the_roadmap\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_a_recorded_split_sizing_reaches_the_roadmap\npassed tests.test_product.ProductTest.test_a_recorded_split_sizing_reaches_the_roadmap (0.019s)\nrunning tests.test_product.ProductTest.test_a_replacement_keeps_history_and_binds_only_the_new_decision\nFORGEL_TEST_EVENT {\"duration\": 0.019298, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_recorded_split_sizing_reaches_the_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_replacement_keeps_history_and_binds_only_the_new_decision\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_replacement_keeps_history_and_binds_only_the_new_decision (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.023881, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_replacement_keeps_history_and_binds_only_the_new_decision\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_a_request_that_needs_several_iterations_names_its_later_releases\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_request_that_needs_several_iterations_names_its_later_releases\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_request_that_needs_several_iterations_names_its_later_releases (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.021347, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_request_that_needs_several_iterations_names_its_later_releases\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_a_sized_request_keeps_its_sizing_until_asked_again\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_sized_request_keeps_its_sizing_until_asked_again\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_sized_request_keeps_its_sizing_until_asked_again (0.026s)\nrunning tests.test_product.ProductTest.test_a_sizing_of_another_request_has_no_bounded_scope\nFORGEL_TEST_EVENT {\"duration\": 0.026279, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_sized_request_keeps_its_sizing_until_asked_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_sizing_of_another_request_has_no_bounded_scope\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_sizing_of_another_request_has_no_bounded_scope (0.019s)\nrunning tests.test_product.ProductTest.test_a_split_request_has_a_bounded_scope_per_release\nFORGEL_TEST_EVENT {\"duration\": 0.018924, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_sizing_of_another_request_has_no_bounded_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_split_request_has_a_bounded_scope_per_release\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_split_request_has_a_bounded_scope_per_release (0.018s)\nFORGEL_TEST_EVENT {\"duration\": 0.017633, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_split_request_has_a_bounded_scope_per_release\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_a_split_request_records_its_later_releases_on_the_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_a_split_request_records_its_later_releases_on_the_roadmap\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_a_split_request_records_its_later_releases_on_the_roadmap (0.018s)\nFORGEL_TEST_EVENT {\"duration\": 0.017769, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_a_split_request_records_its_later_releases_on_the_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_an_explicit_owner_change_may_correct_a_decision\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_an_explicit_owner_change_may_correct_a_decision\npassed tests.test_product.ProductTest.test_an_explicit_owner_change_may_correct_a_decision (0.018s)\nFORGEL_TEST_EVENT {\"duration\": 0.018132, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_an_explicit_owner_change_may_correct_a_decision\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_each_split_request_keeps_its_own_recorded_releases\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_each_split_request_keeps_its_own_recorded_releases\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_each_split_request_keeps_its_own_recorded_releases (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022331, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_each_split_request_keeps_its_own_recorded_releases\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_every_part_of_a_split_request_belongs_to_one_release\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_every_part_of_a_split_request_belongs_to_one_release\npassed tests.test_product.ProductTest.test_every_part_of_a_split_request_belongs_to_one_release (0.036s)\nrunning tests.test_product.ProductTest.test_project_creation_seeds_the_product\nFORGEL_TEST_EVENT {\"duration\": 0.035722, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_every_part_of_a_split_request_belongs_to_one_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_project_creation_seeds_the_product\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_project_creation_seeds_the_product (0.025s)\nFORGEL_TEST_EVENT {\"duration\": 0.024595, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_project_creation_seeds_the_product\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_resizing_a_split_request_as_one_release_clears_it\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_resizing_a_split_request_as_one_release_clears_it\npassed tests.test_product.ProductTest.test_resizing_a_split_request_as_one_release_clears_it (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.024414, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_resizing_a_split_request_as_one_release_clears_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_several_unrelated_compact_features_stay_one_release\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_several_unrelated_compact_features_stay_one_release\npassed tests.test_product.ProductTest.test_several_unrelated_compact_features_stay_one_release (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.019976, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_several_unrelated_compact_features_stay_one_release\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_sizing_the_same_request_again_keeps_one_record\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_sizing_the_same_request_again_keeps_one_record\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_sizing_the_same_request_again_keeps_one_record (0.030s)\nFORGEL_TEST_EVENT {\"duration\": 0.030143, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_sizing_the_same_request_again_keeps_one_record\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_the_bounded_scope_reads_the_current_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_bounded_scope_reads_the_current_roadmap\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_the_bounded_scope_reads_the_current_roadmap (0.030s)\nFORGEL_TEST_EVENT {\"duration\": 0.030191, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_bounded_scope_reads_the_current_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_appends_a_new_decision\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_the_product_agent_appends_a_new_decision\npassed tests.test_product.ProductTest.test_the_product_agent_appends_a_new_decision (0.025s)\nrunning tests.test_product.ProductTest.test_the_product_agent_cannot_change_a_recorded_release\nFORGEL_TEST_EVENT {\"duration\": 0.025335, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_appends_a_new_decision\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_cannot_change_a_recorded_release\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_the_product_agent_cannot_change_a_recorded_release (0.029s)\nFORGEL_TEST_EVENT {\"duration\": 0.029374, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_cannot_change_a_recorded_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_cannot_rewrite_history\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_the_product_agent_cannot_rewrite_history\npassed tests.test_product.ProductTest.test_the_product_agent_cannot_rewrite_history (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023042, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_product_agent_cannot_rewrite_history\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_product_description_shows_the_recorded_releases\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_the_product_description_shows_the_recorded_releases\npassed tests.test_product.ProductTest.test_the_product_description_shows_the_recorded_releases (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.020118, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_product_description_shows_the_recorded_releases\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_product_is_one_description_with_binding_decisions\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_the_product_is_one_description_with_binding_decisions\npassed tests.test_product.ProductTest.test_the_product_is_one_description_with_binding_decisions (0.014s)\nrunning tests.test_product.ProductTest.test_the_recorded_releases_survive_reopening_the_project\nFORGEL_TEST_EVENT {\"duration\": 0.014164, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_product_is_one_description_with_binding_decisions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_recorded_releases_survive_reopening_the_project\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_the_recorded_releases_survive_reopening_the_project (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022468, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_recorded_releases_survive_reopening_the_project\", \"type\": \"test_finish\"}\nrunning tests.test_product.ProductTest.test_the_sizer_reads_the_project_before_deciding\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_sizer_reads_the_project_before_deciding\", \"type\": \"test_start\"}\npassed tests.test_product.ProductTest.test_the_sizer_reads_the_project_before_deciding (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.02008, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_sizer_reads_the_project_before_deciding\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_product.ProductTest.test_the_sizer_reads_the_public_web_before_deciding\", \"type\": \"test_start\"}\nrunning tests.test_product.ProductTest.test_the_sizer_reads_the_public_web_before_deciding\npassed tests.test_product.ProductTest.test_the_sizer_reads_the_public_web_before_deciding (0.022s)\nrunning tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\nFORGEL_TEST_EVENT {\"duration\": 0.02154, \"status\": \"passed\", \"test\": \"tests.test_product.ProductTest.test_the_sizer_reads_the_public_web_before_deciding\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.021151, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.026175, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action (0.012s)\nFORGEL_TEST_EVENT {\"duration\": 0.01151, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\", \"type\": \"test_start\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\npassed tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan (0.047s)\nFORGEL_TEST_EVENT {\"duration\": 0.047282, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes (0.089s)\nFORGEL_TEST_EVENT {\"duration\": 0.088501, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\", \"type\": \"test_start\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native (0.046s)\nFORGEL_TEST_EVENT {\"duration\": 0.045653, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\", \"type\": \"test_start\"}\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions (0.041s)\nFORGEL_TEST_EVENT {\"duration\": 0.041349, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\", \"type\": \"test_start\"}\npassed tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.062998, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\", \"type\": \"test_start\"}\npassed tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.022623, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\", \"type\": \"test_start\"}\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.018761, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.023886, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.01993, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.025532, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\", \"type\": \"test_start\"}\nrunning tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\npassed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes (0.033s)\nFORGEL_TEST_EVENT {\"duration\": 0.032705, \"status\": \"passed\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes (0.025s)\nFORGEL_TEST_EVENT {\"duration\": 0.025377, \"status\": \"passed\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 56 tests in 1.590s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 56, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The product agent's stage declaration uses the existing research action names and adds update_product and size_request plus the shared ask_owner action; both refresh and size offer this exact set.",
+      "Deciding actions (update_product, size_request, ask_owner) end the run on the turn they are carried out, matching the foundation's decision-action semantics and the existing free-text behaviour; research and failed calls feed their results back and continue.",
+      "The fixed JSON answer shape is used only on the free-text instruction; the native instruction asks for declared tool calls and a plain-text final answer.",
+      "refresh accepts an optional research provider, defaulting to the existing provider selection, so its declared research actions can carry out repository and web reads."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 87,
+      "estimated_input_tokens": 11434270,
+      "provider_input_tokens": 15506223,
+      "provider_output_tokens": 104613,
+      "cache_hit_tokens": 15297152,
+      "cache_miss_tokens": 209071,
+      "estimated_tokens": 221815,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "08bb6ffe86c74301c1402096b2afc49c0234cb8e",
+      "head": "f9c5eda9e7c4822d68f71c242cd05b8aa99095ac",
+      "commit": "f9c5eda9e7c4822d68f71c242cd05b8aa99095ac",
+      "commits": [
+        "f9c5eda9e7c4822d68f71c242cd05b8aa99095ac"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261221232049_move-the-product-agent-onto-native-tool-.md"
+  }
+}
