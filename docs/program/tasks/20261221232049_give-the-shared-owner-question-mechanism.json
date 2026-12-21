@@ -1,0 +1,260 @@
+{
+  "id": "20261221232049_give-the-shared-owner-question-mechanism",
+  "title": "Give the shared owner-question mechanism native tool declarations",
+  "spec": "docs/program/specs/20261221232049_give-the-shared-owner-question-mechanism.md",
+  "summary": "The shared question-and-answer mechanism used by the product agent, planner and requirements writer declares a question through the native tool API with its options and optional multi-select, executes the structured call, records the owner's answer and resumes the asking role from it, keeping the text/JSON fallback.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Declared question action and its execution",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Recorded owner answer and unanswered question handling",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Plain-text fallback with the same outcome",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Three requesting roles asking through the shared mechanism",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        11,
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_question_native"
+  ],
+  "assumptions": [],
+  "plan_id": "20261221230511_product-agent-planner-requirements-write",
+  "plan_goal": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Model service action-declaring capability",
+      "interface": "Agent steps use the repository's existing declared-action model-service call with the permitted action schema (here the owner-question action carrying the question text, options and optional multi-select). The result provides either a structured direct action call or an explicit unsupported/no-direct-call signal that selects the existing text/JSON owner-question fallback. Unit tests inject the repository's scripted model-service test double and script both outcomes deterministically.",
+      "docs": "Repository model-service/action-declaration source under src/forgel/ and the scripted model-service test double in tests/; AGENTS.md (deterministic orchestrator, LLM works only inside a step, and tool-markup replies are handled by the runtime).",
+      "mode": "direct",
+      "evidence": "The repository already implements declared model actions for agent runtime operations and supplies a scripted model-service test double for unit tests. AGENTS.md states: \"The orchestrator is deterministic; the LLM works only inside a step\" and requires tool-markup model answers to be asked again, which is the boundary through which the structured direct call and unsupported fallback are exercised.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T23:20:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T23:29:20+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:38:36+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T23:20:49+00:00",
+  "started_at": "2026-12-21T23:29:20+00:00",
+  "finished_at": "2026-12-21T23:38:36+00:00",
+  "result": {
+    "summary": "Implemented native declared owner-question actions for the shared question mechanism and wired the product agent, planner and requirements writer to it.\n\nChanges:\n- `src/forgel/questions.py`: added the `ask_owner` `Action` declaration (question text, ordered options, optional multi-select, free-text answer, and several questions at once), entitlement-gated `declaration`/`native_supported` helpers, structured parsing of action arguments and plain-text answers, shared recording of one or several questions, native call reading, repeated-question lookup and actionable tool results. The requirements writer is now entitled alongside the product agent and planner.\n- `src/forgel/product.py`: the product agent offers and executes the native `ask_owner` action, rejects text questions when native support exists, uses the shared parser/recorder on the plain-text fallback, pauses on recorded questions, resumes with recorded answers and refuses to re-ask answered questions.\n- `src/forgel/planner.py`: the planning loop offers and executes the native `ask_owner` action, rejects text questions on the native path, uses the shared parser/recorder for several questions and multi-select on the fallback path, pauses planning on owner questions and refuses repeated questions. Requirements writer question suspensions pause the plan.\n- `src/forgel/specs.py`: the requirements writer offers and executes the native `ask_owner` action, rejects text questions on the native path, accepts the shared question shape on the plain-text fallback, records/suspends on questions via `SpecQuestion`, resumes from recorded answers and avoids re-asking answered questions.\n- `tests/test_question_native.py`: tests for the shared mechanism, entitlement/schema, invalid-answer retries without limits, the product agent, planner and requirements writer on both native and plain-text paths, identical recorded outcomes across paths, native rejection of text questions, and planner suspension on a writer question.\n\nValidation: the new tests pass (15 tests), existing planner, coding agent, native tool, chat/controller native, question, product and specification tests pass, and `python3 -m compileall -q -x templates src tests` exits clean.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "src/forgel/planner.py",
+      "src/forgel/product.py",
+      "src/forgel/questions.py",
+      "src/forgel/specs.py",
+      "tests/test_question_native.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_product",
+          "tests.test_specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_question_native",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_question_native"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_native_tools",
+          "tests.test_agent_native",
+          "tests.test_controller_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_questions",
+          "tests.test_product",
+          "tests.test_specs",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_question_native"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022464, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit (0.024s)\nrunning tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\nFORGEL_TEST_EVENT {\"duration\": 0.024177, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\", \"type\": \"test_start\"}\npassed tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action (0.015s)\nFORGEL_TEST_EVENT {\"duration\": 0.015129, \"status\": \"passed\", \"test\": \"tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\", \"type\": \"test_start\"}\npassed tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan (0.046s)\nFORGEL_TEST_EVENT {\"duration\": 0.04553, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\", \"type\": \"test_start\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes (0.095s)\nFORGEL_TEST_EVENT {\"duration\": 0.094598, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\", \"type\": \"test_start\"}\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.04845, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\", \"type\": \"test_start\"}\npassed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions (0.043s)\nFORGEL_TEST_EVENT {\"duration\": 0.042702, \"status\": \"passed\", \"test\": \"tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions\", \"type\": \"test_finish\"}\nrunning tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\", \"type\": \"test_start\"}\npassed tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically (0.078s)\nFORGEL_TEST_EVENT {\"duration\": 0.077878, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\npassed tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question (0.027s)\nFORGEL_TEST_EVENT {\"duration\": 0.027258, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.020478, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice (0.027s)\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\nFORGEL_TEST_EVENT {\"duration\": 0.0273, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\", \"type\": \"test_start\"}\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\", \"type\": \"test_start\"}\nrunning tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\npassed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.026481, \"status\": \"passed\", \"test\": \"tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\", \"type\": \"test_start\"}\nrunning tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\npassed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes (0.030s)\nrunning tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.03022, \"status\": \"passed\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes (0.031s)\nFORGEL_TEST_EVENT {\"duration\": 0.030567, \"status\": \"passed\", \"test\": \"tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 15 tests in 0.557s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 15, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The requirements writer is identified by the existing actor name \"requirements writer\" in the shared capability map.",
+      "Plain-text fallback questions use the existing product/planner JSON question fields and the same question/questions shape for the requirements writer.",
+      "A requirements writer question suspends through SpecQuestion and pauses planning; successful resumption reads the recorded answer from the shared question record."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 77,
+      "estimated_input_tokens": 12165492,
+      "provider_input_tokens": 15389611,
+      "provider_output_tokens": 86367,
+      "cache_hit_tokens": 15144832,
+      "cache_miss_tokens": 244779,
+      "estimated_tokens": 258075,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "2485c831892bc0e088a0475c639d6dfc6632e504",
+      "head": "cc037b8387474f23ecd24d2a840a5630b559dcca",
+      "commit": "cc037b8387474f23ecd24d2a840a5630b559dcca",
+      "commits": [
+        "cc037b8387474f23ecd24d2a840a5630b559dcca"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261221232049_give-the-shared-owner-question-mechanism.md"
+  }
+}
