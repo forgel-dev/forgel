@@ -109,7 +109,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -206,11 +206,15 @@
     {
       "status": "running",
       "at": "2026-12-21T17:24:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T17:26:46+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-21T16:09:36+00:00",
-  "finished_at": "2026-12-21T17:24:30+00:00",
+  "finished_at": "2026-12-21T17:26:46+00:00",
   "result": {
     "summary": "Fixed the daemon-served `say` regression that broke the shipped Forgel Code client. Per-piece text progress events are now gated in `client_cli.say` on the streaming condition (a JSON caller whose answer input is answerable, using the request context's answerability when the daemon has no local stdin), rather than on request interruptibility alone. The legacy CLI relay in `forwarding.forward` keeps its established output surface for `say --json`: existing step/proposal progress updates and exactly one closing JSON object, with no extra per-piece text lines; the daemon API contract stream for direct clients still delivers the documented text progress events, including partial/interrupted answers carried in the result. Request handles now record the context's answerability so direct contract requests behave consistently. Added regression tests for daemon-served `say` in text mode and `--json` mode (normal and interrupted), and updated the existing CLI interruption test to assert the clean single closing JSON object carries the partial answer. Verification: the task test command (85 tests including the updated question/interruption suite) passes; the full declared terminal client end-to-end run (all 46 scenarios) passes; the full declared daemon API end-to-end run (all scenarios) passes; related client, proposed-changes, daemon lifecycle, daemon event stream, pending-message, live, question, daemon, progress and activity suites pass; compileall is clean.",
     "plan_note": "the release review correction returned no respec changes",
@@ -1245,7 +1249,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 3,
+      "attempts": 4,
       "next_at": ""
     },
     "attempts": 0,
