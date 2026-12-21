@@ -1,9 +1,9 @@
 # Release plan 20261221230435498366_product-agent-planner-requirements-writer-the-pl
 
 - Project: `forgel-1d2bf685`
-- Request: Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.
+- Request: Native tool calling for the roles that turn an owner request into work
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-21T23:20:50+00:00
 - Plan: `20261221230511_product-agent-planner-requirements-write`
 
@@ -17,7 +17,7 @@ Product agent, planner, requirements writer, the planner gates that filter revie
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.15.0
+- `main` — pending, preset python, base 0.15.0, releases 0.16.0
 
 ## Tasks
 

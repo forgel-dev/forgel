@@ -1,13 +1,13 @@
 {
   "id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
   "project": "forgel-1d2bf685",
-  "title": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+  "title": "Native tool calling for the roles that turn an owner request into work",
   "request": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
   "release_class": "minor",
   "plan_id": "20261221230511_product-agent-planner-requirements-write",
   "scope": {},
   "created_at": "2026-12-21T23:20:50+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261221232049_extend-the-shared-native-tool-calling-la",
     "20261221232049_give-the-shared-owner-question-mechanism",
@@ -23,8 +23,8 @@
       "base_version": "0.15.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.16.0",
+      "version": "0.16.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -46,6 +46,16 @@
     {
       "status": "planned",
       "at": "2026-12-21T23:20:50+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T23:20:50+00:00"
     }
-  ]
+  ],
+  "roadmap_entry": {
+    "title": "Native tool calling for the roles that turn an owner request into work",
+    "functionality": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+    "index": 1
+  },
+  "next_at": ""
 }
