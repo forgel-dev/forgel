@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -165,11 +165,15 @@
     {
       "status": "running",
       "at": "2026-12-21T00:11:52+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T00:17:09+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-21T00:06:20+00:00",
-  "finished_at": "2026-12-21T00:11:52+00:00",
+  "finished_at": "2026-12-21T00:17:09+00:00",
   "result": {
     "summary": "Addressed the reviewer findings on deferred daemon requests. `DaemonRequestServer` now guards its deferred queue with a lock in `defer_request`, `take_deferred`, `serve_pending` and `close`, dequeues atomically (returning `None` on empty), serves deferred requests in acceptance order before newer socket connections, and atomically drains and closes every queued connection on `close`. Added tests covering concurrent deferred dequeues (deterministically failing on the previous check-then-pop race), concurrent defer/take conservation, acceptance-order serving of a deferred request, and closing queued connections. The existing contract, endpoint rule and preserved client capabilities from the earlier attempt remain intact; the task test command (55 tests) and daemon lifecycle tests (16 tests) pass, and syntax checks pass.",
     "plan_note": "the release review correction returned no respec changes",
@@ -742,7 +746,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
