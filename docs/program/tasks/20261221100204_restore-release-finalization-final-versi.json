@@ -1,0 +1,99 @@
+{
+  "id": "20261221100204_restore-release-finalization-final-versi",
+  "title": "Restore release finalization: final version in product files and a clean, pushed control repository",
+  "spec": "docs/program/specs/20261221100204_restore-release-finalization-final-versi.md",
+  "summary": "When a release is published, the release finalizer replaces the internal alpha version with the final version everywhere the release's product files carry it, and the control repository is left clean and pushed, so a published release carries one consistent version and no pending control change. The declared control end-to-end run passes on this behaviour as it did before this release.",
+  "requirements": [
+    "Version replacement at publication: When a release is published, every product file of that release that carries the release's internal alpha version carries the final version instead; the final version is the version under which the release is published.",
+    "Consistent final version: After publication, the release's product files contain no remaining occurrence of the internal alpha version and all carry the same final version; no product file of the release displays a different version.",
+    "Clean and complete control state: After a release is published, the project's control state has no pending local change and no control change absent from its published copy; the published copy contains the published control state.",
+    "Publication completes only after finalization: A release is reported as successfully published only when its product files carry the final version and its control state has no pending local change and matches its published copy; a publication that cannot reach both conditions is not reported as complete.",
+    "Control end-to-end protection: The declared control end-to-end run exercises and asserts both post-publication outcomes — final version replacement in the release's product files and a control state with no pending change that matches its published copy — passes both of its scenarios, and fails when either outcome regresses."
+  ],
+  "acceptance": [
+    "Version replacement at publication: In the declared control end-to-end run, after publication every product file of the release that carried the internal alpha version carries the final version instead, and no internal alpha occurrence remains in those product files.",
+    "Consistent final version: In the same run, all the release's product files show one and the same final version, and no product file of the release shows a different version.",
+    "Clean and complete control state: In the same run, after publication the control state has no pending local control change and no control change absent from its published copy, and the published copy contains the published control state.",
+    "Control end-to-end protection: The declared control end-to-end run exits successfully with both of its scenarios passing, and it fails when the final version replacement or a pending-free, complete control state is missing or broken.",
+    "Publication completes only after finalization: A publication that cannot produce the final version in the release's product files and a control state with no pending local change and matching its published copy is not reported as successfully completed."
+  ],
+  "work_packages": [
+    {
+      "title": "Published final version in product files",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Complete control state at publication",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        4
+      ]
+    },
+    {
+      "title": "Control end-to-end regression protection",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Git",
+      "interface": "Invoke the installed `git` executable against local working, temporary, and bare repositories: `git status`, `git add`/`git commit`, `git tag`, `git push`, and `git ls-remote`/ref inspection. Release finalization uses these commands to commit the final product version, keep the control repository clean, and push the final commit/tag.",
+      "docs": "https://git-scm.com/docs",
+      "mode": "direct",
+      "evidence": "AGENTS.md Change Workflow requires `git commit -s` and selective staging (steps 6-7); AGENTS.md Release Rules and FORGEL.md Releases define publication through repository tags computed from the repository's tags and CHANGELOG.md; the environment contract and environment/ Dockerfile provide Forgel's local test sandbox. The declared control end-to-end run operates on local repositories, so the installed `git` command is the concrete test interface.",
+      "stub": ""
+    },
+    {
+      "name": "GitHub",
+      "interface": "Use GitHub only as a Git publication destination: configure an isolated local bare Git repository as the remote (`origin`) for the control/product repositories, push the final branch and immutable release tag to it, and verify published refs and clean working trees locally. No live GitHub REST call is required; the local bare repository is the isolated publication destination.",
+      "docs": "https://docs.github.com/en/rest (GitHub publication semantics); repository Release Rules in AGENTS.md and FORGEL.md",
+      "mode": "direct",
+      "evidence": "FORGEL.md Releases and AGENTS.md Release Rules define a published release as an immutable repository tag and state that the release train publishes it; AGENTS.md Guardrails state tests must not start external services or cloud resources; the declared control end-to-end run observes publication state through an isolated local destination, which can be a local bare Git remote. Therefore the GitHub dependency is exercised through the local Git publication interface rather than the live service.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T10:02:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T10:46:19+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T10:02:04+00:00",
+  "started_at": "2026-12-21T10:46:19+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
