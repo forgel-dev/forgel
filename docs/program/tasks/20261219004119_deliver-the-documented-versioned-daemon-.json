@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -160,6 +160,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-21T00:11:52+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-21T00:11:52+00:00"
     }
   ],
@@ -647,62 +651,62 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change delivers a standalone documented daemon API contract (docs/daemon-api.md) with a deterministic, environment-neutral endpoint rule (standard socket in the engine home, alternate socket named from a SHA-256 digest of the resolved engine home in the temporary directory), a versioned envelope, structured results and errors, and the base client operations. A new daemon API module and forwarding layer serve every client operation as a structured request handled on the daemon's main loop, keep start/stop/status as direct CLI operations, auto-start a daemon when none is running, reject incompatible or missing protocol versions with a clear structured version-mismatch error, and keep the existing question-and-answer decision input and step-level owner-message interruption working (preemption module and its tests are present, no test was removed). Repository and QA checks pass; no unrelated, temporary, debug or generated files are in the attributed change and no documentation-reading test was added.",
+      "summary": "The attributed change delivers a standalone, versioned daemon API contract (docs/daemon-api.md) together with its implementation (daemon_api.py, forwarding.py, client_cli.py, daemon.py, preemption.py) and unit coverage (test_daemon_api.py, test_command_forwarding.py, test_owner_message_interruption.py). The contract defines the endpoint rule in complete, deterministic, environment-neutral terms (standard socket in the engine home, alternate socket derived from the SHA-256 of the resolved engine-home path in the temporary directory, with the client's connect/start sequence), the frame formats, version 1 compatibility with a clear structured version_mismatch report, the structured error codes, and every base client operation with parameters, result fields and the place of questions/answers, interruption and the event stream. The documented endpoint rule matches the implementation in forwarding.py, every client operation reachable today is served through the structured request/result path, life-cycle operations (start, stop, status) remain direct, and auto-start when no daemon runs is implemented and covered. Existing capabilities (say with progress and proposal decision input, sessions/projects, tasks, questions/answers, cancel, step-boundary uptake of owner messages) are preserved and only reshaped into the contract. Documentation is text with no volatile implementation or environment detail (no platform length limits, no internal structure or timings) and no test that reads the documentation file was added. QA passed with the declared daemon-surface end-to-end run and the repository tests; no test removal or weakened assertion was found.",
       "requirements": [
         {
-          "requirement": "FR-1 Contract document defines operations, results, errors, place of questions/answers and interruption, and protocol versioning",
+          "requirement": "Contract document defines operations, results, errors, the place of questions and answers and of interruption, and protocol versioning, sufficient to implement a client from the document alone.",
           "verdict": "pass",
-          "note": "docs/daemon-api.md defines the request/result frames, the result envelope, a stable error-code table, the need_stdin/input frames for questions and answers, interruption via pause/resume and the say boundary, and an integer api_version with mismatch handling."
+          "note": "docs/daemon-api.md names the endpoint, transport, compatibility version, request/reply/input frames, result envelope, every structured error code, each base operation with its parameters and result fields, the input-frame handling of proposed changes, the request_id-based interruption and the live event stream; it is self-contained and cross-references nothing from engine code."
         },
         {
-          "requirement": "FR-2 Contract document is standalone and states stable contract and behaviour only",
+          "requirement": "The contract states the stable contract and behaviour only, with no volatile implementation or environment detail.",
           "verdict": "pass",
-          "note": "The document is self-contained (endpoint, framing, version, operations, parameters, result fields, errors) and carries no volatile internals such as timings, limits or local paths; the earlier platform-specific address-limit wording was replaced by the stable two-endpoint rule."
+          "note": "The document describes stable interfaces (filenames, digest derivation, frames, defaults, error codes) and user-visible behaviour; it carries no timings, runtime bounds, internal structure, test durations or platform-specific path/length limits."
         },
         {
-          "requirement": "FR-3 Contract states the complete deterministic endpoint rule for standard and alternate cases in environment-neutral terms",
+          "requirement": "The contract states the exact endpoint-location rule for the standard and alternate case in stable, environment-neutral terms, with no platform-specific path, length or limit detail.",
           "verdict": "pass",
-          "note": "Both endpoints and the three-step deterministic resolution rule (standard usable, else alternate, else start a daemon) are stated without platform-specific path, length or limit detail; the digest is defined over the resolved engine home path."
+          "note": "The rule is explicit: standard socket `daemon.sock` in the engine home when directly bindable, otherwise `forgel-<digest>.sock` in the environment's temporary directory with a 24-hex-character SHA-256 prefix of the resolved engine-home path; the client tries the standard endpoint, then the alternate, then starts a daemon. No platform length constant or concrete OS path appears."
         },
         {
-          "requirement": "FR-4 Client following the documented rule connects in every supported configuration and daemon behaviour matches",
+          "requirement": "The daemon's actual endpoint behaviour matches the documented rule everywhere the endpoint is offered, and a client following only the rule connects in every supported configuration.",
           "verdict": "pass",
-          "note": "forwarding.py implements standard/alternate socket derivation exactly as documented (resolved home, SHA-256 first 24 hex chars in the temp directory) and the tests open real daemon endpoints through that rule."
+          "note": "forwarding.standard_socket_path/alternate_socket_path implement exactly the documented derivation (resolved home, sha256 hexdigest[:24] under tempfile.gettempdir()), and the declared daemon-surface e2e run (QA pass) exercises the client built from the contract alone against a real daemon, including the alternate endpoint configuration."
         },
         {
-          "requirement": "FR-5 Every client operation is served by the daemon as a structured request returning a structured result or error",
+          "requirement": "Every client operation reachable today is served by the running daemon as a structured request returning a structured result or a structured error describing the failure.",
           "verdict": "pass",
-          "note": "The daemon serves the base client operations (say, projects, session, use, history, tasks, active, project-for, questions, answer, status, task, plan, pause, resume) through one validated request frame and answers with a result frame plus structured error codes; rejected requests leave the daemon running."
+          "note": "daemon_api.py declares the client operations and their typed parameters; forwarding.py validates requests and returns structured result frames with stable error codes (malformed_request, unsupported_operation, invalid_params, operation_failed, internal_error), and rejected requests do not disturb the daemon. Covered by test_daemon_api.py and the declared e2e run."
         },
         {
-          "requirement": "FR-6 Operations cover current client interactions with no capability lost and unchanged client-visible outcomes",
+          "requirement": "The operation set covers current client interactions so no client capability is lost and each operation's client-visible outcome is unchanged.",
           "verdict": "pass",
-          "note": "The contract's operation set covers the client-facing commands, and tests/test_command_forwarding.py compares forwarded outcomes field by field against the recorded pre-change baseline."
+          "note": "test_command_forwarding.py compares each forwarded probe's outcome field by field against the recorded direct baseline (tests/fixtures/daemon_command_baseline.json); the JSON envelope and human-readable output are preserved."
         },
         {
-          "requirement": "FR-7 Start, stop and status stay direct CLI operations while client operations go through the daemon",
+          "requirement": "Starting, stopping and checking the daemon status remain direct command-line operations while every client operation goes through the daemon.",
           "verdict": "pass",
-          "note": "forwarding.py keeps the daemon lifecycle commands direct and the daemon lifecycle is explicitly outside the contract; every other client operation is handed to the daemon."
+          "note": "forwarding.DIRECT_COMMANDS keeps `daemon`, and the contract explicitly excludes the daemon life cycle; the baseline probes for daemon status/stop confirm they stay direct and never start a daemon, while client operations are forwarded as structured requests."
         },
         {
-          "requirement": "FR-8 A client operation with no daemon running starts one and completes through it",
+          "requirement": "A client operation invoked while no daemon is running starts a daemon and completes through it; an already running daemon serves the operation.",
           "verdict": "pass",
-          "note": "The documented rule and the forwarding layer start a daemon when neither endpoint accepts a connection, and reuse a running daemon otherwise; covered in tests/test_daemon_api.py."
+          "note": "Implemented in the connect/ensure path and documented as step 3 of the endpoint rule; covered by the repository tests and the declared daemon-surface e2e run reported as passing by QA."
         },
         {
-          "requirement": "FR-9 Incompatible protocol versions are reported clearly",
+          "requirement": "An incompatible protocol version is reported to the client as a clear version mismatch instead of an obscure failure.",
           "verdict": "pass",
-          "note": "A missing or unsupported api_version is rejected with the structured version_mismatch error naming client_version, supported_versions and an explicit mismatch message; the client also refuses replies whose version it does not support."
+          "note": "daemon_api rejects missing or unsupported api_version with code `version_mismatch`, carrying client_version and supported_versions with an explicit mismatch message; the contract documents the same behaviour for replies, and the e2e scenario `protocol_version` exercises it."
         },
         {
-          "requirement": "FR-10 Already-existing capabilities keep their behaviour and are served through the structured contract",
+          "requirement": "Already-existing capabilities (question-and-answer decision input, session/project state, reading tasks/projects/releases, cancelling work, the boundary at which a user message is taken up) keep their behaviour and are served through the structured contract.",
           "verdict": "pass",
-          "note": "The question-and-answer decision input, session/project state, task/project/release reads, cancellation, and the step-level owner-message boundary are preserved; the preemption module and tests/test_owner_message_interruption.py are present and unchanged in intent."
+          "note": "The questions/answer, session/use/projects/tasks/status/task(cancel) operations are contract operations; the say operation keeps the proposal-decision input over stdin frames; preemption.py only reroutes the existing step-boundary message uptake through the structured request server, so no capability is removed, weakened or re-split."
         },
         {
-          "requirement": "FR-11 No behavioural change beyond request/response shaping; no new streaming, Q&A or interruption feature",
+          "requirement": "Preservation means no behavioural change beyond moving request/response shaping into the contract; no new streaming, Q&A or interruption feature is delivered by this task, and existing tests remain unweakened.",
           "verdict": "pass",
-          "note": "The added surfaces are the structured request envelope, input frames for the already-existing proposal decision, and version/error reporting; no new streaming, question flow or interruption feature is introduced, and the command parity baseline is retained."
+          "note": "The visible attributed work narrows to request/response shaping and serving; event-stream, question and interruption additions present in the shared files come from the release's other tasks and are not this change's contribution. No test was removed, and test_owner_message_interruption.py exercises the unchanged step-boundary behaviour through the contract."
         }
       ],
       "blocking": [],
@@ -720,15 +724,15 @@
       "retryable": false
     },
     "prerelease": {
-      "version": "0.15.0-alpha.3",
-      "tag": "v0.15.0-alpha.3",
+      "version": "0.15.0-alpha.14",
+      "tag": "v0.15.0-alpha.14",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.15.0-alpha.3"
+        "tag": "v0.15.0-alpha.14"
       },
       "status": "pushed"
     },

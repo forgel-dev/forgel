@@ -56,26 +56,29 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261218200154_verify-the-daemon-api-contract-in-a-real` — Verify the daemon API contract in a real end-to-end run (main, cancelled)
 - `20261219004119_add-a-structured-test-progress-stream-on` — Add a structured test-progress stream, one test wrapper and the adapter-first process rule (main, done)
 - `20261219004119_carry-user-questions-answers-and-in-flig` — Carry user questions, answers and in-flight interruption over the daemon API (main, cancelled)
-- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, done)
+- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, pending)
 - `20261219004119_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, done)
 - `20261219004119_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, cancelled)
-- `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
+- `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, pending)
 - `20261219004119_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, cancelled)
 - `20261220102209_attribute-only-a-task-s-own-commits-and-` — Attribute only a task's own commits and review its final net change (main, cancelled)
 - `20261220111927_add-the-structured-test-progress-stream-` — Add the structured test-progress stream, the single test wrapper and the adapter-first rule (main, done)
 - `20261220111927_carry-user-questions-answers-and-request` — Carry user questions, answers and request interruption over the daemon API (main, done)
 - `20261220111927_deliver-the-documented-versioned-daemon-` — Deliver the documented, versioned daemon API contract and serve all client operations through it (main, done)
-- `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, done)
+- `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss` — Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process (main, pending)
 - `20261220111927_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, done)
 - `20261220111927_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, done)
 - `20261220111927_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)
 - `20261220111927_verify-the-daemon-api-contract-and-test-` — Verify the daemon API contract and test-progress reporting in a real end-to-end run (main, done)
-- `20261220155441_forgel-code-rewritten-on-the-sdk` — Forgel Code rewritten on the SDK (main, blocked)
-- `20261220155441_new-telegram-bot-in-its-own-new-reposito` — New Telegram bot in its own new repository (main, pending)
-- `20261220155441_sdk-for-the-documented-daemon-api-in-its` — SDK for the documented daemon API in its own new repository (main, pending)
+- `20261220155441_forgel-code-rewritten-on-the-sdk` — Forgel Code rewritten on the SDK (main, cancelled)
+- `20261220155441_new-telegram-bot-in-its-own-new-reposito` — New Telegram bot in its own new repository (main, cancelled)
+- `20261220155441_sdk-for-the-documented-daemon-api-in-its` — SDK for the documented daemon API in its own new repository (main, cancelled)
+- `20261220173107_sdk-repository-for-the-daemon-api` — SDK repository for the daemon API (main, cancelled)
+- `20261220173108_forgel-code-on-the-daemon-api-sdk` — Forgel Code on the daemon API SDK (main, cancelled)
+- `20261220173108_telegram-bot-on-the-daemon-api-sdk` — Telegram bot on the daemon API SDK (main, cancelled)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 3
 - Verdict: fail
 - Report: `docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the/audit.md`
