@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API contract in the engine and removal of the legacy Telegram bot
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-18T20:01:55+00:00
 - Plan: `20261220104242_daemon-api-contract-in-the-engine-and-re`
 
@@ -79,10 +79,10 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261221100204_attribute-and-review-the-delivered-relea` — Attribute and review the delivered release-audit gate and reviewer flow (main, done)
 - `20261221100204_report-the-release-audit-and-finalizer-s` — Report the release audit and finalizer steps in the live activity stream again (main, done)
 - `20261221100204_restore-release-finalization-final-versi` — Restore release finalization: final version in product files and a clean, pushed control repository (main, done)
-- `20261221160935_make-the-engine-unit-suite-pass-again` — Make the engine unit suite pass again (main, pending)
+- `20261221160935_make-the-engine-unit-suite-pass-again` — Make the engine unit suite pass again (main, done)
 
 ## Audit
 
-- Rounds: 6
-- Verdict: fail
+- Rounds: 7
+- Verdict: pass
 - Report: `docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the/audit.md`

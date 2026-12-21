@@ -109,7 +109,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "paused",
+  "status": "cancelled",
   "state_history": [
     {
       "status": "pending",
@@ -210,13 +210,17 @@
     {
       "status": "paused",
       "at": "2026-12-20T10:22:09+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T11:19:27+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-20T06:31:47+00:00",
   "finished_at": "2026-12-20T06:37:33+00:00",
   "result": {
-    "summary": "Addressed the review defects by removing the unrequested live work-event stream question delivery and its documentation. Restored src/forgel/event_stream.py, src/forgel/live.py and src/forgel/questions.py to their pre-task state so the daemon work-event stream reports only work, while the live session's own pre-existing question reporting is untouched. Removed the `question` and `question_settled` event rows and the question-event scoping paragraph from docs/daemon-api.md, which also resolved the documented field-list inconsistency. Removed the corresponding event-stream test and helpers from tests/test_daemon_questions_interrupt.py. The remaining task work (pending question listing and scope, answer delivery and accepted/refused forms including declining, in-flight interruption and its reasons, daemon API documentation, preserved engine question behaviour) is unchanged and verified: tests.test_daemon_questions_interrupt and tests.test_daemon_api pass (37 tests); tests.test_questions, tests.test_live, tests.test_daemon_event_stream and tests.test_command_forwarding pass (102 tests).; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed; task review failed",
+    "summary": "superseded by release replan",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -1213,6 +1217,7 @@
       "retryable": false
     },
     "pause_reason": "handed over its work to task 20261220102209_attribute-only-a-task-s-own-commits-and-",
-    "paused_from": "failed"
+    "paused_from": "failed",
+    "superseded_by": "release_replan"
   }
 }

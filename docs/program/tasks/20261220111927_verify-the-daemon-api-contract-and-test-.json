@@ -523,32 +523,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": ".env.deploy.example",
-        "reason": "Unrelated change removing legacy Telegram settings; belongs to the legacy Telegram bot removal work, not this daemon API verification task."
-      },
-      {
-        "path": "src/forgel/agent.py",
-        "reason": "Unrelated change to .env.*.example visibility handling; not required for the daemon API end-to-end verification."
-      },
-      {
-        "path": "src/forgel/git_ops.py",
-        "reason": "Unrelated change to .env.*.example secret filtering; not required for the daemon API end-to-end verification."
-      },
-      {
-        "path": "tests/test_agent.py",
-        "reason": "Test for the unrelated .env.*.example visibility change; not part of this verification task."
-      },
-      {
-        "path": "tests/test_coding_agent.py",
-        "reason": "Test for the unrelated .env.deploy.example handling change; not part of this verification task."
-      },
-      {
-        "path": "tests/test_git_ops.py",
-        "reason": "Test for the unrelated .env.*.example secret-filtering change; not part of this verification task."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "be558d66fe263570bd0b18355b5d3380b93ac294",
       "head": "e790b0ec2ddd787518a76d4a2d5d165b52a35e69",
@@ -717,6 +692,38 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": ".env.deploy.example",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      },
+      {
+        "path": "src/forgel/agent.py",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      },
+      {
+        "path": "src/forgel/git_ops.py",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      },
+      {
+        "path": "tests/test_agent.py",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      },
+      {
+        "path": "tests/test_coding_agent.py",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      },
+      {
+        "path": "tests/test_git_ops.py",
+        "to": "20261220111927_remove-the-legacy-built-in-telegram-bot-",
+        "at": "2026-12-20T13:43:02+00:00"
+      }
+    ]
   }
 }

@@ -9,7 +9,7 @@ repos:
     url: "git@github.com:forgel-dev/forgel.git"
     depends_on: []
     test:
-      - "python3 -m unittest discover -s tests"
+      - "python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests"
   - id: code
     role: application
     path: ../code

@@ -1,0 +1,45 @@
+{
+  "id": "20261220173108_telegram-bot-on-the-daemon-api-sdk",
+  "title": "Telegram bot on the daemon API SDK",
+  "spec": "",
+  "summary": "Provide a Telegram bot in its own repository that serves the daemon's operations over Telegram by talking to the daemon exclusively through the SDK, with the closed-by-default access rule the legacy bot had.",
+  "requirements": [
+    "Provide a Telegram bot in its own repository that serves the daemon's operations over Telegram by talking to the daemon exclusively through the SDK, with the closed-by-default access rule the legacy bot had."
+  ],
+  "acceptance": [
+    "The bot lives in its own repository and reaches the daemon only through the SDK, never by any other path.",
+    "A chat message is answered by the bot through a real daemon, and chats that are not explicitly allowed are refused."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T17:31:08+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T18:16:47+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T17:31:08+00:00",
+  "started_at": "",
+  "finished_at": "2026-12-20T18:16:47+00:00",
+  "result": {
+    "summary": "cancelled by the user",
+    "cancelled_at": "2026-12-20T18:16:47+00:00"
+  }
+}

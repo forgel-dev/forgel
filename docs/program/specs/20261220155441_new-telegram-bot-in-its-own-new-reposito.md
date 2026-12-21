@@ -1,3 +1,7 @@
+<!-- forgel:cancelled -->
+
+> **Cancelled.** This task was cancelled. The runtime does not accept this requirements document for work.
+
 # Task Spec: New Telegram bot in its own new repository
 
 ## Document Information

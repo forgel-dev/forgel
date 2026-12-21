@@ -58,7 +58,7 @@
     "tests.test_test_progress"
   ],
   "assumptions": [],
-  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
   "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
   "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
   "release_class": "minor",

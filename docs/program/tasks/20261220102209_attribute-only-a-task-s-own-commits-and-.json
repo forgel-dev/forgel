@@ -1,0 +1,102 @@
+{
+  "id": "20261220102209_attribute-only-a-task-s-own-commits-and-",
+  "title": "Attribute only a task's own commits and review its final net change",
+  "spec": "docs/program/specs/20261220102209_attribute-only-a-task-s-own-commits-and-.md",
+  "summary": "A task's review judges the final state of that task's own work. When one of a task's attempts finds nothing new to commit, the repository's current head is recorded as one of the task's own commits; that head may be a pipeline commit that only records process artifacts, so process-artifact files join the task's attributed change and the change shown for review stops being the final state of the task's work and becomes a per-commit history cut off early. An addition that a later commit of the same task reverted is then presented to the reviewer as still shipped, and the task fails review although the repository's final state meets its requirements. Required behaviour: a step that has nothing new to commit records no commit as the task's own; a task's attributed change lists only the commits and files its own work changed, never files that only pipeline bookkeeping touched; and the change shown for review is always the final state of the task's own work, so a change later reverted by the same task reads as reverted or as no change of its own, and nothing about the length of the diff hides the reverting commit from the reviewer. A task whose own final state satisfies its requirements and whose tests pass is accepted at review.",
+  "requirements": [
+    "When a step of a task's work produces no new repository content, that step attributes no change to the task; a change that happens to be the repository's latest state at that moment and was not produced by the task's own work is never attributed to the task.",
+    "A change that only the runtime's own process produced is never attributed to a task's own work, wherever it sits relative to the task's own changes.",
+    "A task's attributed change, its changed-file list and the change presented for review contain only files that the task's own work changed; a file touched only by the runtime's process or by another task's work never enters the task's attributed change.",
+    "The change presented for review is the final state of the task's own work, measured against the repository state before the task's own work began and composed only of the task's own work: an addition the same task later undid reads as undone or as no change of the task's own.",
+    "The step in which a task undoes its own earlier change stays visible in the review evidence regardless of how large or small the resulting change is; a short or collapsed presented change never hides it.",
+    "When another task's work touched the same files as the task's own work, the change presented for review still shows only the task's own changes and never attributes the other work to the task, while the ordered sequence of the task's own changes, including the step that undid an earlier one, remains visible.",
+    "A task whose own final state satisfies its requirements and whose checks pass is accepted at review even when its earlier work introduced something that the task later undid."
+  ],
+  "acceptance": [
+    "For an attempt that produces nothing new, the task's attributed change is unchanged and contains no change the task did not produce itself — judged by the repository's own checks.",
+    "For a process-only change positioned between the task's own changes, the task's changed-file list contains no file touched only by that change — judged by the repository's own checks.",
+    "For a task whose recorded attribution includes a change the task did not produce, the attributed change and its file list exclude every file only that change touched — judged by the repository's own checks.",
+    "For a task that adds work and later undoes it within its own work, the change presented for review reports no remaining change of the task's own for that work, and the review evidence still shows the ordered sequence of the task's own changes including the undoing one — judged by the repository's own checks.",
+    "For a task whose files were also modified by another task's work, the change presented for review contains only the task's own changes and none of the other work, and the ordered sequence of the task's own changes with the undoing one stays visible — judged by the repository's own checks.",
+    "For a task whose intermediate addition was undone and whose final state meets its requirements and whose checks pass, the review passes — judged by the repository's own checks.",
+    "For a task whose own change is small after undoing an addition as well as one whose change is large, the review evidence always carries the ordered sequence of the task's own changes with the undoing one present — judged by review of the review evidence and the repository's own checks."
+  ],
+  "work_packages": [
+    {
+      "title": "Attribution of a task's own change",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Review of the final state of the task's own work",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [
+    "Only the task's own work determines its attributed change; the runtime's own process and other tasks' work must never be included in it.",
+    "A task whose own final state meets its requirements and whose checks pass must not fail review because of undone intermediate work or process-only files.",
+    "The change presented for review must remain readable evidence: its size or its presentation must not hide the step in which the task undid an earlier change.",
+    "The binding end-to-end test rules stay in force: every end-to-end scenario has a deterministic, verifiable outcome and state is fully reset between scenarios; this task adds no end-to-end scenario and is proven by the repository's own checks."
+  ],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [
+    "The defect lies in how a task's attributed change is assembled and how the review evidence is derived from it; the runtime's own process records stay as they are.",
+    "A task's own changes are those produced by its own working steps; the repository's latest state when a step produces nothing new is not one of them.",
+    "When the span of a task's own changes contains other work on the same files, the review evidence shows the task's own changes one after another instead of the span as a whole, so nothing foreign is attributed to the task.",
+    "A runtime-produced change may also carry files the task itself changed; only its own process-only files may be excluded, so a task's own files are never dropped.",
+    "The task is proven by the repository's own checks only, since it changes neither the user-facing surfaces nor any declared end-to-end scenario."
+  ],
+  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261219004119_carry-user-questions-answers-and-in-flig"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "cancelled",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-20T10:22:09+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-20T11:19:27+00:00"
+    }
+  ],
+  "created_at": "2026-12-20T10:22:09+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
+}

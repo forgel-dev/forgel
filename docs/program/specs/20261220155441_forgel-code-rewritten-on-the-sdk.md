@@ -1,3 +1,7 @@
+<!-- forgel:cancelled -->
+
+> **Cancelled.** This task was cancelled. The runtime does not accept this requirements document for work.
+
 # Task Spec: Forgel Code rewritten on the SDK
 
 ## Document Information
