@@ -39,7 +39,7 @@ PASS = json.dumps(
         "verdict": "pass",
         "summary": "The change implements the requirements.",
         "requirements": [
-            {"requirement": "Do it", "verdict": "pass", "note": ""}
+            {"requirement": "It is done", "verdict": "pass", "note": ""}
         ],
         "blocking": [],
     }
@@ -51,7 +51,7 @@ STRAY_FAIL = json.dumps(
         "summary": "The change carries work the requirements do not ask for.",
         "requirements": [
             {
-                "requirement": "Do it",
+                "requirement": "It is done",
                 "verdict": "fail",
                 "note": "stray.py is not required",
             }

@@ -38,7 +38,7 @@ PASS = json.dumps(
         "verdict": "pass",
         "summary": "The change implements the requirements.",
         "requirements": [
-            {"requirement": "Do it", "verdict": "pass", "note": ""}
+            {"requirement": "It is done", "verdict": "pass", "note": ""}
         ],
         "blocking": [],
     }
@@ -48,7 +48,7 @@ FAIL = json.dumps(
         "verdict": "fail",
         "summary": "The requirement is not met.",
         "requirements": [
-            {"requirement": "Do it", "verdict": "fail", "note": "missing"}
+            {"requirement": "It is done", "verdict": "fail", "note": "missing"}
         ],
         "blocking": ["The change does nothing"],
     }
@@ -711,6 +711,264 @@ class TaskReviewTest(unittest.TestCase):
             client.requests[1][-1].content,
         )
 
+    def _task_with_two_criteria(self) -> dict:
+        task = create_task(
+            self.layout,
+            "Do two things",
+            ["Do two things"],
+            ["One is done", "Two is done"],
+            repo_id="main",
+            test_command=["python", "-c", "print('task')"],
+        )
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.repo, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        update_task(
+            self.layout,
+            task["id"],
+            status="done",
+            result={
+                "summary": "implemented",
+                "files_changed": ["app.py"],
+                "git": {"base": sha, "head": sha},
+            },
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        return stored
+
+    def test_a_review_missing_a_criterion_names_it_and_is_asked_again(
+        self,
+    ) -> None:
+        task = self._task_with_two_criteria()
+        partial = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "Looks fine.",
+                "requirements": [
+                    {"requirement": "One is done", "verdict": "pass", "note": ""}
+                ],
+                "blocking": [],
+            }
+        )
+        complete = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "Looks fine.",
+                "requirements": [
+                    {"requirement": "One is done", "verdict": "pass", "note": ""},
+                    {"requirement": "Two is done", "verdict": "pass", "note": ""},
+                ],
+                "blocking": [],
+            }
+        )
+        client = ScriptedModelClient([partial, complete])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.requests), 2)
+        correction = client.requests[1][-1].content
+        self.assertIn("does not cover every acceptance criterion", correction)
+        self.assertIn("Two is done", correction)
+
+    def test_a_review_missing_a_criterion_is_not_accepted(self) -> None:
+        task = self._task_with_two_criteria()
+        partial = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "Looks fine.",
+                "requirements": [
+                    {"requirement": "One is done", "verdict": "pass", "note": ""}
+                ],
+                "blocking": [],
+            }
+        )
+        client = ScriptedModelClient([partial])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "error")
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertNotEqual(stored["status"], "done")
+        self.assertIn(
+            "Two is done", client.requests[1][-1].content
+        )
+
+    def test_a_review_passing_a_failed_criterion_is_rejected(self) -> None:
+        task = self._task()
+        wrong = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "All good.",
+                "requirements": [
+                    {
+                        "requirement": "It is done",
+                        "verdict": "fail",
+                        "note": "not done",
+                    }
+                ],
+                "blocking": [],
+            }
+        )
+        client = ScriptedModelClient([wrong])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "error")
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertNotEqual(stored["status"], "done")
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "the verdict is pass while acceptance criterion 'It is done' "
+            "failed",
+            correction,
+        )
+
+    def test_a_review_passing_a_blocking_finding_is_rejected(self) -> None:
+        task = self._task()
+        wrong = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "All good.",
+                "requirements": [
+                    {"requirement": "It is done", "verdict": "pass", "note": ""}
+                ],
+                "blocking": ["The change breaks the widget"],
+            }
+        )
+        client = ScriptedModelClient([wrong])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "error")
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertNotEqual(stored["status"], "done")
+        self.assertEqual(
+            stored["result"]["review"]["status"], "error"
+        )
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "the verdict is pass while blocking states: "
+            "The change breaks the widget",
+            correction,
+        )
+
+    def test_a_review_passing_a_failed_recorded_check_is_rejected(
+        self,
+    ) -> None:
+        task = self._task()
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "pass",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c \"print('task')\"",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        client = ScriptedModelClient([PASS, FAIL])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "fail")
+        self.assertEqual(len(client.requests), 2)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "recorded check for 'task test command' did not pass (exit 1)",
+            correction,
+        )
+        final = get_task(self.layout, task["id"])
+        assert final is not None
+        self.assertNotEqual(final["status"], "done")
+
+    def test_a_review_fail_with_no_finding_is_rejected(self) -> None:
+        task = self._task()
+        empty_fail = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "It is not right.",
+                "requirements": [
+                    {"requirement": "It is done", "verdict": "pass", "note": ""}
+                ],
+                "blocking": [],
+            }
+        )
+        client = ScriptedModelClient([empty_fail, FAIL])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "fail")
+        self.assertEqual(len(client.requests), 2)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "the verdict is fail but the review states no blocking finding "
+            "or failed criterion",
+            correction,
+        )
+
+    def test_a_review_without_a_valid_verdict_is_asked_again(self) -> None:
+        task = self._task()
+        client = ScriptedModelClient(["not json"] * 6 + [PASS])
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.requests), 7)
+
     def test_unusable_review_is_an_error_not_a_pass(self) -> None:
         task = self._task()
         result = run_task_review(
@@ -923,7 +1181,7 @@ class TaskReviewTest(unittest.TestCase):
             self.layout,
             "Add a note",
             ["Create note.md"],
-            ["The file exists"],
+            ["It is done"],
             repo_id="main",
             test_command=["python", "-c", "print('task')"],
         )
@@ -985,7 +1243,7 @@ class TaskReviewTest(unittest.TestCase):
             self.layout,
             "First",
             ["Write a note"],
-            ["The note exists"],
+            ["It is done"],
             repo_id="main",
             plan_id="p1",
             order=1,

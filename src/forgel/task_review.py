@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .artifacts import write_text
-from . import activity, contract, git_ops, prerelease, specs
+from . import activity, contract, git_ops, prerelease, specs, verdict_gate
 from .config import Settings
 from .instructions import instruction_context
 from .layout import ProjectLayout
@@ -742,7 +742,8 @@ calls. Return exactly one JSON object:
   "blocking": ["blocking defect, if any"]
 }
 
-A pass with a non-empty "blocking" list is a fail.
+A pass with a non-empty "blocking" list is incorrect and is returned to you
+with the concrete errors to correct.
 """
 
 
@@ -768,8 +769,6 @@ def _parse_review(raw: str) -> dict[str, Any]:
         for item in data.get("blocking", [])
         if str(item).strip()
     ]
-    if verdict == "pass" and blocking:
-        verdict = "fail"
     requirements = data.get("requirements", [])
     if not isinstance(requirements, list):
         requirements = []
@@ -950,9 +949,9 @@ def _review_window(
     return config.models.context_window
 
 
-def _expected_acceptance(
+def _expected_criteria(
     layout: ProjectLayout, task: Mapping[str, Any]
-) -> int:
+) -> list[str]:
     spec_ref = str(task.get("spec") or "").strip()
     if spec_ref:
         try:
@@ -963,12 +962,52 @@ def _expected_acceptance(
             section = text.split("## Acceptance", 1)[1].split(
                 "\n## ", 1
             )[0]
-            return sum(
-                1
+            items = [
+                line.strip()[2:].strip()
                 for line in section.splitlines()
                 if line.strip().startswith("- ")
-            )
-    return len(task.get("acceptance") or [])
+            ]
+            items = [
+                item
+                for item in items
+                if item and "see the task specification" not in item
+            ]
+            if items:
+                return items
+    return [
+        str(item).strip()
+        for item in (task.get("acceptance") or [])
+        if str(item).strip()
+    ]
+
+
+def _review_errors(
+    layout: ProjectLayout, task: Mapping[str, Any], parsed: Mapping[str, Any]
+) -> list[str]:
+    result = dict(task.get("result") or {})
+    qa = result.get("qa") if isinstance(result.get("qa"), Mapping) else {}
+    evidence = {
+        "criteria": _expected_criteria(layout, task),
+        "qa_status": str(qa.get("status") or ""),
+        "checks": [
+            dict(item)
+            for item in (qa.get("checks") or [])
+            if isinstance(item, Mapping)
+        ],
+    }
+    return verdict_gate.review_result_errors(parsed, evidence)
+
+
+def _review_correction_message(errors: list[str]) -> str:
+    return (
+        "The review result is incorrect and cannot be accepted. Concrete "
+        "errors:\n"
+        + "\n".join("- " + item for item in errors)
+        + "\nCorrect the verdict and requirements to match the evidence. "
+        "Return exactly one JSON verdict object with verdict, summary, "
+        "requirements and blocking. Do not use tool-call markup, XML, "
+        "provider-specific function calls or prose."
+    )
 
 
 def run_task_review(
@@ -1165,19 +1204,18 @@ def _run_task_review(
                     )
                 )
                 continue
-            expected = _expected_acceptance(layout, task)
-            if expected and len(parsed["requirements"]) < expected:
-                messages.append(ModelMessage("assistant", raw.strip()))
+            errors = _review_errors(layout, task, parsed)
+            if errors:
+                if not observations:
+                    messages.append(
+                        ModelMessage("assistant", raw.strip())
+                    )
                 messages.append(
                     ModelMessage(
-                        "user",
-                        "The verdict must cover every acceptance criterion: "
-                        f"{expected} criteria, "
-                        f"{len(parsed['requirements'])} covered. Return one "
-                        "requirement entry per criterion, using the criterion "
-                        "text as the requirement, and keep the verdict.",
+                        "user", _review_correction_message(errors)
                     )
                 )
+                parsed = None
                 continue
             break
         if not actions:
@@ -1201,24 +1239,6 @@ def _run_task_review(
             ReviewResult(
                 status="error",
                 summary="the reviewer did not return a verdict",
-            ),
-            log,
-        )
-    expected = _expected_acceptance(layout, task)
-    if expected and len(parsed["requirements"]) < expected:
-        return _record_review(
-            ledger,
-            layout,
-            project,
-            task,
-            ReviewResult(
-                status="error",
-                summary=(
-                    "the review did not cover every acceptance "
-                    f"criterion ({len(parsed['requirements'])}/{expected}); "
-                    f"reviewer verdict: {parsed['verdict']}"
-                ),
-                output=_cap(raw, MAX_QA_CHARS),
             ),
             log,
         )

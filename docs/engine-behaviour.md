@@ -536,20 +536,39 @@ release is a new version, never a rewrite of the published one: a version that
 is already published is refused for a later change, and the published version's
 own record and its entry in the change history stay exactly as published.
 
-**A verdict is reconciled with the recorded checks.** Before an audit
-concludes, the auditor's verdict is compared with the unit suite and program
-end-to-end results the audit executed for the release across its repositories.
-When any recorded result exited with failure while the auditor answered PASS,
-the auditor is asked again for the same change set with every failing result —
-the check, its failure outcome and the recorded output — among its inputs, and
-the earlier PASS never concludes the audit: the result is the verdict returned
-after seeing the failing results. The audit report shows the failing evidence,
-that the auditor was asked again, the number of repeated calls and the outcome
-of the repeated audit. A further PASS that is still contradicted by the failing
-results is followed by another auditor call, without any added limit or counter:
-the audit ends only through the causes that already end it. A clean run and a
-verdict other than PASS keep the single answer, and the audit rules and result
-shape are unchanged.
+**Every verdict is judged before anything is published.** Every release audit
+result, whether it reports a pass or a fail, is judged before any publication
+step against the same recorded evidence the audit was performed on: the
+delivered change set, the recorded outcomes of the checks run for that audit,
+the acceptance evidence of the release's tasks, the recorded scope of the
+release and the recorded owner decisions. A result is incorrect when its
+verdict contradicts that evidence — a pass while a required check failed, while
+the result records a blocking finding or while an acceptance criterion has no
+evidence; a fail that states no finding or a finding the evidence does not
+support; a verdict that is missing or contradicts the result's own content; or
+a result that does not cover with evidence an acceptance criterion it was asked
+to judge. An incorrect result is never accepted for publication: nothing is
+published on its basis and the auditor is asked again with the concrete errors
+named. An answer that carries no valid verdict is asked again and does not end
+the release on its own, without a repeat counter or hard limit. Judging a
+result adds no findings of its own and never replaces the auditor.
+
+A correct result proceeds by the release policy: a pass publishes after the
+internal alpha versions have been replaced by the final version; a fail
+carrying a critical or major finding sends that finding back to work and
+publishes nothing; a fail carrying only non-blocking findings publishes with
+its findings kept in the audit report. The task review result is judged by the
+same validity check before the task becomes complete: a review that does not
+cover every acceptance criterion it was asked to judge, that passes while a
+criterion failed or lacks evidence, or whose verdict contradicts the recorded
+outcomes of the checks run for that task is never accepted and the reviewer is
+asked again with the concrete errors named. A result produced in one audit
+pass and one produced through helper reviewers is judged by the same rules,
+helper output is evidence and never the verdict, and a result delivered
+through declared actions or as text when none are declared receives the same
+decision. The release record reports the returned verdict and findings, the
+gate's decision, the errors named on a re-ask, and the internal alpha versions
+replaced by the final version.
 
 **Audit findings.** A finding does not stop the train by itself. The audit
 model receives the unit and program run results and decides the action for
@@ -602,11 +621,24 @@ confirm each of the following from the text above:
   no action, the runtime creates no task from a finding or a failed command,
   and a blocking finding without a usable action stops the release for the
   controlling agent;
-- a PASS contradicting a failing recorded check never concludes the audit: the
-  auditor is asked again with every failing result among its inputs, the audit
-  report shows the failing evidence, the repeated calls and the repeated
-  outcome, a further contradicted PASS is followed by another auditor call with
-  no added limit, and a clean run or non-PASS verdict keeps one answer;
+- every audit result, pass or fail, is judged before publication on its
+  recorded evidence, an incorrect result publishes nothing and is returned to
+  the auditor with the concrete errors named, an answer without a valid verdict
+  is asked again without a repeat counter or hard limit, a correct pass
+  publishes after the internal alpha versions are replaced by the final
+  version, a fail with a critical or major finding goes back to work without
+  publication, and a fail with only non-blocking findings publishes with its
+  findings kept in the audit report;
+- a task review that does not cover every acceptance criterion, passes while a
+  criterion failed or lacks evidence, or contradicts the recorded check
+  outcomes is never accepted and is returned to the reviewer with the concrete
+  errors named;
+- one audit pass and helper reviewers receive the same decision with helper
+  output treated as evidence and never the verdict, and declared actions and
+  text answers receive the same decision;
+- the release record states the returned verdict and findings, the gate's
+  decision, the errors named on a re-ask, and the internal alpha versions
+  replaced by the final version;
 - only a critical or major finding sends the change set back, and a failing
   audit without a blocking finding still publishes with its findings kept in
   the audit report;

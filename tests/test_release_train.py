@@ -43,6 +43,7 @@ from forgel.release_train import (
     _audit_observation,
     _parse_audit,
     _publish_dirty_paths,
+    _render_release_record,
     _route_findings,
     _slice_lines,
     _split_audit_diff,
@@ -457,6 +458,12 @@ class ReleaseTrainTest(unittest.TestCase):
             "revisions": {
                 str(task["id"]): _task_revision(task) for task in items
             },
+            "verdict_gate": {
+                "decision": "agree",
+                "reason": "The audit result is correct.",
+                "errors": [],
+                "at": "2026-11-20T00:00:00+00:00",
+            },
         }
         record.update(audit)
         release["audit"] = record
@@ -755,6 +762,13 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("## [1.9.0]", changelog)
         self.assertIn("Add a widget", changelog)
         self.assertIn("## [1.8.5]", changelog)
+        release_record = self.layout.artifact(
+            f"docs/program/releases/{release['id']}/release.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("## Release audit", release_record)
+        self.assertIn("- Verdict: pass", release_record)
+        self.assertIn("- Gate decision: agree", release_record)
+        self.assertIn("## Final versioning", release_record)
         plan = (
             self.layout.repo_path("web")
             / "releases"
@@ -1113,6 +1127,8 @@ class ReleaseTrainTest(unittest.TestCase):
                     },
                     "files_changed": [],
                     "git": {"base": sha, "head": sha},
+                    "qa": {"status": "pass"},
+                    "review": {"status": "pass"},
                 },
             )
         items = [
@@ -1544,9 +1560,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 "findings": [fixed],
             }
         )
-        client = ScriptedModelClient(
-            [audit, GATE_AGREE, corrected, GATE_AGREE]
-        )
+        client = ScriptedModelClient([audit, corrected, GATE_AGREE])
 
         process_releases(
             self.settings,
@@ -1572,15 +1586,14 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(len(created), 1)
         self.assertEqual(created[0]["status"], "pending")
-        self.assertEqual(len(client.requests), 4)
+        self.assertEqual(len(client.requests), 3)
         correction = " ".join(
-            message.content for message in client.requests[2]
+            message.content for message in client.requests[1]
         )
         self.assertIn("You are the release audit.", correction)
-        self.assertIn("could not be routed", correction)
+        self.assertIn("not one of the project repositories", correction)
         self.assertIn("unknown repository: 'forgel'", correction)
-        self.assertIn("Known repository ids: api, web", correction)
-        self.assertIn("task.repo_id", correction)
+        self.assertIn("known repositories: api, web", correction)
 
     def test_a_code_defect_returns_its_task_to_implementation(self) -> None:
         release, task = self._release()
@@ -5049,11 +5062,11 @@ class ReleaseTrainTest(unittest.TestCase):
             "a decision recorded in FORGEL.md is the owner's decision", text
         )
 
-    def test_a_failing_recorded_check_is_context_not_a_runtime_recheck(
+    def test_a_pass_contradicting_a_failing_recorded_check_is_returned(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5065,7 +5078,7 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         for request in client.requests:
             prompt = request[1].content
             self.assertIn('"run_results"', prompt)
@@ -5074,16 +5087,22 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn(
             "UNIT-FAILURE-OUTPUT", client.requests[0][1].content
         )
+        correction = client.requests[1][-1].content
+        self.assertIn("failed with exit code 1", correction)
+        self.assertIn("python3 -m unittest", correction)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "pass")
-        self.assertEqual(audit.get("calls"), 1)
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("calls"), 2)
+        history = audit.get("verdict_gate_history") or []
+        self.assertEqual(history[0]["decision"], "return")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
         self.assertNotIn("reinvoked_for", audit)
 
     def test_an_e2e_exit_code_is_in_the_audit_context(self) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5095,16 +5114,23 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         for request in client.requests:
             prompt = request[1].content
             self.assertIn('"command": "python3 tests/e2e.py"', prompt)
             self.assertIn('"exit_code": 2', prompt)
+        correction = client.requests[1][-1].content
+        self.assertIn("program end-to-end check `python3 tests/e2e.py`", correction)
+        self.assertIn("failed with exit code 2", correction)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "pass")
-        self.assertEqual(audit.get("calls"), 1)
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit.get("calls"), 2)
+        self.assertEqual(
+            audit["verdict_gate_history"][0]["decision"], "return"
+        )
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
         self.assertNotIn("reinvoked_for", audit)
 
     def test_a_clean_run_asks_the_auditor_and_its_gate(self) -> None:
@@ -5150,15 +5176,8 @@ class ReleaseTrainTest(unittest.TestCase):
 
     def test_the_gate_reviews_a_pass_and_returns_it(self) -> None:
         release, task = self._release()
-        corrected = json.dumps(
-            {
-                "verdict": "fail",
-                "summary": "No blocking findings remain.",
-                "findings": [],
-            }
-        )
         client = ScriptedModelClient(
-            [PASS_AUDIT, GATE_RETURN, corrected, GATE_AGREE]
+            [PASS_AUDIT, GATE_RETURN, MINOR_AUDIT, GATE_AGREE]
         )
         passed = self._audit_with_results(release, task, client)
 
@@ -5174,11 +5193,11 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(audit["verdict_gate"]["decision"], "agree")
         self.assertEqual(audit.get("calls"), 2)
 
-    def test_a_pass_with_a_failing_check_is_not_repeated_by_the_runtime(
+    def test_a_pass_with_a_failing_check_is_returned_to_the_auditor(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5190,14 +5209,53 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
+        correction = client.requests[1][-1].content
+        self.assertIn("failed with exit code 1", correction)
+        self.assertIn("python3 -m unittest", correction)
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+        self.assertEqual(
+            audit["verdict_gate_history"][0]["decision"], "return"
+        )
         self.assertEqual(stored.get("status"), "ready")
 
-    def test_the_audit_report_has_no_runtime_recheck_section(self) -> None:
+    def test_an_incorrect_pass_is_not_published_when_never_corrected(
+        self,
+    ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([PASS_AUDIT])
+        passed = self._audit_with_results(
+            release,
+            task,
+            client,
+            units=(
+                "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+                [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+            ),
+        )
+
+        self.assertFalse(passed)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertNotIn(
+            stored.get("status"), {"ready", "tagged", "released"}
+        )
+        audit = stored.get("audit") or {}
+        self.assertNotEqual(audit.get("verdict"), "pass")
+        self.assertEqual(
+            audit["verdict_gate_history"][0]["decision"], "return"
+        )
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_the_audit_report_states_gate_decision_and_reask_errors(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5213,13 +5271,19 @@ class ReleaseTrainTest(unittest.TestCase):
             f"docs/program/releases/{release['id']}/audit.md"
         ).read_text(encoding="utf-8")
         self.assertNotIn("## Recorded check reconciliation", report)
-        self.assertIn("- Verdict: pass", report)
+        self.assertIn("- Verdict: fail", report)
+        self.assertIn("The widget import is unused", report)
+        self.assertIn("## Audit verdict gate", report)
+        self.assertIn("- Decision: agree", report)
+        self.assertIn("### Gate errors named on a re-ask", report)
+        self.assertIn("Return 1 (returned pass)", report)
+        self.assertIn("failed with exit code 2", report)
 
     def test_run_results_lists_every_recorded_command_exit_code(
         self,
     ) -> None:
         release, task = self._release()
-        client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
         passed = self._audit_with_results(
             release,
             task,
@@ -5236,7 +5300,7 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
         self.assertTrue(passed)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         prompt = client.requests[0][1].content
         for marker in (
             '"command": "api unit command"',
@@ -5247,6 +5311,365 @@ class ReleaseTrainTest(unittest.TestCase):
             '"exit_code": 3',
         ):
             self.assertIn(marker, prompt)
+        correction = client.requests[1][-1].content
+        for marker in (
+            "api unit command",
+            "web unit command",
+            "acceptance e2e command",
+            "exit code 1",
+            "exit code 2",
+            "exit code 3",
+        ):
+            self.assertIn(marker, correction)
+
+    def test_a_pass_while_the_result_records_a_blocking_finding_is_returned(
+        self,
+    ) -> None:
+        release, task = self._release()
+        blocking_pass = json.dumps(
+            {
+                "verdict": "pass",
+                "summary": "The release holds.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "The widget has no test",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Prove the widget renders",
+                            "request": "The widget renders the saved value.",
+                            "acceptance": [
+                                "The rendered widget shows the value."
+                            ],
+                            "repo_id": "web",
+                        },
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient(
+            [blocking_pass, MINOR_AUDIT, GATE_AGREE]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "the verdict is pass while finding 1 is blocking (critical)",
+            correction,
+        )
+        self.assertIn("The widget has no test", correction)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit["verdict_gate_history"][0]["decision"], "return")
+        self.assertEqual(audit["verdict"], "fail")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+
+    def test_a_pass_without_acceptance_evidence_is_returned(self) -> None:
+        release, task = self._release()
+        data = dict(task.get("result") or {})
+        data["review"] = {"status": "fail", "summary": "the review failed"}
+        update_task(self.layout, str(task["id"]), result=data)
+        task = get_task(self.layout, str(task["id"])) or task
+        client = ScriptedModelClient([PASS_AUDIT, MINOR_AUDIT, GATE_AGREE])
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "acceptance criterion 'The widget is rendered'", correction
+        )
+        self.assertIn(f"of task {task['id']} has no evidence", correction)
+        self.assertIn("the review is fail", correction)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit["verdict_gate_history"][0]["decision"], "return")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+
+    def test_a_fail_stating_no_finding_is_returned(self) -> None:
+        release, task = self._release()
+        empty_fail = json.dumps(
+            {"verdict": "fail", "summary": "Nothing is right.", "findings": []}
+        )
+        client = ScriptedModelClient([empty_fail, MINOR_AUDIT, GATE_AGREE])
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "the verdict is fail but the result states no finding", correction
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit["verdict_gate_history"][0]["decision"], "return")
+        self.assertEqual(audit["verdict"], "fail")
+        self.assertEqual(len(audit.get("findings") or []), 1)
+
+    def test_a_fail_with_an_unsupported_finding_is_returned(self) -> None:
+        release, task = self._release()
+        unsupported = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The release fails.",
+                "findings": [
+                    {
+                        "severity": "minor",
+                        "repo_id": "web",
+                        "issue": "",
+                        "evidence": "",
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient(
+            [unsupported, MINOR_AUDIT, GATE_AGREE]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+        correction = client.requests[1][-1].content
+        self.assertIn(
+            "finding 1 states no concrete issue or evidence", correction
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit["verdict_gate_history"][0]["decision"], "return")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+
+    def test_an_answer_without_a_valid_verdict_is_asked_again_without_a_limit(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            ["no verdict"] * 8 + [PASS_AUDIT, GATE_AGREE]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 10)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit["verdict_gate"]["decision"], "agree")
+        self.assertLessEqual(int(audit.get("calls") or 0), 9)
+
+    def test_actions_and_text_deliver_the_same_gate_decision(self) -> None:
+        units = (
+            "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+            [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+        )
+        text_release, text_task = self._release(
+            release_id="20261120120000_textgate",
+            title="Text gate",
+        )
+        text_client = ScriptedModelClient(
+            [PASS_AUDIT, MINOR_AUDIT, GATE_AGREE]
+        )
+        text_passed = self._audit_with_results(
+            text_release, text_task, text_client, units=units
+        )
+        native_release, native_task = self._release(
+            release_id="20261120120000_nativegate",
+            title="Native gate",
+        )
+        native_client = _GateToolClient(
+            [
+                _submit_reply("audit-1", PASS_AUDIT),
+                _submit_reply("audit-2", MINOR_AUDIT),
+            ],
+            [_gate_agree_reply("gate-1")],
+        )
+        native_passed = self._audit_with_results(
+            native_release, native_task, native_client, units=units
+        )
+
+        self.assertTrue(text_passed)
+        self.assertTrue(native_passed)
+        self.assertEqual(len(text_client.requests), 3)
+        self.assertEqual(len(native_client.audit_requests), 2)
+        self.assertEqual(len(native_client.gate_requests), 1)
+        text_stored = load_release(self.layout, str(text_release["id"]))
+        native_stored = load_release(
+            self.layout, str(native_release["id"])
+        )
+        assert text_stored is not None and native_stored is not None
+        text_history = text_stored["audit"]["verdict_gate_history"]
+        native_history = native_stored["audit"]["verdict_gate_history"]
+        self.assertEqual(
+            [entry["decision"] for entry in text_history],
+            [entry["decision"] for entry in native_history],
+        )
+        self.assertEqual(
+            text_history[0]["errors"], native_history[0]["errors"]
+        )
+        self.assertIn(
+            "failed with exit code 1", text_history[0]["errors"][0]
+        )
+        self.assertEqual(
+            text_stored["audit"]["verdict"], native_stored["audit"]["verdict"]
+        )
+        self.assertEqual(
+            native_stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
+
+    def test_helper_reviewers_give_the_same_decision_and_are_evidence_only(
+        self,
+    ) -> None:
+        units = (
+            "$ python3 -m unittest\nexit 1\nUNIT-FAILURE-OUTPUT",
+            [("python3 -m unittest", 1, "UNIT-FAILURE-OUTPUT")],
+        )
+        direct_release, direct_task = self._release(
+            release_id="20261120120000_directgate",
+            title="Direct gate",
+        )
+        direct_client = ScriptedModelClient(
+            [PASS_AUDIT, MINOR_AUDIT, GATE_AGREE]
+        )
+        direct_passed = self._audit_with_results(
+            direct_release, direct_task, direct_client, units=units
+        )
+
+        help_release, help_task = self._release(
+            release_id="20261120120000_helpgate",
+            title="Helper gate",
+        )
+        help_client = ScriptedModelClient(
+            [PASS_AUDIT, MINOR_AUDIT, GATE_AGREE]
+        )
+        helper_evidence = [
+            {
+                "scope": "web:alpha.py",
+                "findings": [
+                    {
+                        "kind": "code_defect",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "HELPER-FINDING-MARKER",
+                    }
+                ],
+            }
+        ]
+        with patch(
+            "forgel.release_train._repo_diff",
+            return_value=self._oversized_diff(),
+        ), patch(
+            "forgel.release_train._run_chunk_reviews",
+            return_value=helper_evidence,
+        ), patch(
+            "forgel.release_train._run_program_units",
+            return_value=units,
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            helper_passed = audit_release(
+                replace(self.settings, context_window=20_000),
+                self.layout,
+                self.project,
+                help_release,
+                [help_task],
+                help_client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(direct_passed)
+        self.assertTrue(helper_passed)
+        direct_stored = load_release(
+            self.layout, str(direct_release["id"])
+        )
+        help_stored = load_release(self.layout, str(help_release["id"]))
+        assert direct_stored is not None and help_stored is not None
+        direct_history = direct_stored["audit"]["verdict_gate_history"]
+        help_history = help_stored["audit"]["verdict_gate_history"]
+        self.assertEqual(
+            direct_history[0]["errors"], help_history[0]["errors"]
+        )
+        self.assertEqual(
+            direct_stored["audit"]["verdict"], help_stored["audit"]["verdict"]
+        )
+        help_findings = help_stored["audit"].get("findings") or []
+        self.assertNotIn(
+            "HELPER-FINDING-MARKER",
+            json.dumps(help_findings),
+        )
+        self.assertIn(
+            "HELPER-FINDING-MARKER",
+            help_client.requests[0][1].content,
+        )
+
+    def test_the_release_record_reports_audit_gate_and_final_versions(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        release["audit"] = {
+            "verdict": "fail",
+            "summary": "One style issue remains.",
+            "findings": [
+                {
+                    "severity": "minor",
+                    "kind": "code_defect",
+                    "repo_id": "web",
+                    "issue": "The widget import is unused",
+                    "suggestion": "Remove the unused import",
+                }
+            ],
+            "verdict_gate": {
+                "decision": "agree",
+                "reason": "The failed result is supported.",
+                "errors": [],
+            },
+            "verdict_gate_history": [
+                {
+                    "decision": "return",
+                    "reason": "The audit result contradicts the recorded evidence.",
+                    "errors": [
+                        "the verdict is pass while the required unit suite "
+                        "check `python3 -m unittest` failed with exit code 1"
+                    ],
+                    "verdict": "pass",
+                },
+                {
+                    "decision": "agree",
+                    "reason": "The failed result is supported.",
+                    "errors": [],
+                    "verdict": "fail",
+                },
+            ],
+        }
+        release["versions_finalized"] = True
+        release["version_replacements"] = [
+            {
+                "repo": "web",
+                "path": "pyproject.toml",
+                "from": "1.9.0-alpha.2",
+                "to": "1.9.0",
+            }
+        ]
+        record = _render_release_record(release)
+
+        self.assertIn("## Release audit", record)
+        self.assertIn("- Verdict: fail", record)
+        self.assertIn("The widget import is unused", record)
+        self.assertIn("- Gate decision: agree", record)
+        self.assertIn("## Final versioning", record)
+        self.assertIn("Gate errors named on a re-ask", record)
+        self.assertIn("failed with exit code 1", record)
+        self.assertIn("python3 -m unittest", record)
+        self.assertIn("1.9.0-alpha.2 -> 1.9.0", record)
+        self.assertIn("pyproject.toml", record)
 
     def test_fail_findings_are_routed_after_the_gate_agrees(self) -> None:
         release, task = self._release()
@@ -5315,7 +5738,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 ledger=self.ledger,
             )
             self.assertFalse(failed)
-            client = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
+            client = ScriptedModelClient([MINOR_AUDIT, GATE_AGREE])
             passed = audit_release(
                 self.settings,
                 self.layout,
@@ -5337,7 +5760,7 @@ class ReleaseTrainTest(unittest.TestCase):
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         audit = stored.get("audit") or {}
-        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("verdict"), "fail")
         self.assertEqual(audit.get("calls"), 1)
         self.assertNotIn("reinvoked_for", audit)
 

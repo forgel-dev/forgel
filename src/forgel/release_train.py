@@ -32,6 +32,7 @@ from . import (
     prerelease,
     questions as question_store,
     tasks,
+    verdict_gate,
     versions,
 )
 from . import product as product_layer
@@ -474,23 +475,29 @@ _AUDIT_SUBAGENT_NATIVE_INSTRUCTION = (
 
 AUDIT_VERDICT_GATE_PROMPT = """You review one release audit result before
 the runtime acts on it, whether the auditor returned pass or fail. You do not
-audit the change set again, edit code, write requirements or route findings.
-Your only task is to decide whether the auditor's result is correct on the
-same data the auditor saw: the release record, bounded scope, roadmap,
-planned releases, request history, recorded run exit codes, unit and
-end-to-end results, and diffs.
+audit the change set again, edit code, write requirements, add findings of
+your own or route findings. Your only task is to judge whether the returned
+result is valid against the same recorded evidence the audit was performed
+on: the delivered change set, the release record and bounded scope,
+roadmap, planned releases, request history, recorded run exit codes and
+outputs, unit and end-to-end results, the acceptance evidence of the release's
+tasks, and the recorded owner decisions.
 
-Agree with the result when it is justified: a pass is supported by the
-delivered change set, the scope, the evidence and the recorded check exit
-codes; or a fail has a blocking finding within the audited release's bounded
-scope that is supported by the data and evidence.
-Return the result to the auditor when the auditor made a mistake: a finding
-is out of scope (functionality assigned to another planned release or recorded
-on the roadmap for a later release is forbidden in this release's scope),
-contradicts the data, evidence or recorded exit codes, invents a missing
-change, misses a defect the data shows, or the verdict should be the
-opposite. In that case state the concrete errors so the auditor can correct
-them.
+Agree with the result when its verdict and findings are consistent with that
+evidence: a pass while every required check passed, no blocking finding is
+recorded and every acceptance criterion has evidence; or a fail with at least
+one finding the evidence supports and a usable action where the finding is
+blocking. A fail carrying only non-blocking supported findings is valid.
+Return the result to the auditor when the result contradicts the evidence: a
+pass while a required check failed, while the result records a blocking
+finding or while an acceptance criterion has no evidence; a fail that states
+no finding or a finding the evidence does not support; a finding outside the
+audited release's bounded scope, or a blocking finding without a usable
+action; a verdict that is missing or contradicts the result's own content; or
+an acceptance criterion or requirement the result was asked to judge that it
+does not cover with evidence. Name the concrete errors so the auditor can
+correct them. Never add a new finding and never replace the auditor's
+verdict: only return the result with the errors it must correct.
 
 Use the declared native tools when the model service supports them: call
 agree or return with your reason and errors, and call context_page to read a
@@ -3008,6 +3015,54 @@ def _write_audit_coverage(
     )
 
 
+def _render_audit_gate(audit: Mapping[str, Any]) -> str:
+    gate = audit.get("verdict_gate") or {}
+    history = [
+        entry
+        for entry in (audit.get("verdict_gate_history") or [])
+        if isinstance(entry, Mapping)
+    ]
+    if not gate and not history:
+        return ""
+    lines = [
+        "",
+        "## Audit verdict gate",
+        "",
+        f"- Decision: {gate.get('decision') or '—'}",
+    ]
+    if gate.get("reason"):
+        lines.append(f"- Reason: {gate.get('reason')}")
+    errors = [
+        str(entry).strip()
+        for entry in (gate.get("errors") or [])
+        if str(entry).strip()
+    ]
+    if errors:
+        lines.append("- Errors on the returned result:")
+        lines.extend("- " + entry for entry in errors)
+    returns = [
+        entry
+        for entry in history
+        if str(entry.get("decision") or "") == "return"
+    ]
+    if returns:
+        lines.append(f"- Re-asks: {len(returns)}")
+        lines.append("")
+        lines.append("### Gate errors named on a re-ask")
+        lines.append("")
+        for index, entry in enumerate(returns, 1):
+            returned = entry.get("verdict") or "unknown"
+            lines.append(
+                f"- Return {index} (returned {returned}): "
+                f"{entry.get('reason') or '—'}"
+            )
+            for entry_error in entry.get("errors") or []:
+                text = str(entry_error).strip()
+                if text:
+                    lines.append("  - " + text)
+    return "\n".join(lines)
+
+
 def _render_audit(
     release: Mapping[str, Any], audit: Mapping[str, Any]
 ) -> str:
@@ -3072,6 +3127,7 @@ def _render_audit(
 ## Findings
 
 {lines or '- none'}
+{_render_audit_gate(audit)}
 {reconciliation}"""
 
 
@@ -3468,6 +3524,65 @@ def _context_page_text(
         return f"cannot read that context: {exc}"
 
 
+def _audit_acceptance_rows(
+    items: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for task in items:
+        result = task.get("result") or {}
+        qa = result.get("qa") if isinstance(result.get("qa"), Mapping) else {}
+        review = (
+            result.get("review")
+            if isinstance(result.get("review"), Mapping)
+            else {}
+        )
+        rows.append(
+            {
+                "id": task.get("id"),
+                "title": task.get("title"),
+                "status": task.get("status"),
+                "acceptance": list(task.get("acceptance") or []),
+                "qa_status": str(qa.get("status") or ""),
+                "review_status": str(review.get("status") or ""),
+            }
+        )
+    return rows
+
+
+def _audit_validity_errors(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    parsed: Mapping[str, Any],
+    run_results: list[dict[str, Any]],
+    items: list[dict[str, Any]],
+) -> list[str]:
+    """The concrete contradictions a returned audit result has with its data."""
+
+    known_repos = [
+        str(entry.get("id"))
+        for entry in manifest_entries(layout)
+        if str(entry.get("id") or "").strip()
+    ]
+    evidence = {
+        "required_checks": [dict(item) for item in (run_results or [])],
+        "tasks": _audit_acceptance_rows(items),
+        "known_repos": known_repos,
+    }
+    errors = verdict_gate.audit_result_errors(parsed, evidence)
+    if str(parsed.get("verdict") or "").lower() != "pass":
+        blocking = [
+            finding
+            for _index, finding in verdict_gate.blocking_findings(parsed)
+        ]
+        if blocking:
+            problem = _audit_findings_problem(layout, release, blocking)
+            if problem:
+                errors.append(
+                    "the audit findings cannot be acted on: " + problem
+                )
+    return errors
+
+
 def _audit_verdict_gate(
     layout: ProjectLayout,
     project: Mapping[str, Any],
@@ -3813,6 +3928,8 @@ def audit_release(
     ) + _recorded_runs(e2e_text, "e2e")
     audit["phase"] = "model"
     audit["calls"] = 0
+    audit["verdict_gate_history"] = []
+    audit.pop("verdict_gate", None)
     audit.pop("reinvoked_for", None)
     audit.pop("reinvocations", None)
     audit.pop("failing_evidence", None)
@@ -4029,33 +4146,64 @@ def audit_release(
                     f"verdict {parsed.get('verdict') or 'unknown'}",
                 )
                 last_action_id = audit_action.id
-            gate = _audit_verdict_gate(
-                layout,
-                project,
-                release,
-                window,
-                extra_context,
-                parsed,
-                client,
-                model_name,
-                log,
+            validity_errors = _audit_validity_errors(
+                layout, release, parsed, run_results, items
             )
-            audit["verdict_gate"] = {
+            if validity_errors:
+                gate = {
+                    "decision": "return",
+                    "reason": (
+                        "The audit result contradicts the recorded evidence."
+                    ),
+                    "errors": validity_errors,
+                    "calls": 0,
+                }
+            else:
+                gate = _audit_verdict_gate(
+                    layout,
+                    project,
+                    release,
+                    window,
+                    extra_context,
+                    parsed,
+                    client,
+                    model_name,
+                    log,
+                )
+            gate_entry = {
                 "decision": gate["decision"],
                 "reason": gate.get("reason", ""),
                 "errors": list(gate.get("errors") or []),
                 "at": _now(),
+                "verdict": str(parsed.get("verdict") or ""),
+                "findings": len(parsed.get("findings") or []),
             }
+            audit["verdict_gate"] = {
+                "decision": gate["decision"],
+                "reason": gate.get("reason", ""),
+                "errors": list(gate.get("errors") or []),
+                "at": gate_entry["at"],
+                "calls": int(gate.get("calls") or 0),
+            }
+            history = list(audit.get("verdict_gate_history") or [])
+            history.append(gate_entry)
+            audit["verdict_gate_history"] = history
             release["audit"] = audit
             save_release(layout, release)
             if gate["decision"] == "return":
                 gate_returns += 1
                 previous_audit = last_action_id
+                named = "; ".join(
+                    str(entry).strip()
+                    for entry in (gate.get("errors") or [])
+                    if str(entry).strip()
+                )
                 log(
                     f"[release] {release['id']}: the audit verdict gate "
                     f"returned the audit result: "
-                    f"{gate.get('reason') or 'no reason given'}; asking "
-                    f"the auditor again ({gate_returns})"
+                    f"{gate.get('reason') or 'no reason given'}"
+                    + (f" (errors: {named})" if named else "")
+                    + f"; asking the auditor again ({gate_returns})"
                 )
                 if not native:
                     messages.append(ModelMessage("assistant", raw))
@@ -5145,6 +5293,13 @@ def _unpublished_reason(
             "the release audit verdict covers another change set; "
             "audit this change set again before publishing"
         )
+    gate = dict(audit.get("verdict_gate") or {})
+    if str(gate.get("decision") or "").strip().lower() != "agree":
+        return (
+            "the release audit verdict has no audit verdict gate agreement; "
+            "the result must be judged on its recorded evidence before "
+            "anything is published"
+        )
     blocking = [
         finding
         for finding in audit.get("findings") or []
@@ -5389,6 +5544,54 @@ def _render_release_record(release: Mapping[str, Any]) -> str:
         f"{data.get('detail') or '—'} |"
         for repo_id, data in (release.get("repos") or {}).items()
     )
+    audit = dict(release.get("audit") or {})
+    findings = [
+        item
+        for item in (audit.get("findings") or [])
+        if isinstance(item, Mapping)
+    ]
+    finding_lines = "\n".join(
+        "- [{severity}] [{kind}] {repo}: {issue}{detail}".format(
+            severity=item.get("severity") or "minor",
+            kind=item.get("kind") or "requirement_gap",
+            repo=item.get("repo_id") or "—",
+            issue=item.get("issue") or "—",
+            detail=(
+                " — " + str(item.get("suggestion"))
+                if item.get("suggestion")
+                else ""
+            ),
+        )
+        for item in findings
+    ) or "- none"
+    gate = dict(audit.get("verdict_gate") or {})
+    returns = [
+        entry
+        for entry in (audit.get("verdict_gate_history") or [])
+        if isinstance(entry, Mapping)
+        and str(entry.get("decision") or "") == "return"
+    ]
+    reask_lines: list[str] = []
+    for index, entry in enumerate(returns, 1):
+        returned = entry.get("verdict") or "unknown"
+        reask_lines.append(
+            f"- Return {index} (returned {returned}): "
+            f"{entry.get('reason') or '—'}"
+        )
+        for entry_error in entry.get("errors") or []:
+            text = str(entry_error).strip()
+            if text:
+                reask_lines.append("  - " + text)
+    replacements = [
+        item
+        for item in (release.get("version_replacements") or [])
+        if isinstance(item, Mapping)
+    ]
+    replacement_lines = "\n".join(
+        f"- `{item.get('repo')}:{item.get('path')}`: "
+        f"{item.get('from')} -> {item.get('to')}"
+        for item in replacements
+    ) or "- none"
     return f"""# Release {release.get('id')}
 
 - Project: `{release.get('project')}`
@@ -5402,6 +5605,23 @@ def _render_release_record(release: Mapping[str, Any]) -> str:
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
 {rows or '| — | — | — | — | — | — | — | — |'}
+
+## Release audit
+
+- Verdict: {audit.get('verdict') or '—'}
+- Summary: {audit.get('summary') or '—'}
+- Findings:
+{finding_lines}
+- Gate decision: {gate.get('decision') or '—'}
+- Gate reason: {gate.get('reason') or '—'}
+- Gate errors named on a re-ask:
+{chr(10).join(reask_lines) or '- none'}
+
+## Final versioning
+
+- Versions finalized: {release.get('versions_finalized') or False}
+- Internal alpha versions replaced by the final version:
+{replacement_lines}
 """
 
 

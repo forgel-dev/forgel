@@ -215,6 +215,24 @@ class PrereleaseTest(unittest.TestCase):
             ),
             {},
         )
+        self.assertTrue(self.release.get("versions_finalized"))
+        self.assertEqual(
+            self.release.get("version_replacements"),
+            [
+                {
+                    "repo": "main",
+                    "path": "__init__.py",
+                    "from": "0.2.0-alpha.1",
+                    "to": "0.2.0",
+                },
+                {
+                    "repo": "main",
+                    "path": "pyproject.toml",
+                    "from": "0.2.0-alpha.1",
+                    "to": "0.2.0",
+                },
+            ],
+        )
 
     def test_the_version_context_names_the_internal_version(self) -> None:
         prerelease.assign(

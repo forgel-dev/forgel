@@ -385,6 +385,9 @@ def finalize_versions(
     repos = dict(release.get("repos") or {})
     found = scan_alpha_tokens(layout, repos)
     if not found:
+        if isinstance(release, dict):
+            release["version_replacements"] = []
+            release["versions_finalized"] = True
         log("[finalize] no internal pre-release versions in version files")
         return
     if client is None:
@@ -453,6 +456,7 @@ def finalize_versions(
             "the release finalizer did not replace: "
             + ", ".join(missing)
         )
+    applied: list[dict[str, str]] = []
     for (repo_id, relative), replacements in sorted(
         confirmed.items()
     ):
@@ -466,6 +470,15 @@ def finalize_versions(
                 changed,
                 f"Finalize release {release.get('id')}",
             )
+            for old, new in sorted(replacements.items()):
+                applied.append(
+                    {
+                        "repo": str(repo_id),
+                        "path": relative,
+                        "from": old,
+                        "to": new,
+                    }
+                )
             log(
                 f"[finalize] {repo_id}: {relative}: replaced "
                 f"{len(replacements)} internal version(s)"
@@ -482,3 +495,6 @@ def finalize_versions(
                 for token in sorted(tokens)
             )
         )
+    if isinstance(release, dict):
+        release["version_replacements"] = applied
+        release["versions_finalized"] = True

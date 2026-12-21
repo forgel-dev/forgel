@@ -74,12 +74,20 @@ PASS_AUDIT = json.dumps(
     }
 )
 
+GATE_AGREE = json.dumps(
+    {
+        "decision": "agree",
+        "reason": "The audit result is correct.",
+        "errors": [],
+    }
+)
+
 PASS_REVIEW = json.dumps(
     {
         "verdict": "pass",
         "summary": "The change implements the requirements.",
         "requirements": [
-            {"requirement": "Do it", "verdict": "pass", "note": ""}
+            {"requirement": "It is done", "verdict": "pass", "note": ""}
         ],
         "blocking": [],
     }
@@ -1277,7 +1285,7 @@ class StageActionsTest(_Base):
         _git(self.repo, "commit", "-q", "-m", "version")
         session = self._open()
         self.assertEqual(self._next(session)["event"], "idle")
-        auditor = ScriptedModelClient([PASS_AUDIT])
+        auditor = ScriptedModelClient([PASS_AUDIT, GATE_AGREE])
         with patch(
             "forgel.release_train._run_program_units",
             return_value=("", []),

@@ -37,6 +37,14 @@ PASS_AUDIT = json.dumps(
     }
 )
 
+GATE_AGREE = json.dumps(
+    {
+        "decision": "agree",
+        "reason": "The audit result is correct.",
+        "errors": [],
+    }
+)
+
 
 class _ForbiddenClient:
     """A model client that fails when the stage must not ask a model."""
@@ -298,7 +306,7 @@ class ReleaseVersionTimingTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([PASS_AUDIT]),
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
             log=lambda _m: None,
         )
         finished = load_release(self.layout, str(release["id"]))
