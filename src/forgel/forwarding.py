@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
@@ -306,7 +307,10 @@ class DaemonRequestServer:
         self._requests = api_requests.Registry()
         # Requests accepted while a message is handled wait here, so a message
         # already accepted after the running one starts in its order.
-        self._deferred: list[tuple[socket.socket, FrameReader, dict[str, Any]]] = []
+        self._deferred: deque[
+            tuple[socket.socket, FrameReader, dict[str, Any]]
+        ] = deque()
+        self._deferred_lock = threading.Lock()
 
     @staticmethod
     def _bind(path: Path) -> tuple[Path, socket.socket]:
@@ -400,16 +404,18 @@ class DaemonRequestServer:
     ) -> None:
         """Keep an accepted request for after the running message ends."""
 
-        self._deferred.append((connection, reader, request))
+        with self._deferred_lock:
+            self._deferred.append((connection, reader, request))
 
     def take_deferred(
         self,
     ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
         """The next request kept while another message was handled."""
 
-        if self._deferred:
-            return self._deferred.pop(0)
-        return None
+        with self._deferred_lock:
+            if not self._deferred:
+                return None
+            return self._deferred.popleft()
 
     def _serve_connection(
         self,
@@ -432,10 +438,14 @@ class DaemonRequestServer:
     def serve_pending(self) -> None:
         """Carry out every operation waiting at this loop boundary."""
 
-        while self._deferred:
-            connection, reader, request = self._deferred.pop(0)
-            self._serve_connection(connection, reader, request)
         while True:
+            # A request deferred while another message was handled was
+            # accepted before anything still waiting in the socket queue, so
+            # it is served first to keep acceptance order.
+            held = self.take_deferred()
+            if held is not None:
+                self._serve_connection(*held)
+                continue
             try:
                 connection, _address = self.socket.accept()
             except BlockingIOError:
@@ -767,8 +777,10 @@ class DaemonRequestServer:
 
     def close(self) -> None:
         self.stream.close()
-        while self._deferred:
-            connection, _reader, _request = self._deferred.pop(0)
+        with self._deferred_lock:
+            queued = list(self._deferred)
+            self._deferred.clear()
+        for connection, _reader, _request in queued:
             try:
                 connection.close()
             except OSError:

@@ -690,6 +690,213 @@ class ForwardingProtocolTest(unittest.TestCase):
         self.assertEqual(first_reply, (0, "done:projects\n", ""))
         self.assertEqual(second_reply, (0, "done:active\n", ""))
 
+    def test_a_request_deferred_during_a_message_keeps_acceptance_order(
+        self,
+    ) -> None:
+        server = DaemonRequestServer(self.home, lambda _message: None)
+        self.addCleanup(server.close)
+        env = dict(os.environ)
+        opened = [
+            _open_request(
+                server.path,
+                [name, "--json", "--home", str(self.home)],
+                env,
+                self.work,
+            )
+            for name in ("projects", "active", "history")
+        ]
+        for connection in opened:
+            self.addCleanup(connection.close)
+        served: list[str] = []
+
+        def execute(
+            _connection: socket.socket,
+            _reader: forwarding.FrameReader,
+            request: dict[str, Any],
+        ) -> bool:
+            operation = str(request.get("operation") or "")
+            served.append(operation)
+            if operation == "projects":
+                held = server.take_pending_request()
+                assert held is not None
+                server.defer_request(*held)
+            return False
+
+        with mock.patch.object(
+            server, "_execute_request", side_effect=execute
+        ):
+            server.serve_pending()
+        self.assertEqual(served, ["projects", "active", "history"])
+
+    def test_close_closes_connections_queued_for_another_message(
+        self,
+    ) -> None:
+        server = DaemonRequestServer(self.home, lambda _message: None)
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(client.close)
+        client.settimeout(10)
+        client.connect(str(server.path))
+        connection, _address = server.socket.accept()
+        server.defer_request(
+            connection,
+            forwarding.FrameReader(connection),
+            {"operation": "projects"},
+        )
+        server.close()
+        try:
+            data = client.recv(1)
+        except OSError:
+            data = b""
+        self.assertEqual(data, b"")
+
+    def test_concurrent_take_deferred_returns_each_request_once(self) -> None:
+        server = DaemonRequestServer(self.home, lambda _message: None)
+        self.addCleanup(server.close)
+
+        class WidenedQueue:
+            """A queue whose emptiness check yields the thread."""
+
+            def __init__(self) -> None:
+                self._items: list[Any] = []
+                self._lock = threading.Lock()
+
+            def append(self, item: Any) -> None:
+                with self._lock:
+                    self._items.append(item)
+
+            def popleft(self) -> Any:
+                with self._lock:
+                    return self._items.pop(0)
+
+            def pop(self, index: int = 0) -> Any:
+                with self._lock:
+                    return self._items.pop(index)
+
+            def clear(self) -> None:
+                with self._lock:
+                    self._items.clear()
+
+            def __iter__(self) -> Any:
+                with self._lock:
+                    return iter(list(self._items))
+
+            def __len__(self) -> int:
+                with self._lock:
+                    return len(self._items)
+
+            def __bool__(self) -> bool:
+                with self._lock:
+                    present = bool(self._items)
+                if present:
+                    time.sleep(0.05)
+                return present
+
+        server._deferred = WidenedQueue()
+        items = [
+            (mock.Mock(), mock.Mock(), {"operation": "projects"}),
+            (mock.Mock(), mock.Mock(), {"operation": "active"}),
+        ]
+        for item in items:
+            server.defer_request(*item)
+        count = 8
+        start = threading.Barrier(count)
+        taken: list[Any] = []
+        failures: list[BaseException] = []
+
+        def take() -> None:
+            try:
+                start.wait(10)
+                taken.append(server.take_deferred())
+            except BaseException as exc:  # noqa: BLE001 - reported below
+                failures.append(exc)
+
+        workers = [
+            threading.Thread(target=take, daemon=True)
+            for _index in range(count)
+        ]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(10)
+        self.assertEqual(failures, [])
+        self.assertEqual(len(taken), count)
+        got = [entry for entry in taken if entry is not None]
+        self.assertEqual(
+            sorted(item[2]["operation"] for item in got),
+            ["active", "projects"],
+        )
+
+    def test_concurrent_defer_and_take_keep_every_request(self) -> None:
+        server = DaemonRequestServer(self.home, lambda _message: None)
+        self.addCleanup(server.close)
+        producers = 4
+        per_producer = 100
+        total = producers * per_producer
+        consumers = 4
+        start = threading.Barrier(producers + consumers)
+        stop = threading.Event()
+        taken: list[dict[str, Any]] = []
+        taken_lock = threading.Lock()
+        failures: list[BaseException] = []
+
+        def produce() -> None:
+            try:
+                start.wait(10)
+                for index in range(per_producer):
+                    server.defer_request(
+                        mock.Mock(),
+                        mock.Mock(),
+                        {"operation": "projects", "index": index},
+                    )
+            except BaseException as exc:  # noqa: BLE001 - reported below
+                failures.append(exc)
+
+        def consume() -> None:
+            try:
+                start.wait(10)
+                while True:
+                    with taken_lock:
+                        if len(taken) >= total:
+                            return
+                    item = server.take_deferred()
+                    if item is not None:
+                        with taken_lock:
+                            taken.append(item[2])
+                    elif stop.is_set():
+                        return
+                    else:
+                        time.sleep(0.001)
+            except BaseException as exc:  # noqa: BLE001 - reported below
+                failures.append(exc)
+
+        workers = [
+            threading.Thread(target=produce, daemon=True)
+            for _index in range(producers)
+        ] + [
+            threading.Thread(target=consume, daemon=True)
+            for _index in range(consumers)
+        ]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(10)
+        stop.set()
+        for worker in workers:
+            worker.join(10)
+        self.assertEqual(failures, [])
+        self.assertEqual(len(taken), total)
+        self.assertTrue(
+            all(worker.is_alive() is False for worker in workers)
+        )
+        self.assertEqual(
+            sorted(entry["index"] for entry in taken),
+            sorted(
+                index
+                for index in range(per_producer)
+                for _index in range(producers)
+            ),
+        )
+
     def test_the_daemon_loop_serves_between_iterations_and_not_during_one(
         self,
     ) -> None:
