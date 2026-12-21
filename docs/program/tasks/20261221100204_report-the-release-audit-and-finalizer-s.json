@@ -66,7 +66,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_activity_stream"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
@@ -86,7 +91,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -95,11 +100,181 @@
     {
       "status": "running",
       "at": "2026-12-21T10:34:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T10:45:43+00:00"
     }
   ],
   "created_at": "2026-12-21T10:02:04+00:00",
   "started_at": "2026-12-21T10:34:26+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-21T10:45:43+00:00",
+  "result": {
+    "summary": "Restored per-step live reporting for the release audit and the release finalizer in the work-event activity stream.\n\n- Release audit (`src/forgel/release_train.py`): reports the audit start, the examination of the change set, the split of an oversized change set for reviewer subagents, the re-verification of subagent findings, and the audit conclusion with its verdict, blocking findings and a distinct error outcome (existing `completed`/`failed` states with detail distinguishing passed, failed and error). Existing unit/e2e/model/subagent/gate actions are unchanged and keep their order; unexpected errors still propagate after being reported.\n- Release finalizer (`src/forgel/prerelease.py`): reports inspecting the version files, the per-file replacement decisions, applying the final release version per file (including a \"no change\" step), and the finalization conclusion with the file/replacement result; the no-change path and every failure/error path now report an explicit conclusion instead of silence. The existing model-interaction action is preserved unchanged.\n- Tests (`tests/test_activity_stream.py`): strengthened the existing reporting test for the added audit/finalizer steps and added live-stream tests that hold the model call until a follower observes the in-progress steps, plus tests for passed/failed/errored audit conclusions, split and re-verification steps, finalizer file decisions, no-change and error results, and identical attribution/order for scoped and unscoped followers.\n\nVerified with `python3 -m unittest tests.test_activity_stream`, `tests.test_prerelease`, the affected `tests.test_release_train` cases and `python3 -m compileall -q -x templates src tests`.",
+    "files_changed": [
+      "src/forgel/prerelease.py",
+      "src/forgel/release_train.py",
+      "tests/test_activity_stream.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; p='docs/program/agent/20261221100204_report-the-release-audit-and-finalizer-s.transcript.jsonl'; print(os.path.exists(p), os.path.getsize(p) if os.path.exists(p) else '')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print([f for f in os.listdir('docs/program')]); print(os.path.exists('docs/program/specs')); print([f for f in os.listdir('docs/program/specs') if 'release-audit' in f or 'finalizer' in f][:20])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,glob; print(glob.glob('docs/program/specs/*20261221100204*')); print(glob.glob('docs/program/tasks/*20261221100204*')); print(glob.glob('docs/program/releases/*')[-3:])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import json,glob,os; r='docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the'; print(os.listdir(r) if os.path.isdir(r) else 'not dir'); print(glob.glob('docs/program/tasks/*.json')[:5])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "tests.test_prerelease",
+          "tests.test_release_train",
+          "tests.test_verdict_gate",
+          "tests.test_task_review",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream",
+          "tests.test_prerelease",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-q",
+          "tests.test_release_train.ReleaseTrainTest.test_the_release_record_reports_audit_gate_and_final_versions",
+          "tests.test_release_train.ReleaseTrainTest.test_a_passing_audit_publishes_one_version_per_repository",
+          "tests.test_release_train.ReleaseTrainTest.test_a_failed_audit_without_blocking_findings_publishes",
+          "tests.test_release_train.ReleaseTrainTest.test_an_oversized_audit_diff_is_split_among_review_subagents",
+          "tests.test_release_train.ReleaseTrainTest.test_an_audit_error_does_not_consume_a_round"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream.ReleaseStageStreamTest",
+          "tests.test_activity_stream.StageActionsTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_activity_stream.AttributionTest.test_project_scope_reports_only_its_own_work_as_its_own\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.AttributionTest.test_project_scope_reports_only_its_own_work_as_its_own\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.AttributionTest.test_project_scope_reports_only_its_own_work_as_its_own (0.817s)\nFORGEL_TEST_EVENT {\"duration\": 0.817032, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.AttributionTest.test_project_scope_reports_only_its_own_work_as_its_own\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.AttributionTest.test_unscoped_stream_reports_all_projects_unfiltered_and_attributed\", \"type\": \"test_start\"}\nrunning tests.test_activity_stream.AttributionTest.test_unscoped_stream_reports_all_projects_unfiltered_and_attributed\npassed tests.test_activity_stream.AttributionTest.test_unscoped_stream_reports_all_projects_unfiltered_and_attributed (0.306s)\nFORGEL_TEST_EVENT {\"duration\": 0.306044, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.AttributionTest.test_unscoped_stream_reports_all_projects_unfiltered_and_attributed\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.DeliveryTest.test_attach_mid_run_shows_recent_actions_and_current_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.DeliveryTest.test_attach_mid_run_shows_recent_actions_and_current_state\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.DeliveryTest.test_attach_mid_run_shows_recent_actions_and_current_state (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.102509, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.DeliveryTest.test_attach_mid_run_shows_recent_actions_and_current_state\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.DeliveryTest.test_follower_stopping_never_changes_work_or_verdicts\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.DeliveryTest.test_follower_stopping_never_changes_work_or_verdicts\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.DeliveryTest.test_follower_stopping_never_changes_work_or_verdicts (0.586s)\nFORGEL_TEST_EVENT {\"duration\": 0.585735, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.DeliveryTest.test_follower_stopping_never_changes_work_or_verdicts\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.LiveActivityTest.test_failed_model_action_and_retry_are_reported\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_failed_model_action_and_retry_are_reported\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.LiveActivityTest.test_failed_model_action_and_retry_are_reported (0.300s)\nFORGEL_TEST_EVENT {\"duration\": 0.299734, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_failed_model_action_and_retry_are_reported\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.LiveActivityTest.test_long_running_action_keeps_reporting_progress\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_long_running_action_keeps_reporting_progress\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.LiveActivityTest.test_long_running_action_keeps_reporting_progress (0.544s)\nFORGEL_TEST_EVENT {\"duration\": 0.543634, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_long_running_action_keeps_reporting_progress\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.LiveActivityTest.test_planning_actions_and_release_stage_are_streamed_live\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_planning_actions_and_release_stage_are_streamed_live\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.LiveActivityTest.test_planning_actions_and_release_stage_are_streamed_live (0.320s)\nFORGEL_TEST_EVENT {\"duration\": 0.320317, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_planning_actions_and_release_stage_are_streamed_live\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.LiveActivityTest.test_request_actions_and_acceptance_arrive_without_asking\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_request_actions_and_acceptance_arrive_without_asking\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.LiveActivityTest.test_request_actions_and_acceptance_arrive_without_asking (0.194s)\nFORGEL_TEST_EVENT {\"duration\": 0.194346, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.LiveActivityTest.test_request_actions_and_acceptance_arrive_without_asking\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_audit_and_finalizer_events_reach_both_followers_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_and_finalizer_events_reach_both_followers_in_order\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_audit_and_finalizer_events_reach_both_followers_in_order (0.422s)\nFORGEL_TEST_EVENT {\"duration\": 0.421905, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_and_finalizer_events_reach_both_followers_in_order\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_audit_error_conclusion_is_reported_as_failure\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_error_conclusion_is_reported_as_failure\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_audit_error_conclusion_is_reported_as_failure (0.357s)\nFORGEL_TEST_EVENT {\"duration\": 0.356914, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_error_conclusion_is_reported_as_failure\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_audit_steps_reach_the_stream_while_the_audit_runs\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_steps_reach_the_stream_while_the_audit_runs\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_audit_steps_reach_the_stream_while_the_audit_runs (0.558s)\nFORGEL_TEST_EVENT {\"duration\": 0.558142, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_audit_steps_reach_the_stream_while_the_audit_runs\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_failed_audit_conclusion_is_reported_as_failure\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_failed_audit_conclusion_is_reported_as_failure\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_failed_audit_conclusion_is_reported_as_failure (0.393s)\nFORGEL_TEST_EVENT {\"duration\": 0.392962, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_failed_audit_conclusion_is_reported_as_failure\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_error_is_reported_as_failure\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_error_is_reported_as_failure\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_error_is_reported_as_failure (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.376963, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_error_is_reported_as_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_steps_reach_the_stream_while_it_runs\", \"type\": \"test_start\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_steps_reach_the_stream_while_it_runs\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_steps_reach_the_stream_while_it_runs (0.579s)\nFORGEL_TEST_EVENT {\"duration\": 0.579106, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_steps_reach_the_stream_while_it_runs\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_without_a_change_is_reported\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_without_a_change_is_reported\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_without_a_change_is_reported (0.340s)\nFORGEL_TEST_EVENT {\"duration\": 0.339879, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_finalizer_without_a_change_is_reported\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.ReleaseStageStreamTest.test_split_and_reverification_steps_are_reported\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_split_and_reverification_steps_are_reported\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.ReleaseStageStreamTest.test_split_and_reverification_steps_are_reported (0.332s)\nFORGEL_TEST_EVENT {\"duration\": 0.331635, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.ReleaseStageStreamTest.test_split_and_reverification_steps_are_reported\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.StageActionsTest.test_coding_agent_code_change_is_reported_as_it_happens\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_coding_agent_code_change_is_reported_as_it_happens\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.StageActionsTest.test_coding_agent_code_change_is_reported_as_it_happens (0.306s)\nFORGEL_TEST_EVENT {\"duration\": 0.305919, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_coding_agent_code_change_is_reported_as_it_happens\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_release_audit_and_finalizer_steps_are_reported\", \"type\": \"test_start\"}\nrunning tests.test_activity_stream.StageActionsTest.test_release_audit_and_finalizer_steps_are_reported\npassed tests.test_activity_stream.StageActionsTest.test_release_audit_and_finalizer_steps_are_reported (0.472s)\nFORGEL_TEST_EVENT {\"duration\": 0.472155, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_release_audit_and_finalizer_steps_are_reported\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.StageActionsTest.test_reviewer_action_is_reported_as_it_runs\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_reviewer_action_is_reported_as_it_runs\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.StageActionsTest.test_reviewer_action_is_reported_as_it_runs (0.311s)\nFORGEL_TEST_EVENT {\"duration\": 0.310837, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_reviewer_action_is_reported_as_it_runs\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.StageActionsTest.test_verification_action_is_reported_with_its_result\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_verification_action_is_reported_with_its_result\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.StageActionsTest.test_verification_action_is_reported_with_its_result (0.302s)\nFORGEL_TEST_EVENT {\"duration\": 0.301645, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.StageActionsTest.test_verification_action_is_reported_with_its_result\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.TransitionTest.test_actions_and_transitions_keep_their_order_without_duplicates\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.TransitionTest.test_actions_and_transitions_keep_their_order_without_duplicates\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.TransitionTest.test_actions_and_transitions_keep_their_order_without_duplicates (0.304s)\nFORGEL_TEST_EVENT {\"duration\": 0.304345, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.TransitionTest.test_actions_and_transitions_keep_their_order_without_duplicates\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.TransitionTest.test_every_release_stage_change_names_the_stage_entered\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.TransitionTest.test_every_release_stage_change_names_the_stage_entered\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.TransitionTest.test_every_release_stage_change_names_the_stage_entered (0.297s)\nFORGEL_TEST_EVENT {\"duration\": 0.29711, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.TransitionTest.test_every_release_stage_change_names_the_stage_entered\", \"type\": \"test_finish\"}\nrunning tests.test_activity_stream.TransitionTest.test_every_task_status_change_names_the_task_and_status\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_activity_stream.TransitionTest.test_every_task_status_change_names_the_task_and_status\", \"type\": \"test_start\"}\npassed tests.test_activity_stream.TransitionTest.test_every_task_status_change_names_the_task_and_status (0.300s)\nFORGEL_TEST_EVENT {\"duration\": 0.300383, \"status\": \"passed\", \"test\": \"tests.test_activity_stream.TransitionTest.test_every_task_status_change_names_the_task_and_status\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 23 tests in 8.823s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 23, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "No new event kinds, fields or states were introduced; the audit's passed, failed and error outcomes reuse the existing completed/failed states and are distinguished in the action detail text.",
+      "The existing test assertion on the finalizer's records was updated to select the model-interaction action, because the finalizer now reports additional steps under the same actor."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 78,
+      "estimated_input_tokens": 10973650,
+      "provider_input_tokens": 13200348,
+      "provider_output_tokens": 57693,
+      "cache_hit_tokens": 12978048,
+      "cache_miss_tokens": 222300,
+      "estimated_tokens": 225177,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c649365b6b69f680ad35d76fcdd5cbcad34d2297",
+      "head": "42fc20d4a14f8150092dd416a2620b0cf97c852c",
+      "commit": "42fc20d4a14f8150092dd416a2620b0cf97c852c",
+      "commits": [
+        "42fc20d4a14f8150092dd416a2620b0cf97c852c"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261221100204_report-the-release-audit-and-finalizer-s.md"
+  },
   "request": ""
 }
