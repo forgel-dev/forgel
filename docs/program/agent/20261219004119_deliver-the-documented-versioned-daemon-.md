@@ -3,8 +3,8 @@
 - Task: `20261219004119_deliver-the-documented-versioned-daemon-`
 - Status: `done`
 - Repository: `main`
-- Steps: 163
-- Finished: 2026-12-21T00:11:52+00:00
+- Steps: 198
+- Finished: 2026-12-21T13:18:05+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- An endpoint is treated as private to the current user when the socket itself is owned by the current user and has no group/other permissions, or when it is owned by the current user and sits in a folder owned by the current user with no group/other permissions.
+- A socket present at the standard endpoint and private to the current user fixes the endpoint, even if no daemon answers there; the client starts a daemon and waits on that endpoint instead of consulting the alternate path.
+- A socket at either endpoint that fails the ownership/privacy verification is refused with a clear daemon-unavailable failure and the client never connects to it, so no request or environment is sent.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 163
-- Estimated input tokens (all calls): 23611854
-- Provider input/output tokens: 30241020 / 168202
-- Provider cache hit/miss tokens: 29853184 / 387836
-- Estimated prompt at the end: 90947 tokens
+- Model calls: 198
+- Estimated input tokens (all calls): 28562880
+- Provider input/output tokens: 36385724 / 221178
+- Provider cache hit/miss tokens: 35827712 / 558012
+- Estimated prompt at the end: 184809 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219004119_deliver-the-documented-versioned-daemon-.md`)
@@ -249,7 +251,14 @@ The owner starts, stops and checks the daemon with direct command-line operation
 
 ## Summary
 
-Addressed the reviewer findings on deferred daemon requests. `DaemonRequestServer` now guards its deferred queue with a lock in `defer_request`, `take_deferred`, `serve_pending` and `close`, dequeues atomically (returning `None` on empty), serves deferred requests in acceptance order before newer socket connections, and atomically drains and closes every queued connection on `close`. Added tests covering concurrent deferred dequeues (deterministically failing on the previous check-then-pop race), concurrent defer/take conservation, acceptance-order serving of a deferred request, and closing queued connections. The existing contract, endpoint rule and preserved client capabilities from the earlier attempt remain intact; the task test command (55 tests) and daemon lifecycle tests (16 tests) pass, and syntax checks pass.
+Addressed the reviewer's endpoint-privacy and fallback findings on top of the existing daemon API contract work:
+
+- `src/forgel/forwarding.py`: added endpoint trust verification (`endpoint_trust`) requiring a socket owned by the current user and private to that user (private socket mode or user-private parent folder). `_connect_endpoint` now follows the documented rule deterministically: the standard endpoint is used whenever a private socket exists there (a non-answering standard endpoint never causes fallback to the alternate path), the alternate endpoint is only considered when no socket exists at the standard endpoint, and any socket at either endpoint that is not private to the current user is refused with a clear `DaemonUnavailable` failure before any connection is made. The daemon's `_bind` now requires `chmod` to succeed and verifies the socket's ownership and private mode; when it cannot make the endpoint private it closes the listener, removes the endpoint file and does not expose it, falling back to the other endpoint or failing.
+- `docs/daemon-api.md`: the Endpoint section now defines "private to the current user", the daemon's privacy requirement and failure behaviour, and the complete deterministic client location rule including the standard-endpoint priority, no fallback merely on no answer, refusal of non-private sockets, and the fact that request and environment are sent only after a verified connection.
+- `tests/test_daemon_api.py`: added tests for a non-private socket being refused and receiving no request/environment, a socket owned by another user being refused, a stale standard endpoint never falling back to the alternate, and a failed chmod exposing no endpoint (both fallback-to-alternate and total failure cases); fixtures for the legacy/wrong-version fake daemons now create their simulated socket private, as the real daemon does.
+- `tests/e2e/run_daemon_api_e2e.py`: the standalone contract client now follows the ownership-checked endpoint rule, and a new `endpoint_rule` scenario verifies standard and alternate configurations, client auto-start on both endpoints, endpoint privacy, and refusal of an unexpected alternate listener without it receiving a connection or environment.
+
+Verification: the task test command (`tests.test_daemon_api`, `tests.test_command_forwarding`, `tests.test_owner_message_interruption`, 59 tests) passes; related daemon event-stream/question/interruption and pending-message tests (46 tests) pass; daemon lifecycle tests (16 tests) pass; compileall passes; the new `endpoint_rule` e2e scenario and `daemon_lifecycle` scenario pass together in both orders with proportionate reset.
 
 ## Files Changed
 
@@ -261,6 +270,7 @@ This task's own work only; work another task recorded is not part of it.
 - `src/forgel/daemon_api.py`
 - `src/forgel/forwarding.py`
 - `src/forgel/preemption.py`
+- `tests/e2e/run_daemon_api_e2e.py`
 - `tests/test_command_forwarding.py`
 - `tests/test_daemon_api.py`
 - `tests/test_owner_message_interruption.py`
@@ -308,314 +318,326 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_owner_message_interruption"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_lifecycle"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_owner_message_interruption"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api.EndpointRuleTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_owner_message_interruption"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_daemon_lifecycle"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api.ContractRejectionTest"]` → exit 0
+- `["python3", "-m", "py_compile", "tests/e2e/run_daemon_api_e2e.py"]` → exit 2
+- `["python3", "-c", "import py_compile; py_compile.compile('tests/e2e/run_daemon_api_e2e.py', doraise=True); print('ok')"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=endpoint_rule", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 1
+- `["env", "FORGEL_E2E_SCENARIOS=endpoint_rule", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_owner_message_interruption"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_event_stream", "tests.test_daemon_questions_interrupt", "tests.test_pending_messages"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api", "tests.test_command_forwarding", "tests.test_owner_message_interruption"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_start"}
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once (0.406s)
-FORGEL_TEST_EVENT {"duration": 0.406428, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_finish"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once (0.825s)
+FORGEL_TEST_EVENT {"duration": 0.825065, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_and_a_client_operation_are_both_processed_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_start"}
 running tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract (0.365s)
-FORGEL_TEST_EVENT {"duration": 0.364831, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_start"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract (0.384s)
+FORGEL_TEST_EVENT {"duration": 0.384134, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_arrives_through_the_contract", "type": "test_finish"}
 running tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract (0.385s)
-FORGEL_TEST_EVENT {"duration": 0.385411, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_start"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract (0.539s)
+FORGEL_TEST_EVENT {"duration": 0.539031, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_message_reply_progress_and_proposal_arrive_through_the_contract", "type": "test_finish"}
 running tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract
-passed tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract (0.122s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_start"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract (0.140s)
+FORGEL_TEST_EVENT {"duration": 0.140228, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_finish"}
 running tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract
-FORGEL_TEST_EVENT {"duration": 0.121987, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_selection_and_release_state_read_through_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_start"}
-passed tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract (0.109s)
-FORGEL_TEST_EVENT {"duration": 0.108697, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_finish"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract (0.124s)
+FORGEL_TEST_EVENT {"duration": 0.12443, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_stopping_a_paused_daemon_clears_the_pause_through_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing
-passed tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing (0.051s)
+passed tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.054046, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_finish"}
 running tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result
-FORGEL_TEST_EVENT {"duration": 0.050519, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_failed_operation_names_its_failure_without_free_form_parsing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result", "type": "test_start"}
-passed tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105225, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result", "type": "test_finish"}
+passed tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result (0.048s)
+FORGEL_TEST_EVENT {"duration": 0.048289, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_a_text_surface_renders_the_outcome_and_returns_the_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result
-passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.442s)
-FORGEL_TEST_EVENT {"duration": 0.441768, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
-running tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads
+passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.514s)
+FORGEL_TEST_EVENT {"duration": 0.513656, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_start"}
-passed tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads (0.114s)
-FORGEL_TEST_EVENT {"duration": 0.114467, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_finish"}
+running tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads
+passed tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads (0.121s)
+FORGEL_TEST_EVENT {"duration": 0.121037, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_successful_operations_return_their_structured_payloads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_start"}
 running tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result
-passed tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result (0.109s)
-FORGEL_TEST_EVENT {"duration": 0.109315, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_finish"}
+passed tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result (0.058s)
+FORGEL_TEST_EVENT {"duration": 0.058055, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_the_command_operation_returns_a_structured_result", "type": "test_finish"}
 running tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_start"}
-passed tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch (0.018s)
-FORGEL_TEST_EVENT {"duration": 0.018242, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.019736, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_a_daemon_that_names_no_version_is_reported_as_a_mismatch (0.020s)
 running tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used
-passed tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019456, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used (0.024s)
+FORGEL_TEST_EVENT {"duration": 0.024131, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_a_reply_naming_an_unsupported_version_is_not_used", "type": "test_finish"}
 running tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client
-passed tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client (0.110s)
-running tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving
-FORGEL_TEST_EVENT {"duration": 0.109836, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client (0.059s)
+FORGEL_TEST_EVENT {"duration": 0.05884, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_incompatible_daemon_is_reported_clearly_to_the_client", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving", "type": "test_start"}
-passed tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.105823, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_start"}
+running tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving
+passed tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving (0.058s)
+FORGEL_TEST_EVENT {"duration": 0.057891, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_internal_failure_is_structured_and_the_daemon_keeps_serving", "type": "test_finish"}
 running tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured
-passed tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured (0.111s)
-FORGEL_TEST_EVENT {"duration": 0.111302, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_finish"}
-running tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_start"}
+passed tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured (0.126s)
+FORGEL_TEST_EVENT {"duration": 0.125787, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_an_unsupported_or_malformed_request_is_structured", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_start"}
-passed tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly (0.104s)
+running tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly
+passed tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.051947, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_finish"}
 running tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line
-FORGEL_TEST_EVENT {"duration": 0.103501, "status": "passed", "test": "tests.test_daemon_api.ContractRejectionTest.test_the_daemon_rejects_an_unsupported_version_clearly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_start"}
-passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.013s)
-running tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract
-FORGEL_TEST_EVENT {"duration": 0.012746, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
+passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.01382, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.00011, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 3.8e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
+running tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract
 passed tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract (0.000s)
 running tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one
 passed tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one (0.000s)
-running tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it
+FORGEL_TEST_EVENT {"duration": 4.7e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_start"}
-passed tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it (5.987s)
-FORGEL_TEST_EVENT {"duration": 5.98746, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_start"}
+running tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it
+passed tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it (6.665s)
+FORGEL_TEST_EVENT {"duration": 6.664911, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_a_client_operation_starts_a_daemon_and_reuses_it", "type": "test_finish"}
 running tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations
-passed tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations (0.021s)
-FORGEL_TEST_EVENT {"duration": 0.020518, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_start"}
+passed tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.029666, "status": "passed", "test": "tests.test_daemon_api.DaemonLifecycleContractTest.test_lifecycle_operations_stay_direct_engine_operations", "type": "test_finish"}
 running tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_start"}
-passed tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint (3.643s)
-FORGEL_TEST_EVENT {"duration": 3.643303, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint (4.183s)
+FORGEL_TEST_EVENT {"duration": 4.183042, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint", "type": "test_finish"}
+running tests.test_daemon_api.EndpointRuleTest.test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing (0.204s)
+FORGEL_TEST_EVENT {"duration": 0.204059, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_socket_owned_by_another_user_is_refused", "type": "test_start"}
+running tests.test_daemon_api.EndpointRuleTest.test_a_socket_owned_by_another_user_is_refused
+passed tests.test_daemon_api.EndpointRuleTest.test_a_socket_owned_by_another_user_is_refused (0.203s)
+FORGEL_TEST_EVENT {"duration": 0.20271, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_socket_owned_by_another_user_is_refused", "type": "test_finish"}
+running tests.test_daemon_api.EndpointRuleTest.test_a_stale_standard_endpoint_never_falls_back_to_the_alternate
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_stale_standard_endpoint_never_falls_back_to_the_alternate", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_a_stale_standard_endpoint_never_falls_back_to_the_alternate (0.203s)
+FORGEL_TEST_EVENT {"duration": 0.202685, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_a_stale_standard_endpoint_never_falls_back_to_the_alternate", "type": "test_finish"}
+running tests.test_daemon_api.EndpointRuleTest.test_an_endpoint_that_cannot_be_made_private_is_not_exposed
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_an_endpoint_that_cannot_be_made_private_is_not_exposed", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_an_endpoint_that_cannot_be_made_private_is_not_exposed (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003273, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_an_endpoint_that_cannot_be_made_private_is_not_exposed", "type": "test_finish"}
 running tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable
-passed tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053429, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable (0.112s)
+FORGEL_TEST_EVENT {"duration": 0.112042, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable", "type": "test_finish"}
 running tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable
-passed tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable (0.103s)
-FORGEL_TEST_EVENT {"duration": 0.102746, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_start"}
+passed tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable (0.111s)
+FORGEL_TEST_EVENT {"duration": 0.110858, "status": "passed", "test": "tests.test_daemon_api.EndpointRuleTest.test_the_standard_endpoint_is_used_when_it_is_directly_usable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon (3.416s)
-FORGEL_TEST_EVENT {"duration": 3.415773, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon (3.541s)
+FORGEL_TEST_EVENT {"duration": 3.541445, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine (3.607s)
-FORGEL_TEST_EVENT {"duration": 3.606674, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine (3.777s)
+FORGEL_TEST_EVENT {"duration": 3.776726, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged (3.290s)
-FORGEL_TEST_EVENT {"duration": 3.290071, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input
+running tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged (3.554s)
+FORGEL_TEST_EVENT {"duration": 3.554339, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input (2.996s)
-FORGEL_TEST_EVENT {"duration": 2.995766, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it
+running tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input (3.262s)
+FORGEL_TEST_EVENT {"duration": 3.262059, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it (3.539s)
-FORGEL_TEST_EVENT {"duration": 3.538682, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it
+passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it (3.853s)
+FORGEL_TEST_EVENT {"duration": 3.853308, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it (5.414s)
-FORGEL_TEST_EVENT {"duration": 5.414041, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it (5.660s)
+FORGEL_TEST_EVENT {"duration": 5.660115, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (29.874s)
-FORGEL_TEST_EVENT {"duration": 29.874438, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (33.409s)
 running tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen
-passed tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen (2.068s)
-FORGEL_TEST_EVENT {"duration": 2.067974, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 33.408858, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen (1.979s)
+FORGEL_TEST_EVENT {"duration": 1.978736, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_start"}
 passed tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001322, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing
+FORGEL_TEST_EVENT {"duration": 0.001241, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing (0.537s)
-FORGEL_TEST_EVENT {"duration": 0.536962, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing
+passed tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing (0.523s)
+FORGEL_TEST_EVENT {"duration": 0.522858, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged
-passed tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged (0.494s)
-FORGEL_TEST_EVENT {"duration": 0.494204, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged (0.474s)
+FORGEL_TEST_EVENT {"duration": 0.473845, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon
-passed tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon (0.268s)
-FORGEL_TEST_EVENT {"duration": 0.268279, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon (0.242s)
+FORGEL_TEST_EVENT {"duration": 0.242351, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure
-passed tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure (2.644s)
-FORGEL_TEST_EVENT {"duration": 2.643754, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure (2.611s)
+FORGEL_TEST_EVENT {"duration": 2.611048, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order (0.025s)
-FORGEL_TEST_EVENT {"duration": 0.024782, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order (0.041s)
+FORGEL_TEST_EVENT {"duration": 0.040676, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001776, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.00142, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.022797, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.030003, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state (3.777s)
-FORGEL_TEST_EVENT {"duration": 3.777162, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state (3.618s)
+FORGEL_TEST_EVENT {"duration": 3.617974, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_start"}
 passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once (0.107s)
-FORGEL_TEST_EVENT {"duration": 0.106923, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop (2.485s)
-FORGEL_TEST_EVENT {"duration": 2.484999, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.107253, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop (5.204s)
+FORGEL_TEST_EVENT {"duration": 5.203542, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order (0.221s)
-FORGEL_TEST_EVENT {"duration": 0.221401, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order (0.234s)
+FORGEL_TEST_EVENT {"duration": 0.234394, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps (0.088s)
-FORGEL_TEST_EVENT {"duration": 0.087851, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps (0.086s)
 running tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon (0.039s)
-running tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs
-FORGEL_TEST_EVENT {"duration": 0.039272, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.086243, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon (0.029s)
+FORGEL_TEST_EVENT {"duration": 0.028975, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs (0.013s)
-FORGEL_TEST_EVENT {"duration": 0.012767, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.012156, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one (0.398s)
-FORGEL_TEST_EVENT {"duration": 0.397936, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_finish"}
-running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one (0.432s)
+FORGEL_TEST_EVENT {"duration": 0.431743, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap", "type": "test_start"}
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap (1.536s)
+running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap (1.280s)
+FORGEL_TEST_EVENT {"duration": 1.27988, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap", "type": "test_finish"}
 running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues
-FORGEL_TEST_EVENT {"duration": 1.536199, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues", "type": "test_start"}
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues (0.978s)
-FORGEL_TEST_EVENT {"duration": 0.978474, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues", "type": "test_finish"}
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues (0.772s)
+FORGEL_TEST_EVENT {"duration": 0.771968, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues", "type": "test_start"}
 running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues (0.916s)
-FORGEL_TEST_EVENT {"duration": 0.915997, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues", "type": "test_finish"}
-running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues (0.851s)
+FORGEL_TEST_EVENT {"duration": 0.850851, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished", "type": "test_start"}
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished (0.662s)
-FORGEL_TEST_EVENT {"duration": 0.662047, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished", "type": "test_finish"}
+running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished (0.709s)
+FORGEL_TEST_EVENT {"duration": 0.709257, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished", "type": "test_finish"}
 running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task", "type": "test_start"}
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task (0.858s)
-FORGEL_TEST_EVENT {"duration": 0.857555, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order", "type": "test_start"}
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task (0.864s)
+FORGEL_TEST_EVENT {"duration": 0.863663, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task", "type": "test_finish"}
 running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order (1.087s)
-FORGEL_TEST_EVENT {"duration": 1.087447, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order", "type": "test_start"}
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order (1.030s)
+FORGEL_TEST_EVENT {"duration": 1.030146, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order", "type": "test_finish"}
 running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes", "type": "test_start"}
-passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes (0.864s)
-FORGEL_TEST_EVENT {"duration": 0.864209, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes", "type": "test_finish"}
+passed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes (0.874s)
+FORGEL_TEST_EVENT {"duration": 0.874163, "status": "passed", "test": "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 55 tests in 84.732s
+Ran 59 tests in 93.948s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 55, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 59, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: DaemonRequestServer|_deferred|defer_request|take_deferred|serve_pending @ . — Locate the server class and deferred-request handling to address the reviewer findings
 - read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/preemption.py
-- read_file: tests/test_command_forwarding.py
-- read_file: tests/test_command_forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
 - read_file: src/forgel/daemon.py
-- read_file: tests/test_owner_message_interruption.py
+- read_file: docs/daemon-api.md
+- search_files: EndpointRuleTest|alternate_socket_path|standard_socket_path|socket_paths|daemon\.sock @ tests
+- search_files: alternate_socket_path|standard_socket_path|socket_paths|socket_path\(|DaemonRequestServer|alternate endpoint|standard endpoint @ . *.py
+- read_file: tests/test_daemon_api.py
+- read_file: tests/e2e/run_daemon_api_e2e.py
+- read_file: src/forgel/daemon.py
+- read_file: src/forgel/daemon.py
+- search_files: geteuid|S_ISSOCK|st_uid|st_mode|0o600|private|chmod @ . *.py
+- read_file: tests/e2e/run_daemon_api_e2e.py
+- read_file: tests/test_command_forwarding.py
+- read_file: tests/test_daemon_api.py
+- search_files: def ensure_daemon|def start_daemon|endpoint|daemon\.sock @ src/forgel/daemon.py
 - read_file: tests/test_command_forwarding.py
 - read_file: tests/test_command_forwarding.py
-- read_file: tests/test_daemon_lifecycle.py
-- read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Use a deque for atomic FIFO dequeue of deferred requests
-- edit_file: src/forgel/forwarding.py — Guard the deferred request queue with a lock
-- edit_file: src/forgel/forwarding.py — Dequeue deferred requests atomically under the queue lock
-- edit_file: src/forgel/forwarding.py — Serve deferred requests in acceptance order before new socket connections
-- edit_file: src/forgel/forwarding.py — Drain and close every queued deferred connection atomically on close
-- search_files: _deferred @ src/forgel/forwarding.py — Verify every access to the deferred queue goes through the lock
-- read_file: src/forgel/forwarding.py
-- search_files: defer_request|take_deferred|_deferred @ tests — Find existing tests of deferred request handling before adding the race coverage
+- read_file: src/forgel/daemon.py
 - read_file: tests/test_command_forwarding.py
-- search_files: def request_from_argv|CAPABILITIES|OPERATIONS|\"operation\"|\"argv\" @ src/forgel/daemon_api.py — Confirm the structured request shape for the deferred ordering test
-- read_file: src/forgel/daemon_api.py
-- read_file: src/forgel/daemon_api.py
-- read_file: Makefile
-- edit_file: tests/test_command_forwarding.py — Add tests for deferred acceptance order, closing queued connections and the concurrent defer/take race
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order', 'tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message', 'tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once', 'tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request'] — Run the new deferred queue tests
-- bash: python3 - <<'PY'
-import threading, time
-
-class WidenedQueue:
-    def __init__(self):
-        self._items = []
-        self._lock = threading.Lock()
-    def append(self, item):
-        with self._lock:
-            self._items.append(item)
-    def pop(self, index=0):
-        with self._lock:
-            return self._items.pop(index)
-    def __bool__(self):
-        with self._lock:
-            present = bool(self._items)
-        if present:
-            time.sleep(0.05)
-        return present
-
-q = WidenedQueue()
-q.append("one")
-q.append("two")
-count = 8
-start = threading.Barrier(count)
-taken, failures = [], []
-def take():
-    try:
-        start.wait(10)
-        if q:
-            taken.append(q.pop(0))
-    except BaseException as exc:
-        failures.append(exc)
-workers = [threading.Thread(target=take) for _ in range(count)]
-for w in workers: w.start()
-for w in workers: w.join(10)
-print("taken", len(taken), "failures", [type(e).__name__ for e in failures])
-PY — Confirm the deterministic race test fails against the old check-then-pop logic
-- run: ['python3', '-c', "import threading, time\nclass WidenedQueue:\n    def __init__(self):\n        self._items = []\n        self._lock = threading.Lock()\n    def append(self, item):\n        with self._lock:\n            self._items.append(item)\n    def pop(self, index=0):\n        with self._lock:\n            return self._items.pop(index)\n    def __bool__(self):\n        with self._lock:\n            present = bool(self._items)\n        if present:\n            time.sleep(0.05)\n        return present\nq = WidenedQueue()\nq.append('one')\nq.append('two')\ncount = 8\nstart = threading.Barrier(count)\ntaken, failures = [], []\ndef take():\n    try:\n        start.wait(10)\n        if q:\n            taken.append(q.pop(0))\n    except BaseException as exc:\n        failures.append(exc)\nworkers = [threading.Thread(target=take) for _ in range(count)]\nfor w in workers: w.start()\nfor w in workers: w.join(10)\nprint('taken', len(taken), 'failures', [type(e).__name__ for e in failures])"] — Confirm the deterministic race test fails against the old check-then-pop logic
-- edit_file: src/forgel/forwarding.py — Keep standard-library imports grouped before from-imports
-- edit_file: src/forgel/forwarding.py — Place the deque import with the other from-imports
-- edit_file: tests/test_command_forwarding.py — Tidy test formatting and stop spinning workers on failure
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order', 'tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message', 'tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once', 'tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request'] — Re-run the new deferred queue tests after formatting changes
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Check syntax of the edited modules
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_owner_message_interruption'] — Run the task test command to verify unchanged behaviour after the queue change
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle'] — Verify daemon stop and close behaviour stays intact
+- edit_file: src/forgel/forwarding.py
+- edit_file: src/forgel/forwarding.py
+- edit_file: src/forgel/forwarding.py
+- edit_file: docs/daemon-api.md
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/test_daemon_api.py
+- edit_file: tests/test_daemon_api.py
+- edit_file: tests/test_daemon_api.py
+- edit_file: tests/test_daemon_api.py
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api.EndpointRuleTest'] — verify the new endpoint privacy and chmod tests and existing endpoint rule tests
+- search_files: AF_UNIX|\.connect\(|socket_paths\(|socket_path\( @ src/forgel
+- search_files: _connect_or_start\(|_connect_endpoint\(|_wait_connect_endpoint\(|endpoint_trust\( @ src/forgel
+- edit_file: tests/test_daemon_api.py
+- read_file: docs/daemon-api.md
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_owner_message_interruption'] — run the task test command for the daemon API contract and forwarding
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_lifecycle'] — verify lifecycle operations still pass with the endpoint changes
+- read_file: tests/test_daemon_api.py
+- edit_file: tests/test_daemon_api.py
+- edit_file: tests/test_daemon_api.py
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api.ContractRejectionTest'] — verify the corrected fake daemon endpoint fixtures
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- search_files: scenario 2|def error_facts @ tests/e2e/run_daemon_api_e2e.py
+- read_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- search_files: def _long_home|def _prepare_project_home|def _client_operation|def scenario_endpoint_rule|def endpoint_rule_facts @ tests/e2e/run_daemon_api_e2e.py
+- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_daemon_api_e2e.py'] — check the end-to-end script syntax after adding the endpoint scenario
+- run: ['python3', '-c', "import py_compile; py_compile.compile('tests/e2e/run_daemon_api_e2e.py', doraise=True); print('ok')"] — confirm the end-to-end module compiles
+- bash: FORGEL_E2E_SCENARIOS=endpoint_rule python3 tests/e2e/run_daemon_api_e2e.py — verify the new endpoint-rule end-to-end scenario against the real daemon
+- run: ['env', 'FORGEL_E2E_SCENARIOS=endpoint_rule', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — verify the new endpoint-rule end-to-end scenario against the real daemon
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- run: ['env', 'FORGEL_E2E_SCENARIOS=endpoint_rule', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — re-run the endpoint-rule end-to-end scenario after shortening the standard home path
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- edit_file: tests/e2e/run_daemon_api_e2e.py
+- run: ['env', 'FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — verify the endpoint scenario and lifecycle scenario together in both orders
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_owner_message_interruption'] — run the complete task test command after the endpoint and chmod changes
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream', 'tests.test_daemon_questions_interrupt', 'tests.test_pending_messages'] — check related daemon surface tests that use the endpoint
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — confirm all sources and tests compile
