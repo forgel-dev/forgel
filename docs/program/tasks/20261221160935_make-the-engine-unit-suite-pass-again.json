@@ -51,7 +51,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,15 @@
     {
       "status": "running",
       "at": "2026-12-21T18:30:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T18:31:27+00:00"
     }
   ],
   "created_at": "2026-12-21T16:09:35+00:00",
   "started_at": "2026-12-21T18:29:43+00:00",
-  "finished_at": "2026-12-21T18:30:51+00:00",
+  "finished_at": "2026-12-21T18:31:27+00:00",
   "result": {
     "summary": "Aligned the declared named scenario list for the daemon API end-to-end command in `environment.yaml` with the scenarios the driver `tests/e2e/run_daemon_api_e2e.py` implements and runs: added the already implemented `endpoint_rule` scenario in the driver's declared order (`daemon_lifecycle,endpoint_rule,contract_errors,...`). The driver's scenario order, the declared e2e commands and every test are unchanged. The declared unit suite subset containing the consistency check now passes: 107 tests run, all passing, none skipped.",
     "files_changed": [
@@ -298,6 +302,15 @@
         "tag": "v0.15.0-alpha.24"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
