@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -108,11 +108,15 @@
     {
       "status": "running",
       "at": "2026-12-21T00:18:04+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T00:19:06+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-21T00:17:19+00:00",
-  "finished_at": "2026-12-21T00:18:04+00:00",
+  "finished_at": "2026-12-21T00:19:06+00:00",
   "result": {
     "summary": "Fixed the hub lock/close deadlock in the daemon event stream and covered it with tests. In DaemonEventStream.subscribe the hub closed state is checked under the lock, the subscriber is registered and started only while the lock is held, and a subscriber rejected because the hub is already closed is closed after the lock is released, so its unregistration callback never re-acquires the held lock. Hub close and subscription are now mutually safe: a rejected subscriber is never left registered, and a subscriber registered before close is closed by the hub. Added ClosedHubTest with a test subscribing to an already closed hub (fails on the deadlock via a bounded thread wait) and a test racing concurrent subscriptions against hub close, asserting no thread hangs, the hub retains no subscribers and every socket is closed. The task test suite passes (11 tests).",
     "plan_note": "the release review correction returned no respec changes",
@@ -401,7 +405,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
