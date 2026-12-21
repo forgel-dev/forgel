@@ -90,7 +90,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -107,11 +107,15 @@
     {
       "status": "running",
       "at": "2026-12-21T23:54:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:56:43+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-21T23:49:30+00:00",
-  "finished_at": "2026-12-21T23:54:27+00:00",
+  "finished_at": "2026-12-21T23:56:43+00:00",
   "result": {
     "summary": "The planner now declares its full stage action set natively when the model service supports tool calling: repository/web research actions, a `produce_plan` action for the ordered backlog of task specifications, and the shared owner-question action. Structured calls are executed in order — research observations are fed back, `produce_plan` is validated and recorded as the plan decision (notes, repositories, tasks), owner questions go through the shared question mechanism and pause planning until answered — while unknown or foreign-stage actions are rejected with a failure naming the available actions. When the service has no tool support, the planner keeps the existing text path unchanged, including text questions and text plan JSON. No counter or hard limit was introduced, and the native behaviour of other roles was left untouched.\n\nTests were added in `tests/test_planner_native.py` covering the stage declaration, structured plan parity with the text path, structured research execution, rejection of foreign/unknown actions, multi-question/option/free-text/multi-select owner questions and resumption, rejection of text plans on a native service, repeated unusable calls without stopping, and the text fallback. Existing planner native question tests in `tests/test_question_native.py` were updated to drive the planner through the structured plan action and to accept the expanded declaration. I also verified the existing planner and question suites (`tests.test_planner`, `tests.test_questions`), which pass unchanged.",
     "plan_note": "the release review correction returned no respec changes",
@@ -321,6 +325,15 @@
         "tag": "v0.16.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
