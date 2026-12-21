@@ -382,119 +382,226 @@ def finalize_versions(
 ) -> None:
     """Replace every internal alpha with the release version."""
 
+    target = str(release.get("title") or release.get("id") or "")
+    attribution = {
+        "actor": "release finalizer",
+        "stage": "release",
+        "work": "release",
+        "work_id": str(release.get("id") or ""),
+        "title": str(release.get("title") or ""),
+    }
+
+    def conclude(state: str, detail: str) -> None:
+        activity.step(
+            layout,
+            action="conclude the release finalization",
+            target=target,
+            state=state,
+            detail=detail,
+            **attribution,
+        )
+
     repos = dict(release.get("repos") or {})
-    found = scan_alpha_tokens(layout, repos)
-    if not found:
-        if isinstance(release, dict):
-            release["version_replacements"] = []
-            release["versions_finalized"] = True
-        log("[finalize] no internal pre-release versions in version files")
-        return
-    if client is None:
-        raise RuntimeError("no model is configured for the release finalizer")
-    lines = [
-        f"- {repo_id}:{relative}: {token} -> {base}"
-        for (repo_id, relative), tokens in sorted(found.items())
-        for token, base in sorted(tokens.items())
-    ]
-    context = (
-        "Project: "
-        f"{project.get('name')} ({project.get('id')})\n\n"
-        "Repositories and versions:\n"
-        + (version_context(layout, release) or "- none")
-        + "\n\nInternal versions that must be replaced:\n"
-        + "\n".join(lines)
-    )
-    with activity.action(
-        layout,
-        actor="release finalizer",
-        stage="release",
-        action="replace the internal release versions",
-        target=str(release.get("title") or release.get("id") or ""),
-        work="release",
-        work_id=str(release.get("id") or ""),
-        title=str(release.get("title") or ""),
-    ):
-        raw = client.complete(
-            [
-                ModelMessage("system", FINALIZER_PROMPT),
-                ModelMessage(
-                    "user",
-                    context + "\n\nReturn the replacement JSON now.",
+    try:
+        with activity.action(
+            layout,
+            action="inspect the version files",
+            target=target,
+            **attribution,
+        ) as inspect:
+            found = scan_alpha_tokens(layout, repos)
+            inspect.finish(
+                activity.STATE_COMPLETED,
+                (
+                    f"{len(found)} file(s), "
+                    f"{sum(len(tokens) for tokens in found.values())} "
+                    "internal version(s)"
+                    if found
+                    else "no internal pre-release versions"
                 ),
-            ],
-            model=project_model_name(layout.control),
-        )
-    objects = json_objects(raw)
-    data = objects[-1] if objects else None
-    items = data.get("replacements") if isinstance(data, dict) else None
-    if not isinstance(items, list) or not items:
-        raise RuntimeError("the release finalizer returned no replacements")
-    confirmed: dict[tuple[str, str], dict[str, str]] = {}
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        repo_id = str(
-            item.get("repo") or item.get("repo_id") or ""
-        ).strip()
-        relative = str(item.get("path") or "").strip()
-        if relative.startswith("./"):
-            relative = relative[2:]
-        old = str(item.get("from") or "").strip()
-        new = str(item.get("to") or "").strip()
-        key = (repo_id, relative)
-        if found.get(key, {}).get(old) == new:
-            confirmed.setdefault(key, {})[old] = new
-    missing = [
-        f"{repo_id}:{relative}: {token}"
-        for (repo_id, relative), tokens in sorted(found.items())
-        for token in sorted(tokens)
-        if token not in confirmed.get((repo_id, relative), {})
-    ]
-    if missing:
-        raise RuntimeError(
-            "the release finalizer did not replace: "
-            + ", ".join(missing)
-        )
-    applied: list[dict[str, str]] = []
-    for (repo_id, relative), replacements in sorted(
-        confirmed.items()
-    ):
-        repo = layout.repo_path(str(repo_id))
-        changed = _replace_in_files(
-            repo, {relative: replacements}
-        )
-        if changed:
-            git_ops.commit_paths(
-                repo,
-                changed,
-                f"Finalize release {release.get('id')}",
             )
-            for old, new in sorted(replacements.items()):
-                applied.append(
-                    {
-                        "repo": str(repo_id),
-                        "path": relative,
-                        "from": old,
-                        "to": new,
-                    }
-                )
+        if not found:
+            if isinstance(release, dict):
+                release["version_replacements"] = []
+                release["versions_finalized"] = True
             log(
-                f"[finalize] {repo_id}: {relative}: replaced "
-                f"{len(replacements)} internal version(s)"
+                "[finalize] no internal pre-release versions in version files"
             )
-    remaining = scan_alpha_tokens(layout, repos)
-    if remaining:
-        raise RuntimeError(
-            "internal pre-release versions remain: "
-            + ", ".join(
-                f"{repo_id}:{relative}: {token}"
-                for (repo_id, relative), tokens in sorted(
-                    remaining.items()
-                )
-                for token in sorted(tokens)
+            conclude(
+                activity.STATE_COMPLETED,
+                "no internal pre-release versions; no change",
             )
+            return
+    except Exception as exc:
+        conclude(activity.STATE_FAILED, f"error: {exc}")
+        raise
+    try:
+        if client is None:
+            raise RuntimeError(
+                "no model is configured for the release finalizer"
+            )
+        lines = [
+            f"- {repo_id}:{relative}: {token} -> {base}"
+            for (repo_id, relative), tokens in sorted(found.items())
+            for token, base in sorted(tokens.items())
+        ]
+        context = (
+            "Project: "
+            f"{project.get('name')} ({project.get('id')})\n\n"
+            "Repositories and versions:\n"
+            + (version_context(layout, release) or "- none")
+            + "\n\nInternal versions that must be replaced:\n"
+            + "\n".join(lines)
         )
-    if isinstance(release, dict):
-        release["version_replacements"] = applied
-        release["versions_finalized"] = True
+        with activity.action(
+            layout,
+            actor="release finalizer",
+            stage="release",
+            action="replace the internal release versions",
+            target=target,
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ):
+            raw = client.complete(
+                [
+                    ModelMessage("system", FINALIZER_PROMPT),
+                    ModelMessage(
+                        "user",
+                        context + "\n\nReturn the replacement JSON now.",
+                    ),
+                ],
+                model=project_model_name(layout.control),
+            )
+        objects = json_objects(raw)
+        data = objects[-1] if objects else None
+        items = data.get("replacements") if isinstance(data, dict) else None
+        if not isinstance(items, list) or not items:
+            raise RuntimeError(
+                "the release finalizer returned no replacements"
+            )
+        confirmed: dict[tuple[str, str], dict[str, str]] = {}
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            repo_id = str(
+                item.get("repo") or item.get("repo_id") or ""
+            ).strip()
+            relative = str(item.get("path") or "").strip()
+            if relative.startswith("./"):
+                relative = relative[2:]
+            old = str(item.get("from") or "").strip()
+            new = str(item.get("to") or "").strip()
+            key = (repo_id, relative)
+            if found.get(key, {}).get(old) == new:
+                confirmed.setdefault(key, {})[old] = new
+        for (repo_id, relative), tokens in sorted(found.items()):
+            replacements = confirmed.get((repo_id, relative), {})
+            if replacements:
+                detail = "; ".join(
+                    f"{old} -> {new}"
+                    for old, new in sorted(replacements.items())
+                )
+                state = activity.STATE_COMPLETED
+            else:
+                detail = "no confirmed replacement"
+                state = activity.STATE_FAILED
+            activity.step(
+                layout,
+                action="decide the version replacement",
+                target=f"{repo_id}:{relative}",
+                state=state,
+                detail=detail,
+                **attribution,
+            )
+        missing = [
+            f"{repo_id}:{relative}: {token}"
+            for (repo_id, relative), tokens in sorted(found.items())
+            for token in sorted(tokens)
+            if token not in confirmed.get((repo_id, relative), {})
+        ]
+        if missing:
+            raise RuntimeError(
+                "the release finalizer did not replace: "
+                + ", ".join(missing)
+            )
+        applied: list[dict[str, str]] = []
+        applied_files = 0
+        for (repo_id, relative), replacements in sorted(
+            confirmed.items()
+        ):
+            repo = layout.repo_path(str(repo_id))
+            changed = _replace_in_files(
+                repo, {relative: replacements}
+            )
+            if changed:
+                git_ops.commit_paths(
+                    repo,
+                    changed,
+                    f"Finalize release {release.get('id')}",
+                )
+                for old, new in sorted(replacements.items()):
+                    applied.append(
+                        {
+                            "repo": str(repo_id),
+                            "path": relative,
+                            "from": old,
+                            "to": new,
+                        }
+                    )
+                applied_files += 1
+                log(
+                    f"[finalize] {repo_id}: {relative}: replaced "
+                    f"{len(replacements)} internal version(s)"
+                )
+                activity.step(
+                    layout,
+                    action="apply the final release version",
+                    target=f"{repo_id}:{relative}",
+                    state=activity.STATE_COMPLETED,
+                    detail=(
+                        f"replaced {len(replacements)} internal "
+                        f"version(s): "
+                        + "; ".join(
+                            f"{old} -> {new}"
+                            for old, new in sorted(replacements.items())
+                        )
+                    ),
+                    **attribution,
+                )
+            else:
+                activity.step(
+                    layout,
+                    action="apply the final release version",
+                    target=f"{repo_id}:{relative}",
+                    state=activity.STATE_COMPLETED,
+                    detail="no change",
+                    **attribution,
+                )
+        remaining = scan_alpha_tokens(layout, repos)
+        if remaining:
+            raise RuntimeError(
+                "internal pre-release versions remain: "
+                + ", ".join(
+                    f"{repo_id}:{relative}: {token}"
+                    for (repo_id, relative), tokens in sorted(
+                        remaining.items()
+                    )
+                    for token in sorted(tokens)
+                )
+            )
+        if isinstance(release, dict):
+            release["version_replacements"] = applied
+            release["versions_finalized"] = True
+        conclude(
+            activity.STATE_COMPLETED,
+            (
+                f"replaced {len(applied)} internal version(s) in "
+                f"{applied_files} file(s)"
+                if applied
+                else "no change"
+            ),
+        )
+    except Exception as exc:
+        conclude(activity.STATE_FAILED, f"error: {exc}")
+        raise

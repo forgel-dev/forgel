@@ -3817,6 +3817,51 @@ def _audit_verdict_gate_message(gate: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _release_activity(release: Mapping[str, Any]) -> dict[str, Any]:
+    """The attribution every action of a release stage carries."""
+
+    return {
+        "stage": "release",
+        "target": str(release.get("title") or release.get("id") or ""),
+        "work": "release",
+        "work_id": str(release.get("id") or ""),
+        "title": str(release.get("title") or ""),
+    }
+
+
+def _audit_conclusion(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    verdict: str,
+    blocking: list[dict[str, Any]],
+    error: str = "",
+) -> None:
+    """Report the audit's conclusion with its verdict and blocking findings."""
+
+    if error:
+        state = activity.STATE_FAILED
+        detail = f"error: {error}"
+    elif verdict == "pass":
+        state = activity.STATE_COMPLETED
+        detail = "verdict pass"
+    else:
+        state = activity.STATE_FAILED
+        named = "; ".join(
+            _finding_text(finding) for finding in blocking
+        )
+        detail = f"verdict {verdict or 'fail'}; blocking findings: " + (
+            named or "none"
+        )
+    activity.step(
+        layout,
+        actor="release auditor",
+        action="conclude the release audit",
+        state=state,
+        detail=detail,
+        **_release_activity(release),
+    )
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -3839,6 +3884,14 @@ def audit_release(
     audit["task_ids"] = [str(task["id"]) for task in items]
     audit["revisions"] = current_revisions
     audit["at"] = _now()
+    activity.step(
+        layout,
+        actor=activity.ACTOR_RUNTIME,
+        action="start the release audit",
+        state=activity.STATE_COMPLETED,
+        detail=f"{len(items)} task(s) in scope",
+        **_release_activity(release),
+    )
     if client is None:
         audit["verdict"] = "skipped"
         audit["summary"] = (
@@ -3850,6 +3903,13 @@ def audit_release(
         release["detail"] = audit["summary"]
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
+        _audit_conclusion(
+            layout,
+            release,
+            "error",
+            [],
+            error="no model is configured for the release audit",
+        )
         return False
     unit_text: str | None = None
     e2e_text: str | None = None
@@ -3935,23 +3995,33 @@ def audit_release(
     audit.pop("failing_evidence", None)
     release["audit"] = audit
     save_release(layout, release)
-    diffs = {
-        repo_id: _repo_diff(layout, release, repo_id)
-        for repo_id in _repo_tasks(release, items)
-    }
-    scope = _release_scope(layout, release)
-    audit["scope"] = scope
-    release["audit"] = audit
-    save_release(layout, release)
-    observation_text = _audit_observation(
+    with activity.action(
         layout,
-        project,
-        release,
-        items,
-        diffs,
-        scope,
-        run_results=run_results,
-    )
+        actor=activity.ACTOR_RUNTIME,
+        action="examine the change set",
+        **_release_activity(release),
+    ) as examine:
+        diffs = {
+            repo_id: _repo_diff(layout, release, repo_id)
+            for repo_id in _repo_tasks(release, items)
+        }
+        scope = _release_scope(layout, release)
+        audit["scope"] = scope
+        release["audit"] = audit
+        save_release(layout, release)
+        observation_text = _audit_observation(
+            layout,
+            project,
+            release,
+            items,
+            diffs,
+            scope,
+            run_results=run_results,
+        )
+        examine.finish(
+            activity.STATE_COMPLETED,
+            f"{len(diffs)} repository diff(s), {len(items)} task(s)",
+        )
     window = ContextWindow(
         [
             Item(
@@ -3981,6 +4051,7 @@ def audit_release(
         + " as one JSON object and nothing else. Otherwise return the "
         "audit JSON now."
     )
+    reverify: activity.ActivityHandle | None = None
     try:
         extra_context = ""
         if not _audit_diff_fits(
@@ -3989,11 +4060,20 @@ def audit_release(
             model_name,
             (observation_text, unit_text, e2e_text),
         ):
-            chunks = _split_audit_diff(
-                diffs,
-                _audit_chunk_tokens(audit_window, model_name),
-                model_name,
-            )
+            with activity.action(
+                layout,
+                actor=activity.ACTOR_RUNTIME,
+                action="split the change set for reviewer subagents",
+                **_release_activity(release),
+            ) as split_step:
+                chunks = _split_audit_diff(
+                    diffs,
+                    _audit_chunk_tokens(audit_window, model_name),
+                    model_name,
+                )
+                split_step.finish(
+                    activity.STATE_COMPLETED, f"{len(chunks)} chunk(s)"
+                )
             log(
                 f"[release] {release['id']}: the diff does not fit the "
                 f"model context limit; reviewer subagents examine "
@@ -4003,6 +4083,16 @@ def audit_release(
                 layout, release, chunks, client, log
             )
             extra_context = _audit_chunk_message(evidence)
+            reverify = activity.begin(
+                layout,
+                actor="release auditor",
+                action="re-verify the reviewer findings",
+                detail=(
+                    f"{len(_aggregate_findings(evidence))} finding(s) "
+                    f"from {len(chunks)} chunk review(s)"
+                ),
+                **_release_activity(release),
+            )
         if native:
             initial = (
                 window.render()
@@ -4258,7 +4348,18 @@ def audit_release(
         release["audit"] = audit
         save_release(layout, release)
         log(f"[release] {release['id']}: audit error: {exc}")
+        if reverify is not None:
+            reverify.finish(activity.STATE_FAILED, str(exc))
+        _audit_conclusion(
+            layout, release, "error", [], error=str(exc)
+        )
         return False
+    except BaseException as exc:  # noqa: BLE001 - the report is the cause
+        reason = str(exc) or type(exc).__name__
+        if reverify is not None:
+            reverify.finish(activity.STATE_FAILED, reason)
+        _audit_conclusion(layout, release, "error", [], error=reason)
+        raise
     audit["rounds"] = int(audit.get("rounds") or 0) + 1
     audit["errors"] = 0
     audit["calls"] = calls
@@ -4279,6 +4380,13 @@ def audit_release(
         if str(finding.get("severity") or "").lower()
         in {"critical", "major"}
     ]
+    if reverify is not None:
+        reverify.finish(
+            activity.STATE_COMPLETED, "reviewer findings re-checked"
+        )
+    _audit_conclusion(
+        layout, release, str(audit.get("verdict") or ""), blocking
+    )
     if audit["verdict"] == "pass" or not blocking:
         # Only a critical or major finding holds a release back; a fail with
         # nothing blocking is a non-blocking report, not a permanent stop.

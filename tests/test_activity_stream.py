@@ -121,6 +121,26 @@ class _FlakyClient:
         return self.reply
 
 
+class _BlockingClient:
+    """Hold the model call until a follower observed the earlier steps."""
+
+    def __init__(
+        self,
+        client: Any,
+        entered: threading.Event,
+        proceed: threading.Event,
+    ) -> None:
+        self.client = client
+        self.entered = entered
+        self.proceed = proceed
+
+    def complete(self, messages: Any, model: str | None = None) -> str:
+        self.entered.set()
+        if not self.proceed.wait(30):
+            raise AssertionError("the follower never released the model call")
+        return self.client.complete(messages, model=model)
+
+
 class _Base(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -1333,6 +1353,50 @@ class StageActionsTest(_Base):
         self.assertEqual(audit[0]["stage"], "release")
         self.assertEqual(audit[0]["work_id"], str(release["id"]))
         self.assertEqual(audit[0]["project"], self.project_id)
+        start = [
+            item
+            for item in actions
+            if item["action"] == "start the release audit"
+        ]
+        self.assertEqual([item["state"] for item in start], ["completed"])
+        examine = [
+            item
+            for item in actions
+            if item["action"] == "examine the change set"
+        ]
+        self.assertEqual(
+            [item["state"] for item in examine], ["running", "completed"]
+        )
+        self.assertIn("1 task(s)", examine[1].get("detail", ""))
+        conclusion = [
+            item
+            for item in actions
+            if item["action"] == "conclude the release audit"
+        ]
+        self.assertEqual([item["state"] for item in conclusion], ["completed"])
+        self.assertIn("verdict pass", conclusion[0].get("detail", ""))
+        order = [
+            item["action"]
+            for item in actions
+            if item["action"]
+            in {
+                "start the release audit",
+                "examine the change set",
+                "audit the change set",
+                "conclude the release audit",
+            }
+        ]
+        self.assertEqual(
+            order,
+            [
+                "start the release audit",
+                "examine the change set",
+                "examine the change set",
+                "audit the change set",
+                "audit the change set",
+                "conclude the release audit",
+            ],
+        )
         self.assertTrue(
             any(
                 item["actor"] == "runtime"
@@ -1400,6 +1464,8 @@ class StageActionsTest(_Base):
             record
             for record in records
             if record.get("actor") == "release finalizer"
+            and record.get("action")
+            == "replace the internal release versions"
         ]
         self.assertEqual(
             [record["state"] for record in finisher],
@@ -1407,6 +1473,736 @@ class StageActionsTest(_Base):
         )
         self.assertEqual(finisher[0]["stage"], "release")
         self.assertEqual(finisher[0]["work_id"], str(release["id"]))
+        inspect = [
+            record
+            for record in records
+            if record.get("actor") == "release finalizer"
+            and record.get("action") == "inspect the version files"
+        ]
+        self.assertEqual(
+            [record["state"] for record in inspect],
+            ["running", "completed"],
+        )
+        self.assertIn("1 internal version(s)", inspect[1].get("detail", ""))
+        decisions = [
+            record
+            for record in records
+            if record.get("actor") == "release finalizer"
+            and record.get("action") == "decide the version replacement"
+        ]
+        self.assertEqual([record["state"] for record in decisions], ["completed"])
+        self.assertEqual(decisions[0].get("target"), "main:pyproject.toml")
+        self.assertIn("0.9.0-alpha.1 -> 0.9.0", decisions[0].get("detail", ""))
+        applied = [
+            record
+            for record in records
+            if record.get("actor") == "release finalizer"
+            and record.get("action") == "apply the final release version"
+        ]
+        self.assertEqual([record["state"] for record in applied], ["completed"])
+        self.assertEqual(applied[0].get("target"), "main:pyproject.toml")
+        self.assertIn("0.9.0-alpha.1 -> 0.9.0", applied[0].get("detail", ""))
+        conclude = [
+            record
+            for record in records
+            if record.get("actor") == "release finalizer"
+            and record.get("action") == "conclude the release finalization"
+        ]
+        self.assertEqual([record["state"] for record in conclude], ["completed"])
+        self.assertIn(
+            "replaced 1 internal version(s)", conclude[0].get("detail", "")
+        )
+
+
+class ReleaseStageStreamTest(_Base):
+    AUDIT_ACTIONS = {
+        "start the release audit",
+        "examine the change set",
+        "audit the change set",
+        "split the change set for reviewer subagents",
+        "review delegated change chunk",
+        "re-verify the reviewer findings",
+        "conclude the release audit",
+    }
+    FINALIZER_ACTIONS = {
+        "inspect the version files",
+        "replace the internal release versions",
+        "decide the version replacement",
+        "apply the final release version",
+        "conclude the release finalization",
+    }
+
+    def _run_audit(self, client: Any, **patches: Any) -> Any:
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            return audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                patches["release"],
+                patches["tasks"],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+    def _alpha_release(self) -> dict[str, Any]:
+        release, _task = self._release()
+        write_text(
+            self.repo / "pyproject.toml",
+            '[project]\nname = "demo"\nversion = "0.9.0-alpha.1"\n',
+        )
+        _git(self.repo, "add", "pyproject.toml")
+        _git(self.repo, "commit", "-q", "-m", "version")
+        release["repos"] = {
+            "main": {"planned_version": "0.9.0", "version": "0.9.0"}
+        }
+        return release
+
+    def _finalizer_answers(self) -> list[str]:
+        return [
+            json.dumps(
+                {
+                    "replacements": [
+                        {
+                            "repo": "main",
+                            "path": "pyproject.toml",
+                            "from": "0.9.0-alpha.1",
+                            "to": "0.9.0",
+                        }
+                    ]
+                }
+            )
+        ]
+
+    def test_audit_steps_reach_the_stream_while_the_audit_runs(self) -> None:
+        release, task = self._release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        entered = threading.Event()
+        proceed = threading.Event()
+        client = _BlockingClient(
+            ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
+            entered,
+            proceed,
+        )
+        result: dict[str, Any] = {}
+
+        def run() -> None:
+            result["passed"] = self._run_audit(
+                client, release=release, tasks=[task]
+            )
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.assertTrue(entered.wait(20), "the auditor model was never asked")
+        early = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action") == "audit the change set"
+                and item.get("state") == "running"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        self.assertTrue(thread.is_alive())
+        self.assertFalse(
+            any(
+                item.get("action") == "conclude the release audit"
+                for item in early
+            ),
+            "the audit concluded before its model call finished",
+        )
+        self.assertEqual(
+            [
+                item["action"]
+                for item in early
+                if item.get("event") == "activity"
+                and item.get("action")
+                in {
+                    "start the release audit",
+                    "examine the change set",
+                    "audit the change set",
+                }
+            ],
+            [
+                "start the release audit",
+                "examine the change set",
+                "examine the change set",
+                "audit the change set",
+            ],
+        )
+        proceed.set()
+        thread.join(timeout=30)
+        self.assertFalse(thread.is_alive())
+        self.assertTrue(result.get("passed"))
+        rest = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action") == "conclude the release audit"
+                and item.get("state") == "completed"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        rest += self._drain(session)
+        actions = [
+            item
+            for item in early + rest
+            if item.get("event") == "activity"
+            and item.get("action") in self.AUDIT_ACTIONS
+        ]
+        conclusion = [
+            item
+            for item in actions
+            if item["action"] == "conclude the release audit"
+        ]
+        self.assertEqual(len(conclusion), 1)
+        self.assertEqual(conclusion[0]["state"], "completed")
+        self.assertIn("verdict pass", conclusion[0].get("detail", ""))
+        self.assertTrue(
+            all(item.get("project") == self.project_id for item in actions)
+        )
+        self.assertTrue(
+            all(item.get("work") == "release" for item in actions)
+        )
+        self.assertTrue(
+            all(
+                item.get("work_id") == str(release["id"])
+                for item in actions
+            )
+        )
+        self.assertTrue(
+            all(item.get("stage") == "release" for item in actions)
+        )
+        seen = [(item["id"], item["state"]) for item in actions]
+        self.assertEqual(len(seen), len(set(seen)))
+
+    def test_split_and_reverification_steps_are_reported(self) -> None:
+        release, task = self._release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        client = ScriptedModelClient(
+            [
+                json.dumps({"findings": []}),
+                PASS_AUDIT,
+                GATE_AGREE,
+            ]
+        )
+        chunks = [
+            {
+                "scope": "repository main; files: app.py",
+                "text": "diff --git a/app.py b/app.py",
+            }
+        ]
+        with patch(
+            "forgel.release_train._audit_diff_fits", return_value=False
+        ), patch(
+            "forgel.release_train._split_audit_diff", return_value=chunks
+        ):
+            passed = self._run_audit(
+                client, release=release, tasks=[task]
+            )
+        self.assertTrue(passed)
+        events = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action") == "conclude the release audit"
+                and item.get("state") == "completed"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        events += self._drain(session)
+        actions = [
+            item
+            for item in events
+            if item.get("event") == "activity"
+            and item.get("action") in self.AUDIT_ACTIONS
+        ]
+        split_step = [
+            item
+            for item in actions
+            if item["action"]
+            == "split the change set for reviewer subagents"
+        ]
+        self.assertEqual(
+            [item["state"] for item in split_step],
+            ["running", "completed"],
+        )
+        self.assertIn("1 chunk(s)", split_step[1].get("detail", ""))
+        chunk_review = [
+            item
+            for item in actions
+            if item["action"] == "review delegated change chunk"
+        ]
+        self.assertEqual(
+            [item["state"] for item in chunk_review],
+            ["running", "completed"],
+        )
+        reverify = [
+            item
+            for item in actions
+            if item["action"] == "re-verify the reviewer findings"
+        ]
+        self.assertEqual(
+            [item["state"] for item in reverify],
+            ["running", "completed"],
+        )
+        self.assertEqual(reverify[0]["id"], reverify[1]["id"])
+        self.assertIn(
+            "0 finding(s) from 1 chunk review(s)",
+            reverify[0].get("detail", ""),
+        )
+        self.assertEqual(
+            [item["action"] for item in actions],
+            [
+                "start the release audit",
+                "examine the change set",
+                "examine the change set",
+                "split the change set for reviewer subagents",
+                "split the change set for reviewer subagents",
+                "review delegated change chunk",
+                "review delegated change chunk",
+                "re-verify the reviewer findings",
+                "audit the change set",
+                "audit the change set",
+                "re-verify the reviewer findings",
+                "conclude the release audit",
+            ],
+        )
+
+    def test_failed_audit_conclusion_is_reported_as_failure(self) -> None:
+        release, task = self._release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        failed = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The feature is missing.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "critical",
+                        "repo_id": "main",
+                        "issue": "The feature is missing.",
+                        "suggestion": "Add the feature.",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Add the missing feature",
+                            "request": "The feature exists.",
+                            "acceptance": ["The feature works."],
+                            "repo_id": "main",
+                        },
+                    }
+                ],
+            }
+        )
+        with patch(
+            "forgel.release_train._route_findings", return_value=False
+        ):
+            passed = self._run_audit(
+                ScriptedModelClient([failed, GATE_AGREE]),
+                release=release,
+                tasks=[task],
+            )
+        self.assertFalse(passed)
+        events = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action") == "conclude the release audit"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        events += self._drain(session)
+        conclusion = [
+            item
+            for item in events
+            if item.get("event") == "activity"
+            and item.get("action") == "conclude the release audit"
+        ]
+        self.assertEqual(len(conclusion), 1)
+        self.assertEqual(conclusion[0]["state"], "failed")
+        detail = conclusion[0].get("detail", "")
+        self.assertIn("verdict fail", detail)
+        self.assertIn("The feature is missing.", detail)
+
+    def test_audit_error_conclusion_is_reported_as_failure(self) -> None:
+        release, task = self._release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        passed = self._run_audit(
+            _FlakyClient(PASS_AUDIT),
+            release=release,
+            tasks=[task],
+        )
+        self.assertFalse(passed)
+        events = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action") == "conclude the release audit"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        events += self._drain(session)
+        conclusion = [
+            item
+            for item in events
+            if item.get("event") == "activity"
+            and item.get("action") == "conclude the release audit"
+        ]
+        self.assertEqual(len(conclusion), 1)
+        self.assertEqual(conclusion[0]["state"], "failed")
+        detail = conclusion[0].get("detail", "")
+        self.assertIn("error:", detail)
+        self.assertIn("transient", detail)
+
+    def test_finalizer_steps_reach_the_stream_while_it_runs(self) -> None:
+        release = self._alpha_release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        entered = threading.Event()
+        proceed = threading.Event()
+        client = _BlockingClient(
+            ScriptedModelClient(self._finalizer_answers()),
+            entered,
+            proceed,
+        )
+        errors: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                finalize_versions(
+                    self.settings,
+                    self.layout,
+                    self.project,
+                    release,
+                    client,
+                    log=lambda _m: None,
+                )
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.assertTrue(
+            entered.wait(20), "the finalizer model was never asked"
+        )
+        early = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action")
+                == "replace the internal release versions"
+                and item.get("state") == "running"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        self.assertTrue(thread.is_alive())
+        self.assertFalse(
+            any(
+                item.get("action")
+                == "conclude the release finalization"
+                for item in early
+            ),
+            "the finalizer concluded before its model call finished",
+        )
+        self.assertTrue(
+            any(
+                item.get("action") == "inspect the version files"
+                and item.get("state") == "completed"
+                for item in early
+            )
+        )
+        proceed.set()
+        thread.join(timeout=30)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+        rest = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action")
+                == "conclude the release finalization"
+                and item.get("state") == "completed"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        rest += self._drain(session)
+        actions = [
+            item
+            for item in early + rest
+            if item.get("event") == "activity"
+            and item.get("action") in self.FINALIZER_ACTIONS
+        ]
+        self.assertEqual(
+            [item["action"] for item in actions],
+            [
+                "inspect the version files",
+                "inspect the version files",
+                "replace the internal release versions",
+                "replace the internal release versions",
+                "decide the version replacement",
+                "apply the final release version",
+                "conclude the release finalization",
+            ],
+        )
+        inspect = [
+            item
+            for item in actions
+            if item["action"] == "inspect the version files"
+        ]
+        self.assertEqual(
+            [item["state"] for item in inspect], ["running", "completed"]
+        )
+        self.assertIn("1 internal version(s)", inspect[1].get("detail", ""))
+        decision = next(
+            item
+            for item in actions
+            if item["action"] == "decide the version replacement"
+        )
+        self.assertEqual(decision["state"], "completed")
+        self.assertEqual(decision.get("target"), "main:pyproject.toml")
+        self.assertIn(
+            "0.9.0-alpha.1 -> 0.9.0", decision.get("detail", "")
+        )
+        applied = next(
+            item
+            for item in actions
+            if item["action"] == "apply the final release version"
+        )
+        self.assertEqual(applied["state"], "completed")
+        self.assertIn("0.9.0-alpha.1 -> 0.9.0", applied.get("detail", ""))
+        conclusion = next(
+            item
+            for item in actions
+            if item["action"] == "conclude the release finalization"
+        )
+        self.assertEqual(conclusion["state"], "completed")
+        self.assertIn(
+            "replaced 1 internal version(s) in 1 file(s)",
+            conclusion.get("detail", ""),
+        )
+        self.assertTrue(
+            all(item.get("project") == self.project_id for item in actions)
+        )
+        self.assertTrue(
+            all(
+                item.get("work") == "release"
+                and item.get("work_id") == str(release["id"])
+                and item.get("stage") == "release"
+                for item in actions
+            )
+        )
+        seen = [(item["id"], item["state"]) for item in actions]
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertIn(
+            'version = "0.9.0"',
+            (self.repo / "pyproject.toml").read_text(encoding="utf-8"),
+        )
+
+    def test_finalizer_without_a_change_is_reported(self) -> None:
+        release, _task = self._release()
+        release["repos"] = {
+            "main": {"planned_version": "0.9.0", "version": "0.9.0"}
+        }
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        finalize_versions(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+        events = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action")
+                == "conclude the release finalization"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        events += self._drain(session)
+        actions = [
+            item
+            for item in events
+            if item.get("event") == "activity"
+            and item.get("action") in self.FINALIZER_ACTIONS
+        ]
+        self.assertEqual(
+            [item["action"] for item in actions],
+            [
+                "inspect the version files",
+                "inspect the version files",
+                "conclude the release finalization",
+            ],
+        )
+        self.assertIn(
+            "no internal pre-release versions",
+            actions[1].get("detail", ""),
+        )
+        conclusion = actions[-1]
+        self.assertEqual(conclusion["state"], "completed")
+        self.assertIn("no change", conclusion.get("detail", ""))
+
+    def test_finalizer_error_is_reported_as_failure(self) -> None:
+        release = self._alpha_release()
+        session = self._open()
+        self.assertEqual(self._next(session)["event"], "idle")
+        with self.assertRaises(RuntimeError):
+            finalize_versions(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                ScriptedModelClient(["{}"]),
+                log=lambda _m: None,
+            )
+        events = self._collect(
+            session,
+            lambda seen: any(
+                item.get("event") == "activity"
+                and item.get("action")
+                == "conclude the release finalization"
+                for item in seen
+            ),
+            timeout=20,
+        )
+        session.close()
+        events += self._drain(session)
+        conclusion = [
+            item
+            for item in events
+            if item.get("event") == "activity"
+            and item.get("action")
+            == "conclude the release finalization"
+        ]
+        self.assertEqual(len(conclusion), 1)
+        self.assertEqual(conclusion[0]["state"], "failed")
+        detail = conclusion[0].get("detail", "")
+        self.assertIn("error:", detail)
+        self.assertIn("no replacements", detail)
+
+    def test_audit_and_finalizer_events_reach_both_followers_in_order(
+        self,
+    ) -> None:
+        release, task = self._release()
+        write_text(
+            self.repo / "pyproject.toml",
+            '[project]\nname = "demo"\nversion = "0.9.0-alpha.1"\n',
+        )
+        _git(self.repo, "add", "pyproject.toml")
+        _git(self.repo, "commit", "-q", "-m", "version")
+        release["repos"] = {
+            "main": {"planned_version": "0.9.0", "version": "0.9.0"}
+        }
+        scoped = self._open()
+        unscoped = self._open_all()
+        self.assertEqual(self._next(scoped)["event"], "idle")
+        self.assertEqual(self._next(unscoped)["event"], "idle")
+        self.assertTrue(
+            self._run_audit(
+                ScriptedModelClient([PASS_AUDIT, GATE_AGREE]),
+                release=release,
+                tasks=[task],
+            )
+        )
+        finalize_versions(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            ScriptedModelClient(self._finalizer_answers()),
+            log=lambda _m: None,
+        )
+
+        def done(seen: list[dict[str, Any]]) -> bool:
+            return any(
+                item.get("event") == "activity"
+                and item.get("action")
+                == "conclude the release finalization"
+                and item.get("state") == "completed"
+                for item in seen
+            )
+
+        scoped_events = self._collect(scoped, done, timeout=20)
+        scoped.close()
+        scoped_events += self._drain(scoped)
+        unscoped_events = self._collect(unscoped, done, timeout=20)
+        unscoped.close()
+        unscoped_events += self._drain(unscoped)
+
+        selected = self.AUDIT_ACTIONS | self.FINALIZER_ACTIONS
+        expected = [
+            ("start the release audit", "completed"),
+            ("examine the change set", "running"),
+            ("examine the change set", "completed"),
+            ("audit the change set", "running"),
+            ("audit the change set", "completed"),
+            ("conclude the release audit", "completed"),
+            ("inspect the version files", "running"),
+            ("inspect the version files", "completed"),
+            ("replace the internal release versions", "running"),
+            ("replace the internal release versions", "completed"),
+            ("decide the version replacement", "completed"),
+            ("apply the final release version", "completed"),
+            ("conclude the release finalization", "completed"),
+        ]
+        for name, events in (
+            ("scoped", scoped_events),
+            ("unscoped", unscoped_events),
+        ):
+            with self.subTest(follower=name):
+                actions = [
+                    item
+                    for item in events
+                    if item.get("event") == "activity"
+                    and item.get("action") in selected
+                ]
+                self.assertEqual(
+                    [(item["action"], item["state"]) for item in actions],
+                    expected,
+                )
+                self.assertTrue(
+                    all(
+                        item.get("project") == self.project_id
+                        for item in actions
+                    )
+                )
+                self.assertTrue(
+                    all(
+                        item.get("work") == "release"
+                        and item.get("work_id") == str(release["id"])
+                        and item.get("stage") == "release"
+                        for item in actions
+                    )
+                )
+                seen = [(item["id"], item["state"]) for item in actions]
+                self.assertEqual(len(seen), len(set(seen)))
 
 
 if __name__ == "__main__":
