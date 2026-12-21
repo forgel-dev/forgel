@@ -108,7 +108,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -185,11 +185,15 @@
     {
       "status": "running",
       "at": "2026-12-21T13:18:06+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T13:22:45+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
   "started_at": "2026-12-21T13:03:05+00:00",
-  "finished_at": "2026-12-21T13:18:05+00:00",
+  "finished_at": "2026-12-21T13:22:45+00:00",
   "result": {
     "summary": "Addressed the reviewer's endpoint-privacy and fallback findings on top of the existing daemon API contract work:\n\n- `src/forgel/forwarding.py`: added endpoint trust verification (`endpoint_trust`) requiring a socket owned by the current user and private to that user (private socket mode or user-private parent folder). `_connect_endpoint` now follows the documented rule deterministically: the standard endpoint is used whenever a private socket exists there (a non-answering standard endpoint never causes fallback to the alternate path), the alternate endpoint is only considered when no socket exists at the standard endpoint, and any socket at either endpoint that is not private to the current user is refused with a clear `DaemonUnavailable` failure before any connection is made. The daemon's `_bind` now requires `chmod` to succeed and verifies the socket's ownership and private mode; when it cannot make the endpoint private it closes the listener, removes the endpoint file and does not expose it, falling back to the other endpoint or failing.\n- `docs/daemon-api.md`: the Endpoint section now defines \"private to the current user\", the daemon's privacy requirement and failure behaviour, and the complete deterministic client location rule including the standard-endpoint priority, no fallback merely on no answer, refusal of non-private sockets, and the fact that request and environment are sent only after a verified connection.\n- `tests/test_daemon_api.py`: added tests for a non-private socket being refused and receiving no request/environment, a socket owned by another user being refused, a stale standard endpoint never falling back to the alternate, and a failed chmod exposing no endpoint (both fallback-to-alternate and total failure cases); fixtures for the legacy/wrong-version fake daemons now create their simulated socket private, as the real daemon does.\n- `tests/e2e/run_daemon_api_e2e.py`: the standalone contract client now follows the ownership-checked endpoint rule, and a new `endpoint_rule` scenario verifies standard and alternate configurations, client auto-start on both endpoints, endpoint privacy, and refusal of an unexpected alternate listener without it receiving a connection or environment.\n\nVerification: the task test command (`tests.test_daemon_api`, `tests.test_command_forwarding`, `tests.test_owner_message_interruption`, 59 tests) passes; related daemon event-stream/question/interruption and pending-message tests (46 tests) pass; daemon lifecycle tests (16 tests) pass; compileall passes; the new `endpoint_rule` e2e scenario and `daemon_lifecycle` scenario pass together in both orders with proportionate reset.",
     "plan_note": "the release review correction returned no respec changes",
@@ -907,7 +911,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "attempts": 0,
