@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -130,11 +130,15 @@
     {
       "status": "running",
       "at": "2026-12-21T23:27:58+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:29:14+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-21T23:20:50+00:00",
-  "finished_at": "2026-12-21T23:27:58+00:00",
+  "finished_at": "2026-12-21T23:29:14+00:00",
   "result": {
     "summary": "Extended the shared native tool-calling layer for single-decision roles. `Action` now marks which declared stage actions state a decision, and `run_decision` uses the same single `ActionDeclaration` to offer tools natively or accept action objects from free text, executing calls in order with results fed back and returning the role's decision unchanged through a `DecisionRule`. Both native and text paths re-ask without any counter when an answer has no usable decision or a call is invalid, propagate model unavailability unchanged, and keep a preemption checkpoint around every executed action. A tool-capable service that answers with action markup in plain text is re-asked instead of parsed on both `run_role` and `run_decision`. Added unit coverage for exact offered tool details, markup re-asking, single-decision path selection, stage-bounded declared actions, native/text decision equivalence across multiple action turns, unbounded action and re-ask turns, complete absence of answer on both paths, and owner-message preemption between actions. Existing tests for the shared layer, coding agent, controlling agent and chat agent still pass.",
     "plan_note": "the release review correction returned no respec changes",
@@ -462,6 +466,15 @@
         "tag": "v0.16.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
