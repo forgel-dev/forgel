@@ -1,0 +1,91 @@
+{
+  "id": "20261221232049_move-the-audit-and-review-verdict-gate-o",
+  "title": "Move the audit and review verdict gate onto native tool calling",
+  "spec": "docs/program/specs/20261221232049_move-the-audit-and-review-verdict-gate-o.md",
+  "summary": "The gate that judges a returned audit or review verdict against the recorded evidence declares its allowed decisions through the native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, keeping the text fallback for services without tool support.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Native declaration and structured execution of the verdict gate",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Judging returned verdicts against recorded evidence and filtering findings",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Fallback path and continuity of existing native paths",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261221230511_product-agent-planner-requirements-write",
+  "plan_goal": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Model service native tool-calling capability",
+      "interface": "The verdict gate passes the stage-allowed decision declarations as native tool definitions to the model service and consumes a structured tool call identifying the selected decision; when the service reports no native tool support or returns text, the gate keeps its existing text verdict path. The dependency is provider-independent: it only needs a request/response double exposing tool declarations and structured tool calls, plus a text-only response path.",
+      "docs": "Task specification for moving the audit and review verdict gate onto native tool calling; FORGEL.md and AGENTS.md repository rules on deterministic tests and external services.",
+      "mode": "stub",
+      "evidence": "Repository AGENTS.md, Guardrails: \"Do not start external services or cloud resources in tests.\" Repository FORGEL.md requires that outcomes used for verification be deterministic and reliably verifiable. The task specification states that the gate declares its stage-allowed decisions through the native tool-calling API, executes structured tool calls instead of text markup or guessed JSON, and keeps the existing text fallback for services without tool support. No local model service or provider documentation is declared, so tests must use an in-memory deterministic double rather than a real model endpoint.",
+      "stub": "from dataclasses import dataclass, field\nfrom typing import Any, Dict, List, Optional\n\n\n@dataclass(frozen=True)\nclass ToolCall:\n    name: str\n    arguments: Dict[str, Any]\n\n\n@dataclass\nclass ModelResponse:\n    text: str = \"\"\n    tool_calls: List[ToolCall] = field(default_factory=list)\n    supports_tools: bool = True\n\n\nclass ToolCallingModelStub:\n    \"\"\"Deterministic in-memory model service double.\n\n    Configure either:\n      - selected_tool=(\"decision_name\", {...}) for a native structured tool call;\n      - text_response=\"...\" for a text fallback or non-tool answer.\n\n    No network, provider SDK, credentials or external process is used.\n    \"\"\"\n\n    def __init__(\n        self,\n        *,\n        selected_tool: Optional[tuple[str, Dict[str, Any]]] = None,\n        text_response: str = \"\",\n        supports_tools: bool = True,\n    ) -> None:\n        self.selected_tool = selected_tool\n        self.text_response = text_response\n        self.supports_tools = supports_tools\n        self.requests: List[Dict[str, Any]] = []\n\n    def complete(\n        self,\n        messages: List[Dict[str, Any]],\n        *,\n        tools: Optional[List[Dict[str, Any]]] = None,\n        tool_choice: Optional[Any] = None,\n    ) -> ModelResponse:\n        tools = list(tools or [])\n        self.requests.append(\n            {\n                \"messages\": list(messages),\n                \"tools\": tools,\n                \"tool_choice\": tool_choice,\n            }\n        )\n\n        if not self.supports_tools:\n            return ModelResponse(\n                text=self.text_response,\n                tool_calls=[],\n                supports_tools=False,\n            )\n\n        if self.selected_tool is not None:\n            name, arguments = self.selected_tool\n            declared_names = {\n                tool.get(\"name\")\n                for tool in tools\n                if isinstance(tool, dict) and \"name\" in tool\n            }\n            if name not in declared_names:\n                raise AssertionError(\n                    f\"Stub selected undeclared tool {name!r}; declared={sorted(declared_names)!r}\"\n                )\n            return ModelResponse(\n                text=\"\",\n                tool_calls=[ToolCall(name=name, arguments=dict(arguments))],\n                supports_tools=True,\n            )\n\n        return ModelResponse(\n            text=self.text_response,\n            tool_calls=[],\n            supports_tools=True,\n        )"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T23:20:49+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T23:20:49+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release review correction returned no respec changes",
+    "plan_note": "the release review correction returned no respec changes"
+  }
+}
