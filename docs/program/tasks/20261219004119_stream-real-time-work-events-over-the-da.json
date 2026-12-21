@@ -62,7 +62,7 @@
     "tests.test_daemon_event_stream"
   ],
   "assumptions": [],
-  "plan_id": "20261218232316_daemon-api-contract-in-the-engine-and-re",
+  "plan_id": "20261220104242_daemon-api-contract-in-the-engine-and-re",
   "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
   "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
   "release_class": "minor",
@@ -92,13 +92,25 @@
     {
       "status": "done",
       "at": "2026-12-20T05:33:58+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-21T00:06:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T00:17:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T00:18:04+00:00"
     }
   ],
   "created_at": "2026-12-19T00:41:19+00:00",
-  "started_at": "2026-12-20T05:23:54+00:00",
-  "finished_at": "2026-12-20T05:33:58+00:00",
+  "started_at": "2026-12-21T00:17:19+00:00",
+  "finished_at": "2026-12-21T00:18:04+00:00",
   "result": {
-    "summary": "Implemented the daemon's live work-event stream as part of the versioned daemon API. The contract now defines a `subscribe` operation that acknowledges a subscriber with a `subscribed` frame and streams `event` frames carrying project, release, task and work-stage attribution. Events cover snapshots of current work, runtime/model/tool activities, continuing activity progress, task status and release stage transitions, and idle state. A late subscriber receives a snapshot of current state and recent recorded actions before live events; each subscriber has its own bounded queue and watcher so concurrent clients, disconnections and slow readers never block the daemon or running work. Client requests, commands and owner messages processed by the daemon main loop are recorded as runtime activities and appear in the stream. Version-incompatible subscriptions receive the structured `version_mismatch` result without disturbing the daemon or its work. Updated the standalone daemon API document to describe subscribing, event contents, ordering, snapshot-first delivery, disconnection behaviour and version compatibility.",
+    "summary": "Fixed the hub lock/close deadlock in the daemon event stream and covered it with tests. In DaemonEventStream.subscribe the hub closed state is checked under the lock, the subscriber is registered and started only while the lock is held, and a subscriber rejected because the hub is already closed is closed after the lock is released, so its unregistration callback never re-acquires the held lock. Hub close and subscription are now mutually safe: a rejected subscriber is never left registered, and a subscriber registered before close is closed by the hub. Added ClosedHubTest with a test subscribing to an already closed hub (fails on the deadlock via a bounded thread wait) and a test racing concurrent subscriptions against hub close, asserting no thread hangs, the hub retains no subscribers and every socket is closed. The task test suite passes (11 tests).",
     "plan_note": "the release review correction returned no respec changes",
     "files_changed": [
       "docs/daemon-api.md",
@@ -199,41 +211,65 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream.ClosedHubTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 2.968s\n\nOK\n",
-    "assumptions": [
-      "The stream is exposed on the existing daemon socket as the contract operation `subscribe`, with an optional `project` filter and no separate endpoint.",
-      "A subscriber acknowledges with a `subscribed` frame followed by `event` frames; a subscription has no terminal result frame until the client disconnects.",
-      "Delivery to a slow subscriber is best-effort: its oldest pending events are dropped rather than delaying the daemon or other subscribers.",
-      "Main-loop client requests, owner messages and commands are recorded as runtime activity events so they appear in the stream in the same order as other work."
-    ],
+    "test_output": "running tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest (0.030s)\nFORGEL_TEST_EVENT {\"duration\": 0.029586, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers\npassed tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.090636, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang\npassed tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.018717, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion (0.507s)\nFORGEL_TEST_EVENT {\"duration\": 0.506567, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\npassed tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every (0.894s)\nFORGEL_TEST_EVENT {\"duration\": 0.893714, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\npassed tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events (0.371s)\nFORGEL_TEST_EVENT {\"duration\": 0.371321, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events (0.352s)\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\nFORGEL_TEST_EVENT {\"duration\": 0.352129, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client (0.524s)\nFORGEL_TEST_EVENT {\"duration\": 0.523528, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\", \"type\": \"test_start\"}\nrunning tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\npassed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running (0.472s)\nFORGEL_TEST_EVENT {\"duration\": 0.472372, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly (0.207s)\nFORGEL_TEST_EVENT {\"duration\": 0.206965, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\", \"type\": \"test_start\"}\npassed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream (0.542s)\nFORGEL_TEST_EVENT {\"duration\": 0.541639, \"status\": \"passed\", \"test\": \"tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 11 tests in 4.009s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 11, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 65,
-      "estimated_input_tokens": 9608932,
-      "provider_input_tokens": 11918039,
-      "provider_output_tokens": 84221,
-      "cache_hit_tokens": 11739264,
-      "cache_miss_tokens": 178775,
-      "estimated_tokens": 197719,
+      "model_calls": 75,
+      "estimated_input_tokens": 10131424,
+      "provider_input_tokens": 12497595,
+      "provider_output_tokens": 90154,
+      "cache_hit_tokens": 12268928,
+      "cache_miss_tokens": 228667,
+      "estimated_tokens": 58489,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "48ad4af4743f5874a9435c97fbfc07f600b55cd3",
-      "head": "e72f93d9c465633c0925a854996195116cc9842e",
-      "commit": "e72f93d9c465633c0925a854996195116cc9842e",
+      "base": "756d558091f4cec0115abb35d1aaa81ad8aed345",
+      "head": "c08da5f5aa05e6c49144f26ef0c06b4373060727",
+      "commit": "c08da5f5aa05e6c49144f26ef0c06b4373060727",
       "commits": [
-        "e72f93d9c465633c0925a854996195116cc9842e"
+        "e72f93d9c465633c0925a854996195116cc9842e",
+        "c08da5f5aa05e6c49144f26ef0c06b4373060727"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.md",
     "qa": {
       "status": "pass",
@@ -338,6 +374,14 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "In DaemonEventStream.subscribe, do not call subscriber.close() while holding self._lock: note that the hub is closed under the lock, release it, and only then close the subscriber (or make removal from the subscriber list not re-acquire the hub lock).",
+      "Make hub close and subscription mutually safe so no thread hangs and the subscriber is not left registered.",
+      "Cover the closed-hub / shutdown-race subscription path with a test that fails on the deadlock."
+    ],
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   }
 }

@@ -3,8 +3,8 @@
 - Task: `20261219004119_stream-real-time-work-events-over-the-da`
 - Status: `done`
 - Repository: `main`
-- Steps: 65
-- Finished: 2026-12-20T05:33:36+00:00
+- Steps: 75
+- Finished: 2026-12-21T00:18:04+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- The stream is exposed on the existing daemon socket as the contract operation `subscribe`, with an optional `project` filter and no separate endpoint.
-- A subscriber acknowledges with a `subscribed` frame followed by `event` frames; a subscription has no terminal result frame until the client disconnects.
-- Delivery to a slow subscriber is best-effort: its oldest pending events are dropped rather than delaying the daemon or other subscribers.
-- Main-loop client requests, owner messages and commands are recorded as runtime activity events so they appear in the stream in the same order as other work.
+- none
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 65
-- Estimated input tokens (all calls): 9608932
-- Provider input/output tokens: 11918039 / 84221
-- Provider cache hit/miss tokens: 11739264 / 178775
-- Estimated prompt at the end: 197719 tokens
+- Model calls: 75
+- Estimated input tokens (all calls): 10131424
+- Provider input/output tokens: 12497595 / 90154
+- Provider cache hit/miss tokens: 12268928 / 228667
+- Estimated prompt at the end: 58489 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261219004119_stream-real-time-work-events-over-the-da.md`)
@@ -239,7 +236,7 @@ An owner or a third-party client author connects a client to the running daemon 
 
 ## Summary
 
-Implemented the daemon's live work-event stream as part of the versioned daemon API. The contract now defines a `subscribe` operation that acknowledges a subscriber with a `subscribed` frame and streams `event` frames carrying project, release, task and work-stage attribution. Events cover snapshots of current work, runtime/model/tool activities, continuing activity progress, task status and release stage transitions, and idle state. A late subscriber receives a snapshot of current state and recent recorded actions before live events; each subscriber has its own bounded queue and watcher so concurrent clients, disconnections and slow readers never block the daemon or running work. Client requests, commands and owner messages processed by the daemon main loop are recorded as runtime activities and appear in the stream. Version-incompatible subscriptions receive the structured `version_mismatch` result without disturbing the daemon or its work. Updated the standalone daemon API document to describe subscribing, event contents, ordering, snapshot-first delivery, disconnection behaviour and version compatibility.
+Fixed the hub lock/close deadlock in the daemon event stream and covered it with tests. In DaemonEventStream.subscribe the hub closed state is checked under the lock, the subscriber is registered and started only while the lock is held, and a subscriber rejected because the hub is already closed is closed after the lock is released, so its unregistration callback never re-acquires the held lock. Hub close and subscription are now mutually safe: a rejected subscriber is never left registered, and a subscriber registered before close is closed by the hub. Added ClosedHubTest with a test subscribing to an already closed hub (fails on the deadlock via a bounded thread wait) and a test racing concurrent subscriptions against hub close, asserting no thread hangs, the hub retains no subscribers and every socket is closed. The task test suite passes (11 tests).
 
 ## Files Changed
 
@@ -263,129 +260,75 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_daemon_event_stream"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "src/forgel/event_stream.py", "src/forgel/daemon_api.py", "src/forgel/forwarding.py", "src/forgel/preemption.py", "tests/test_daemon_event_stream.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_event_stream"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_event_stream.ClosedHubTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_event_stream"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_event_stream"]` → exit 0
 
 ## Final Test Output
 
 ```
-......
+running tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest", "type": "test_start"}
+passed tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.029586, "status": "passed", "test": "tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers", "type": "test_start"}
+running tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers
+passed tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers (0.091s)
+FORGEL_TEST_EVENT {"duration": 0.090636, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_start"}
+running tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang
+passed tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang (0.019s)
+FORGEL_TEST_EVENT {"duration": 0.018717, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_finish"}
+running tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_start"}
+passed tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion (0.507s)
+FORGEL_TEST_EVENT {"duration": 0.506567, "status": "passed", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every", "type": "test_start"}
+running tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every
+passed tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every (0.894s)
+FORGEL_TEST_EVENT {"duration": 0.893714, "status": "passed", "test": "tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events", "type": "test_start"}
+running tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events
+passed tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events (0.371s)
+FORGEL_TEST_EVENT {"duration": 0.371321, "status": "passed", "test": "tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events", "type": "test_start"}
+running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events (0.352s)
+running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client
+FORGEL_TEST_EVENT {"duration": 0.352129, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client", "type": "test_start"}
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client (0.524s)
+FORGEL_TEST_EVENT {"duration": 0.523528, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_start"}
+running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running (0.472s)
+FORGEL_TEST_EVENT {"duration": 0.472372, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_finish"}
+running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly", "type": "test_start"}
+passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly (0.207s)
+FORGEL_TEST_EVENT {"duration": 0.206965, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly", "type": "test_finish"}
+running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream", "type": "test_start"}
+passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream (0.542s)
+FORGEL_TEST_EVENT {"duration": 0.541639, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream", "type": "test_finish"}
+
 ----------------------------------------------------------------------
-Ran 6 tests in 2.968s
+Ran 11 tests in 4.009s
 
 OK
+FORGEL_TEST_EVENT {"failed": 0, "passed": 11, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: ls docs/program/agent/ | grep stream-real-time | head -20; echo ---; wc -l docs/program/agent/20261219004119_stream-real-time-work-events-over-the-da.transcript.jsonl; echo ---; git status --short | head -40 — Inspect prior attempt artifacts and working tree state
-- bash: ls src/forgel/ | head -80; echo ---; wc -l docs/daemon-api.md docs/engine-behaviour.md — List engine source modules and docs
-- list_files — List engine modules to locate daemon API code
-- run: ['git', 'status', '--short'] — Check working tree state left by previous attempt
-- run: ['git', 'ls-files', 'src/forgel', 'tests', 'docs/daemon-api.md'] — List tracked engine source and tests
-- run: ['wc', '-l', 'docs/daemon-api.md'] — Check size of daemon API doc
-- read_file: src/forgel/daemon_api.py
-- read_file: docs/daemon-api.md
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/live.py
-- read_file: src/forgel/activity.py
-- search_files: daemon_api @ src/forgel — Find where daemon API is served
-- search_files: api_version|validate_request|result_frame @ src/forgel — Find API serving implementation
-- read_file: src/forgel/forwarding.py
+- read_file: src/forgel/event_stream.py
+- read_file: tests/test_daemon_event_stream.py
+- search_files: class (ProgressWatch|AllProjectsWatch)|def (attach|start|stop) @ src/forgel/progress.py
 - read_file: src/forgel/progress.py
-- read_file: src/forgel/daemon.py
-- read_file: tests/test_daemon_api.py
-- search_files: activity\.(begin|step|action|transition)\( @ src/forgel — Find where work actions and transitions are journaled
-- search_files: class Test|def test_ @ tests/test_daemon_api.py — Review existing daemon API tests
-- read_file: src/forgel/tasks.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/preemption.py
-- search_files: stream|subscribe|event @ src/forgel *.py — Locate existing stream/subscription concepts
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_activity_stream.py
-- read_file: tests/test_daemon_api.py
-- run: ['python3', '-c', "import re,pathlib\nfor p in ['src/forgel/agent.py','src/forgel/coding_agent.py','src/forgel/planner.py','src/forgel/release_train.py','src/forgel/specs.py','src/forgel/task_qa.py','src/forgel/task_review.py','src/forgel/controller.py']:\n    t=pathlib.Path(p).read_text()\n    n=t.count('work='); m=t.count('work_id=')\n    print(p, 'work=',n, 'work_id=',m)"] — Check whether activity records carry work attribution
-- read_file: src/forgel/activity.py
-- search_files: work= @ src/forgel *.py — Check activity work attribution usage
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/client_cli.py
-- search_files: _running_daemon|run_daemon\( @ tests — Find existing daemon loop test patterns
-- read_file: tests/test_daemon.py
-- read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_command_forwarding.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- search_files: ^STAGES|STAGES = @ src/forgel/state.py — Inspect work stage names
-- search_files: stage="[^"]+" @ src/forgel *.py — Collect activity stage names used across engine
-- search_files: assertEqual\(set\(|keys\(\)|event\] @ tests/test_progress.py — Check existing progress event contract assertions
-- search_files: "event":|event\[|assertEqual\(.*event @ tests/test_activity_stream.py — Check activity stream event assertions
-- search_files: execute_request\(|serve_pending\(|take_pending_request\(|DaemonRequestServer\( @ tests — Find tests interacting with daemon request server internals
-- search_files: API_VERSION|CLIENT_OPERATIONS|OPERATIONS|subscribe|stream @ docs/daemon-api.md — Check current doc references
-- read_file: src/forgel/session.py
-- search_files: def resolve_project|def list_projects|workspace @ src/forgel/projects.py — Inspect project resolution helpers
-- search_files: def project_for|project_for|project-for @ src/forgel — Find folder-to-project resolution helper for command attribution
-- search_files: ^def (list_tasks|latest_task|get_task|next_pending_task|active_task|current_task) @ src/forgel/tasks.py — Inspect task listing helpers for snapshot
-- search_files: ^def (list_releases|load_release|active_release|current_release) @ src/forgel/release_train.py — Inspect release listing helpers for snapshot
-- read_file: src/forgel/tasks.py
-- read_file: src/forgel/release_train.py
-- search_files: def active_release|current release|def current_release|def active_work @ src/forgel/release_train.py — Find active release helper
-- search_files: db_path|ledger.sqlite3|state_dir @ src/forgel/config.py — Confirm ledger path under engine home
-- read_file: src/forgel/project_resolution.py
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_daemon_api.py
-- search_files: api_version|API_VERSION|supported_versions @ tests — Find all tests asserting contract version
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/task_qa.py
-- search_files: journal_path|activity\.jsonl|read_new @ tests — Check tests asserting activity journal contents
-- search_files: serve_pending|DaemonRequestServer|forwarding\.forward @ tests/test_activity_stream.py — Check if activity stream tests use daemon request server
-- read_file: tests/test_activity_stream.py
-- read_file: tests/test_daemon_command_surface_gate.py
-- search_files: CLIENT_OPERATIONS|daemon_api\.OPERATIONS|COMMAND_OPERATION|base client operations @ tests — Find tests constraining operation set
-- read_file: src/forgel/project_resolution.py
-- read_file: src/forgel/tasks.py
-- search_files: class Ledger|def __init__|def close|def __enter__ @ src/forgel/ledger.py — Check Ledger lifecycle API
-- read_file: src/forgel/projects.py
-- read_file: tests/test_activity_stream.py
-- read_file: tests/test_owner_message_interruption.py
-- read_file: src/forgel/artifacts.py
-- read_file: src/forgel/tasks.py
-- read_file: tests/test_command_forwarding.py
-- edit_file: src/forgel/daemon_api.py — Add the stream subscription operation to the daemon API contract
-- edit_file: src/forgel/daemon_api.py — Declare the stream subscription parameters
-- edit_file: src/forgel/daemon_api.py — Provide stream acknowledgement and event frame builders in the contract
-- write_file: src/forgel/event_stream.py — Implement the real-time work-event stream hub, attribution and snapshots
-- edit_file: src/forgel/forwarding.py — Wire the daemon event stream into the request server
-- edit_file: src/forgel/forwarding.py — Create the event stream hub with the request server
-- edit_file: src/forgel/forwarding.py — Keep subscribed connections open while closing ordinary ones
-- edit_file: src/forgel/forwarding.py — Handle stream subscription requests separately from one-shot operations
+- edit_file: src/forgel/event_stream.py — Avoid closing a subscriber while holding the hub lock and make close/subscribe mutually safe
+- search_files: class FrameReader @ src/forgel/forwarding.py
 - read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Record daemon-handled requests in the activity journal for the stream
-- edit_file: src/forgel/forwarding.py — Finish the recorded request action and close subscribers with the server
-- edit_file: src/forgel/preemption.py — Keep a stream connection open when a subscription is accepted at a step boundary
-- edit_file: docs/daemon-api.md — Introduce the event stream in the daemon API document
-- edit_file: docs/daemon-api.md — State that the stream belongs to the documented contract version
-- edit_file: docs/daemon-api.md — List the stream frames in the reply frame table
-- edit_file: docs/daemon-api.md — List the stream frames in the reply frame table
-- edit_file: docs/daemon-api.md — Document the live work-event stream contract for client authors
-- read_file: src/forgel/release_train.py
-- search_files: ^def release_tasks|^def release_path @ src/forgel/release_train.py — Check release helpers needed by save_release
-- search_files: class ProjectLayout|def detect|self\.control|self\.root|def artifact @ src/forgel/layout.py — Understand project layout paths for test context and control repo
-- read_file: src/forgel/layout.py
-- write_file: tests/test_daemon_event_stream.py — Add tests for the live work-event stream acceptance criteria
-- edit_file: tests/test_daemon_event_stream.py — Avoid asserting an empty operation field on an unvalidated request
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream', '-v'] — Run the new event stream tests
-- edit_file: tests/test_daemon_event_stream.py — Assert the runtime action brackets the agent's answer in stream order
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream', '-v'] — Re-run the new event stream tests
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_owner_message_interruption', '-v'] — Run existing daemon, forwarding and preemption tests affected by the change
-- search_files: class ScriptedModelClient @ src/forgel/model.py — Check scripted model client behavior for a real work stream test
-- read_file: src/forgel/model.py
-- edit_file: docs/daemon-api.md — Align the activity event description with what the stream emits
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream'] — Confirm the new tests still pass after the doc adjustment
-- read_file: Makefile
-- search_files: create_project|Ledger\(|projects\. @ tests/test_command_forwarding.py — Check whether existing forwarding tests use a project ledger
-- search_files: DaemonRequestServer|serve_pending|execute_request @ tests — Ensure no other existing tests touch changed daemon server paths
-- edit_file: docs/daemon-api.md — Clarify the timestamp sentence in the stream documentation
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/event_stream.py', 'src/forgel/daemon_api.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'tests/test_daemon_event_stream.py'] — Verify the changed modules compile cleanly
+- edit_file: tests/test_daemon_event_stream.py — Add regression tests for closed-hub subscription and the close/subscribe race
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream.ClosedHubTest', '-v'] — Verify the deadlock fix with the new closed-hub tests
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream'] — Run the task test suite to confirm the stream still passes end to end
