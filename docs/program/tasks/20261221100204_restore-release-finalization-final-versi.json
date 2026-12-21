@@ -88,7 +88,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -105,11 +105,15 @@
     {
       "status": "running",
       "at": "2026-12-21T11:00:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T11:01:07+00:00"
     }
   ],
   "created_at": "2026-12-21T10:02:04+00:00",
   "started_at": "2026-12-21T10:46:19+00:00",
-  "finished_at": "2026-12-21T11:00:00+00:00",
+  "finished_at": "2026-12-21T11:01:07+00:00",
   "result": {
     "summary": "Restored release finalization so publication replaces internal alpha versions with the final version and finishes only with a clean, fully published control state. finalize_release now runs version finalization before publishing (covering direct finalize operations too), refuses publication while any internal alpha remains, verifies the control worktree has no pending change and matches its published branch tip after push, and marks a publication with an incomplete control push as not complete/retryable instead of reporting it as published. Also added the published-branch lookup helper and repaired control push retry paths so they do not leave pending control changes. Strengthened the declared control end-to-end scenario with the missing audit-gate and control-finalizer answers and with assertions for exact final tags, no alpha in product files, one consistent final version, clean control state, published copy matching local control state, and a release record showing complete finalized publication. Added four unit tests for direct version finalization, refusal on remaining alpha, clean/pushed control completion, and failed control push reporting/retry.",
     "files_changed": [
@@ -423,6 +427,15 @@
         "tag": "v0.15.0-alpha.19"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
