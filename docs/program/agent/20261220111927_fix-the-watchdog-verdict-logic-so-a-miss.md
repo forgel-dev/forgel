@@ -3,8 +3,8 @@
 - Task: `20261220111927_fix-the-watchdog-verdict-logic-so-a-miss`
 - Status: `done`
 - Repository: `main`
-- Steps: 29
-- Finished: 2026-12-20T13:59:50+00:00
+- Steps: 54
+- Finished: 2026-12-21T00:23:34+00:00
 
 ## Requirements
 
@@ -20,24 +20,22 @@
 
 ## Assumptions
 
-- An answer without a usable verdict includes empty, malformed, missing or unrecognised verdict content and prose or markup; it breaks a consecutive run of unanswered calls without being counted.
-- The existing five-call attempt counter and its environment override remain the stopping rule, now applied only to judge calls that receive no answer at all.
-- The model call budget is renewed on every judge check so missing or invalid verdicts never end the call, while the judge client's own one-interval bounded lifetime is unchanged.
+- none
 
 ## Test Removals
 
-- tests/test_watchdog.py DiagnoserTest.test_a_judge_that_answers_nothing_returns_no_verdict: replaced -> test_an_answer_without_a_verdict_is_not_a_verdict
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 29
-- Estimated input tokens (all calls): 2357845
-- Provider input/output tokens: 3141104 / 55151
-- Provider cache hit/miss tokens: 3035648 / 105456
-- Estimated prompt at the end: 119318 tokens
+- Model calls: 54
+- Estimated input tokens (all calls): 4180360
+- Provider input/output tokens: 5350271 / 81348
+- Provider cache hit/miss tokens: 5155584 / 194687
+- Estimated prompt at the end: 103278 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261220111927_fix-the-watchdog-verdict-logic-so-a-miss.md`)
@@ -205,7 +203,16 @@ The owner does not see calls or tasks fail because the judging model answered wi
 
 ## Summary
 
-Fixed the watchdog verdict logic on both the command and model paths. A judge answer without a usable verdict is now a distinct outcome that is re-asked immediately, never counted, and never stops the watched call; only five consecutive judge calls with no answer at all stop the call with the shared model-unavailability reason. The command path stops the command as an unavailable failure, the model path raises ModelUnavailable, and the model call budget is renewed at every judge check so missing or invalid verdicts cannot interrupt a long-running model call. Updated docs/liveness.md and module documentation to state the corrected rule, and added/updated tests covering re-asks, the five-call stop, counter reset, identical behavior on both paths, and the judge answer/no-answer distinction.
+Fixed the watchdog verdict logic so an answer without a usable verdict is re-asked at the configured check interval with freshly collected evidence, is never counted, and never stops the watched call or raises on the model path; only five consecutive judge calls with no answer at all stop the call with the shared model-unavailability reason, identically on the command and model paths.
+
+This retry addressed the review feedback on the previous attempt:
+- Re-asks after an unusable verdict now wait the configured check interval (`next_check = time.monotonic() + interval`) instead of re-asking in an immediate loop, on both the command path (`watch_process`) and the model path (`guard_call`); the command wait loop also wakes at the scheduled check time.
+- Evidence is reset after every check outcome, so each re-ask collects fresh elapsed time, output growth and tail, process tree, process state and live test progress; a healthy command that keeps producing output is not judged hung from a stale snapshot.
+- An unusable verdict still clears the consecutive-unanswered run without being counted and never adds a limit, counter or stop condition.
+- Updated `docs/liveness.md` and the `UnusableVerdict` docstring to state the re-ask happens after the same interval with a fresh record.
+- Reworked the repeated-unusable-verdict tests on both paths to be deterministic (gate-driven), assert interval-spaced re-asks and fresh evidence, and added tests proving fresh evidence prevents a false hung verdict on the command path and fresh evidence is seen on the model path.
+
+Verification: `python3 -m unittest discover -s tests -p test_watchdog.py` (41 tests, passed twice) and `python3 -m unittest discover -s tests -p test_model.py` (33 tests, passed); `compileall` clean.
 
 ## Files Changed
 
@@ -229,6 +236,15 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_model.py"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 0
+- `["wc", "-l", "tests/test_watchdog.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py", "-k", "repeated_answers_without_a_verdict_never_stop_a_running_command"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_model.py"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_watchdog.py"]` → exit 0
 
 ## Final Test Output
 
@@ -236,242 +252,263 @@ This task's own work only; work another task recorded is not part of it.
 running test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_start"}
 passed test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000424, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000321, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_finish"}
 running test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_start"}
 passed test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001448, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001192, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_finish"}
 running test_watchdog.DiagnoserTest.test_no_client_means_no_verdict
 passed test_watchdog.DiagnoserTest.test_no_client_means_no_verdict (0.000s)
 running test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_start"}
 passed test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00031, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000192, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_finish"}
 running test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_start"}
 passed test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0003, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000297, "status": "passed", "test": "test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_finish"}
 running test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped
-passed test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped (0.218s)
-FORGEL_TEST_EVENT {"duration": 0.217941, "status": "passed", "test": "test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_start"}
+passed test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped (0.212s)
+FORGEL_TEST_EVENT {"duration": 0.212363, "status": "passed", "test": "test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_finish"}
 running test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress
-passed test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress (0.243s)
-FORGEL_TEST_EVENT {"duration": 0.242782, "status": "passed", "test": "test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_start"}
+passed test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress (0.241s)
+FORGEL_TEST_EVENT {"duration": 0.241254, "status": "passed", "test": "test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_start"}
 running test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process
-passed test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process (0.002s)
+passed test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001267, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_finish"}
 running test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps
 passed test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps (0.000s)
-running test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process
-FORGEL_TEST_EVENT {"duration": 0.001547, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000108, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000115, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_start"}
-passed test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000723, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_finish"}
+running test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process
+passed test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000415, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_start"}
 running test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples
 passed test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001355, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001372, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_start"}
 running test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers
 passed test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000515, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding
+FORGEL_TEST_EVENT {"duration": 0.000504, "status": "passed", "test": "test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding (0.357s)
-FORGEL_TEST_EVENT {"duration": 0.356549, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_finish"}
+running test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding
+passed test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding (0.334s)
+FORGEL_TEST_EVENT {"duration": 0.334373, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_start"}
 running test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends
-passed test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends (0.513s)
-FORGEL_TEST_EVENT {"duration": 0.512941, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge
+passed test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends (0.436s)
+FORGEL_TEST_EVENT {"duration": 0.435817, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge (0.187s)
-FORGEL_TEST_EVENT {"duration": 0.186719, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_finish"}
+running test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge
+passed test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge (0.166s)
+FORGEL_TEST_EVENT {"duration": 0.166098, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason (0.468s)
-FORGEL_TEST_EVENT {"duration": 0.467904, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_finish"}
+passed test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason (0.423s)
+FORGEL_TEST_EVENT {"duration": 0.423155, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call (0.846s)
-FORGEL_TEST_EVENT {"duration": 0.845656, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_finish"}
+passed test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call (0.824s)
+FORGEL_TEST_EVENT {"duration": 0.823724, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command (0.926s)
-FORGEL_TEST_EVENT {"duration": 0.926058, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_finish"}
+passed test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command (0.833s)
+FORGEL_TEST_EVENT {"duration": 0.83288, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked (0.416s)
-FORGEL_TEST_EVENT {"duration": 0.415955, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_start"}
+passed test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked (0.326s)
+FORGEL_TEST_EVENT {"duration": 0.325842, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_long_output_is_bounded_and_marked", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls
-passed test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls (3.005s)
-FORGEL_TEST_EVENT {"duration": 3.004748, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_start"}
+passed test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls (1.207s)
+FORGEL_TEST_EVENT {"duration": 1.20735, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log (0.700s)
-FORGEL_TEST_EVENT {"duration": 0.699723, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted
+running test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log
+passed test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log (0.755s)
+FORGEL_TEST_EVENT {"duration": 0.755474, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted (0.332s)
-FORGEL_TEST_EVENT {"duration": 0.331699, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle
+running test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted
+passed test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted (1.134s)
+FORGEL_TEST_EVENT {"duration": 1.133832, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle (0.963s)
-FORGEL_TEST_EVENT {"duration": 0.963222, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_finish"}
+running test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle
+passed test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle (0.879s)
+FORGEL_TEST_EVENT {"duration": 0.879117, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_start"}
 running test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable
-passed test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable (1.716s)
-FORGEL_TEST_EVENT {"duration": 1.715626, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command
+passed test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable (0.712s)
+FORGEL_TEST_EVENT {"duration": 0.712289, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks", "type": "test_start"}
+running test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks
+passed test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks (1.213s)
+FORGEL_TEST_EVENT {"duration": 1.212595, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command (1.096s)
-FORGEL_TEST_EVENT {"duration": 1.096002, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack
+running test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command
+passed test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command (1.907s)
+FORGEL_TEST_EVENT {"duration": 1.906641, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack (0.340s)
-FORGEL_TEST_EVENT {"duration": 0.339822, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_start"}
+running test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack
+passed test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack (0.330s)
+FORGEL_TEST_EVENT {"duration": 0.330478, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_finish"}
 running test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced
-passed test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced (0.470s)
-FORGEL_TEST_EVENT {"duration": 0.469576, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_start"}
+passed test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced (0.445s)
 running test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge
+FORGEL_TEST_EVENT {"duration": 0.445456, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge (0.698s)
-FORGEL_TEST_EVENT {"duration": 0.697803, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_finish"}
-running test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge
+passed test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge (0.810s)
+FORGEL_TEST_EVENT {"duration": 0.809795, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_start"}
-passed test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge (0.181s)
-FORGEL_TEST_EVENT {"duration": 0.181076, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_finish"}
+running test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge
+passed test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge (0.174s)
+FORGEL_TEST_EVENT {"duration": 0.173729, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_start"}
 running test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded
-passed test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded (0.471s)
-FORGEL_TEST_EVENT {"duration": 0.470723, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_finish"}
+passed test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded (0.421s)
+FORGEL_TEST_EVENT {"duration": 0.421191, "status": "passed", "test": "test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_finish"}
 running test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_start"}
-passed test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns (0.410s)
-FORGEL_TEST_EVENT {"duration": 0.410178, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_finish"}
-running test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped
+passed test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns (0.421s)
+FORGEL_TEST_EVENT {"duration": 0.420592, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_start"}
-passed test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped (0.409s)
-FORGEL_TEST_EVENT {"duration": 0.409126, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_finish"}
+running test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped
+passed test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped (0.416s)
+FORGEL_TEST_EVENT {"duration": 0.416034, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_start"}
 running test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls
-passed test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls (1.039s)
-FORGEL_TEST_EVENT {"duration": 1.039439, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_start"}
+passed test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls (1.085s)
+FORGEL_TEST_EVENT {"duration": 1.084918, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_finish"}
 running test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget
-passed test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget (0.414s)
-FORGEL_TEST_EVENT {"duration": 0.41432, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_start"}
+passed test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget (0.436s)
+FORGEL_TEST_EVENT {"duration": 0.435849, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_finish"}
 running test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_start"}
-passed test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path (0.279s)
-FORGEL_TEST_EVENT {"duration": 0.278953, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_start"}
+passed test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path (1.094s)
+FORGEL_TEST_EVENT {"duration": 1.093953, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_finish"}
 running test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_start"}
 passed test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable (0.721s)
-FORGEL_TEST_EVENT {"duration": 0.720606, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_finish"}
-running test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call
+FORGEL_TEST_EVENT {"duration": 0.721091, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_finish"}
+running test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_start"}
+passed test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path (1.032s)
+FORGEL_TEST_EVENT {"duration": 1.032111, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_start"}
-passed test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call (0.324s)
-FORGEL_TEST_EVENT {"duration": 0.324342, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_start"}
+running test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call
+passed test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call (1.708s)
 running test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call
-passed test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call (0.627s)
-FORGEL_TEST_EVENT {"duration": 0.626571, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 1.708115, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_start"}
+passed test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call (0.428s)
+FORGEL_TEST_EVENT {"duration": 0.428394, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_start"}
 running test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client
-passed test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client (0.285s)
-FORGEL_TEST_EVENT {"duration": 0.285444, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_finish"}
+passed test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client (0.179s)
+FORGEL_TEST_EVENT {"duration": 0.178908, "status": "passed", "test": "test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 39 tests in 18.667s
+Ran 41 tests in 21.324s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 39, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 41, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: watchdog|liveness|judge @ . *.py — Find the watchdog/liveness implementation and tests
-- read_file: docs/liveness.md — Read liveness documentation that must be updated
-- run: ['wc', '-l', 'src/forgel/watchdog.py', 'src/forgel/model.py', 'docs/liveness.md'] — Check size of watchdog and model files
-- search_files: watchdog|liveness|unavailable|verdict @ tests *.py — Find tests covering watchdog and verdict logic
-- search_files: def |class |verdict|attempt|MAX|budget|unavailable @ src/forgel/watchdog.py — Map the watchdog structure and verdict/attempt logic
-- search_files: WatchedModelClient|renew|budget|verdict|unavailable|watchdog @ src/forgel/model.py — Map model call budget and watchdog integration
-- search_files: watchdog|Watchdog|judge|Verdict @ tests test_watchdog*.py — Locate watchdog unit tests
-- read_file: src/forgel/watchdog.py — Read watchdog constants, verdict and judge prompt definitions
-- read_file: src/forgel/watchdog.py — Read Diagnoser and judge client logic
-- read_file: src/forgel/watchdog.py — Read watch_process, WatchedModelClient and stop logic
-- read_file: src/forgel/model.py — Read CallBudget and model call logic
-- read_file: tests/test_watchdog.py — Read existing watchdog tests
-- read_file: tests/test_model.py — Read model tests for watched client and budget
-- read_file: tests/test_watchdog.py — Read the remainder of watchdog tests
-- search_files: no_verdict|NO_VERDICT|checks_without_verdict|did not answer|ModelUnavailable|stops? the process|unavailable @ src/forgel — Find all references to the no-verdict rule and model unavailability handling
-- read_file: src/forgel/model.py — Read ModelUnavailable and unavailability reason wording
-- read_file: src/forgel/entry.py — Understand how ModelUnavailable stops the process
-- search_files: 60 minute|sixty-minute|MODEL_BUDGET_SECONDS|total_timeout|CallBudget|renew_deadline @ tests — Find tests tied to model budget and unavailability
-- search_files: FORGEL_WATCHDOG_NO_VERDICT|no_verdict_checks|NO_VERDICT_CHECKS|no verdict|without a verdict|without a usable|without an answer @ . *.py — Find references to the old no-verdict rule across code and tests
-- search_files: watchdog stopped|WatchdogStopped|did not answer for @ src/forgel — Trace how a watchdog stop propagates for commands
-- search_files: class ModelUnavailable|except ModelUnavailable|raise ModelUnavailable @ src/forgel — Find every place model unavailability stops the process
-- read_file: src/forgel/model.py — Read rest of OpenAICompatibleClient and other clients around budget
-- read_file: src/forgel/model.py — Read BridgeModelClient budget handling
-- read_file: src/forgel/model.py — Read build_model_client wiring
-- read_file: src/forgel/controller.py — Read controller ModelUnavailable handling to see semantics
-- run: ['sed', '-n', '2670,2715p', 'tests/e2e/run_daemon_api_e2e.py'] — Check how existing e2e drives a custom judge callable
-- search_files: diagnoser=|Diagnoser\(|guard_call\(|watch_process\( @ src/forgel — Find all caller sites of watchdog judge APIs
-- search_files: FORGEL_WATCHDOG|watchdog|no_verdict|NO_VERDICT|liveness judge|judge did not answer @ docs — Find liveness documentation mentions to update consistently
-- read_file: src/forgel/model.py — Read remaining clients and config construction
-- search_files: renew_deadline|CallBudget|budget\.|MODEL_BUDGET|total_timeout @ . *.py — Find all budget usages to judge scope of change
-- edit_file: src/forgel/watchdog.py — Update the attempt-counter comment to the corrected rule
-- edit_file: src/forgel/watchdog.py — Clarify the counter applies to calls without an answer
-- edit_file: src/forgel/watchdog.py — Add the distinct unusable-answer outcome and shared reason
-- edit_file: src/forgel/watchdog.py — Distinguish an answer without a verdict from no answer in the judge
-- edit_file: src/forgel/watchdog.py — Preserve the answered vs unanswered distinction along the tool path
-- edit_file: src/forgel/watchdog.py — Make the command watchdog re-ask unusable answers and count only unanswered calls
-- edit_file: src/forgel/watchdog.py — Align the model path with the same re-ask and five-unanswered-call rule
-- edit_file: src/forgel/model.py — Update unavailability documentation to the corrected rule
-- edit_file: src/forgel/model.py — Keep the budget comments consistent with the new verdict rule
-- edit_file: docs/liveness.md — Document the corrected verdict and unavailability rule consistently
-- edit_file: tests/test_watchdog.py — Import the unavailability exception for the model path tests
-- edit_file: tests/test_watchdog.py — Allow fast interval settings in new command-path tests
-- edit_file: tests/test_watchdog.py — Add command-path tests for the corrected verdict and answer rules
-- edit_file: tests/test_watchdog.py — Add model-path tests for invalid verdict re-asks and the five-call stop
-- edit_file: tests/test_watchdog.py — Update the judge-level test to distinguish unusable answers from no answer
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — Run the watchdog unit tests after the changes
-- read_file: tests/test_watchdog.py — Inspect the failing test's exact code
-- search_files: proc\.wait\(timeout=0\.0|reask @ src/forgel/watchdog.py — Inspect the command re-ask loop
-- read_file: src/forgel/watchdog.py — Read the implemented command watch loop for a defect
+- read_file: src/forgel/watchdog.py
+- read_file: docs/liveness.md
+- search_files: def test_|reask|re-ask|asking again|asked again|no_verdict|UnusableVerdict|without_a_verdict|without_a_usable @ tests/test_watchdog.py
+- run: ['wc', '-l', 'tests/test_watchdog.py'] — check test file size
+- read_file: tests/test_watchdog.py
+- read_file: tests/test_watchdog.py
+- search_files: at once|asks the judge again|asking again|UnusableVerdict|asked again @ . *.{py,md}
+- read_file: src/forgel/model.py
+- search_files: at once|asking again|asked again|UnusableVerdict @ src/forgel/watchdog.py
+- search_files: at once|asking again|asked again|no usable verdict|without a valid verdict @ docs
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: docs/liveness.md
+- edit_file: tests/test_watchdog.py
+- edit_file: tests/test_watchdog.py
+- edit_file: tests/test_watchdog.py
+- edit_file: tests/test_watchdog.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — run the watchdog tests after the fix
+- search_files: reask @ src/forgel/watchdog.py
+- read_file: tests/test_watchdog.py
+- read_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- read_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- edit_file: src/forgel/watchdog.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — re-run the watchdog tests after interval and freshness fixes
 - bash: python3 - <<'PY'
-import subprocess, sys, time
-p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
-for name in ("poll", "wait0"):
-    t=time.monotonic()
-    for _ in range(10):
-        if name == "poll":
-            p.poll()
-        else:
-            try: p.wait(timeout=0)
-            except subprocess.TimeoutExpired: pass
-    print(name, round(time.monotonic()-t, 3))
-p.kill(); p.wait()
-PY — Check whether Popen.wait(timeout=0) actually blocks while polling
-- run: ['python3', '-c', "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(1)']); t=time.monotonic(); [p.poll() for _ in range(10)]; print('poll',round(time.monotonic()-t,3)); t=time.monotonic();\nfor _ in range(10):\n    try: p.wait(timeout=0)\n    except subprocess.TimeoutExpired: pass\nprint('wait0',round(time.monotonic()-t,3)); p.kill(); p.wait()"] — Check whether Popen.wait(timeout=0) blocks while polling
-- edit_file: src/forgel/watchdog.py — Poll without blocking when re-asking the judge immediately
-- run: ['python3', '-m', 'unittest', 'test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command'] — Retest the immediate re-ask behavior on the command path
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py', '-k', 'repeated_answers_without_a_verdict_never_stop_a_running_command'] — Retest the immediate re-ask behavior on the command path
-- edit_file: tests/test_watchdog.py — Check how often the judge is re-asked over a longer call
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py', '-k', 'repeated_answers_without_a_verdict_never_stop_a_running_command'] — Retest re-ask frequency over a longer watched command
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — Run all watchdog unit tests after the fixes
-- read_file: Makefile — Check lint and test conventions
-- edit_file: tests/test_watchdog.py — Keep the new test readable within the project line width
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the project's lint/compile check on changed code
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_model.py'] — Check the model tests related to the edited model documentation and budget comments
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — Final targeted run of the changed watchdog tests
+import os, sys, tempfile, time
+from pathlib import Path
+from unittest import mock
+from forgel import watchdog
+from forgel.watchdog import CallContext
+
+tmp = Path(tempfile.mkdtemp())
+gate = tmp / "gate"
+times = []
+seen = []
+class Judge:
+    calls = 0
+    def __call__(self, context, evidence):
+        self.calls += 1
+        times.append(time.monotonic())
+        seen.append((self.calls, evidence.get("elapsed_seconds"), evidence.get("output_growth_bytes")))
+        if self.calls == 8:
+            gate.write_text("done")
+        return watchdog.UnusableVerdict("bad")
+
+env = dict(os.environ)
+env.update({"FORGEL_WATCHDOG_AFTER": "0.2", "FORGEL_WATCHDOG_INTERVAL": "0.1"})
+started = time.monotonic()
+with mock.patch.dict(os.environ, env):
+    code, out = watchdog.run_command(
+        [sys.executable, "-c",
+         "import pathlib, sys, time\n"
+         f"gate = pathlib.Path({str(gate)!r})\n"
+         "deadline = time.monotonic() + 30\n"
+         "while not gate.exists() and time.monotonic() < deadline:\n"
+         "    sys.stdout.write('tick\\n')\n"
+         "    sys.stdout.flush()\n"
+         "    time.sleep(0.02)\n"
+         "print('done')\n"],
+        cwd=str(tmp), env=env,
+        context=CallContext(kind="command", caller="test", detail="x"),
+        diagnoser=Judge(), log=print,
+    )
+print("code", code, "calls", len(seen))
+for item in seen:
+    print(round(times[item[0]-1]-started, 3), item)
+PY — reproduce the extra judge call after the gate is written
+- run: ['python3', '-c', 'import os,sys,tempfile,time,pathlib; from unittest import mock; from forgel import watchdog; from forgel.watchdog import CallContext; tmp=pathlib.Path(tempfile.mkdtemp()); gate=tmp/\'gate\'; seen=[]\nclass J:\n  calls=0\n  def __call__(self, c, e):\n    self.calls+=1; seen.append((self.calls, time.monotonic(), e.get(\'elapsed_seconds\'), e.get(\'output_growth_bytes\')))\n    if self.calls==8: gate.write_text(\'done\')\n    return watchdog.UnusableVerdict(\'bad\')\nenv=dict(os.environ); env.update({\'FORGEL_WATCHDOG_AFTER\':\'0.2\',\'FORGEL_WATCHDOG_INTERVAL\':\'0.1\'})\ns=time.monotonic()\nwith mock.patch.dict(os.environ, env):\n  code,out=watchdog.run_command([sys.executable,\'-c\',"import pathlib,sys,time\\ngate=pathlib.Path(%r)\\ndeadline=time.monotonic()+30\\nwhile not gate.exists() and time.monotonic()<deadline:\\n sys.stdout.write(\'tick\\\\n\'); sys.stdout.flush(); time.sleep(0.02)\\nprint(\'done\')" % str(gate)], cwd=str(tmp), env=env, context=CallContext(kind=\'command\',caller=\'t\',detail=\'x\'), diagnoser=J(), log=print)\nprint(\'code\',code,\'calls\',len(seen))\nfor x in seen: print(round(x[1]-s,3), x[2], x[3])'] — diagnose extra judge call timing
+- edit_file: tests/test_watchdog.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py', '-k', 'repeated_answers_without_a_verdict_never_stop_a_running_command'] — see spacing of judge calls in the failing test
+- edit_file: tests/test_watchdog.py
+- edit_file: tests/test_watchdog.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — run the watchdog test module
+- search_files: renew_deadline|total_timeout|ModelUnavailable|BRIDGE_ATTEMPTS|MODEL_BUDGET @ src/forgel/model.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_watchdog.py'] — second run to check timing stability
+- read_file: src/forgel/model.py
+- read_file: src/forgel/model.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_model.py'] — verify model path tests after watchdog changes
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — check syntax across the tree
+- search_files: reask|at once @ src/forgel/watchdog.py
+- search_files: at once|fresh record|same interval @ docs/liveness.md
