@@ -1,0 +1,105 @@
+{
+  "id": "20261221100204_report-the-release-audit-and-finalizer-s",
+  "title": "Report the release audit and finalizer steps in the live activity stream again",
+  "spec": "docs/program/specs/20261221100204_report-the-release-audit-and-finalizer-s.md",
+  "summary": "While a release is audited and finalized, every step of the release audit and of the finalizer is reported in the live work-event activity stream as it happens, for a client that follows the stream, and the repository's own unit gate passes again on that behaviour.",
+  "requirements": [
+    "While a release audit is running, each step the audit performs is reported into the live work-event activity stream at the moment it happens and in the order it happens, without waiting for the audit to complete.",
+    "The reported audit steps cover the audit's significant activity: the start of the audit, the change set being examined, the auditor's model interaction, the splitting of an oversized change set among reviewer subagents together with the re-verification of their findings, and the audit's conclusion with its verdict and its blocking findings.",
+    "The audit's conclusion is reported with the distinction between a passed audit, a failed audit and an audit that ended in an error, so a failure or error is visible in the stream rather than ending it silently.",
+    "A client that follows the stream observes the audit steps while the audit is still in progress, not only after it has finished.",
+    "While the release finalizer is running, each step the finalizer performs is reported into the same live work-event activity stream at the moment it happens and in the order it happens, without waiting for the finalization to complete.",
+    "The reported finalizer steps cover its significant activity: the decisions taken about the changed files it inspects and the replacement of the internal pre-release versions with the final version, together with the finalizer's result.",
+    "A finalizer step that ends without a change and a finalizer that fails or ends in an error are both visible in the stream rather than being reported as silence or as success.",
+    "Audit and finalizer activity appears in the stream under the same project and release attribution as the stream's other work events, so the events reach scoped and unscoped followers alike, once each and in order.",
+    "Everything the stream reported before this change about the runtime's other stages continues to be reported unchanged, with no event lost, duplicated or reordered.",
+    "The repository's own unit suite passes again on this behaviour, and the behaviour fails when the audit and finalizer reporting is removed or delayed until the end of the stage."
+  ],
+  "acceptance": [
+    "With an audit running, a follower of the live stream receives the audit's steps as they occur, before the audit's verdict is produced; judged by the repository's own unit suite.",
+    "When the audit concludes, the stream shows the verdict, and an audit that fails or errors is shown as a failure in the stream; judged by the repository's own unit suite.",
+    "With the finalizer running, a follower of the live stream receives the finalizer's steps as they occur, covering the decisions about changed files and the final version decision; judged by the repository's own unit suite.",
+    "A finalizer that fails or errors is shown as a failure in the stream; judged by the repository's own unit suite.",
+    "Audit and finalizer activity carries the same project and release attribution as the other work events, so a scoped follower sees its own steps and an unscoped follower sees them once and in order; judged by the repository's own unit suite.",
+    "The stream still reports the runtime's other stages exactly as before; judged by the repository's own unit suite.",
+    "The repository's unit suite passes, including the observation that release audit and finalizer steps appear in the live stream while they run and that the behaviour fails when that reporting is removed or deferred to the end; judged by the repository's own unit suite."
+  ],
+  "work_packages": [
+    {
+      "title": "Report release audit steps in the live activity stream",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Report finalizer steps in the live activity stream",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Keep stream attribution and preserved reporting, and restore the passing unit suite",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Model service consumed by the release auditor and the finalizer",
+      "interface": "Unit tests use the repository's deterministic in-process model fixture/test double for completions requested on behalf of the release auditor and finalizer; the test observes the runtime's live activity-stream events around those calls and does not depend on the real service response shape or a network endpoint.",
+      "docs": "AGENTS.md — Release Rules and Guardrails; environment.yaml — Forgel's build, command and environment contract",
+      "mode": "direct",
+      "evidence": "AGENTS.md Guardrails identifies `tests/` as the `unittest` suite and requires that tests not start external services or cloud resources; it places real-model scenario runs outside `make test` and identifies `make scenario-test` as the scripted, token-free sandbox suite. Release Rules define the release audit and finalizer as runtime model roles. Therefore the unit gate must supply the model interaction through the repository's local test double rather than the external model service.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T10:02:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T10:34:26+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T10:02:04+00:00",
+  "started_at": "2026-12-21T10:34:26+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
