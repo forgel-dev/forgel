@@ -56,7 +56,7 @@ Keep every task already in the current release unchanged, and add a task that fi
 - `20261218200154_verify-the-daemon-api-contract-in-a-real` — Verify the daemon API contract in a real end-to-end run (main, cancelled)
 - `20261219004119_add-a-structured-test-progress-stream-on` — Add a structured test-progress stream, one test wrapper and the adapter-first process rule (main, done)
 - `20261219004119_carry-user-questions-answers-and-in-flig` — Carry user questions, answers and in-flight interruption over the daemon API (main, cancelled)
-- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, pending)
+- `20261219004119_deliver-the-documented-versioned-daemon-` — Deliver the documented versioned daemon API contract and serve every client operation through it (main, done)
 - `20261219004119_move-this-project-s-own-test-environment` — Move this project's own test environment onto the wrapper adapter (main, done)
 - `20261219004119_remove-the-legacy-built-in-telegram-bot-` — Remove the legacy built-in Telegram bot from the engine (main, cancelled)
 - `20261219004119_stream-real-time-work-events-over-the-da` — Stream real-time work events over the daemon API (main, done)

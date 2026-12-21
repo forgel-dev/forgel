@@ -39,6 +39,7 @@
     "20261221100204_attribute-and-review-the-delivered-relea",
     "20261221100204_report-the-release-audit-and-finalizer-s",
     "20261221100204_restore-release-finalization-final-versi",
+    "20261221160935_make-the-engine-unit-suite-pass-again",
     "20261219004119_add-a-structured-test-progress-stream-on",
     "20261220111927_add-the-structured-test-progress-stream-",
     "20261219004119_move-this-project-s-own-test-environment",
@@ -50,8 +51,7 @@
     "20261220111927_carry-user-questions-answers-and-request",
     "20261220111927_remove-the-legacy-built-in-telegram-bot-",
     "20261220111927_verify-the-daemon-api-contract-and-test-",
-    "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss",
-    "20261221160935_make-the-engine-unit-suite-pass-again"
+    "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss"
   ],
   "repos": {
     "main": {
