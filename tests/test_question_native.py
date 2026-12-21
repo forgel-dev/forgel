@@ -331,7 +331,11 @@ class ProductQuestionNativeTest(QuestionCase):
         self.assertEqual(client.text_requests, [])
         self.assertEqual(
             [tool["function"]["name"] for tool in client.requests[0][1]],
-            [questions.QUESTION_CAPABILITY],
+            list(product.product_declaration().names),
+        )
+        self.assertIn(
+            questions.QUESTION_CAPABILITY,
+            product.product_declaration().names,
         )
 
     def test_the_product_agent_does_not_use_a_text_question_when_native(

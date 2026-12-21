@@ -23,7 +23,14 @@ from .config import Settings
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    NATIVE_TOOL_INSTRUCTION,
+    ParsedAction,
+    TOOL_MARKUP_INSTRUCTION,
+)
 from .program_manifest import entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
 from .web_tools import provider_for
@@ -41,6 +48,240 @@ RECORDED_RELEASE = "recorded later release"
 
 # The roadmap changes an owner instruction can ask the chat agent for.
 ROADMAP_OPERATIONS = ("add", "remove", "change", "move")
+
+# The product agent's stage actions besides the read-only research actions
+# and the shared owner question.
+UPDATE_PRODUCT = "update_product"
+SIZE_REQUEST = "size_request"
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _integer_schema(description: str) -> dict[str, Any]:
+    return {"type": "integer", "description": description}
+
+
+_RESEARCH_ACTION_SPECS: dict[
+    str, tuple[str, dict[str, Any], tuple[str, ...]]
+] = {
+    "list_files": (
+        "List the files of a project repository or of one directory in it; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The directory to list, relative to the repository root; the "
+                "repository root when omitted."
+            ),
+        },
+        (),
+    ),
+    "read_file": (
+        "Read the numbered text of one file in a project repository; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The file to read, relative to the repository root."
+            ),
+            "offset": _integer_schema(
+                "The first line to read, starting at 1."
+            ),
+            "limit": _integer_schema("How many lines to read."),
+        },
+        ("path",),
+    ),
+    "search_files": (
+        "Search text or a regular expression in project repository files and "
+        "return the matching lines; read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "pattern": _text_schema(
+                "The text or regular expression to search for."
+            ),
+            "path": _text_schema(
+                "The directory or file to search, relative to the repository "
+                "root; the repository root when omitted."
+            ),
+            "glob": _text_schema("A file-name pattern to limit the search."),
+        },
+        ("pattern",),
+    ),
+    "web_search": (
+        "Search the web and return matching results with their links.",
+        {
+            "query": _text_schema("The search query."),
+            "limit": _integer_schema("The maximum number of results."),
+        },
+        ("query",),
+    ),
+    "web_fetch": (
+        "Fetch the readable text of one web page.",
+        {"url": _text_schema("The page address.")},
+        ("url",),
+    ),
+}
+
+_UPDATE_PRODUCT_ACTION = Action(
+    UPDATE_PRODUCT,
+    (
+        "Record the complete updated product description: the goal, the "
+        "stacks, what each repository is responsible for, the binding "
+        "product decisions and the roadmap. Keep every existing decision "
+        "and roadmap item exactly; append only decisions the owner "
+        "explicitly stated and record a stated replacement as a new "
+        "decision naming the decision it supersedes."
+    ),
+    {
+        "goal": _text_schema("The product goal."),
+        "stacks": {
+            "type": "array",
+            "description": "The stacks the product uses.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": _text_schema("The stack name."),
+                    "parts": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Where the stack is used.",
+                    },
+                },
+                "required": ["name"],
+            },
+        },
+        "repositories": {
+            "type": "array",
+            "description": "What each project repository is responsible for.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": _text_schema("The repository identifier."),
+                    "role": _text_schema("The repository role."),
+                    "function": _text_schema(
+                        "What the repository is responsible for."
+                    ),
+                },
+                "required": ["id"],
+            },
+        },
+        "decisions": {
+            "type": "array",
+            "description": (
+                "Every product decision in order: the existing ones "
+                "unchanged and the new ones appended."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": _text_schema(
+                        "The decision identifier, such as D-001."
+                    ),
+                    "decision": _text_schema("The binding decision."),
+                    "source": _text_schema(
+                        "The owner message that stated it."
+                    ),
+                    "supersedes": _text_schema(
+                        "The earlier decision identifier it replaces, or "
+                        "empty."
+                    ),
+                },
+                "required": ["id", "decision", "source"],
+            },
+        },
+        "roadmap": {
+            "type": "object",
+            "description": "The roadmap of later releases, unchanged.",
+            "properties": {
+                "milestones": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "title": _text_schema("The release title."),
+                            "status": _text_schema(
+                                "The roadmap item status."
+                            ),
+                            "release": _text_schema(
+                                "The release identifier when known."
+                            ),
+                            "functionality": _text_schema(
+                                "The functionality the release covers."
+                            ),
+                            "request_digest": _text_schema(
+                                "The request the release belongs to."
+                            ),
+                        },
+                        "required": ["title"],
+                    },
+                },
+            },
+        },
+        "reason": _text_schema("One sentence on what changed and why."),
+    },
+    ("goal", "decisions"),
+)
+
+_SIZE_REQUEST_ACTION = Action(
+    SIZE_REQUEST,
+    (
+        "Record the volume sizing of the new product request: whether the "
+        "request is one release or several releases by the estimated total "
+        "volume of work, with every release and the functionality it covers. "
+        "For several releases only the first is planned now and the later "
+        "releases are placed on the roadmap."
+    ),
+    {
+        "kind": {
+            "type": "string",
+            "enum": ["one_release", "several_releases"],
+            "description": (
+                "Whether the request is one release or several releases."
+            ),
+        },
+        "releases": {
+            "type": "array",
+            "description": (
+                "Every release in order; the first one is planned now."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": _text_schema("What the release is."),
+                    "functionality": _text_schema(
+                        "What the release covers."
+                    ),
+                },
+                "required": ["title"],
+            },
+        },
+        "reason": _text_schema(
+            "One sentence stating the estimated total volume and why this "
+            "number of roughly equal releases."
+        ),
+    },
+    ("kind", "releases"),
+)
+
+
+def product_declaration() -> ActionDeclaration:
+    """The actions the product agent may take in its stage.
+
+    Inspecting the project repositories and the public web, recording the
+    product description, sizing the new product request and asking the owner
+    a contradiction question; no action of another role's stage is offered.
+    """
+
+    actions = [
+        Action(name, description, properties, required)
+        for name, (description, properties, required) in (
+            _RESEARCH_ACTION_SPECS.items()
+        )
+    ]
+    actions.extend([_UPDATE_PRODUCT_ACTION, _SIZE_REQUEST_ACTION])
+    return question_store.declaration(question_store.PRODUCT, actions)
 
 
 def _empty() -> dict[str, Any]:
@@ -1113,6 +1354,11 @@ Rules:
   release and functionality, and never add, rename, reorder, move or remove
   one.
 - Return the complete product object, not a fragment.
+"""
+
+PRODUCT_TEXT_INSTRUCTION = """Return the complete product JSON now. For a
+question to the owner put the question, its ordered options and multi_select
+in the question field, or several questions in a questions list.
 
 Return exactly one JSON object:
 {"goal": "one paragraph",
@@ -1131,6 +1377,14 @@ Return exactly one JSON object:
                      "multi_select": false},
  "reason": "one sentence"}
 """
+
+PRODUCT_NATIVE_INSTRUCTION = """The product actions are declared natively:
+inspecting the attached repositories and researching the public web, updating
+the product description, sizing the new request and asking the owner a question
+are done only by calling the declared actions; never write an action, a
+question or a fixed answer shape as text. Call the declared product-description
+action with the complete product object, not a fragment. Repeat while actions
+are needed, then state your final answer as plain text."""
 
 
 def _digest(goal: str, conversation: str) -> str:
@@ -1179,6 +1433,340 @@ def _conversation(layout: ProjectLayout) -> str:
     return _latest_conversation(layout)
 
 
+class _ActionError(Exception):
+    """A declared product action cannot be carried out."""
+
+
+def _call_failed(declaration: ActionDeclaration, reason: str) -> str:
+    """The failure result of one call, naming the offered actions."""
+
+    text = str(reason or "").strip() or "the call could not be carried out"
+    if "available actions" in text:
+        return "call failed: " + text
+    return (
+        "call failed: "
+        + text
+        + "; available actions: "
+        + ", ".join(declaration.names)
+    )
+
+
+class _ProductTurn:
+    """Carries out the product agent's declared actions for one run."""
+
+    def __init__(
+        self,
+        layout: ProjectLayout,
+        current: Mapping[str, Any],
+        *,
+        repos: Sequence[Mapping[str, Any]],
+        provider: Callable[[], Any],
+        sizing_digest: str,
+        goal: str,
+        conversation: str,
+        allow_correction: bool = False,
+    ) -> None:
+        self.layout = layout
+        self.current = current
+        self.repos = repos
+        self._provider = provider
+        self._research: Any = None
+        self.sizing_digest = sizing_digest
+        self.goal = goal
+        self.conversation = conversation
+        self.allow_correction = allow_correction
+        self.product: dict[str, Any] | None = None
+        self.sizing: dict[str, Any] | None = None
+        self.questions: list[question_store.Question] = []
+        self.asked_before = {
+            question_store.normalized_prompt(item.prompt): item
+            for item in question_store.all_questions(layout)
+            if item.agent == question_store.PRODUCT
+            and item.status == question_store.ANSWERED
+        }
+
+    def _research_provider(self) -> Any:
+        if self._research is None:
+            self._research = self._provider()
+        return self._research
+
+    def execute(self, name: str, arguments: Mapping[str, Any]) -> str:
+        if name in RESEARCH_ACTIONS:
+            payload = dict(arguments)
+            payload["action"] = name
+            try:
+                return execute_repo_action(
+                    self.layout,
+                    self.repos,
+                    payload,
+                    self._research_provider(),
+                    actor="product agent",
+                    stage="product",
+                    title=self.goal,
+                )
+            except RepoActionError as exc:
+                raise _ActionError(str(exc)) from exc
+        if name == UPDATE_PRODUCT:
+            return self._update(arguments)
+        if name == SIZE_REQUEST:
+            return self._size(arguments)
+        if name == question_store.QUESTION_CAPABILITY:
+            return self._ask(arguments)
+        raise _ActionError(f"unknown action {name!r}")
+
+    def _update(self, arguments: Mapping[str, Any]) -> str:
+        raw = arguments.get("product")
+        data = raw if isinstance(raw, Mapping) else arguments
+        proposed = _normalize(data)
+        if not (proposed.get("sizing") or {}).get("kind"):
+            proposed["sizing"] = (
+                self.current.get("sizing") or _empty()["sizing"]
+            )
+        problem = _decision_change(
+            self.current,
+            proposed,
+            allow_correction=self.allow_correction,
+        )
+        if problem:
+            raise _ActionError(
+                "the proposal changes binding history: "
+                + problem
+                + ". Keep every existing decision exactly; append new ones "
+                "only."
+            )
+        roadmap_problem = _roadmap_change(self.current, proposed)
+        if roadmap_problem:
+            raise _ActionError(
+                "the proposal changes binding history: "
+                + roadmap_problem
+                + ". Keep every roadmap item exactly as it is, in its "
+                "order, with its title, status, release and functionality."
+            )
+        proposed["request_digest"] = _digest(self.goal, self.conversation)
+        self.product = proposed
+        return "product description accepted"
+
+    def _size(self, arguments: Mapping[str, Any]) -> str:
+        raw = arguments.get("sizing")
+        data = raw if isinstance(raw, Mapping) else arguments
+        sizing = _normalize_sizing(data, self.sizing_digest)
+        problem = _sizing_problem(sizing)
+        if problem:
+            raise _ActionError("the sizing is invalid: " + problem)
+        self.sizing = sizing
+        return (
+            "sizing accepted: "
+            + sizing["kind"]
+            + " with "
+            + str(len(sizing["releases"]))
+            + " release(s)"
+        )
+
+    def _ask(self, arguments: Mapping[str, Any]) -> str:
+        try:
+            requests = question_store.requests_from_arguments(arguments)
+        except question_store.QuestionError as exc:
+            raise _ActionError(str(exc)) from exc
+        if not requests:
+            raise _ActionError("the call names no question to ask the owner")
+        repeated = question_store.repeated_request(
+            requests, self.asked_before
+        )
+        if repeated is not None:
+            raise _ActionError(
+                "that question is already answered by the owner; the "
+                "recorded answer is binding. Do not ask it again.\n"
+                + question_store.decision_json(repeated)
+            )
+        try:
+            recorded = question_store.record(
+                self.layout, question_store.PRODUCT, requests
+            )
+        except question_store.QuestionError as exc:
+            raise _ActionError(str(exc)) from exc
+        self.questions.extend(recorded)
+        return question_store.action_result(recorded)
+
+
+def _native_action(
+    call: Any, declaration: ActionDeclaration, turn: _ProductTurn
+) -> str:
+    """Carry out one returned native call and report its result."""
+
+    from . import preemption
+
+    preemption.checkpoint()
+    name = str(getattr(call, "name", "") or "").strip()
+    if name not in declaration:
+        return _call_failed(declaration, f"unknown action {name!r}")
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return _call_failed(
+                declaration,
+                f"arguments for {name!r} are not valid JSON: {exc}",
+            )
+    else:
+        return _call_failed(
+            declaration, f"arguments for {name!r} cannot be interpreted"
+        )
+    if not isinstance(arguments, dict):
+        return _call_failed(
+            declaration,
+            f"arguments for {name!r} must be a JSON object",
+        )
+    try:
+        result = turn.execute(name, arguments)
+    except _ActionError as exc:
+        result = _call_failed(declaration, str(exc))
+    preemption.checkpoint()
+    return str(result)
+
+
+def _text_action(
+    action: ParsedAction,
+    declaration: ActionDeclaration,
+    turn: _ProductTurn,
+) -> tuple[str, str]:
+    """Carry out one action object from a free-text answer."""
+
+    from . import preemption
+
+    preemption.checkpoint()
+    label = action.name or "action"
+    if action.error:
+        text = _call_failed(declaration, action.error)
+    else:
+        try:
+            text = str(turn.execute(action.name, action.arguments))
+        except _ActionError as exc:
+            text = _call_failed(declaration, str(exc))
+    preemption.checkpoint()
+    return label, text
+
+
+def _run_turn(
+    client: ModelClient,
+    messages: list[ModelMessage],
+    declaration: ActionDeclaration,
+    turn: _ProductTurn,
+    *,
+    native: bool,
+    model: str | None,
+    layout: ProjectLayout,
+    activity_action: str,
+    target: str,
+    decided: Callable[[_ProductTurn], bool],
+) -> str | None:
+    """Run the model turns until the agent states its final answer.
+
+    Returns the final answer text, or ``None`` when a declared action already
+    recorded the agent's outcome. On a service that supports native tool
+    calling the declared actions are offered as tools and the calls returned
+    are carried out in order; otherwise the same declaration accepts the
+    action objects present in the free-text answer. No turn, call or repeated
+    action is capped or counted.
+    """
+
+    while True:
+        if native:
+            with activity.action(
+                layout,
+                actor="product agent",
+                stage="product",
+                action=activity_action,
+                target=target,
+            ):
+                reply = client.complete_with_tools(
+                    messages, declaration.tool_specs(), model=model
+                )
+            raw = str(getattr(reply, "text", "") or "")
+            calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            if calls:
+                messages.append(
+                    ModelMessage("assistant", raw, tool_calls=calls)
+                )
+                for call in calls:
+                    call_id = str(getattr(call, "id", "") or "")
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            _native_action(call, declaration, turn),
+                            tool_call_id=call_id,
+                        )
+                    )
+                if decided(turn):
+                    return None
+                continue
+            if looks_like_tool_markup(raw):
+                messages.append(ModelMessage("assistant", raw))
+                messages.append(
+                    ModelMessage("user", TOOL_MARKUP_INSTRUCTION)
+                )
+                continue
+            return raw
+        with activity.action(
+            layout,
+            actor="product agent",
+            stage="product",
+            action=activity_action,
+            target=target,
+        ):
+            raw = str(client.complete(messages, model=model) or "")
+        actions = declaration.parse_text(raw) if declaration else []
+        if not actions:
+            return raw
+        messages.append(ModelMessage("assistant", raw))
+        for parsed in actions:
+            label, text = _text_action(parsed, declaration, turn)
+            messages.append(
+                ModelMessage("user", f"Result of {label}:\n{text}")
+            )
+        if decided(turn):
+            return None
+
+
+def _saved_product(
+    layout: ProjectLayout,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    proposed: Mapping[str, Any],
+    goal: str,
+    conversation: str,
+    answered: Sequence[question_store.Question],
+    log: Log,
+) -> dict[str, Any]:
+    """Save the product description the agent recorded and report it."""
+
+    data = dict(proposed)
+    data["request_digest"] = _digest(goal, conversation)
+    question_store.deliver(layout, answered)
+    saved = save(layout, data)
+    _commit(layout, "Product description")
+    try:
+        ledger.append_event(
+            str(project["id"]),
+            "product_update",
+            status="completed",
+            payload={
+                "decisions": [item["id"] for item in saved["decisions"]],
+                "goal": saved["goal"],
+            },
+            generation=ledger.current_generation(str(project["id"])),
+        )
+    except Exception:  # noqa: BLE001 - the artifact is the record
+        pass
+    log(
+        "[product] updated: "
+        f"{len(saved['decisions'])} decision(s), goal set"
+    )
+    return saved
+
+
 def refresh(
     settings: Settings,
     ledger: Ledger,
@@ -1187,6 +1775,7 @@ def refresh(
     client: ModelClient,
     log: Log = lambda _message: None,
     allow_correction: bool = False,
+    research: Any = None,
 ) -> dict[str, Any]:
     """Ask the product agent to record the owner's latest decisions.
 
@@ -1242,22 +1831,25 @@ def refresh(
             )
         )
     native = question_store.native_supported(client)
-    declaration = question_store.declaration(question_store.PRODUCT)
-    if native:
-        question_instruction = (
-            "The owner-question action is declared natively: when a "
-            "question for the owner is needed, call that action with the "
-            "question, its ordered options and whether several options may "
-            "be chosen; never write a question object as text. Return the "
-            "complete product JSON now."
-        )
-    else:
-        question_instruction = (
-            "Return the complete product JSON now. For a question to the "
-            "owner put the question, its ordered options and multi_select "
-            "in the question field, or several questions in a questions "
-            "list."
-        )
+    declaration = product_declaration()
+    model_name = project_model_name(layout.control)
+    turn = _ProductTurn(
+        layout,
+        current,
+        repos=entries(layout),
+        provider=lambda: (
+            research
+            if research is not None
+            else provider_for(settings, model_name, client)
+        ),
+        sizing_digest=request_digest(goal),
+        goal=goal,
+        conversation=conversation,
+        allow_correction=allow_correction,
+    )
+    question_instruction = (
+        PRODUCT_NATIVE_INSTRUCTION if native else PRODUCT_TEXT_INSTRUCTION
+    )
     messages = [
         ModelMessage("system", PRODUCT_SYSTEM),
         ModelMessage(
@@ -1269,88 +1861,51 @@ def refresh(
             f"{decision_note}\n\n{question_instruction}",
         ),
     ]
+    if native:
+        messages.append(ModelMessage("user", NATIVE_TOOL_INSTRUCTION))
     while True:
-        reply_calls: tuple[Any, ...] = ()
         try:
-            with activity.action(
-                layout,
-                actor="product agent",
-                stage="product",
-                action="update the product description",
+            raw = _run_turn(
+                client,
+                messages,
+                declaration,
+                turn,
+                native=native,
+                model=model_name,
+                layout=layout,
+                activity_action="update the product description",
                 target=goal,
-            ):
-                if native:
-                    reply = client.complete_with_tools(
-                        messages,
-                        declaration.tool_specs(),
-                        model=project_model_name(layout.control),
-                    )
-                    raw = str(getattr(reply, "text", "") or "")
-                    reply_calls = tuple(
-                        getattr(reply, "tool_calls", ()) or ()
-                    )
-                else:
-                    raw = client.complete(
-                        messages, model=project_model_name(layout.control)
-                    )
+                decided=lambda state: bool(
+                    state.questions
+                    or state.product is not None
+                    or state.sizing is not None
+                ),
+            )
         except ModelError as exc:
             raise ValueError(f"the product agent is unavailable: {exc}") from exc
-        if reply_calls:
-            messages.append(
-                ModelMessage("assistant", raw, tool_calls=reply_calls)
+        if turn.questions:
+            log(
+                "[product] a decision contradicts an earlier decision; "
+                "asking the owner"
             )
-            records: list[question_store.Question] = []
-            for call in reply_calls:
-                call_id = str(getattr(call, "id", "") or "")
-                requests, error = question_store.read_call(call)
-                if error:
-                    messages.append(
-                        ModelMessage("tool", error, tool_call_id=call_id)
-                    )
-                    continue
-                repeated = question_store.repeated_request(
-                    requests, asked_before
-                )
-                if repeated is not None:
-                    messages.append(
-                        ModelMessage(
-                            "tool",
-                            "call failed: that question is already answered "
-                            "by the owner; the recorded answer is binding. "
-                            "Do not ask it again.\n"
-                            + question_store.decision_json(repeated),
-                            tool_call_id=call_id,
-                        )
-                    )
-                    continue
-                try:
-                    recorded = question_store.record(
-                        layout, question_store.PRODUCT, requests
-                    )
-                except question_store.QuestionError as exc:
-                    messages.append(
-                        ModelMessage(
-                            "tool", f"call failed: {exc}",
-                            tool_call_id=call_id,
-                        )
-                    )
-                    continue
-                records.extend(recorded)
-                messages.append(
-                    ModelMessage(
-                        "tool",
-                        question_store.action_result(recorded),
-                        tool_call_id=call_id,
-                    )
-                )
-            if records:
-                log(
-                    "[product] a decision contradicts an earlier decision; "
-                    "asking the owner"
-                )
-                question_store.deliver(layout, answered)
-                return _question_answer(current, records)
-            continue
+            question_store.deliver(layout, answered)
+            return _question_answer(current, turn.questions)
+        if turn.product is not None or turn.sizing is not None:
+            proposed = dict(turn.product or current)
+            if turn.sizing is not None:
+                proposed = _record_releases(proposed, turn.sizing)
+                proposed["sizing"] = turn.sizing
+            return _saved_product(
+                layout,
+                ledger,
+                project,
+                proposed,
+                goal,
+                conversation,
+                answered,
+                log,
+            )
+        assert raw is not None
         page_before = conversation_store.page_request(raw)
         if page_before is not None:
             messages.extend(
@@ -1379,13 +1934,17 @@ def refresh(
                     data = item
                     break
         if data is None:
+            correction = (
+                "No product description was recorded. Call the declared "
+                "product action to record the update, or the declared "
+                "owner-question action when the owner must decide."
+                if native
+                else "Return exactly one complete product JSON object."
+            )
             messages.extend(
                 [
                     ModelMessage("assistant", raw.strip()),
-                    ModelMessage(
-                        "user",
-                        "Return exactly one complete product JSON object.",
-                    ),
+                    ModelMessage("user", correction),
                 ]
             )
             continue
@@ -1496,32 +2055,16 @@ def refresh(
                 ]
             )
             continue
-        proposed["request_digest"] = _digest(goal, conversation)
-        question_store.deliver(layout, answered)
-        saved = save(layout, proposed)
-        _commit(layout, "Product description")
-        try:
-            ledger.append_event(
-                str(project["id"]),
-                "product_update",
-                status="completed",
-                payload={
-                    "decisions": [
-                        item["id"] for item in saved["decisions"]
-                    ],
-                    "goal": saved["goal"],
-                },
-                generation=ledger.current_generation(
-                    str(project["id"])
-                ),
-            )
-        except Exception:  # noqa: BLE001 - the artifact is the record
-            pass
-        log(
-            "[product] updated: "
-            f"{len(saved['decisions'])} decision(s), goal set"
+        return _saved_product(
+            layout,
+            ledger,
+            project,
+            proposed,
+            goal,
+            conversation,
+            answered,
+            log,
         )
-        return saved
 
 
 SIZING_SYSTEM = """You are the product agent sizing one new product request
@@ -1548,15 +2091,18 @@ volume must justify that cost: never create a release for a small fix or a
 quick change. Small work belongs inside a release with substantial work.
 
 Research the facts the estimate needs yourself before deciding. You may inspect
-the project and the public web. Reply with exactly one JSON action per turn:
+the project and the public web. Read the project's own material and the public
+sources the estimate needs; never ask the owner for a fact you can establish
+yourself. Stop reading once you can decide.
+"""
+
+SIZING_TEXT_INSTRUCTION = """Reply with exactly one JSON action per turn:
 {"action": "list_files", "path": ".", "repo_id": "main"}
 {"action": "read_file", "path": "README.md", "repo_id": "main"}
 {"action": "search_files", "pattern": "text", "repo_id": "main"}
 {"action": "web_search", "query": "reference product capabilities"}
 {"action": "web_fetch", "url": "https://official-docs.example/page"}
-Paths are relative to the repository and may not leave it. Read the project's
-own material and the public sources the estimate needs; never ask the owner for
-a fact you can establish yourself. Stop reading once you can decide.
+Paths are relative to the repository and may not leave it.
 
 When you can decide, reply with exactly one JSON object:
 {"sizing": {"kind": "one_release" or "several_releases",
@@ -1567,7 +2113,18 @@ A one_release sizing gives exactly one entry. A several_releases sizing gives
 every release in order, each with the functionality it covers; the first entry
 is the release planned now. Return JSON only; do not use tool-call markup, XML
 or provider-specific function calls.
-"""
+
+Decide the request above on its own volume and return the sizing JSON now, or
+a research action first."""
+
+SIZING_NATIVE_INSTRUCTION = """The product actions are declared natively:
+inspecting the attached repositories and researching the public web, recording
+the product description, sizing the request and asking the owner a question are
+done only by calling the declared actions; never write an action, a question or
+a fixed answer shape as text. Decide the request above on its own volume: call
+a declared research action while a fact the estimate needs is not yet known,
+and call the declared sizing action once the volume is known. Repeat while
+actions are needed, then state your final answer as plain text."""
 
 
 def _normalize_sizing(
@@ -1615,6 +2172,46 @@ def _sizing_problem(sizing: Mapping[str, Any]) -> str:
     return ""
 
 
+def _saved_sizing(
+    layout: ProjectLayout,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    current: Mapping[str, Any],
+    sizing: Mapping[str, Any],
+    log: Log,
+) -> dict[str, Any]:
+    """Record the sizing, put the later releases on the roadmap and report it."""
+
+    updated = _record_releases(current, sizing)
+    updated["sizing"] = dict(sizing)
+    saved = save(layout, updated)
+    _commit(layout, "Product sizing")
+    try:
+        ledger.append_event(
+            str(project["id"]),
+            "product_sizing",
+            status="completed",
+            payload={
+                "kind": saved["sizing"]["kind"],
+                "releases": [
+                    item["title"] for item in saved["sizing"]["releases"]
+                ],
+            },
+            generation=ledger.current_generation(str(project["id"])),
+        )
+    except Exception:  # noqa: BLE001 - the artifact is the record
+        pass
+    log(
+        "[product] sized the request as "
+        + (
+            "one release"
+            if saved["sizing"]["kind"] == "one_release"
+            else f"{len(saved['sizing']['releases'])} releases"
+        )
+    )
+    return saved["sizing"]
+
+
 def size(
     settings: Settings,
     ledger: Ledger,
@@ -1660,6 +2257,26 @@ def size(
         f"- {entry['id']} ({entry.get('role', 'application')})"
         for entry in repos
     ) or "- none"
+    conversation = _conversation(layout)
+    native = question_store.native_supported(client)
+    declaration = product_declaration()
+    model_name = project_model_name(layout.control)
+    turn = _ProductTurn(
+        layout,
+        current,
+        repos=repos,
+        provider=lambda: (
+            research
+            if research is not None
+            else provider_for(settings, model_name, client)
+        ),
+        sizing_digest=digest,
+        goal=request,
+        conversation=conversation,
+    )
+    sizing_instruction = (
+        SIZING_NATIVE_INSTRUCTION if native else SIZING_TEXT_INSTRUCTION
+    )
     messages = [
         ModelMessage("system", SIZING_SYSTEM),
         ModelMessage(
@@ -1667,29 +2284,49 @@ def size(
             f"Product description:\n{context(layout)}\n\n"
             f"Project repositories:\n{repo_lines}\n\n"
             f"New product request:\n{request}\n\n"
-            f"Real conversation history:\n{_conversation(layout) or '(none)'}"
+            f"Real conversation history:\n{conversation or '(none)'}"
             "\n\nAny sizing already recorded belongs to an earlier decision. "
-            "Decide the request above on its own volume and return the "
-            "sizing JSON now, or a research action first.",
+            + sizing_instruction,
         ),
     ]
-    provider = research
+    if native:
+        messages.append(ModelMessage("user", NATIVE_TOOL_INSTRUCTION))
     while True:
         try:
-            with activity.action(
-                layout,
-                actor="product agent",
-                stage="product",
-                action="size the product request",
+            raw = _run_turn(
+                client,
+                messages,
+                declaration,
+                turn,
+                native=native,
+                model=model_name,
+                layout=layout,
+                activity_action="size the product request",
                 target=request,
-            ):
-                raw = client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
+                decided=lambda state: bool(
+                    state.questions or state.sizing is not None
+                ),
+            )
         except ModelError as exc:
             raise ValueError(
                 f"the product agent is unavailable: {exc}"
             ) from exc
+        if turn.questions:
+            log(
+                "[product] a decision contradicts an earlier decision; "
+                "asking the owner"
+            )
+            return _question_answer(current, turn.questions)
+        if turn.sizing is not None:
+            return _saved_sizing(
+                layout,
+                ledger,
+                project,
+                dict(turn.product or current),
+                turn.sizing,
+                log,
+            )
+        assert raw is not None
         page_before = conversation_store.page_request(raw)
         if page_before is not None:
             messages.extend(
@@ -1708,46 +2345,6 @@ def size(
             )
             continue
         objects = json_objects(raw)
-        actions = [
-            item
-            for item in objects
-            if str(item.get("action", "")) in RESEARCH_ACTIONS
-        ]
-        if actions:
-            observations: list[str] = []
-            for action in actions:
-                try:
-                    observation = execute_repo_action(
-                        layout,
-                        repos,
-                        action,
-                        provider
-                        if provider is not None
-                        else provider_for(
-                            settings,
-                            project_model_name(layout.control),
-                            client,
-                        ),
-                        actor="product agent",
-                        stage="product",
-                        title=request,
-                    )
-                except RepoActionError as exc:
-                    observation = f"error: {exc}"
-                observations.append(observation)
-            messages.extend(
-                [
-                    ModelMessage("assistant", raw.strip()),
-                    ModelMessage(
-                        "user",
-                        "Observations:\n"
-                        + "\n\n".join(observations)
-                        + "\n\nReply with another research action or the "
-                        "sizing JSON now.",
-                    ),
-                ]
-            )
-            continue
         data: Mapping[str, Any] | None = None
         for item in reversed(objects):
             raw_sizing = item.get("sizing")
@@ -1755,62 +2352,46 @@ def size(
                 data = raw_sizing
                 break
         if data is None:
+            correction = (
+                "No sizing was recorded. Call the declared sizing action "
+                "with the volume sizing, or a declared research action while "
+                "a fact the estimate needs is unknown."
+                if native
+                else "Return exactly one JSON object with a sizing "
+                "object and its kind and releases."
+            )
             messages.extend(
                 [
                     ModelMessage("assistant", raw.strip()),
-                    ModelMessage(
-                        "user",
-                        "Return exactly one JSON object with a sizing "
-                        "object and its kind and releases.",
-                    ),
+                    ModelMessage("user", correction),
                 ]
             )
             continue
         sizing = _normalize_sizing(data, digest)
         problem = _sizing_problem(sizing)
         if problem:
+            correction = (
+                f"The sizing is invalid: {problem}. Call the declared "
+                "sizing action with a complete and valid volume sizing."
+                if native
+                else f"The sizing is invalid: {problem}. Return a "
+                "complete sizing JSON object now."
+            )
             messages.extend(
                 [
                     ModelMessage("assistant", raw.strip()),
-                    ModelMessage(
-                        "user",
-                        f"The sizing is invalid: {problem}. Return a "
-                        "complete sizing JSON object now.",
-                    ),
+                    ModelMessage("user", correction),
                 ]
             )
             continue
-        current = _record_releases(current, sizing)
-        current["sizing"] = sizing
-        saved = save(layout, current)
-        _commit(layout, "Product sizing")
-        try:
-            ledger.append_event(
-                str(project["id"]),
-                "product_sizing",
-                status="completed",
-                payload={
-                    "kind": saved["sizing"]["kind"],
-                    "releases": [
-                        item["title"]
-                        for item in saved["sizing"]["releases"]
-                    ],
-                },
-                generation=ledger.current_generation(
-                    str(project["id"])
-                ),
-            )
-        except Exception:  # noqa: BLE001 - the artifact is the record
-            pass
-        log(
-            "[product] sized the request as "
-            + (
-                "one release"
-                if saved["sizing"]["kind"] == "one_release"
-                else f"{len(saved['sizing']['releases'])} releases"
-            )
+        return _saved_sizing(
+            layout,
+            ledger,
+            project,
+            dict(turn.product or current),
+            sizing,
+            log,
         )
-        return saved["sizing"]
 
 
 def _decision_change(
