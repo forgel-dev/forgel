@@ -589,11 +589,14 @@ class DaemonEventStream:
             subscriber.close()
             return True
         with self._lock:
-            if self._closed:
-                subscriber.close()
-                return True
-            self._subscribers.append(subscriber)
-        subscriber.start()
+            closed = self._closed
+            if not closed:
+                self._subscribers.append(subscriber)
+                subscriber.start()
+        if closed:
+            # Close outside the hub lock: closing calls back into the hub to
+            # unregister this subscriber.
+            subscriber.close()
         return True
 
     def _reject(

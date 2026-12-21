@@ -1219,6 +1219,112 @@ class BoundedDeliveryTest(unittest.TestCase):
         )
 
 
+class ClosedHubTest(_EventStreamTest):
+    def _subscribe_frame(self) -> dict[str, Any]:
+        return {
+            "api_version": daemon_api.API_VERSION,
+            "type": "request",
+            "operation": "subscribe",
+            "params": {"project": self.project_id},
+        }
+
+    def test_subscribing_to_a_closed_hub_does_not_hang(self) -> None:
+        from forgel import event_stream
+
+        hub = event_stream.DaemonEventStream(self.home, lambda _m: None)
+        hub.close()
+        server, client = socket.socketpair(
+            socket.AF_UNIX, socket.SOCK_STREAM
+        )
+        self.addCleanup(server.close)
+        self.addCleanup(client.close)
+        finished = threading.Event()
+        result: dict[str, Any] = {}
+
+        def subscribe() -> None:
+            try:
+                result["owned"] = hub.subscribe(
+                    server, self._subscribe_frame()
+                )
+            except BaseException as exc:  # noqa: BLE001 - surfaced by test
+                result["error"] = exc
+            finally:
+                finished.set()
+
+        thread = threading.Thread(target=subscribe, daemon=True)
+        thread.start()
+        self.assertTrue(
+            finished.wait(10),
+            "subscribing to a closed hub hung on the hub lock",
+        )
+        self.assertNotIn("error", result)
+        self.assertTrue(result.get("owned"))
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(hub._subscribers, [])
+
+        # The refused subscriber's connection is closed, never left open.
+        client.settimeout(5)
+        reader = forwarding.FrameReader(client)
+        while True:
+            try:
+                frame = reader.read()
+            except OSError:
+                break
+            if frame is None:
+                break
+        self.assertEqual(hub._subscribers, [])
+
+    def test_closing_the_hub_while_subscribing_never_hangs_or_registers(
+        self,
+    ) -> None:
+        from forgel import event_stream
+
+        hub = event_stream.DaemonEventStream(self.home, lambda _m: None)
+        pairs = [
+            socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+            for _ in range(8)
+        ]
+        for server, client in pairs:
+            self.addCleanup(server.close)
+            self.addCleanup(client.close)
+        results: list[Any] = []
+        finished = [threading.Event() for _ in pairs]
+
+        def subscribe(index: int, server: socket.socket) -> None:
+            try:
+                results.append(
+                    hub.subscribe(server, self._subscribe_frame())
+                )
+            except BaseException as exc:  # noqa: BLE001 - surfaced by test
+                results.append(exc)
+            finally:
+                finished[index].set()
+
+        threads = [
+            threading.Thread(
+                target=subscribe, args=(index, server), daemon=True
+            )
+            for index, (server, _client) in enumerate(pairs)
+        ]
+        for thread in threads:
+            thread.start()
+        hub.close()
+        for index, event in enumerate(finished):
+            self.assertTrue(
+                event.wait(10),
+                f"subscriber {index} hung while the hub closed",
+            )
+        for thread in threads:
+            thread.join(5)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), len(pairs))
+        for item in results:
+            self.assertIs(item, True)
+        self.assertEqual(hub._subscribers, [])
+        for server, _client in pairs:
+            self.assertEqual(server.fileno(), -1)
+
+
 class VersionAndMainLoopTest(_EventStreamTest):
     def test_an_incompatible_version_on_the_stream_is_reported_clearly(
         self,
