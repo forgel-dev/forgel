@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -126,11 +126,15 @@
     {
       "status": "running",
       "at": "2026-12-21T13:37:17+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T13:38:42+00:00"
     }
   ],
   "created_at": "2026-12-21T10:02:04+00:00",
   "started_at": "2026-12-21T13:30:34+00:00",
-  "finished_at": "2026-12-21T13:37:17+00:00",
+  "finished_at": "2026-12-21T13:38:42+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on release finalization. In `finalize_release`, `control_problem` is now initialized before the control finalizer block, and the post-push check starts from an empty `problem` supplied only by the `_push_repo` result and `_control_state_problem`, so publication is reported complete only with a clean, pushed control state. Strengthened the post-push unit tests to assert the completed release record (tagged, no detail, no retry time, cleared control push, clean worktree, remote tip equal, published release record complete) and the failed control push record (incomplete status, reason, retry time, failed control push record), and added a unit test covering the release-train control-push retry path for both the incomplete and completed outcomes. Verified with the task unit tests, the full `tests.test_release_train` module (142 tests), and the declared control end-to-end run (both scenarios pass).",
     "files_changed": [
@@ -625,7 +629,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
