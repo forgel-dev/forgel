@@ -614,6 +614,7 @@ class DaemonRequestServer:
         request_id: str,
         operation: str,
         params: Mapping[str, Any],
+        context: Mapping[str, Any],
     ) -> api_requests.RequestHandle | None:
         if not request_id:
             return None
@@ -624,12 +625,19 @@ class DaemonRequestServer:
             and bool(argv)
             and argv[0] == "say"
         )
+        stdin_context = context.get("stdin") or {}
+        answerable = (
+            bool(stdin_context.get("answerable", True))
+            if isinstance(stdin_context, dict)
+            else False
+        )
         try:
             return self._requests.begin(
                 request_id,
                 operation,
                 project_id,
                 interruptible=interruptible,
+                answerable=answerable,
             )
         except api_requests.RequestConflict as exc:
             raise daemon_api.ApiError(
@@ -689,7 +697,7 @@ class DaemonRequestServer:
         if request_id:
             try:
                 handle = self._begin_tracking(
-                    request_id, operation, params
+                    request_id, operation, params, context
                 )
             except daemon_api.ApiError as exc:
                 self._send_request_error(
@@ -1160,6 +1168,24 @@ def _result_outcome(
     return exit_code or 1
 
 
+def _is_text_progress_line(line: str) -> bool:
+    """Whether one output line is a per-piece answer text progress event."""
+
+    text = line.strip()
+    if not text.startswith("{"):
+        return False
+    try:
+        item = json.loads(text)
+    except json.JSONDecodeError:
+        return False
+    return (
+        isinstance(item, dict)
+        and item.get("kind") == "text"
+        and isinstance(item.get("text"), str)
+        and isinstance(item.get("live"), bool)
+    )
+
+
 def forward(arguments: Sequence[str]) -> int:
     """Send one operation to the daemon through the contract and relay it."""
 
@@ -1180,6 +1206,8 @@ def forward(arguments: Sequence[str]) -> int:
     stdin_thread: threading.Thread | None = None
     out_stream = sys.stdout
     err_stream = sys.stderr
+    pending_stdout = ""
+    say_json = False
     try:
         request = daemon_api.request_from_argv(
             arguments,
@@ -1195,6 +1223,10 @@ def forward(arguments: Sequence[str]) -> int:
             # contract serves the documented API scope itself.
             request["operation"] = daemon_api.COMMAND_OPERATION
             request["params"] = {"argv": list(arguments)}
+        say_json = (
+            request.get("operation") == "say"
+            and "--json" in arguments
+        )
         sender.send(request)
         while True:
             try:
@@ -1230,15 +1262,35 @@ def forward(arguments: Sequence[str]) -> int:
                 continue
             if kind == "output":
                 data = str(frame.get("data") or "")
-                target = (
-                    err_stream
-                    if frame.get("stream") == "stderr"
-                    else out_stream
-                )
-                target.write(data)
-                target.flush()
+                if frame.get("stream") == "stderr":
+                    err_stream.write(data)
+                    err_stream.flush()
+                    continue
+                if say_json:
+                    # The CLI output surface keeps its established shape: the
+                    # existing step and proposal updates and one closing result
+                    # object, without the per-piece answer text progress events
+                    # the daemon API delivers to direct contract clients.
+                    pending_stdout += data
+                    while "\n" in pending_stdout:
+                        line, pending_stdout = pending_stdout.split("\n", 1)
+                        if _is_text_progress_line(line):
+                            continue
+                        out_stream.write(line + "\n")
+                    out_stream.flush()
+                    continue
+                out_stream.write(data)
+                out_stream.flush()
                 continue
             if kind == "result":
+                if pending_stdout:
+                    if not (
+                        say_json
+                        and _is_text_progress_line(pending_stdout)
+                    ):
+                        out_stream.write(pending_stdout)
+                    pending_stdout = ""
+                    out_stream.flush()
                 return _result_outcome(
                     arguments, request, frame, out_stream
                 )
@@ -1253,6 +1305,9 @@ def forward(arguments: Sequence[str]) -> int:
         )
         return 1
     finally:
+        if pending_stdout:
+            out_stream.write(pending_stdout)
+            out_stream.flush()
         if stdin_thread is not None:
             # The forwarding thread is a daemon thread; closing the socket
             # ends it when the operation is complete.

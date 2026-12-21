@@ -438,7 +438,8 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
         return 0
     # Only a request whose input can carry the owner's decision may propose a
     # change of the project's files; every other caller keeps its outcome.
-    decidable = bool(getattr(args, "json", False) and _answer_stream())
+    answer_stream = _answer_stream()
+    decidable = bool(getattr(args, "json", False) and answer_stream)
     agent = None
     client = preemption.current_client() or preemption.wrap_model_client(
         build_model_client(settings.home, log=_log)
@@ -455,9 +456,18 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             agent.on_step = StepEvents()
         if ticket is not None and ticket.interruptible:
             agent.should_stop = ticket.stop.is_set
+            # Per-piece answer text is reported only to a JSON caller whose
+            # answer input is answerable; other callers keep one closing
+            # outcome.
+            streaming = bool(
+                getattr(args, "json", False)
+                and (answer_stream or ticket.answerable)
+            )
 
             def _on_text(piece: str, live: bool) -> None:
                 partial.append(piece)
+                if not streaming:
+                    return
                 try:
                     print(
                         json.dumps(

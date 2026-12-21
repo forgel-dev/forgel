@@ -33,11 +33,13 @@ class RequestHandle:
         operation: str,
         project_id: str = "",
         interruptible: bool = False,
+        answerable: bool = False,
     ) -> None:
         self.request_id = request_id
         self.operation = operation
         self.project_id = project_id
         self.interruptible = bool(interruptible)
+        self.answerable = bool(answerable)
         self.stop = threading.Event()
         self.interrupted = False
 
@@ -56,6 +58,7 @@ class Registry:
         operation: str,
         project_id: str = "",
         interruptible: bool = False,
+        answerable: bool = False,
     ) -> RequestHandle:
         """Track a request that starts executing now."""
 
@@ -65,7 +68,11 @@ class Registry:
                     f"a request with id {request_id!r} is already in flight"
                 )
             handle = RequestHandle(
-                request_id, operation, project_id, interruptible
+                request_id,
+                operation,
+                project_id,
+                interruptible,
+                answerable,
             )
             self._running[request_id] = handle
             self._finished.pop(request_id, None)

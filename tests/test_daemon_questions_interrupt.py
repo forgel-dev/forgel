@@ -323,6 +323,7 @@ class _StreamingClient:
             rest + '"}',
         ]
         self.hold = threading.Event()
+        self.first_taken = threading.Event()
         self.calls: list[str] = []
 
     def complete(self, messages: Any, model: str | None = None) -> str:
@@ -337,6 +338,7 @@ class _StreamingClient:
 
         def pieces() -> Iterator[str]:
             yield self.pieces[0]
+            self.first_taken.set()
             self.hold.wait(20)
             yield self.pieces[1]
 
@@ -1800,17 +1802,19 @@ class InterruptionTest(_DaemonCase):
                                     request_id = str(
                                         item.get("request_id") or ""
                                     )
-                        if (
-                            request_id
-                            and "Part of the answer." in out.getvalue()
-                        ):
+                        if request_id:
                             break
                         time.sleep(0.02)
                     self.assertTrue(
                         request_id,
                         (frames, out.getvalue(), err.getvalue()),
                     )
-                    self.assertIn("Part of the answer.", out.getvalue())
+                    self.assertTrue(
+                        client.first_taken.wait(10),
+                        "the request never reached its first answer piece",
+                    )
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertEqual(err.getvalue(), "")
 
                     interrupt = _exchange_async(
                         path,
@@ -1863,15 +1867,14 @@ class InterruptionTest(_DaemonCase):
             for line in out.getvalue().splitlines()
             if line.strip()
         ]
-        texts = [line for line in lines if line.get("kind") == "text"]
-        self.assertEqual(
-            "".join(item["text"] for item in texts),
-            "Part of the answer.",
-        )
-        closing = lines[-1]
+        self.assertEqual(len(lines), 1, out.getvalue())
+        closing = lines[0]
         self.assertFalse(closing["ok"], closing)
         self.assertEqual(closing["kind"], "interrupted")
         self.assertEqual(closing["text"], "Part of the answer.")
+        self.assertTrue(closing["interrupted"], closing)
+        self.assertEqual(closing["error"], "the request was interrupted")
+        self.assertNotIn("kind\": \"text", out.getvalue())
         self.assertNotIn("rest of it", out.getvalue())
 
     def test_interruption_outcomes_are_distinct_and_only_accepted_stops(

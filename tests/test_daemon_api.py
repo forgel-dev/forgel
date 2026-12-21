@@ -130,8 +130,49 @@ def _base_env(home: Path, userhome: Path) -> dict[str, str]:
     }
 
 
+class _StreamingReplyClient:
+    """A model client whose answer text streams in pieces."""
+
+    answers_local = True
+    supports_stream = True
+    last_stream_whole = False
+
+    def __init__(
+        self,
+        first: str,
+        rest: str,
+        hold: threading.Event | None = None,
+    ) -> None:
+        self.pieces = [
+            '{"kind": "answer", "reply": "' + first,
+            rest + '"}',
+        ]
+        self.hold = hold
+        self.first_taken = threading.Event()
+        self.calls: list[str] = []
+
+    def complete(self, messages: Any, model: str | None = None) -> str:
+        system = str(messages[0].content) if messages else ""
+        if "You classify the owner's message" in system:
+            self.calls.append("classify")
+            return json.dumps({"kind": "question"})
+        raise AssertionError("the answer must arrive through the stream")
+
+    def stream(self, messages: Any, model: str | None = None) -> Any:
+        self.calls.append("stream")
+
+        def pieces() -> Iterator[str]:
+            yield self.pieces[0]
+            self.first_taken.set()
+            if self.hold is not None:
+                self.hold.wait(20)
+            yield self.pieces[1]
+
+        return pieces()
+
+
 @contextlib.contextmanager
-def _running_daemon(home: Path) -> Iterator[Path]:
+def _running_daemon(home: Path, client: Any = None) -> Iterator[Path]:
     """A real daemon loop serving requests until the block ends."""
 
     settings = _settings(home)
@@ -151,7 +192,13 @@ def _running_daemon(home: Path) -> Iterator[Path]:
     def loop() -> None:
         ledger = Ledger(settings.db_path)
         try:
-            run_daemon(settings, ledger, interval=0.05, log=lambda _m: None)
+            run_daemon(
+                settings,
+                ledger,
+                interval=0.05,
+                log=lambda _m: None,
+                client=client,
+            )
         except BaseException as exc:  # noqa: BLE001 - surfaced by the check
             errors.append(exc)
         finally:
@@ -1101,6 +1148,208 @@ class ContractBehaviourTest(unittest.TestCase):
             assert resume is not None
             self.assertTrue(resume["ok"], resume)
             self.assertFalse(resume["result"]["paused"])
+
+
+class DaemonServedSayOutputTest(unittest.TestCase):
+    """A daemon-served say keeps its client-visible output clean."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+        self.project = _project_id(self.home)
+
+    def _run(
+        self,
+        client: _StreamingReplyClient,
+        extra: list[str],
+        *,
+        answerable: bool = True,
+    ) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        if answerable:
+            stdin_context = mock.patch("sys.stdin", io.StringIO(""))
+        else:
+            handle = open(os.devnull, encoding="utf-8")
+            self.addCleanup(handle.close)
+            stdin_context = mock.patch("sys.stdin", handle)
+        with _running_daemon(self.home, client=client):
+            with stdin_context, redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    [
+                        "say",
+                        "--text",
+                        "hello",
+                        "--project",
+                        self.project,
+                        *extra,
+                        "--home",
+                        str(self.home),
+                    ]
+                )
+        return code, out.getvalue(), err.getvalue()
+
+    def test_text_mode_prints_no_json_on_stdout(self) -> None:
+        client = _StreamingReplyClient(
+            "Part of the answer.", " The rest."
+        )
+        code, out, err = self._run(client, [])
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.strip(), "Part of the answer. The rest.")
+        self.assertNotIn('"kind"', out)
+        self.assertNotIn("{", out)
+
+    def test_json_mode_prints_exactly_one_object_with_the_answer(
+        self,
+    ) -> None:
+        for answerable in (True, False):
+            with self.subTest(answerable=answerable):
+                client = _StreamingReplyClient(
+                    "Part of the answer.", " The rest."
+                )
+                code, out, err = self._run(
+                    client, ["--json"], answerable=answerable
+                )
+                self.assertEqual(code, 0, out + err)
+                lines = [
+                    line for line in out.splitlines() if line.strip()
+                ]
+                self.assertEqual(len(lines), 1, out)
+                payload = json.loads(lines[0])
+                self.assertTrue(payload["ok"], payload)
+                self.assertEqual(payload["kind"], "answer")
+                self.assertEqual(
+                    payload["text"], "Part of the answer. The rest."
+                )
+                self.assertNotIn('"kind": "text"', out)
+
+    def _interrupted(
+        self, client: _StreamingReplyClient, extra: list[str]
+    ) -> tuple[int, str, str, dict[str, Any]]:
+        out, err = io.StringIO(), io.StringIO()
+        frames: list[dict[str, Any]] = []
+        frames_lock = threading.Lock()
+        real_send = forwarding._Sender.send
+
+        def spy(sender: Any, item: dict[str, Any]) -> None:
+            with frames_lock:
+                frames.append(dict(item))
+            real_send(sender, item)
+
+        result: dict[str, Any] = {}
+        interrupt_result: dict[str, Any] = {}
+
+        def run_client() -> None:
+            with mock.patch("sys.stdin", io.StringIO("")):
+                with redirect_stdout(out), redirect_stderr(err):
+                    result["code"] = forwarding.forward(
+                        [
+                            "say",
+                            "--text",
+                            "hello",
+                            "--project",
+                            self.project,
+                            *extra,
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+
+        with _running_daemon(self.home, client=client) as path:
+            thread = threading.Thread(target=run_client, daemon=True)
+            with mock.patch.object(forwarding._Sender, "send", spy):
+                try:
+                    thread.start()
+                    request_id = ""
+                    deadline = time.monotonic() + 20
+                    while time.monotonic() < deadline:
+                        with frames_lock:
+                            for item in frames:
+                                if (
+                                    item.get("type") == "request"
+                                    and item.get("operation") == "say"
+                                ):
+                                    request_id = str(
+                                        item.get("request_id") or ""
+                                    )
+                        if request_id:
+                            break
+                        time.sleep(0.02)
+                    self.assertTrue(
+                        request_id,
+                        (frames, out.getvalue(), err.getvalue()),
+                    )
+                    self.assertTrue(
+                        client.first_taken.wait(10),
+                        "the request never reached its first answer piece",
+                    )
+                    self.assertEqual(out.getvalue(), "")
+
+                    def interrupt() -> None:
+                        interrupt_result["value"], _output = _exchange(
+                            path,
+                            _request(
+                                "interrupt",
+                                {
+                                    "request_id": request_id,
+                                    "project": self.project,
+                                },
+                                {"cwd": str(self.work)},
+                            ),
+                        )
+
+                    interrupt_thread = threading.Thread(
+                        target=interrupt, daemon=True
+                    )
+                    interrupt_thread.start()
+                    time.sleep(0.2)
+                    if client.hold is not None:
+                        client.hold.set()
+                    interrupt_thread.join(30)
+                    thread.join(30)
+                finally:
+                    if client.hold is not None:
+                        client.hold.set()
+                    thread.join(5)
+        self.assertIn("value", interrupt_result)
+        interrupt = interrupt_result["value"]
+        assert interrupt is not None
+        self.assertTrue(interrupt["ok"], interrupt)
+        self.assertTrue(interrupt["result"]["interrupted"], interrupt)
+        return int(result.get("code", 1)), out.getvalue(), err.getvalue(), interrupt
+
+    def test_json_mode_interruption_carries_partial_in_one_object(
+        self,
+    ) -> None:
+        hold = threading.Event()
+        client = _StreamingReplyClient(
+            "Part of the answer.", " The rest.", hold=hold
+        )
+        code, out, err, _interrupt = self._interrupted(client, ["--json"])
+        self.assertEqual(code, 1, out + err)
+        lines = [line for line in out.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, out)
+        payload = json.loads(lines[0])
+        self.assertFalse(payload["ok"], payload)
+        self.assertEqual(payload["kind"], "interrupted")
+        self.assertEqual(payload["text"], "Part of the answer.")
+        self.assertTrue(payload["interrupted"], payload)
+        self.assertEqual(payload["error"], "the request was interrupted")
+        self.assertNotIn('"kind": "text"', out)
+        self.assertNotIn("The rest.", out)
+
+    def test_text_mode_interruption_stays_clean_text(self) -> None:
+        hold = threading.Event()
+        client = _StreamingReplyClient(
+            "Part of the answer.", " The rest.", hold=hold
+        )
+        code, out, err, _interrupt = self._interrupted(client, [])
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(out.strip(), "Part of the answer.")
+        self.assertNotIn('"kind"', out)
+        self.assertNotIn("{", out)
+        self.assertNotIn("The rest.", out)
 
 
 def _long_home(root: Path) -> Path:
