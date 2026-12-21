@@ -6,7 +6,7 @@
 - Release train: `20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.15.0
 
 ## Tasks
 
