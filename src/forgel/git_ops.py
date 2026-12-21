@@ -102,6 +102,32 @@ def head_sha(repo: Path) -> str:
     return _ok(repo, "rev-parse", "HEAD").stdout.strip()
 
 
+def remote_branch_sha(
+    repo: Path, branch: str, token: str | None = None
+) -> str:
+    """The commit a repository's origin publishes for one branch."""
+
+    origin = origin_url(repo)
+    env = auth_env(token) if is_https(origin) else None
+    result = _run(
+        repo,
+        "ls-remote",
+        "--heads",
+        "origin",
+        branch,
+        env=env,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        raise GitOperationError(f"git ls-remote failed: {detail}")
+    ref = f"refs/heads/{branch}"
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == ref:
+            return parts[0]
+    return ""
+
+
 def status_paths(repo: Path) -> list[str]:
     result = _run(repo, "status", "--porcelain", "--untracked-files=all")
     paths: list[str] = []

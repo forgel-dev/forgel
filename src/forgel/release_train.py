@@ -4975,6 +4975,93 @@ def _push_repo(settings: Settings, path: Path) -> dict[str, str]:
     return {"status": "pushed", "branch": branch, "detail": ""}
 
 
+def _control_state_problem(
+    settings: Settings, control: Path
+) -> str:
+    """Why the control repository is not clean and fully published."""
+
+    if not (control / ".git").exists():
+        return ""
+    remaining = git_ops.status_paths(control)
+    if remaining:
+        return (
+            "uncommitted control files remain: "
+            + ", ".join(remaining[:10])
+        )
+    remote = git_ops.origin_url(control)
+    if not remote:
+        return ""
+    try:
+        branch = git_ops.current_branch(control)
+        local = git_ops.head_sha(control)
+    except git_ops.GitOperationError as exc:
+        return f"cannot read the local control state: {exc}"
+    token: str | None = None
+    if git_ops.is_https(remote):
+        try:
+            token = GithubAuth(settings.home).resolve("auto").token
+        except (GithubCredentialMissingError, GithubAuthError):
+            token = None
+    try:
+        published = git_ops.remote_branch_sha(control, branch, token)
+    except git_ops.GitOperationError as exc:
+        return f"cannot read the published control state: {exc}"
+    if published != local:
+        return (
+            "the published control repository does not contain the local "
+            f"control state ({published[:12] or 'missing'} != {local[:12]})"
+        )
+    return ""
+
+
+def _finish_control_push(
+    settings: Settings,
+    layout: ProjectLayout,
+    release: dict[str, Any],
+) -> str:
+    """Commit the control record, push it and verify the published state."""
+
+    control = layout.control
+    release["control_push"] = {}
+    save_release(layout, release)
+    tasks.commit_control(
+        layout,
+        f"Release {release['id']}: control record",
+        tasks.release_control_paths(layout, str(release["id"])),
+    )
+    control_push = _push_repo(settings, control)
+    problem = ""
+    if control_push.get("status") == "failed":
+        problem = str(control_push.get("detail") or "control push failed")
+    if not problem:
+        problem = _control_state_problem(settings, control)
+    if not problem:
+        return ""
+    release["status"] = "failed"
+    release["detail"] = problem
+    release["next_at"] = _retry_at()
+    release["control_push"] = {
+        "status": "failed",
+        "branch": str(control_push.get("branch") or ""),
+        "detail": problem,
+        "next_at": _retry_at(),
+    }
+    write_text(
+        release_path(layout, str(release["id"]), "release.md"),
+        _render_release_record(release),
+    )
+    save_release(layout, release)
+    try:
+        tasks.commit_control(
+            layout,
+            f"Release {release['id']}: control state incomplete",
+            tasks.release_control_paths(layout, str(release["id"])),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return problem
+
+
 def _provider_release(
     settings: Settings,
     release: Mapping[str, Any],
@@ -5515,6 +5602,43 @@ def finalize_release(
         raise ValueError(
             f"release {release['id']} is not published: {reason}"
         )
+    if not release.get("versions_finalized"):
+        try:
+            prerelease.finalize_versions(
+                settings,
+                layout,
+                project,
+                release,
+                client,
+                log,
+            )
+        except Exception as exc:  # noqa: BLE001 - recorded as a release stop
+            release["status"] = "failed"
+            release["detail"] = f"version finalization failed: {exc}"
+            release["next_at"] = _retry_at()
+            save_release(layout, release)
+            log(f"[release] {release['id']}: {release['detail']}")
+            return release
+    remaining = prerelease.scan_alpha_tokens(
+        layout, release.get("repos") or {}
+    )
+    if remaining:
+        problem = (
+            "internal pre-release versions remain: "
+            + ", ".join(
+                f"{repo_id}:{relative}: {token}"
+                for (repo_id, relative), tokens in sorted(
+                    remaining.items()
+                )
+                for token in sorted(tokens)
+            )
+        )
+        release["status"] = "failed"
+        release["detail"] = problem
+        release["next_at"] = _retry_at()
+        save_release(layout, release)
+        log(f"[release] {release['id']}: {problem}")
+        return release
     release["status"] = "finalizing"
     save_release(layout, release)
     grouped = _repo_tasks(release, items)
@@ -5600,6 +5724,7 @@ def finalize_release(
         status = "failed"
     release["status"] = status
     release["finalized_at"] = _now()
+    release["control_push"] = {}
     release["next_at"] = (
         _retry_at() if status in {"partial", "failed"} else ""
     )
@@ -5616,23 +5741,44 @@ def finalize_release(
     )
     control = layout.control
     control_push = _push_repo(settings, control)
-    if control_push.get("status") == "failed":
-        # Keep the failure in the record so the train retries the push. On a
-        # successful push the record stays as committed, so the control
-        # repository is clean and the remote is consistent with it.
-        control_push["next_at"] = _retry_at()
-        release["control_push"] = control_push
+    problem = control_problem
+    if not problem and control_push.get("status") == "failed":
+        problem = str(control_push.get("detail") or "control push failed")
+    if not problem:
+        problem = _control_state_problem(settings, control)
+    if problem:
+        # Publication is complete only when the control state is clean and
+        # fully present in its published copy. Keep the failure in the record
+        # so the train retries instead of reporting a finished release.
+        release["status"] = (
+            "partial"
+            if status in {"released", "tagged", "partial"}
+            else "failed"
+        )
+        release["detail"] = problem
+        release["next_at"] = _retry_at()
+        release["control_push"] = {
+            "status": "failed",
+            "branch": str(control_push.get("branch") or ""),
+            "detail": problem,
+            "next_at": _retry_at(),
+        }
+        write_text(
+            release_path(layout, str(release["id"]), "release.md"),
+            _render_release_record(release),
+        )
         save_release(layout, release)
         try:
             tasks.commit_control(
                 layout,
-                f"Release {release['id']}: control push failed",
+                f"Release {release['id']}: control state incomplete",
                 tasks.release_control_paths(
                     layout, str(release["id"])
                 ),
             )
         except Exception:  # noqa: BLE001
             pass
+        status = str(release["status"])
     summary = ", ".join(
         "%s %s" % (key, value.get("version"))
         for key, value in results.items()
@@ -5806,10 +5952,12 @@ def _retry_tagged_release(
             release["detail"] = ""
         elif statuses and statuses <= {"released", "tagged"}:
             release["status"] = "tagged"
+        release["control_push"] = {}
         write_text(
             release_path(layout, str(release["id"]), "release.md"),
             _render_release_record(release),
         )
+        save_release(layout, release)
         tasks.commit_control(
             layout,
             f"Record release {release['id']}",
@@ -5817,10 +5965,38 @@ def _retry_tagged_release(
         )
         control = layout.control
         control_push = _push_repo(settings, control)
+        problem = ""
         if control_push.get("status") == "failed":
-            control_push["next_at"] = _retry_at()
-        release["control_push"] = control_push
-        save_release(layout, release)
+            problem = str(
+                control_push.get("detail") or "control push failed"
+            )
+        if not problem:
+            problem = _control_state_problem(settings, control)
+        if problem:
+            release["status"] = "failed"
+            release["detail"] = problem
+            release["next_at"] = _retry_at()
+            release["control_push"] = {
+                "status": "failed",
+                "branch": str(control_push.get("branch") or ""),
+                "detail": problem,
+                "next_at": _retry_at(),
+            }
+            write_text(
+                release_path(layout, str(release["id"]), "release.md"),
+                _render_release_record(release),
+            )
+            save_release(layout, release)
+            try:
+                tasks.commit_control(
+                    layout,
+                    f"Release {release['id']}: control state incomplete",
+                    tasks.release_control_paths(
+                        layout, str(release["id"])
+                    ),
+                )
+            except Exception:  # noqa: BLE001
+                pass
         log(f"[release] {release['id']}: provider release retried")
     return changed
 
@@ -5868,32 +6044,23 @@ def process_releases(
             if push.get("status") == "failed" and _due(
                 str(push.get("next_at") or "")
             ):
-                control = layout.control
-                refreshed = _push_repo(settings, control)
-                if refreshed.get("status") == "failed":
-                    refreshed["next_at"] = _retry_at()
-                release["control_push"] = refreshed
-                save_release(layout, release)
+                _finish_control_push(settings, layout, release)
             continue
         if status == "tagged":
             push = dict(release.get("control_push") or {})
             if push.get("status") == "failed" and _due(
                 str(push.get("next_at") or "")
             ):
-                control = layout.control
-                refreshed = _push_repo(settings, control)
-                if refreshed.get("status") == "failed":
-                    refreshed["next_at"] = _retry_at()
-                release["control_push"] = refreshed
-                save_release(layout, release)
+                _finish_control_push(settings, layout, release)
             if _due(str(release.get("provider_retry_at") or "")):
                 if _retry_tagged_release(
                     settings, layout, project, release, log
                 ):
                     release["provider_retry_at"] = ""
+                    _finish_control_push(settings, layout, release)
                 else:
                     release["provider_retry_at"] = _retry_at()
-                save_release(layout, release)
+                    save_release(layout, release)
             continue
         if (
             status == "blocked"

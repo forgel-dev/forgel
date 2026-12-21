@@ -276,6 +276,39 @@ class MissingAuth:
         raise GithubCredentialMissingError()
 
 
+class ControlFinalizerClient(ScriptedModelClient):
+    """Commit every candidate the release control finalizer is asked about."""
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        system = str(messages[0].content) if messages else ""
+        user = str(messages[-1].content) if messages else ""
+        if (
+            "You are the completion step" in system
+            and "including project control records" in system
+        ):
+            paths: list[str] = []
+            marker = "Uncommitted product files:\n"
+            block = user.split(marker, 1)[1] if marker in user else ""
+            for line in block.splitlines():
+                if not line.startswith("- "):
+                    if line.strip():
+                        break
+                    continue
+                value = line[2:].strip()
+                if value == "none":
+                    continue
+                if value.endswith(" (tracked)"):
+                    value = value[: -len(" (tracked)")]
+                elif value.endswith(" (untracked)"):
+                    value = value[: -len(" (untracked)")]
+                paths.append(value)
+            self.requests.append(list(messages))
+            return json.dumps(
+                {"commit": paths, "revert": [], "ignore": []}
+            )
+        return super().complete(messages, model=model)
+
+
 class ReleaseTrainTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -816,6 +849,206 @@ class ReleaseTrainTest(unittest.TestCase):
                 repo, "status", "--porcelain", "--", "product.py"
             ).stdout.strip(),
             "",
+        )
+
+    def _control_remote(self) -> tuple[Path, Path]:
+        control = self.layout.control
+        _run(control, "init", "-q", "-b", "main")
+        _run(control, "add", "-A")
+        _run(
+            control,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "control",
+        )
+        remote = self.home / "control.git"
+        _run(self.home, "init", "--bare", "-q", "-b", "main", str(remote))
+        _run(control, "remote", "add", "origin", str(remote))
+        _run(control, "push", "-q", "origin", "main")
+        return control, remote
+
+    def test_publication_replaces_internal_versions_before_publishing(
+        self,
+    ) -> None:
+        repo = self.layout.repo_path("api")
+        write_text(
+            repo / "pyproject.toml",
+            '[project]\nname = "api"\nversion = "0.1.0-alpha.1"\n',
+        )
+        _run(repo, "add", "-A")
+        _run(
+            repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "internal version",
+        )
+        _run(repo, "push", "origin", "main")
+        release, _task = self._release(repo_id="api")
+        self._audited(release)
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "replacements": [
+                            {
+                                "repo": "api",
+                                "path": "pyproject.toml",
+                                "from": "0.1.0-alpha.1",
+                                "to": "0.1.0",
+                            }
+                        ]
+                    }
+                )
+            ]
+        )
+
+        stored = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=client,
+            ledger=self.ledger,
+        )
+
+        self.assertEqual(stored["repos"]["api"]["status"], "tagged")
+        self.assertTrue(stored.get("versions_finalized"))
+        text = (repo / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('version = "0.1.0"', text)
+        self.assertNotIn("alpha", text)
+        self.assertIn(
+            "v0.1.0", _run(self.remotes["api"], "tag", "--list").stdout
+        )
+
+    def test_publication_is_refused_while_an_internal_version_remains(
+        self,
+    ) -> None:
+        repo = self.layout.repo_path("api")
+        write_text(
+            repo / "pyproject.toml",
+            '[project]\nname = "api"\nversion = "0.1.0-alpha.1"\n',
+        )
+        _run(repo, "add", "-A")
+        _run(
+            repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "internal version",
+        )
+        _run(repo, "push", "origin", "main")
+        release, _task = self._release(repo_id="api")
+        self._audited(release)
+        release["versions_finalized"] = True
+
+        stored = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            ledger=self.ledger,
+        )
+
+        self.assertNotIn(stored["status"], {"tagged", "released"})
+        self.assertIn("internal pre-release versions remain", stored["detail"])
+        self.assertNotIn(
+            "v0.1.0", _run(self.remotes["api"], "tag", "--list").stdout
+        )
+        self.assertIn(
+            "0.1.0-alpha.1",
+            (repo / "pyproject.toml").read_text(encoding="utf-8"),
+        )
+
+    def test_publication_finishes_with_a_clean_pushed_control_repository(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        self._audited(release)
+        control, remote = self._control_remote()
+        record = f"docs/program/releases/{release['id']}/release.json"
+
+        stored = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=ControlFinalizerClient([]),
+            ledger=self.ledger,
+        )
+
+        self.assertEqual(stored["status"], "tagged", stored.get("detail"))
+        self.assertEqual(
+            _run(control, "status", "--porcelain").stdout.strip(), ""
+        )
+        self.assertEqual(
+            _run(control, "rev-parse", "HEAD").stdout.strip(),
+            _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
+        )
+        published = json.loads(
+            _run(remote, "show", f"main:{record}").stdout
+        )
+        self.assertEqual(published.get("status"), "tagged")
+
+    def test_a_failed_control_push_does_not_report_publication(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        self._audited(release)
+        control, remote = self._control_remote()
+        hook = remote / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+        stored = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=ControlFinalizerClient([]),
+            ledger=self.ledger,
+        )
+
+        self.assertNotIn(stored["status"], {"tagged", "released"})
+        self.assertTrue(stored.get("detail"))
+        self.assertNotEqual(
+            _run(control, "rev-parse", "HEAD").stdout.strip(),
+            _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
+        )
+        hook.unlink()
+        retried = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            load_release(self.layout, str(release["id"])) or stored,
+            log=lambda _m: None,
+            client=ControlFinalizerClient([]),
+            ledger=self.ledger,
+        )
+        self.assertEqual(retried["status"], "tagged", retried.get("detail"))
+        self.assertEqual(
+            _run(control, "status", "--porcelain").stdout.strip(), ""
+        )
+        self.assertEqual(
+            _run(control, "rev-parse", "HEAD").stdout.strip(),
+            _run(remote, "rev-parse", "refs/heads/main").stdout.strip(),
         )
 
     def test_a_failed_audit_without_blocking_findings_publishes(self) -> None:

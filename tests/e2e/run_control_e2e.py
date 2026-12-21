@@ -22,6 +22,7 @@ import contextlib
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,7 +54,10 @@ from forgel.program_manifest import (  # noqa: E402
     set_entries,
     write_program,
 )
-from forgel.release_train import _run_program_e2e  # noqa: E402
+from forgel.release_train import (  # noqa: E402
+    _run_program_e2e,
+    list_releases,
+)
 from forgel.task_qa import run_task_qa  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
 import scenario_progress  # noqa: E402
@@ -189,9 +193,50 @@ REVIEW = {
     "blocking": [],
 }
 AUDIT = {"verdict": "pass", "summary": "The release holds.", "findings": []}
+GATE_AGREE = {
+    "decision": "agree",
+    "reason": "The audit result is correct.",
+    "errors": [],
+}
 FINALIZER = {
     "replacements": [{"repo": "code", "path": "pyproject.toml", "from": "0.1.0-alpha.1", "to": "0.1.0"}]
 }
+VERSION_DECLARATION = re.compile(
+    r"\bversion\s*=\s*[\"'](?P<version>[^\"']+)[\"']"
+)
+
+
+class ControlFinalizerClient(ScriptedModelClient):
+    """Scripted answers plus the release finalizer's control decision."""
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        system = str(messages[0].content) if messages else ""
+        user = str(messages[-1].content) if messages else ""
+        if (
+            "You are the completion step" in system
+            and "including project control records" in system
+        ):
+            paths: list[str] = []
+            marker = "Uncommitted product files:\n"
+            block = user.split(marker, 1)[1] if marker in user else ""
+            for line in block.splitlines():
+                if not line.startswith("- "):
+                    if line.strip():
+                        break
+                    continue
+                value = line[2:].strip()
+                if value == "none":
+                    continue
+                if value.endswith(" (tracked)"):
+                    value = value[: -len(" (tracked)")]
+                elif value.endswith(" (untracked)"):
+                    value = value[: -len(" (untracked)")]
+                paths.append(value)
+            self.requests.append(list(messages))
+            return json.dumps(
+                {"commit": paths, "revert": [], "ignore": []}
+            )
+        return super().complete(messages, model=model)
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -469,12 +514,6 @@ def run_control_extraction(
                 json.dumps(PLAN),
                 json.dumps(SPEC),
                 json.dumps(CRITIC),
-                json.dumps(AGENT_WRITE),
-                json.dumps(AGENT_DONE),
-                json.dumps(COMMIT),
-                json.dumps(REVIEW),
-                json.dumps(AUDIT),
-                json.dumps(FINALIZER),
             ]
         )
         with installed_engine(engine_version.engine_version()):
@@ -482,7 +521,20 @@ def run_control_extraction(
                 settings, ledger, project, "Add a greeting.", client=client,
                 log=lambda _m: None,
             )
-            checks.append(("the plan is recorded", len(plan.tasks) == 1, ""))
+        checks.append(("the plan is recorded", len(plan.tasks) == 1, ""))
+        release_id = str(list_releases(layout)[0]["id"])
+        client = ControlFinalizerClient(
+            [
+                json.dumps(AGENT_WRITE),
+                json.dumps(AGENT_DONE),
+                json.dumps(COMMIT),
+                json.dumps(REVIEW),
+                json.dumps(AUDIT),
+                json.dumps(GATE_AGREE),
+                json.dumps(FINALIZER),
+            ]
+        )
+        with installed_engine(engine_version.engine_version()):
             run_once(settings, ledger, log=lambda _m: None, client=client)
             task_id = str(plan.tasks[0]["task_id"])
             stored = get_task(layout, task_id) or {}
@@ -513,9 +565,14 @@ def run_control_extraction(
         )
         with installed_engine(engine_version.engine_version()):
             run_once(settings, ledger, log=lambda _m: None, client=client)
+        code_tags = git(code, "tag", "--list").stdout.splitlines()
+        origin_tags = git(
+            tmp / "code-origin.git", "tag", "--list"
+        ).stdout.splitlines()
         checks.append(
             ("the release is published",
-             "v0.1.0" in git(code, "tag", "--list").stdout, "")
+             "v0.1.0" in code_tags and "v0.1.0" in origin_tags,
+             f"local={code_tags} origin={origin_tags}")
         )
         checks.append(
             ("tests and ignored files keep their internal versions",
@@ -524,18 +581,81 @@ def run_control_extraction(
              and "0.1.0-alpha.1" in
              (code / "vendor" / "lib.py").read_text(encoding="utf-8"), "")
         )
+        product_files = [
+            str(path)
+            for path in git(code, "ls-files").stdout.splitlines()
+            if not str(path).startswith(("tests/", "test/"))
+        ]
+        product_texts = {
+            path: (code / path).read_text(encoding="utf-8")
+            for path in product_files
+        }
+        alpha_left = [
+            path
+            for path, text in product_texts.items()
+            if "0.1.0-alpha.1" in text
+        ]
+        pyproject_text = product_texts.get("pyproject.toml", "")
         checks.append(
-            ("the finalizer replaced the internal version",
-             'version = "0.1.0"' in
-             (code / "pyproject.toml").read_text(encoding="utf-8")
-             and "alpha" not in
-             (code / "pyproject.toml").read_text(encoding="utf-8"), "")
+            ("the finalizer replaced the internal version in every product "
+             "file",
+             bool(product_files)
+             and not alpha_left
+             and 'version = "0.1.0"' in pyproject_text
+             and "alpha" not in pyproject_text,
+             f"alpha in {alpha_left}")
+        )
+        declared = {
+            path: VERSION_DECLARATION.findall(text)
+            for path, text in product_texts.items()
+        }
+        declared_versions = {
+            version
+            for values in declared.values()
+            for version in values
+        }
+        checks.append(
+            ("all the product files show one and the same final version",
+             declared_versions == {"0.1.0"},
+             str(declared))
+        )
+        local_status = git(control, "status", "--porcelain").stdout.strip()
+        local_head = git(control, "rev-parse", "HEAD").stdout.strip()
+        remote_head = git(
+            corigin, "rev-parse", "refs/heads/main"
+        ).stdout.strip()
+        release_record = (
+            f"docs/program/releases/{release_id}/release.json"
+        )
+        local_release = (control / release_record).read_text(
+            encoding="utf-8"
+        )
+        published_release = git(
+            corigin, "show", f"main:{release_record}"
+        ).stdout
+        try:
+            release_data = json.loads(local_release)
+        except json.JSONDecodeError:
+            release_data = {}
+        checks.append(
+            ("the control repository has no pending local change",
+             not local_status,
+             local_status)
         )
         checks.append(
-            ("the control repository is clean and pushed",
-             not git(control, "status", "--porcelain").stdout.strip()
-             and "Release" in git(corigin, "log", "--oneline").stdout,
-             "")
+            ("the published control copy contains the published control state",
+             bool(local_head)
+             and local_head == remote_head
+             and published_release == local_release,
+             f"local={local_head} remote={remote_head}")
+        )
+        checks.append(
+            ("the published release record reports complete publication",
+             str(release_data.get("status") or "")
+             in {"tagged", "released"}
+             and bool(release_data.get("versions_finalized"))
+             and bool(release_data.get("version_replacements")),
+             str(release_data.get("status")))
         )
         checks.append(
             ("the task result names the internal version",
