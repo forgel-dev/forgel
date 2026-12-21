@@ -1,0 +1,140 @@
+{
+  "id": "20261221100204_attribute-and-review-the-delivered-relea",
+  "title": "Attribute and review the delivered release-audit gate and reviewer flow",
+  "spec": "docs/program/specs/20261221100204_attribute-and-review-the-delivered-relea.md",
+  "summary": "Every audit result, pass or fail, is judged on the same data before anything is published: an incorrect result is returned to the auditor naming the concrete errors and never reaches publication, and a correct result proceeds. The release audit and reviewer flow behaves the same whichever way the audit is carried out, and the whole change is covered by a reviewed task of its own.",
+  "requirements": [
+    "Every release audit result, whether it reports a pass or a fail, is judged before any publication step on the same recorded evidence the audit was performed on: the delivered change set, the recorded outcomes of the checks run for that audit, the acceptance evidence of the release's tasks, the recorded scope of the release and the recorded owner decisions.",
+    "A result is incorrect when its verdict contradicts that evidence: a pass while a required check failed, while the result itself records a blocking finding, or while an acceptance criterion has no evidence; a fail that states no finding or states a finding the evidence does not support; a result whose verdict is missing or contradicts its own content; a result that does not address every acceptance criterion it was asked to judge.",
+    "An incorrect result is never accepted for publication: nothing is published on its basis, and the auditor is asked again with the concrete errors named — which required check failed, which finding is unsupported or has no action, which acceptance criterion was not covered, which piece of evidence is missing.",
+    "A correct result proceeds as the recorded release policy states: a pass publishes after the internal alpha versions have been replaced by the final version; a fail carrying a critical or major finding sends that finding back to work and publishes nothing; a fail carrying only non-blocking findings publishes with its findings kept in the audit report.",
+    "Judging a result never adds findings of its own and never replaces the audit; the judgement is limited to the validity of the returned result against the recorded evidence, and the stages keep their separate owners.",
+    "An answer that carries no valid verdict is asked again and never ends the release on its own, and no repeat counter or hard limit that interrupts the release is introduced for that case.",
+    "The task review flow is judged by the same validity check: a review that does not cover every acceptance criterion it was asked to judge, that passes while a criterion failed or lacks evidence, or whose verdict contradicts the recorded outcomes of the checks run for that task, is never accepted — the task does not become complete and the reviewer is asked again with the concrete errors named.",
+    "A result produced in one pass and a result produced by delegating parts of the change set to helper reviewers are judged by the same rules and give the same decision, and a helper's output is treated as evidence for the auditor and never accepted as the verdict.",
+    "A result delivered through actions declared to the model and a result delivered as text when the service declares none are judged by the same rules and give the same decision; a decision taken from a recorded command outcome and a verdict taken from a model answer give the same decision on the same evidence.",
+    "The release record reports the audit step, the gate's decision and the final versioning step: the returned verdict and its findings, the decision taken, the concrete errors named when the auditor was asked again, and the internal alpha versions replaced by the final version.",
+    "The repository's own checks pass and cover the gate, the reviewer flow and the reporting: each kind of incorrect result is returned with the concrete errors named and never accepted, correct results proceed by the recorded policy, and the reporting of the audit and final versioning steps is covered, with no previously passing check removed, skipped or weakened.",
+    "The change is confined to the described behaviour, carries the evidence the task reviewer accepts with no blocking finding, and contains no unrelated, temporary, debug or generated material."
+  ],
+  "acceptance": [
+    "An audit result that contradicts the recorded evidence — a pass while a required check failed, a pass while the result records a blocking finding, a pass while an acceptance criterion has no evidence, a fail stating no finding or an unsupported finding, a result with no valid verdict — is rejected: nothing is published on it, and the auditor is asked again with the concrete errors named.",
+    "A correct audit result proceeds by the recorded policy: a pass publishes only after the internal alpha versions have been replaced by the final version; a fail with a critical or major finding goes back to work without publication; a fail with only non-blocking findings publishes with those findings kept in the audit report.",
+    "An answer that carries no valid verdict is asked again instead of ending the release, and no repeat counter or hard limit interrupts the release for that case.",
+    "A task review that does not cover every acceptance criterion, that passes while a criterion failed or lacks evidence, or whose verdict contradicts the recorded check outcomes is never accepted: the task does not become complete and the reviewer is asked again with the concrete errors named.",
+    "The decision is the same for a result produced in one pass and a result produced through helper reviewers, and for a result delivered through declared actions and one delivered as text when none are declared; a helper's output never stands as the verdict.",
+    "The release record states the returned verdict and findings, the gate's decision, the concrete errors named on a re-ask, and the internal alpha versions replaced by the final version.",
+    "The repository's own checks pass with the gate, the reviewer flow and the reporting covered, and no previously passing check is removed, skipped or weakened.",
+    "The change is confined to the described behaviour, supported by evidence the task reviewer accepts with no blocking finding, and free of unrelated, temporary or debug material."
+  ],
+  "work_packages": [
+    {
+      "title": "Judge every release audit result before publication",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Answer without a valid verdict",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Task review judged by the same validity check",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Same decision however the audit is carried out and delivered",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Release record reporting of audit and final versioning",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Coverage and reviewed change",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Model completion service",
+      "interface": "Injected behind the auditor and reviewer model-call boundary; returns each verdict either as a declared structured action or as text when the service declares no structured action. Tests supply deterministic queued answers and inspect the recorded calls.",
+      "docs": "FORGEL.md (D-113, D-115, D-124); AGENTS.md (Project Rules, Prompt Rules, Guardrails)",
+      "mode": "stub",
+      "evidence": "AGENTS.md Guardrails: 'Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.' AGENTS.md Guardrails: 'Do not start external services or cloud resources in tests.' AGENTS.md Project Rules: 'The orchestrator is deterministic; the LLM works only inside a step.' FORGEL.md D-113: 'a DSML, XML or tool-markup model answer is asked again; a transport error is retried a few times and only then reported as model unavailability.' AGENTS.md D-115: 'The runtime passes the raw run result to the audit model and applies the action the model chose...'",
+      "stub": "class StubModelCompletionService:\n    # Deterministic double for the auditor/reviewer model-call boundary.\n    # Answers are consumed in order; no network or model is used.\n    def __init__(self, responses, declares_structured_actions=False):\n        self._responses = list(responses)\n        self._declares_structured_actions = declares_structured_actions\n        self.calls = []\n\n    def complete(self, prompt):\n        self.calls.append(prompt)\n        if not self._responses:\n            raise AssertionError('unexpected model completion call')\n        value = self._responses.pop(0)\n        if self._declares_structured_actions:\n            if not isinstance(value, dict):\n                raise AssertionError('structured action answer required')\n            return dict(value)\n        if not isinstance(value, str):\n            raise AssertionError('text answer required')\n        return value"
+    },
+    {
+      "name": "Release publication service",
+      "interface": "Called by the guarded publication step with the computed version after the audit gate; creates the tag and release page only when the gate judged the result correct. Tests can record attempts and inject a deterministic first publication failure to verify retry behavior.",
+      "docs": "FORGEL.md (Releases, D-126); AGENTS.md (Release Rules, Guardrails)",
+      "mode": "stub",
+      "evidence": "FORGEL.md Releases: 'The runtime release train computes the next version from the repository's tags and `CHANGELOG.md` and publishes it; it never moves an existing tag.' FORGEL.md Releases: 'A release without its audit is not published.' FORGEL.md D-126: 'A failed publication never changes a task (D-126): a task stays done when publishing its commit fails. Publication is retried automatically...' AGENTS.md Guardrails: 'Do not start external services or cloud resources in tests.'",
+      "stub": "class StubReleasePublicationService:\n    # Deterministic double for the guarded publication boundary.\n    def __init__(self, fail_first=False):\n        self._attempts = 0\n        self._fail_first = fail_first\n        self.published = []\n        self.tags = []\n        self.release_pages = []\n\n    def publish(self, version, *, gate_correct):\n        self._attempts += 1\n        if not gate_correct:\n            raise PermissionError('publication blocked by audit gate')\n        if self._fail_first and self._attempts == 1:\n            raise RuntimeError('publication failed')\n        self.tags.append(version)\n        self.release_pages.append({'version': version})\n        record = {'version': version, 'tag': version, 'release_page': True}\n        self.published.append(record)\n        return record"
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T10:02:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T10:02:05+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T10:02:04+00:00",
+  "started_at": "2026-12-21T10:02:05+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
