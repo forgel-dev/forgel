@@ -1,0 +1,308 @@
+{
+  "id": "20261221232049_extend-the-shared-native-tool-calling-la",
+  "title": "Extend the shared native tool-calling layer to single-shot decision roles",
+  "spec": "docs/program/specs/20261221232049_extend-the-shared-native-tool-calling-la.md",
+  "summary": "The shared tool-calling layer lets any model-using role declare its stage-allowed actions through the provider's native tool-calling API and execute the structured call it returns, falling back to the existing JSON/text path when the service does not support tools; no hard limit or retry counter interrupts the loop. This is the foundation the request-shaping roles and gates build on.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One stage-allowed action declaration per role",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Native execution of structured calls",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Free-text fallback for services without tool support",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Single-decision roles on the shared layer",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "Loop integrity, re-asking and step boundaries",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "title": "Existing native paths stay in force",
+      "requirements": [
+        15
+      ],
+      "acceptance": [
+        19,
+        20
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_native_tools"
+  ],
+  "assumptions": [],
+  "plan_id": "20261221230511_product-agent-planner-requirements-write",
+  "plan_goal": "Product agent, planner, requirements writer, the planner gates that filter review findings and judge specification deviations, and the question-and-answer handling they use declare their stage-allowed actions through the provider's native tool-calling API and execute structured tool calls instead of text markup or guessed JSON, keeping the JSON/text path as a fallback for services without tools; each role covered by its own tests, with no hard limit or retry counter that interrupts the development loop.",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "Model service chat API with native tool-calling capability (action declarations and structured calls)",
+      "interface": "Emulates a Chat Completions-compatible model service for deterministic unit tests. It accepts a request with `messages` and optional OpenAI-style `tools` declarations, returns a structured assistant `tool_calls` response when tools are supported, returns a text response when tools are absent, and raises a deterministic unsupported-tools error when tools are supplied but the service is configured as not supporting them, allowing the fallback JSON/text path to be tested.",
+      "docs": "https://platform.openai.com/docs/guides/function-calling",
+      "mode": "stub",
+      "evidence": "The dependency contract is the documented Chat Completions native function-calling interface: requests declare `tools: [{type: \"function\", function: {name, description, parameters}}]`, and responses carry `choices[0].message.tool_calls[]` with `function.name` and JSON-string `function.arguments` (https://platform.openai.com/docs/guides/function-calling). The repository cannot use the real model service in unit tests: `AGENTS.md` Guardrails states \"Do not start external services or cloud resources in tests\" and states that scenario replays using the configured real model \"spend tokens\" and \"are outside `make test`\". Therefore deterministic tests need a local fake implementing the documented interface, with both tool-capable and tool-unsupported modes.",
+      "stub": "from __future__ import annotations\n\nimport copy\nimport json\nfrom dataclasses import dataclass, field\nfrom typing import Any, Mapping\n\n\nclass ToolsUnsupportedError(RuntimeError):\n    \"\"\"Raised when the fake service is configured without native tool support.\"\"\"\n\n\n@dataclass\nclass FakeNativeToolChatService:\n    \"\"\"Deterministic OpenAI Chat Completions-compatible fake.\"\"\"\n\n    supports_tools: bool = True\n    tool_call: Mapping[str, Any] | None = None\n    text: str | None = None\n    finish_reason: str | None = None\n    model: str = \"stub-model\"\n    requests: list[dict[str, Any]] = field(default_factory=list)\n\n    def create(self, request: Mapping[str, Any]) -> dict[str, Any]:\n        request_copy = copy.deepcopy(dict(request))\n        self.requests.append(request_copy)\n\n        messages = request_copy.get(\"messages\")\n        tools = request_copy.get(\"tools\")\n        if messages is None:\n            raise ValueError(\"Chat request requires 'messages'\")\n\n        if tools and not self.supports_tools:\n            raise ToolsUnsupportedError(\n                \"tools are not supported by this model service\"\n            )\n\n        if self.supports_tools and tools:\n            if self.tool_call is None:\n                raise ValueError(\n                    \"Configured tool_call is required when tools are supplied\"\n                )\n\n            name = self.tool_call.get(\"name\")\n            if not isinstance(name, str) or not name:\n                raise ValueError(\"tool_call.name must be a non-empty string\")\n\n            arguments = self.tool_call.get(\"arguments\", {})\n            if isinstance(arguments, str):\n                arguments_json = arguments\n            else:\n                arguments_json = json.dumps(\n                    arguments,\n                    sort_keys=True,\n                    separators=(\",\", \":\"),\n                )\n\n            call_id = self.tool_call.get(\"id\", \"call_1\")\n            message = {\n                \"role\": \"assistant\",\n                \"content\": None,\n                \"tool_calls\": [\n                    {\n                        \"id\": call_id,\n                        \"type\": \"function\",\n                        \"function\": {\n                            \"name\": name,\n                            \"arguments\": arguments_json,\n                        },\n                    }\n                ],\n            }\n            return self._response(\n                message,\n                finish_reason=self.finish_reason or \"tool_calls\",\n            )\n\n        if self.text is None:\n            raise ValueError(\n                \"Configured text is required when no native tool call is returned\"\n            )\n\n        message = {\n            \"role\": \"assistant\",\n            \"content\": self.text,\n        }\n        return self._response(\n            message,\n            finish_reason=self.finish_reason or \"stop\",\n        )\n\n    def _response(\n        self,\n        message: Mapping[str, Any],\n        finish_reason: str,\n    ) -> dict[str, Any]:\n        return {\n            \"id\": \"chatcmpl-stub\",\n            \"object\": \"chat.completion\",\n            \"model\": self.model,\n            \"choices\": [\n                {\n                    \"index\": 0,\n                    \"message\": dict(message),\n                    \"finish_reason\": finish_reason,\n                }\n            ],\n        }"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T23:20:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T23:20:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:27:58+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T23:20:49+00:00",
+  "started_at": "2026-12-21T23:20:50+00:00",
+  "finished_at": "2026-12-21T23:27:58+00:00",
+  "result": {
+    "summary": "Extended the shared native tool-calling layer for single-decision roles. `Action` now marks which declared stage actions state a decision, and `run_decision` uses the same single `ActionDeclaration` to offer tools natively or accept action objects from free text, executing calls in order with results fed back and returning the role's decision unchanged through a `DecisionRule`. Both native and text paths re-ask without any counter when an answer has no usable decision or a call is invalid, propagate model unavailability unchanged, and keep a preemption checkpoint around every executed action. A tool-capable service that answers with action markup in plain text is re-asked instead of parsed on both `run_role` and `run_decision`. Added unit coverage for exact offered tool details, markup re-asking, single-decision path selection, stage-bounded declared actions, native/text decision equivalence across multiple action turns, unbounded action and re-ask turns, complete absence of answer on both paths, and owner-message preemption between actions. Existing tests for the shared layer, coding agent, controlling agent and chat agent still pass.",
+    "plan_note": "the release review correction returned no respec changes",
+    "files_changed": [
+      "src/forgel/native_tools.py",
+      "tests/test_native_tools.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "30",
+          "docs/program/agent/20261221232049_extend-the-shared-native-tool-calling-la.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_native_tools",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/native_tools.py",
+          "tests/test_native_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_controller_native",
+          "tests.test_agent_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/native_tools.py",
+          "tests/test_native_tools.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_native_tools",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_native_tools"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_native_tools"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000141, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions\", \"type\": \"test_start\"}\npassed tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names (0.000s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions\npassed tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions (0.001s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively\nFORGEL_TEST_EVENT {\"duration\": 0.001082, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 9.4e-05, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5e-05, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path\", \"type\": \"test_start\"}\npassed tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively (0.000s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path\npassed tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path (0.000s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path\npassed tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000102, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues\npassed tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00022, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome\npassed tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome (0.000s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition\nFORGEL_TEST_EVENT {\"duration\": 0.000137, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition\", \"type\": \"test_start\"}\npassed tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000693, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.2e-05, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details\npassed tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details (0.000s)\nrunning tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned\npassed tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0001, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each\", \"type\": \"test_start\"}\npassed tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000108, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set\npassed tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000157, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 8e-05, \"status\": \"passed\", \"test\": \"tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision\", \"type\": \"test_start\"}\npassed tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed (0.000s)\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision\npassed tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000462, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text\npassed tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000101, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths\", \"type\": \"test_start\"}\npassed tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000165, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions\", \"type\": \"test_start\"}\npassed tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000188, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000776, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions\npassed tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 6.6e-05, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions\npassed tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000256, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions\", \"type\": \"test_finish\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration\", \"type\": \"test_start\"}\npassed tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00018, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths\npassed tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000243, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again\npassed tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00011, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again\", \"type\": \"test_start\"}\nrunning tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again\npassed tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000169, \"status\": \"passed\", \"test\": \"tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 24 tests in 0.007s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 24, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Market decision actions in the role's single ActionDeclaration via an optional flag, and provide run_decision/DecisionRule as the shared single-decision entry point; no request-shaping role or gate was converted, per the specification's non-goals.",
+      "The representative single-decision role used in tests stands in for the roles converted by later tasks, matching the specification's assumption that this task proves the layer with at least one such role."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 52,
+      "estimated_input_tokens": 9080960,
+      "provider_input_tokens": 10779285,
+      "provider_output_tokens": 61086,
+      "cache_hit_tokens": 10516736,
+      "cache_miss_tokens": 262549,
+      "estimated_tokens": 264691,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "90c085beb65f7a39fa5da6259cea3828ad89cd18",
+      "head": "1c0e3994c79e9ca25ac94aa6e9a03911c8a0b4eb",
+      "commit": "1c0e3994c79e9ca25ac94aa6e9a03911c8a0b4eb",
+      "commits": [
+        "1c0e3994c79e9ca25ac94aa6e9a03911c8a0b4eb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261221232049_extend-the-shared-native-tool-calling-la.md"
+  }
+}
