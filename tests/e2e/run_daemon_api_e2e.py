@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -57,6 +58,7 @@ CLIENT_SUPPORTED_VERSIONS = (1,)
 
 SCENARIO_ORDER: tuple[str, ...] = (
     "daemon_lifecycle",
+    "endpoint_rule",
     "contract_errors",
     "live_delivery",
     "questions_and_answers",
@@ -275,19 +277,72 @@ class ContractClient:
         alternate = Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
         return [standard, alternate]
 
-    def connect(self, timeout: float = 10.0) -> socket.socket:
-        """Connect to the endpoint the contract defines, standard first."""
+    def _endpoint_state(self, path: Path) -> tuple[str, str]:
+        """Whether the endpoint at ``path`` is private to the current user."""
 
-        for path in self.endpoints():
-            connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            connection.settimeout(timeout)
-            try:
-                connection.connect(str(path))
-            except OSError:
-                connection.close()
-                continue
-            connection.settimeout(None)
-            return connection
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            return "absent", ""
+        except OSError as exc:
+            return "refused", (
+                f"the daemon endpoint at {path} cannot be inspected: {exc}"
+            )
+        if not stat.S_ISSOCK(info.st_mode):
+            return "absent", ""
+        uid = os.geteuid()
+        if info.st_uid == uid and (info.st_mode & 0o077) == 0:
+            return "trusted", ""
+        try:
+            parent = os.lstat(path.parent)
+        except OSError:
+            parent = None
+        if (
+            info.st_uid == uid
+            and parent is not None
+            and parent.st_uid == uid
+            and (parent.st_mode & 0o077) == 0
+        ):
+            return "trusted", ""
+        return "refused", (
+            f"the daemon endpoint at {path} is not private to the current "
+            "user; refusing to connect"
+        )
+
+    def _connect_path(
+        self, path: Path, timeout: float
+    ) -> socket.socket | None:
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.settimeout(timeout)
+        try:
+            connection.connect(str(path))
+        except OSError:
+            connection.close()
+            return None
+        connection.settimeout(None)
+        return connection
+
+    def connect(self, timeout: float = 10.0) -> socket.socket:
+        """Connect to the endpoint the documented rule selects."""
+
+        standard, alternate = self.endpoints()
+        status, reason = self._endpoint_state(standard)
+        if status == "refused":
+            raise ContractUnavailable(reason)
+        if status == "trusted":
+            connection = self._connect_path(standard, timeout)
+            if connection is not None:
+                return connection
+            raise ContractUnavailable(
+                "the standard daemon endpoint did not accept a connection"
+            )
+        status, reason = self._endpoint_state(alternate)
+        if status == "refused":
+            raise ContractUnavailable(reason)
+        if status == "trusted":
+            connection = self._connect_path(alternate, timeout)
+            if connection is not None:
+                return connection
         raise ContractUnavailable(
             "neither daemon endpoint accepted a connection"
         )
@@ -1144,6 +1199,282 @@ def scenario_daemon_lifecycle() -> dict[str, Any]:
         return _result(checks, signature, state.reset_seconds)
     finally:
         state.close()
+
+
+# ---------------------------------------------------------- endpoint rule
+
+
+def _long_home(root: Path) -> Path:
+    """An engine home whose standard endpoint cannot be bound."""
+
+    home = root
+    while len(str(home / "daemon.sock")) <= 160:
+        home = home / "engine-home-path-segment"
+    home.mkdir(parents=True, exist_ok=True)
+    return home
+
+
+def _prepare_project_home(home: Path) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        peak_policy="off_peak",
+    )
+    ledger = Ledger(settings.db_path)
+    try:
+        create_project(settings, ledger, "demo", "A small local tool.")
+    finally:
+        ledger.close()
+
+
+def _client_operation(home: Path) -> tuple[int, str, str]:
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "forgel",
+            "projects",
+            "--json",
+            "--home",
+            str(home),
+        ],
+        cwd=str(ROOT),
+        env=_engine_environment(home),
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    return (
+        int(completed.returncode),
+        completed.stdout or "",
+        completed.stderr or "",
+    )
+
+
+def endpoint_rule_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    standard = observed["standard"]
+    alternate = observed["alternate"]
+    unexpected = observed["unexpected"]
+    return {
+        "the standard endpoint serves the client and stays private to the "
+        "current user": (
+            standard["stopped_before"]
+            and standard["operation_ok"]
+            and standard["daemon_running"]
+            and standard["standard_present"]
+            and standard["standard_trusted"]
+            and standard["alternate_absent"]
+            and standard["contract_call_ok"]
+            and standard["stopped_after"]
+            and standard["endpoint_removed"]
+        ),
+        "the alternate endpoint serves the client and is private to the "
+        "current user when the standard location is not usable": (
+            alternate["stopped_before"]
+            and alternate["operation_ok"]
+            and alternate["daemon_running"]
+            and alternate["standard_absent"]
+            and alternate["alternate_present"]
+            and alternate["alternate_trusted"]
+            and alternate["contract_call_ok"]
+            and alternate["stopped_after"]
+            and alternate["endpoint_removed"]
+        ),
+        "a client operation with no daemon running starts a daemon and "
+        "completes through it on both endpoints": (
+            standard["operation_ok"]
+            and standard["daemon_running"]
+            and alternate["operation_ok"]
+            and alternate["daemon_running"]
+        ),
+        "an unexpected listener on the alternate endpoint is refused clearly "
+        "and receives nothing": (
+            unexpected["refused"]
+            and unexpected["message"]
+            and unexpected["received_nothing"]
+            and unexpected["no_daemon_started"]
+        ),
+    }
+
+
+def scenario_endpoint_rule() -> dict[str, Any]:
+    reset_seconds = 0.0
+    roots: list[Path] = []
+    lifecycles: list[Lifecycle] = []
+    observed: dict[str, Any] = {}
+
+    def fresh() -> Path:
+        nonlocal reset_seconds
+        moment = time.monotonic()
+        root = Path(tempfile.mkdtemp(prefix="f-"))
+        roots.append(root)
+        reset_seconds += time.monotonic() - moment
+        return root
+
+    def prepare(home: Path) -> None:
+        nonlocal reset_seconds
+        moment = time.monotonic()
+        _prepare_project_home(home)
+        reset_seconds += time.monotonic() - moment
+
+    try:
+        standard_root = fresh()
+        standard_home = standard_root / "home"
+        prepare(standard_home)
+        standard_lifecycle = Lifecycle(standard_home)
+        lifecycles.append(standard_lifecycle)
+        client = ContractClient(standard_home)
+        standard, alternate = client.endpoints()
+        before = standard_lifecycle.status()
+        code, stdout, _stderr = _client_operation(standard_home)
+        after = standard_lifecycle.status()
+        payload = json.loads(stdout.strip()) if stdout.strip() else {}
+        call = client.call("projects")
+        observed["standard"] = {
+            "stopped_before": before["stopped"] and before["running"] is False,
+            "operation_ok": (
+                code == 0
+                and bool(payload.get("ok"))
+                and str(payload.get("kind") or "") == "projects"
+            ),
+            "daemon_running": (
+                bool(after["running"]) and int(after["pid"]) > 0
+            ),
+            "standard_present": standard.exists(),
+            "standard_trusted": (
+                client._endpoint_state(standard)[0] == "trusted"
+            ),
+            "alternate_absent": not alternate.exists(),
+            "contract_call_ok": (
+                call.ok and str(call.payload.get("kind") or "") == "projects"
+            ),
+        }
+        standard_lifecycle.stop()
+        observed["standard"]["stopped_after"] = not (
+            standard_lifecycle.status()["running"]
+        )
+        observed["standard"]["endpoint_removed"] = not standard.exists()
+
+        alternate_root = fresh()
+        alternate_home = _long_home(alternate_root / "long")
+        prepare(alternate_home)
+        alternate_lifecycle = Lifecycle(alternate_home)
+        lifecycles.append(alternate_lifecycle)
+        long_client = ContractClient(alternate_home)
+        long_standard, long_alternate = long_client.endpoints()
+        long_before = alternate_lifecycle.status()
+        code, stdout, _stderr = _client_operation(alternate_home)
+        long_after = alternate_lifecycle.status()
+        payload = json.loads(stdout.strip()) if stdout.strip() else {}
+        long_call = long_client.call("projects")
+        observed["alternate"] = {
+            "stopped_before": (
+                long_before["stopped"] and long_before["running"] is False
+            ),
+            "operation_ok": (
+                code == 0
+                and bool(payload.get("ok"))
+                and str(payload.get("kind") or "") == "projects"
+            ),
+            "daemon_running": (
+                bool(long_after["running"]) and int(long_after["pid"]) > 0
+            ),
+            "standard_absent": not long_standard.exists(),
+            "alternate_present": long_alternate.exists(),
+            "alternate_trusted": (
+                long_client._endpoint_state(long_alternate)[0] == "trusted"
+            ),
+            "contract_call_ok": (
+                long_call.ok
+                and str(long_call.payload.get("kind") or "") == "projects"
+            ),
+        }
+        alternate_lifecycle.stop()
+        observed["alternate"]["stopped_after"] = not (
+            alternate_lifecycle.status()["running"]
+        )
+        observed["alternate"]["endpoint_removed"] = not (
+            long_alternate.exists()
+        )
+
+        refusal_root = fresh()
+        refusal_home = refusal_root / "home"
+        refusal_home.mkdir(parents=True, exist_ok=True)
+        shared = Path(tempfile.mkdtemp(prefix="s"))
+        roots.append(shared)
+        os.chmod(shared, 0o755)
+        previous_tempdir = tempfile.tempdir
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            tempfile.tempdir = str(shared)
+            refusal_client = ContractClient(refusal_home)
+            _refusal_standard, refusal_alternate = (
+                refusal_client.endpoints()
+            )
+            listener.bind(str(refusal_alternate))
+            os.chmod(refusal_alternate, 0o666)
+            listener.listen(8)
+            refused = False
+            reason = ""
+            try:
+                refusal_client.connect(timeout=1.0)
+            except ContractUnavailable as exc:
+                refused = True
+                reason = str(exc)
+            listener.settimeout(0.2)
+            try:
+                listener.accept()
+                received = True
+            except OSError:
+                received = False
+        finally:
+            tempfile.tempdir = previous_tempdir
+            try:
+                listener.close()
+            except OSError:
+                pass
+        observed["unexpected"] = {
+            "refused": refused,
+            "message": "refusing to connect" in reason,
+            "received_nothing": not received,
+            "no_daemon_started": not (refusal_home / "daemon.log").exists(),
+        }
+
+        facts = endpoint_rule_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "the daemon endpoint rule holds for the standard and "
+                "alternate configurations, client auto-start and an "
+                "unexpected listener",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()}
+        }
+    finally:
+        moment = time.monotonic()
+        for lifecycle in lifecycles:
+            try:
+                lifecycle.stop()
+            except Exception:  # noqa: BLE001 - teardown never hides a result
+                pass
+        for root in roots:
+            shutil.rmtree(root, ignore_errors=True)
+        reset_seconds += time.monotonic() - moment
+    return _result(checks, signature, reset_seconds)
 
 
 # ------------------------------------------------------------------ scenario 2
@@ -2855,6 +3186,7 @@ def _report_finish(test: str, passed: bool) -> None:
 
 SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "daemon_lifecycle": scenario_daemon_lifecycle,
+    "endpoint_rule": scenario_endpoint_rule,
     "contract_errors": scenario_contract_errors,
     "live_delivery": scenario_live_delivery,
     "questions_and_answers": scenario_questions_and_answers,

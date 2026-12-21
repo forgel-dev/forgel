@@ -24,21 +24,45 @@ with symbolic links resolved, encoded as UTF-8.
   temporary files — where `<digest>` is the first 24 lowercase hexadecimal
   characters of the SHA-256 digest of the engine home path.
 
+An endpoint is **private to the current user** when the socket at it is owned
+by the current user and either the socket itself carries no permission for any
+other user, or the folder holding it is owned by the current user and carries
+no permission for any other user. The daemon makes the endpoint it binds
+private to the current user. When it cannot make the endpoint it bound
+private, it does not expose that endpoint and does not listen on it.
+
 The rule is complete and deterministic:
 
-1. The daemon listens on the standard endpoint when that location is directly
-   usable for binding a socket, and on the alternate endpoint otherwise.
-2. A client attempts a connection to the standard endpoint. When that
-   connection does not succeed — because the standard endpoint is not directly
-   usable or no daemon is listening there — the client attempts the alternate
-   endpoint.
-3. When neither endpoint accepts a connection, the client starts a daemon and
-   then connects to the endpoint that daemon listens on.
+1. The daemon listens on the standard endpoint when it can bind that endpoint
+   and make it private to the current user, and on the alternate endpoint
+   otherwise. When it can make neither endpoint private, no daemon listens for
+   the engine home.
+2. A client inspects the standard endpoint first:
+   - When a socket exists at the standard endpoint and it is private to the
+     current user, the standard endpoint is the endpoint. The client connects
+     to it. When no daemon accepts the connection there, the client starts a
+     daemon and connects to the standard endpoint; the alternate endpoint is
+     never used merely because the standard endpoint did not answer.
+   - When a socket exists at the standard endpoint and it is not private to
+     the current user, the client never connects to it and reports a clear
+     daemon-unavailable failure.
+   - When no socket exists at the standard endpoint, the client inspects the
+     alternate endpoint in the same way: a socket there that is private to the
+     current user is the endpoint, a socket there that is not private to the
+     current user is never connected to and the client reports a clear
+     daemon-unavailable failure, and no socket there means no daemon is
+     listening.
+3. When no endpoint accepts a connection, the client starts a daemon and then
+   connects to the endpoint that daemon listens on by applying the inspection
+   above: the standard endpoint first, and the alternate endpoint only when no
+   socket exists at the standard endpoint.
 
-No other endpoint is used. A client operation invoked while no daemon is
-running starts a daemon first and completes through it. When a daemon is
-already running, that daemon serves the operation and no second daemon is
-started.
+A client sends a request and its request context (including its environment)
+only after it has established a connection to an endpoint that is private to
+the current user; it never sends them to any other endpoint. No other endpoint
+is used. A client operation invoked while no daemon is running starts a daemon
+first and completes through it. When a daemon is already running, that daemon
+serves the operation and no second daemon is started.
 
 ## Transport
 

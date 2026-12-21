@@ -627,6 +627,7 @@ class ContractRejectionTest(unittest.TestCase):
         path = forwarding.socket_path(self.home)
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind(str(path))
+        os.chmod(path, 0o600)
         server.listen(1)
 
         def legacy() -> None:
@@ -674,6 +675,7 @@ class ContractRejectionTest(unittest.TestCase):
         path = forwarding.socket_path(self.home)
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind(str(path))
+        os.chmod(path, 0o600)
         server.listen(1)
 
         def wrong_version() -> None:
@@ -1216,6 +1218,134 @@ class EndpointRuleTest(unittest.TestCase):
         self.assertFalse(standard.exists())
         self.assertTrue(alternate.exists())
         self._stop(home, work, userhome)
+        self.assertFalse(alternate.exists())
+
+    def _listener(self, path: Path, mode: int) -> socket.socket:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            listener.bind(str(path))
+        except OSError:
+            listener.close()
+            raise
+        os.chmod(path, mode)
+        listener.listen(8)
+        self.addCleanup(listener.close)
+        self.addCleanup(lambda: path.unlink(missing_ok=True))
+        return listener
+
+    def _received_nothing(self, listener: socket.socket) -> None:
+        self.addCleanup(listener.settimeout, None)
+        listener.settimeout(0.2)
+        with self.assertRaises(OSError):
+            listener.accept()
+
+    def test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing(
+        self,
+    ) -> None:
+        home = self.root / "shared-alt" / "home"
+        home.mkdir(parents=True)
+        shared = self.root / "shared-alt" / "shared"
+        shared.mkdir(mode=0o755)
+        os.chmod(shared, 0o755)
+        alternate = shared / "alt.sock"
+        listener = self._listener(alternate, 0o666)
+        with mock.patch(
+            "forgel.forwarding.alternate_socket_path",
+            return_value=alternate,
+        ):
+            with self.assertRaises(forwarding.DaemonUnavailable) as caught:
+                forwarding._connect_endpoint(home)
+            self.assertIn("refusing to connect", str(caught.exception))
+            out, err = io.StringIO(), io.StringIO()
+            old_cwd = os.getcwd()
+            os.chdir(self.root)
+            try:
+                with redirect_stdout(out), redirect_stderr(err):
+                    code = forwarding.forward(
+                        ["projects", "--json", "--home", str(home)]
+                    )
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual(code, 1)
+            payload = json.loads(out.getvalue().strip())
+            self.assertFalse(payload["ok"])
+            self.assertIn("refusing to connect", payload["error"])
+            self.assertIn("refusing to connect", err.getvalue())
+        self._received_nothing(listener)
+        self.assertFalse((home / "daemon.log").exists())
+
+    def test_a_socket_owned_by_another_user_is_refused(self) -> None:
+        home = self.root / "foreign-owner" / "home"
+        home.mkdir(parents=True)
+        standard, _alternate = forwarding.socket_paths(home)
+        listener = self._listener(standard, 0o600)
+        with mock.patch(
+            "forgel.forwarding._current_uid",
+            return_value=os.geteuid() + 1,
+        ):
+            with self.assertRaises(forwarding.DaemonUnavailable) as caught:
+                forwarding._connect_endpoint(home)
+        self.assertIn("not owned by the current user", str(caught.exception))
+        self._received_nothing(listener)
+
+    def test_a_stale_standard_endpoint_never_falls_back_to_the_alternate(
+        self,
+    ) -> None:
+        home = self.root / "stale-standard" / "home"
+        home.mkdir(parents=True)
+        standard, _alternate = forwarding.socket_paths(home)
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(str(standard))
+        os.chmod(standard, 0o600)
+        stale.close()
+        self.assertTrue(standard.exists())
+        alternate = self.root / "stale-standard" / "alt" / "alt.sock"
+        listener = self._listener(alternate, 0o600)
+        with mock.patch(
+            "forgel.forwarding.alternate_socket_path",
+            return_value=alternate,
+        ):
+            self.assertIsNone(forwarding._connect_endpoint(home))
+        self._received_nothing(listener)
+
+    def test_an_endpoint_that_cannot_be_made_private_is_not_exposed(
+        self,
+    ) -> None:
+        home = self.root / "chmod" / "home"
+        home.mkdir(parents=True)
+        standard, alternate = forwarding.socket_paths(home)
+        real_chmod = os.chmod
+
+        def refuse_standard(path: Any, mode: int) -> None:
+            if Path(path) == standard:
+                raise PermissionError("chmod refused")
+            real_chmod(path, mode)
+
+        with mock.patch(
+            "forgel.forwarding.os.chmod", side_effect=refuse_standard
+        ):
+            server = forwarding.DaemonRequestServer(
+                home, lambda _message: None
+            )
+            try:
+                self.assertEqual(server.path, alternate)
+                self.assertFalse(standard.exists())
+                self.assertTrue(alternate.exists())
+            finally:
+                server.close()
+        self.assertFalse(standard.exists())
+        self.assertFalse(alternate.exists())
+
+        with mock.patch(
+            "forgel.forwarding.os.chmod",
+            side_effect=PermissionError("chmod refused"),
+        ):
+            with self.assertRaises(OSError):
+                forwarding.DaemonRequestServer(
+                    home, lambda _message: None
+                )
+        self.assertFalse(standard.exists())
         self.assertFalse(alternate.exists())
 
 

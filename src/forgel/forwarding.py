@@ -94,6 +94,51 @@ def socket_path(home: Path | str) -> Path:
     return alternate
 
 
+def _current_uid() -> int:
+    """The effective user id of this process."""
+
+    return os.geteuid()
+
+
+def endpoint_trust(path: Path) -> tuple[str, str]:
+    """Whether a client may talk to the endpoint at ``path``.
+
+    Returns ``("trusted", "")`` when a socket owned by the current user and
+    private to that user exists there, ``("absent", "")`` when no socket is
+    there, and ``("refused", reason)`` when a socket is there that does not
+    belong to the current user or is not private to it.
+    """
+
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return "absent", ""
+    except OSError as exc:
+        return "refused", (
+            f"the daemon endpoint at {path} cannot be inspected: {exc}"
+        )
+    if not stat.S_ISSOCK(info.st_mode):
+        return "absent", ""
+    uid = _current_uid()
+    if info.st_uid == uid and (info.st_mode & 0o077) == 0:
+        return "trusted", ""
+    try:
+        parent = os.lstat(path.parent)
+    except OSError:
+        parent = None
+    if (
+        info.st_uid == uid
+        and parent is not None
+        and parent.st_uid == uid
+        and (parent.st_mode & 0o077) == 0
+    ):
+        return "trusted", ""
+    return "refused", (
+        f"the daemon endpoint at {path} is not owned by the current user "
+        "and private to it; refusing to connect"
+    )
+
+
 def _read_frame(reader: "FrameReader") -> dict[str, Any] | None:
     item = reader.read()
     if item is None:
@@ -324,14 +369,28 @@ class DaemonRequestServer:
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             listener.bind(str(path))
-            try:
-                os.chmod(path, 0o600)
-            except OSError:
-                pass
+        except OSError:
+            listener.close()
+            raise
+        try:
+            os.chmod(path, 0o600)
+            info = os.lstat(path)
+            if info.st_uid != os.geteuid() or (info.st_mode & 0o077) != 0:
+                raise OSError(
+                    f"the daemon endpoint at {path} could not be made private"
+                )
             listener.listen(128)
             listener.setblocking(False)
         except OSError:
-            listener.close()
+            # An endpoint that cannot be made private is never exposed.
+            try:
+                listener.close()
+            except OSError:
+                pass
+            try:
+                path.unlink()
+            except OSError:
+                pass
             raise
         return path, listener
 
@@ -911,10 +970,32 @@ def _connect(path: Path, timeout: float = 1.0) -> socket.socket | None:
 def _connect_endpoint(
     home: Path,
 ) -> tuple[socket.socket, Path] | None:
-    for path in socket_paths(home):
-        connection = _connect(path)
+    """Connect to the endpoint the documented rule selects for ``home``.
+
+    The standard endpoint is the endpoint whenever a socket private to the
+    current user exists there; the alternate endpoint is only considered when
+    no socket exists at the standard endpoint. A socket that does not belong
+    to the current user or is not private to it is never connected to.
+    """
+
+    standard, alternate = socket_paths(home)
+    status, reason = endpoint_trust(standard)
+    if status == "refused":
+        raise DaemonUnavailable(reason)
+    if status == "trusted":
+        connection = _connect(standard)
         if connection is not None:
-            return connection, path
+            return connection, standard
+        # The standard location is directly usable; the alternate endpoint is
+        # never a stand-in for a daemon that is not answering there.
+        return None
+    status, reason = endpoint_trust(alternate)
+    if status == "refused":
+        raise DaemonUnavailable(reason)
+    if status == "trusted":
+        connection = _connect(alternate)
+        if connection is not None:
+            return connection, alternate
     return None
 
 
