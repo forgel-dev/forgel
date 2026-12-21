@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import traceback
+import uuid
 from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
@@ -938,6 +939,12 @@ def should_forward(arguments: Sequence[str]) -> bool:
     return _parse_ok(arguments)
 
 
+def _new_request_id() -> str:
+    """A client-chosen identifier for one forwarded request."""
+
+    return "cli-" + uuid.uuid4().hex
+
+
 def _failure_envelope(arguments: Sequence[str], message: str) -> None:
     """Report a daemon failure in the surface's documented failure shape."""
 
@@ -1180,6 +1187,7 @@ def forward(arguments: Sequence[str]) -> int:
             env=dict(os.environ),
             surface="json" if "--json" in arguments else "text",
             stdin=_stdin_context(),
+            request_id=_new_request_id(),
         )
         if request.get("operation") == "questions":
             # The parameterized questions command keeps its own project-scoped

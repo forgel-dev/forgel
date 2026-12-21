@@ -609,6 +609,7 @@ def request_from_argv(
     env: Mapping[str, str],
     surface: str,
     stdin: Mapping[str, bool],
+    request_id: str = "",
 ) -> dict[str, Any]:
     """Build the structured contract request for one command line."""
 
@@ -622,7 +623,7 @@ def request_from_argv(
     else:
         operation = COMMAND_OPERATION
         params = {"argv": arguments}
-    return {
+    frame: dict[str, Any] = {
         "api_version": API_VERSION,
         "type": "request",
         "operation": operation,
@@ -631,6 +632,9 @@ def request_from_argv(
             cwd=cwd, env=env, surface=surface, stdin=stdin
         ),
     }
+    if request_id:
+        frame["request_id"] = str(request_id)
+    return frame
 
 
 def argv_for_operation(

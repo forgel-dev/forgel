@@ -1747,6 +1747,133 @@ class InterruptionTest(_DaemonCase):
             self.assertTrue(reused_result["ok"], reused_result)
             self.assertEqual(reused_result["request_id"], "req-dup")
 
+    def test_a_client_issued_request_carries_an_id_and_is_interrupted(
+        self,
+    ) -> None:
+        client = _StreamingClient(
+            "Part of the answer.", ' The rest of it."'
+        )
+        frames: list[dict[str, Any]] = []
+        frames_lock = threading.Lock()
+        real_send = forwarding._Sender.send
+
+        def spy(sender: Any, item: dict[str, Any]) -> None:
+            with frames_lock:
+                frames.append(dict(item))
+            real_send(sender, item)
+
+        out, err = io.StringIO(), io.StringIO()
+        outcome: dict[str, Any] = {}
+
+        def run_client() -> None:
+            with contextlib.redirect_stdout(
+                out
+            ), contextlib.redirect_stderr(err):
+                outcome["code"] = forwarding.forward(
+                    [
+                        "say",
+                        "--project",
+                        self.project_a,
+                        "--text",
+                        "stream from the client",
+                        "--json",
+                        "--home",
+                        str(self.home),
+                    ]
+                )
+
+        with _daemon(self.home, client=client) as path:
+            thread = threading.Thread(target=run_client, daemon=True)
+            with mock.patch.object(forwarding._Sender, "send", spy):
+                try:
+                    thread.start()
+                    # The client names its request in the frame it forwards.
+                    request_id = ""
+                    deadline = time.monotonic() + 20
+                    while time.monotonic() < deadline:
+                        with frames_lock:
+                            for item in frames:
+                                if (
+                                    item.get("type") == "request"
+                                    and item.get("operation") == "say"
+                                ):
+                                    request_id = str(
+                                        item.get("request_id") or ""
+                                    )
+                        if (
+                            request_id
+                            and "Part of the answer." in out.getvalue()
+                        ):
+                            break
+                        time.sleep(0.02)
+                    self.assertTrue(
+                        request_id,
+                        (frames, out.getvalue(), err.getvalue()),
+                    )
+                    self.assertIn("Part of the answer.", out.getvalue())
+
+                    interrupt = _exchange_async(
+                        path,
+                        _request(
+                            "interrupt",
+                            {
+                                "request_id": request_id,
+                                "project": self.project_a,
+                            },
+                        ),
+                    )
+                    time.sleep(0.2)
+                    client.hold.set()
+                    interrupt_result = interrupt()
+                finally:
+                    client.hold.set()
+                    thread.join(30)
+
+            # The daemon keeps serving after the interruption.
+            served, _output = _exchange(path, _request("projects", {}))
+            assert served is not None
+            self.assertTrue(served["ok"], served)
+
+        self.assertIn("code", outcome)
+        self.assertEqual(outcome["code"], 1, out.getvalue())
+        self.assertTrue(interrupt_result["ok"], interrupt_result)
+        payload = interrupt_result["result"]
+        self.assertTrue(payload["interrupted"], payload)
+        self.assertEqual(payload["request_id"], request_id)
+        self.assertEqual(payload["operation"], "say")
+
+        with frames_lock:
+            results = [
+                item
+                for item in frames
+                if item.get("type") == "result"
+                and item.get("operation") == "say"
+            ]
+        self.assertEqual(len(results), 1, results)
+        terminal = results[0]
+        self.assertEqual(terminal["request_id"], request_id)
+        self.assertFalse(terminal["ok"], terminal)
+        self.assertEqual(terminal["error"]["code"], "interrupted")
+        self.assertEqual(terminal["result"]["kind"], "interrupted")
+        self.assertEqual(terminal["result"]["text"], "Part of the answer.")
+        self.assertTrue(terminal["result"]["interrupted"])
+
+        lines = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        texts = [line for line in lines if line.get("kind") == "text"]
+        self.assertEqual(
+            "".join(item["text"] for item in texts),
+            "Part of the answer.",
+        )
+        closing = lines[-1]
+        self.assertFalse(closing["ok"], closing)
+        self.assertEqual(closing["kind"], "interrupted")
+        self.assertEqual(closing["text"], "Part of the answer.")
+        self.assertNotIn("rest of it", out.getvalue())
+
     def test_interruption_outcomes_are_distinct_and_only_accepted_stops(
         self,
     ) -> None:
