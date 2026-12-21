@@ -3,8 +3,8 @@
 - Task: `20261221100204_restore-release-finalization-final-versi`
 - Status: `done`
 - Repository: `main`
-- Steps: 74
-- Finished: 2026-12-21T11:00:00+00:00
+- Steps: 100
+- Finished: 2026-12-21T13:37:17+00:00
 
 ## Requirements
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 74
-- Estimated input tokens (all calls): 9301865
-- Provider input/output tokens: 11516837 / 68250
-- Provider cache hit/miss tokens: 11306496 / 210341
-- Estimated prompt at the end: 213574 tokens
+- Model calls: 100
+- Estimated input tokens (all calls): 11336961
+- Provider input/output tokens: 13931525 / 91149
+- Provider cache hit/miss tokens: 13593344 / 338181
+- Estimated prompt at the end: 134495 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261221100204_restore-release-finalization-final-versi.md`)
@@ -206,7 +206,7 @@ The owner sees a published release whose product files carry the final version i
 
 ## Summary
 
-Restored release finalization so publication replaces internal alpha versions with the final version and finishes only with a clean, fully published control state. finalize_release now runs version finalization before publishing (covering direct finalize operations too), refuses publication while any internal alpha remains, verifies the control worktree has no pending change and matches its published branch tip after push, and marks a publication with an incomplete control push as not complete/retryable instead of reporting it as published. Also added the published-branch lookup helper and repaired control push retry paths so they do not leave pending control changes. Strengthened the declared control end-to-end scenario with the missing audit-gate and control-finalizer answers and with assertions for exact final tags, no alpha in product files, one consistent final version, clean control state, published copy matching local control state, and a release record showing complete finalized publication. Added four unit tests for direct version finalization, refusal on remaining alpha, clean/pushed control completion, and failed control push reporting/retry.
+Addressed the reviewer feedback on release finalization. In `finalize_release`, `control_problem` is now initialized before the control finalizer block, and the post-push check starts from an empty `problem` supplied only by the `_push_repo` result and `_control_state_problem`, so publication is reported complete only with a clean, pushed control state. Strengthened the post-push unit tests to assert the completed release record (tagged, no detail, no retry time, cleared control push, clean worktree, remote tip equal, published release record complete) and the failed control push record (incomplete status, reason, retry time, failed control push record), and added a unit test covering the release-train control-push retry path for both the incomplete and completed outcomes. Verified with the task unit tests, the full `tests.test_release_train` module (142 tests), and the declared control end-to-end run (both scenarios pass).
 
 ## Files Changed
 
@@ -240,156 +240,96 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_project_test_environment", "tests.test_e2e_layout"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_train"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication"]` → exit 0
+- `["git", "status", "--porcelain", "-uall"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "src/forgel/release_train.py"]` → exit 0
+- `["git", "diff", "HEAD", "--", "src/forgel/release_train.py", "src/forgel/git_ops.py", "tests/test_release_train.py", "tests/e2e/run_control_e2e.py"]` → exit 2
+- `["git", "show", "--stat", "47242ec2"]` → exit 0
+- `["git", "branch", "--contains", "47242ec2"]` → exit 0
+- `["git", "show", "47242ec2", "--", "src/forgel/release_train.py"]` → exit 0
+- `["git", "show", "47242ec2", "--", "tests/test_release_train.py"]` → exit 0
+- `["git", "show", "47242ec2^:src/forgel/release_train.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train"]` → exit 0
+- `["python3", "tests/e2e/run_control_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "type": "test_start"}
-passed tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing (1.401s)
-FORGEL_TEST_EVENT {"duration": 1.400989, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "type": "test_finish"}
+passed tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing (1.590s)
+FORGEL_TEST_EVENT {"duration": 1.589737, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing", "type": "test_finish"}
 running tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "type": "test_start"}
-passed tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains (0.910s)
-FORGEL_TEST_EVENT {"duration": 0.910421, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "type": "test_finish"}
+passed tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains (1.073s)
+FORGEL_TEST_EVENT {"duration": 1.073178, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains", "type": "test_finish"}
 running tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "type": "test_start"}
-passed tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository (2.257s)
-FORGEL_TEST_EVENT {"duration": 2.257175, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "type": "test_finish"}
+passed tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository (2.008s)
+FORGEL_TEST_EVENT {"duration": 2.00755, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository", "type": "test_finish"}
 running tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "type": "test_start"}
-passed tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication (2.987s)
-FORGEL_TEST_EVENT {"duration": 2.987299, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "type": "test_finish"}
+passed tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication (3.013s)
+FORGEL_TEST_EVENT {"duration": 3.013027, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete (2.904s)
+FORGEL_TEST_EVENT {"duration": 2.903565, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 4 tests in 7.558s
+Ran 5 tests in 10.589s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 4, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 5, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: alpha\.|finaliz|internal alpha|final_version|alpha_version @ src/forgel
-- list_files — Find declared control end-to-end tests
-- bash: ls -la tests; ls -la tests/e2e 2>/dev/null; cat .forgelpaths — Inspect test and e2e layout
-- read_file: src/forgel/prerelease.py
-- run: ['ls', '-la', 'tests'] — List tests directory
-- run: ['ls', '-la', 'tests/e2e'] — List e2e tests directory
-- read_file: src/forgel/release_train.py
-- search_files: finaliz|alpha|publish|control_path|push @ tests/e2e/run_control_e2e.py
-- read_file: tests/e2e/run_control_e2e.py
-- read_file: src/forgel/release_train.py
-- search_files: finalize_versions|versions_finalized|version_replacements @ src/forgel
-- read_file: src/forgel/release_train.py
-- read_file: tests/e2e/run_control_e2e.py
-- run: ['python3', 'tests/e2e/run_control_e2e.py'] — Reproduce current control e2e failures
-- read_file: src/forgel/prerelease.py
-- run: ['python3', '-c', "from pathlib import Path; p=Path('/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay'); print((p/'code'/'pyproject.toml').read_text()); print('---control status'); import subprocess; print(subprocess.run(['git','status','--porcelain','-uall'],cwd=p/'probe-program',capture_output=True,text=True).stdout); print('---control log'); print(subprocess.run(['git','log','--oneline','-5'],cwd=p/'probe-program',capture_output=True,text=True).stdout); print('---origin log'); print(subprocess.run(['git','log','--oneline','-5','main'],cwd=p/'program-origin.git',capture_output=True,text=True).stdout)"] — Inspect fixture state after failed e2e scenario
-- run: ['python3', '-c', "from pathlib import Path; p=Path('/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay'); import re; [print(f.relative_to(p), f.read_text()[:2000]) for f in sorted((p/'probe-program').rglob('*.json')) if 'release' in str(f).lower() or 'release' in f.name]"] — Find release record in fixture
-- read_file: tests/test_prerelease.py
-- search_files: process_releases|finalize_versions|finalize_release @ src/forgel/daemon.py
-- search_files: def run_once|process_releases\( @ src/forgel
-- read_file: src/forgel/daemon.py
-- read_file: tests/test_release_version_timing.py
-- search_files: versions_finalized|finalize_versions|final_version @ tests
-- search_files: def audit_release|verdict_gate|audit verdict @ src/forgel
-- read_file: src/forgel/release_train.py
-- run: ['python3', '-c', "import subprocess; p='/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay/probe-program'; print(subprocess.run(['git','status','--porcelain','-uall'],cwd=p,capture_output=True,text=True).stdout); print(subprocess.run(['git','log','--oneline','-5'],cwd=p,capture_output=True,text=True).stdout)"] — Check control repo status in failed fixture
-- run: ['python3', '-m', 'unittest', 'tests.test_prerelease'] — Run prerelease unit tests
-- run: ['python3', '-c', "import subprocess; p='/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay/probe-program'; print(subprocess.run(['git','ls-tree','-r','--name-only','HEAD','docs/program/releases'],cwd=p,capture_output=True,text=True).stdout)"] — List release control files in fixture
-- run: ['python3', '-c', "import subprocess; p='/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay/probe-program'; print(subprocess.run(['git','show','HEAD:docs/program/releases/20261221104906423516_add-a-greeting/release.json'],cwd=p,capture_output=True,text=True).stdout)"] — Read committed release record from fixture
-- run: ['python3', '-c', "import subprocess; p='/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-control_extraction-yrbs1cay/probe-program'; print(subprocess.run(['git','diff','--','docs/program/releases'],cwd=p,capture_output=True,text=True).stdout)"] — Inspect pending release record changes in fixture
-- search_files: class ScriptedModelClient @ src/forgel/model.py
-- search_files: no response left|answers_local|ScriptedModelClient @ src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/release_train.py
-- search_files: the audit could not run @ src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- search_files: finalize_release|_finalize_control_repo|control finalizer|uncommitted control|control_push @ tests/test_release_train.py
-- search_files: def release_control_paths|def commit_control @ src/forgel/tasks.py
-- read_file: tests/test_release_train.py
-- read_file: src/forgel/tasks.py
-- read_file: src/forgel/daemon.py
-- read_file: tests/test_release_train.py
-- search_files: release_finalize @ src/forgel
-- search_files: finalize_versions|versions_finalized @ src/forgel/runtime_ops.py
-- search_files: finalize_release\( @ src/forgel
-- read_file: src/forgel/runtime_ops.py
-- search_files: control_push @ src/forgel
-- search_files: def _push_repo|def push\(|def push_tag|def status_paths|def is_clean|def head_sha @ src/forgel
-- search_files: def push|def status_paths|def head_sha|def current_branch|def origin_url @ src/forgel/git_ops.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/git_ops.py
-- read_file: src/forgel/git_ops.py
-- search_files: ls-remote|rev-parse|remote|tracking|origin/ @ src/forgel/git_ops.py
-- search_files: is_dirty|status_paths\(control\)|control_push|ls-remote @ src/forgel
-- read_file: src/forgel/layout.py
-- search_files: def create_project @ src/forgel/projects.py
-- read_file: src/forgel/projects.py
-- search_files: def commit_all @ src/forgel/git_ops.py
-- read_file: src/forgel/git_ops.py
-- search_files: commit_control\( @ src/forgel
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/coding_agent.py
-- search_files: def _repo_path|def _task_path @ src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- search_files: control @ tests/test_release_train.py
-- read_file: tests/test_release_train.py
-- read_file: src/forgel/git_ops.py
-- run: ['cat', 'environment.yaml'] — Inspect declared e2e commands and scenarios
-- search_files: run_control_e2e|control_extraction|acceptance_e2e @ .
-- read_file: tests/test_e2e.py
-- search_files: FINALIZER|GATE_AGREE|replacements|versions_finalized|alpha\. @ tests/e2e/run_release_session_e2e.py
-- search_files: finalize_release|finalize_versions|versions_finalized @ tests
-- search_files: def write_version|def read_version|def write_paths|def tag_ref_paths @ src/forgel/presets.py
-- read_file: src/forgel/presets.py
-- read_file: src/forgel/presets.py
-- read_file: tests/e2e/run_control_e2e.py
-- run: ['python3', '-c', "import re; from pathlib import Path; print('ok')"] — Check ability to run simple python invocation
-- read_file: src/forgel/release_train.py
-- edit_file: src/forgel/git_ops.py — Add helper to read the published branch commit for control-state verification
-- edit_file: src/forgel/release_train.py — Verify the control worktree is clean and its published branch matches local
-- read_file: src/forgel/release_train.py
-- edit_file: src/forgel/release_train.py — Finalize product versions and refuse publication while internal alphas remain
-- edit_file: src/forgel/release_train.py — Report publication complete only after the control state is clean and pushed
-- read_file: src/forgel/release_train.py
-- edit_file: src/forgel/release_train.py — Keep the control clean and published after a provider release retry
-- read_file: src/forgel/release_train.py
-- edit_file: src/forgel/release_train.py — Share the retry of a failed control push without leaving the control dirty
-- edit_file: src/forgel/release_train.py — Retry a failed control push through the clean, verified helper
-- edit_file: src/forgel/release_train.py — Leave no pending control change after a provider release retry
-- edit_file: src/forgel/release_train.py — Simplify the incomplete-publication status assignment
-- edit_file: tests/e2e/run_control_e2e.py — Use a version pattern for the consistent-final-version check
-- edit_file: tests/e2e/run_control_e2e.py — Read the planned release id for the control finalizer answer and checks
-- edit_file: tests/e2e/run_control_e2e.py — Supply the audit verdict gate answer and the control-record finalizer decision
-- read_file: tests/e2e/run_control_e2e.py
-- edit_file: tests/e2e/run_control_e2e.py — Use the gate answer and dynamic control-finalizer decision in the scenario
-- edit_file: tests/e2e/run_control_e2e.py — Assert final version consistency and a clean, published control state
-- run: ['python3', 'tests/e2e/run_control_e2e.py'] — Run the control e2e after restoring finalization
-- search_files: def _prepend_changelog @ src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- edit_file: tests/test_release_train.py — Add unit tests for version finalization and control-state completion at publication
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing', 'tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication'] — Run the new release finalization unit tests
-- edit_file: tests/test_release_train.py — Show the release failure detail in the test assertion
-- edit_file: tests/test_release_train.py — Show the retry failure detail in the test assertion
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository'] — See why the control finalization failed
-- edit_file: tests/test_release_train.py — Let the control finalizer test decide exactly the dirty control files
-- edit_file: tests/test_release_train.py — Use the shared control finalizer decision client in the clean control test
-- edit_file: tests/test_release_train.py — Use the shared control finalizer decision client in the push failure test
-- edit_file: tests/test_release_train.py — Use the shared control finalizer decision client on the retry
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing', 'tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication'] — Verify the new release finalization tests pass
-- search_files: linked|combined|is_combined @ tests/test_release_train.py
-- search_files: combined|linked @ tests/test_release_version_timing.py
-- run: ['python3', '-m', 'unittest', 'tests.test_prerelease', 'tests.test_git_ops'] — Check prerelease and git helper tests still pass
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_a_passing_audit_publishes_one_version_per_repository', 'tests.test_release_train.ReleaseTrainTest.test_finalization_decides_uncommitted_files', 'tests.test_release_train.ReleaseTrainTest.test_a_rejected_credential_keeps_its_own_explanation', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_audit_without_blocking_findings_publishes', 'tests.test_release_train.ReleaseTrainTest.test_a_request_across_two_repositories_releases_both', 'tests.test_release_train.ReleaseTrainTest.test_the_daemon_publishes_a_ready_release', 'tests.test_release_train.ReleaseTrainTest.test_an_already_published_version_cannot_be_reused'] — Check existing publication behaviour remains intact
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e', 'tests.test_release_version_timing'] — Check e2e driver tests and release version timing still pass
-- run: ['python3', '-m', 'unittest', 'tests.test_runtime_ops'] — Check runtime release finalize operation remains compatible
-- run: ['python3', '-m', 'unittest', 'tests.test_project_test_environment', 'tests.test_e2e_layout'] — Check the e2e driver changes keep the test-environment and layout gates green
-- search_files: _push_repo|control_push|remote_branch_sha|_control_state_problem @ tests
-- search_files: finalize_release\( @ tests
-- read_file: tests/test_release_train.py
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train'] — Check the whole release-train suite after the finalization changes
+- search_files: def finalize_release|control_problem|_push_repo|_control_state_problem @ src/forgel/release_train.py — Inspect finalize_release and the control_problem reference from the reviewer feedback
+- search_files: def test_publication_finishes_with_a_clean_pushed_control_repository|def test_a_failed_control_push_does_not_report_publication|def test_publication_replaces_internal_versions|def test_publication_is_refused @ tests/test_release_train.py — Locate the tests added by the previous attempt for the post-push path
+- read_file: src/forgel/release_train.py — Read finalize_release to fix the undefined control_problem reference
+- read_file: tests/test_release_train.py — Read the added tests to extend coverage for the post-push path
+- read_file: src/forgel/release_train.py — Inspect the second release finalization path around lines 5934-5974
+- bash: git diff --stat && git status --porcelain -uall — See which files the previous attempt changed and whether work is present
+- run: ['git', 'status', '--porcelain', '-uall'] — Check which files the previous attempt changed
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing', 'tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication'] — Run the task's unit tests to see the current failure
+- run: ['git', 'log', '--oneline', '-8'] — See recent commits to understand what the previous attempt already committed
+- run: ['git', 'show', '--stat', 'HEAD'] — Check whether the previous attempt's changes are already committed
+- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/release_train.py'] — Find which commit contains the previous attempt's release_train changes
+- run: ['git', 'diff', 'HEAD', '--', 'src/forgel/release_train.py', 'src/forgel/git_ops.py', 'tests/test_release_train.py', 'tests/e2e/run_control_e2e.py'] — Check whether previous attempt changes are uncommitted or already in HEAD
+- run: ['git', 'show', '--stat', '47242ec2'] — Inspect what the previous attempt committed
+- run: ['git', 'branch', '--contains', '47242ec2'] — Check whether the previous attempt commit is on the current branch
+- search_files: control_problem @ . — Find every reference to control_problem across the repository
+- run: ['git', 'show', '47242ec2', '--', 'src/forgel/release_train.py'] — Read the exact release_train diff the reviewer examined
+- search_files: control_push|_finish_control_push|_retry_tagged_release @ tests/test_release_train.py — See existing coverage of the post-push control path in tests
+- read_file: src/forgel/release_train.py — Read the process_releases retry path that runs after a failed control push
+- search_files: def action @ src/forgel/activity.py — Check whether activity.action can suppress an exception from the control finalizer body
+- run: ['git', 'show', '47242ec2', '--', 'tests/test_release_train.py'] — Check the exact tests added by the previous attempt
+- run: ["git", "show", "47242ec2^:src/forgel/release_train.py"] — Inspect the parent version to check whether control_problem was defined there
+- run: ['git', 'show', '47242ec2^:src/forgel/release_train.py'] — Check whether control_problem was defined before the previous attempt's change
+- read_file: src/forgel/activity.py — Check whether activity.action can suppress exceptions and leave control_problem unbound
+- read_file: tests/e2e/run_control_e2e.py — Review the current control e2e scenario assertions
+- read_file: tests/test_release_train.py — Read test helpers _release and _audited before extending post-push coverage
+- edit_file: src/forgel/release_train.py — Ensure control_problem is always defined before the control finalizer block
+- edit_file: src/forgel/release_train.py — Start the post-push problem from empty and let the push result and control state check supply it
+- edit_file: tests/test_release_train.py — Assert the completed post-push path records a clean, pushed, complete release
+- edit_file: tests/test_release_train.py — Cover the train path that retries the control push after incomplete publication
+- search_files: from forgel.release_train import|save_release @ tests/test_release_train.py — Check that save_release is imported in the test module
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing', 'tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication', 'tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete'] — Run the task tests including the new post-push retry path test
+- search_files: def commit_control|def release_control_paths @ src/forgel/tasks.py — Check what commit_control commits so the retry test makes a real push
+- search_files: def _audited|def _release\( @ tests/test_release_train.py — Read the _release and _audited helpers used by the new test
+- read_file: src/forgel/tasks.py — Read commit_control and release_control_paths
+- read_file: tests/test_release_train.py — Read the _release and _audited helpers
+- edit_file: tests/test_release_train.py — Make the retry test exercise a real pending control commit and a completed push
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete'] — Run the new control push retry path test
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train'] — Run the release train unit test module to check for regressions
+- run: ['python3', 'tests/e2e/run_control_e2e.py'] — Verify the declared control end-to-end run still passes after the change
+- read_file: src/forgel/release_train.py — Review the final edited finalize_release control path
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing', 'tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains', 'tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository', 'tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication', 'tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete'] — Verify the final task test command passes

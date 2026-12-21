@@ -59,7 +59,8 @@
     "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing",
     "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains",
     "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository",
-    "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication"
+    "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication",
+    "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"
   ],
   "assumptions": [],
   "plan_id": "",
@@ -109,13 +110,25 @@
     {
       "status": "done",
       "at": "2026-12-21T11:01:07+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-21T13:03:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T13:30:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T13:37:17+00:00"
     }
   ],
   "created_at": "2026-12-21T10:02:04+00:00",
-  "started_at": "2026-12-21T10:46:19+00:00",
-  "finished_at": "2026-12-21T11:01:07+00:00",
+  "started_at": "2026-12-21T13:30:34+00:00",
+  "finished_at": "2026-12-21T13:37:17+00:00",
   "result": {
-    "summary": "Restored release finalization so publication replaces internal alpha versions with the final version and finishes only with a clean, fully published control state. finalize_release now runs version finalization before publishing (covering direct finalize operations too), refuses publication while any internal alpha remains, verifies the control worktree has no pending change and matches its published branch tip after push, and marks a publication with an incomplete control push as not complete/retryable instead of reporting it as published. Also added the published-branch lookup helper and repaired control push retry paths so they do not leave pending control changes. Strengthened the declared control end-to-end scenario with the missing audit-gate and control-finalizer answers and with assertions for exact final tags, no alpha in product files, one consistent final version, clean control state, published copy matching local control state, and a release record showing complete finalized publication. Added four unit tests for direct version finalization, refusal on remaining alpha, clean/pushed control completion, and failed control push reporting/retry.",
+    "summary": "Addressed the reviewer feedback on release finalization. In `finalize_release`, `control_problem` is now initialized before the control finalizer block, and the post-push check starts from an empty `problem` supplied only by the `_push_repo` result and `_control_state_problem`, so publication is reported complete only with a clean, pushed control state. Strengthened the post-push unit tests to assert the completed release record (tagged, no detail, no retry time, cleared control push, clean worktree, remote tip equal, published release record complete) and the failed control push record (incomplete status, reason, retry time, failed control push record), and added a unit test covering the release-train control-push retry path for both the incomplete and completed outcomes. Verified with the task unit tests, the full `tests.test_release_train` module (142 tests), and the declared control end-to-end run (both scenarios pass).",
     "files_changed": [
       "src/forgel/git_ops.py",
       "src/forgel/release_train.py",
@@ -317,36 +330,210 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain",
+          "-uall"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository",
+          "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--",
+          "src/forgel/release_train.py",
+          "src/forgel/git_ops.py",
+          "tests/test_release_train.py",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "47242ec2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "branch",
+          "--contains",
+          "47242ec2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "47242ec2",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "47242ec2",
+          "--",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "47242ec2^:src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository",
+          "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication",
+          "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_control_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository",
+          "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication",
+          "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository",
+          "tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication",
+          "tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing (1.401s)\nFORGEL_TEST_EVENT {\"duration\": 1.400989, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains (0.910s)\nFORGEL_TEST_EVENT {\"duration\": 0.910421, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository (2.257s)\nFORGEL_TEST_EVENT {\"duration\": 2.257175, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication (2.987s)\nFORGEL_TEST_EVENT {\"duration\": 2.987299, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 4 tests in 7.558s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 4, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "test_output": "running tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing (1.590s)\nFORGEL_TEST_EVENT {\"duration\": 1.589737, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_replaces_internal_versions_before_publishing\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains (1.073s)\nFORGEL_TEST_EVENT {\"duration\": 1.073178, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_is_refused_while_an_internal_version_remains\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository (2.008s)\nFORGEL_TEST_EVENT {\"duration\": 2.00755, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_publication_finishes_with_a_clean_pushed_control_repository\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication (3.013s)\nFORGEL_TEST_EVENT {\"duration\": 3.013027, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_a_failed_control_push_does_not_report_publication\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete (2.904s)\nFORGEL_TEST_EVENT {\"duration\": 2.903565, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_control_push_retry_path_completes_or_records_incomplete\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 5 tests in 10.589s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 5, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
     "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 74,
-      "estimated_input_tokens": 9301865,
-      "provider_input_tokens": 11516837,
-      "provider_output_tokens": 68250,
-      "cache_hit_tokens": 11306496,
-      "cache_miss_tokens": 210341,
-      "estimated_tokens": 213574,
+      "model_calls": 100,
+      "estimated_input_tokens": 11336961,
+      "provider_input_tokens": 13931525,
+      "provider_output_tokens": 91149,
+      "cache_hit_tokens": 13593344,
+      "cache_miss_tokens": 338181,
+      "estimated_tokens": 134495,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "bd5d172d7b3a75dfb573fd0b563053db66883374",
-      "head": "47242ec26e8eb80f2e349dd08c40731ed8327759",
-      "commit": "47242ec26e8eb80f2e349dd08c40731ed8327759",
+      "base": "5ac6a71a1eba984cd23678af6344a429848238ad",
+      "head": "56644ed5606189918629d58b3a42b1b0cd9392d7",
+      "commit": "56644ed5606189918629d58b3a42b1b0cd9392d7",
       "commits": [
-        "47242ec26e8eb80f2e349dd08c40731ed8327759"
+        "47242ec26e8eb80f2e349dd08c40731ed8327759",
+        "56644ed5606189918629d58b3a42b1b0cd9392d7"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261221100204_restore-release-finalization-final-versi.md",
     "qa": {
       "status": "pass",
@@ -436,7 +623,14 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "In `finalize_release`, remove the reference to the undefined `control_problem`: start from an empty problem and let the `_push_repo` result and `_control_state_problem` supply it.",
+      "Add coverage for the path that runs after the control push, so a release whose publication completes is recorded as released or tagged with a clean, pushed control state, and a failed control push is recorded as incomplete with a reason and a retry time instead of crashing."
+    ],
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   },
   "request": ""
 }
