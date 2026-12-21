@@ -26,6 +26,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .artifacts import read_json, write_json
 from .layout import ProjectLayout
+from .native_tools import Action, ActionDeclaration
 
 # Questions are engine state, like the conversations they appear in: they
 # live in the project's ignored state folder, not in a committed artifact.
@@ -39,12 +40,14 @@ DECLINED = "declined"
 
 PRODUCT = "product"
 PLANNER = "planner"
+REQUIREMENTS_WRITER = "requirements writer"
 
 # The capability each agent holds. An agent granted the question capability
 # later only needs an entry here; the mechanism itself does not change.
 AGENT_CAPABILITIES: Mapping[str, frozenset[str]] = {
     PRODUCT: frozenset({QUESTION_CAPABILITY}),
     PLANNER: frozenset({QUESTION_CAPABILITY}),
+    REQUIREMENTS_WRITER: frozenset({QUESTION_CAPABILITY}),
     "project": frozenset(),
     "coding": frozenset(),
     "controller": frozenset(),
@@ -81,6 +84,84 @@ class Option:
 
     def payload(self) -> dict[str, str]:
         return {"label": self.label, "description": self.description}
+
+
+@dataclass(frozen=True)
+class QuestionRequest:
+    """One question read from a model action or a plain-text answer."""
+
+    prompt: str
+    options: tuple[Option, ...]
+    multi_select: bool = False
+
+
+_OPTION_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "label": {
+            "type": "string",
+            "description": "One ready-made answer the owner may choose.",
+        },
+        "description": {
+            "type": "string",
+            "description": "A short reason for the option.",
+        },
+    },
+    "required": ["label"],
+}
+_QUESTION_ITEM_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "question": {
+            "type": "string",
+            "description": "The question put to the owner.",
+        },
+        "options": {
+            "type": "array",
+            "items": _OPTION_SCHEMA,
+            "description": "The ordered ready-made answers.",
+        },
+        "multi_select": {
+            "type": "boolean",
+            "description": (
+                "True only when the owner may choose more than one option."
+            ),
+        },
+    },
+    "required": ["question", "options"],
+}
+QUESTION_ACTION = Action(
+    QUESTION_CAPABILITY,
+    (
+        "Ask the owner a decision question the agent cannot make itself. The "
+        "owner may always answer in free text. Ask one question with "
+        "question, options and multi_select, or several questions at once "
+        "with questions as a list of those objects. Every question carries "
+        "its ordered ready-made options."
+    ),
+    {
+        "questions": {
+            "type": "array",
+            "items": _QUESTION_ITEM_SCHEMA,
+            "description": "Several questions asked at once, in order.",
+        },
+        "question": {
+            "type": "string",
+            "description": "The question put to the owner.",
+        },
+        "options": {
+            "type": "array",
+            "items": _OPTION_SCHEMA,
+            "description": "The ordered ready-made answers to the question.",
+        },
+        "multi_select": {
+            "type": "boolean",
+            "description": (
+                "True only when the owner may choose more than one option."
+            ),
+        },
+    },
+)
 
 
 @dataclass
@@ -183,6 +264,233 @@ def option_items(values: Iterable[Any] | None) -> list[Option]:
         seen.add(key)
         options.append(Option(label=label, description=description))
     return options
+
+
+def native_supported(client: Any) -> bool:
+    """Whether the model service can be offered declared actions."""
+
+    if not bool(getattr(client, "supports_tools", False)):
+        return False
+    return callable(getattr(client, "complete_with_tools", None))
+
+
+def declaration(
+    agent: str, actions: Iterable[Action] = ()
+) -> ActionDeclaration:
+    """The actions available to an agent at its stage.
+
+    Only an agent granted the question capability is offered the
+    owner-question action; every other role receives the actions it already
+    has without it.
+    """
+
+    entries = list(actions)
+    if granted(agent):
+        entries.append(QUESTION_ACTION)
+    return ActionDeclaration(entries)
+
+
+def normalized_prompt(prompt: str) -> str:
+    """The question text as it is compared when preventing a repeat ask."""
+
+    return " ".join(str(prompt or "").split()).casefold()
+
+
+def _request(
+    prompt: Any, options: Any, multi_select: Any
+) -> QuestionRequest:
+    text = str(prompt or "").strip()
+    if not text:
+        raise QuestionError("a question needs a short prompt")
+    if isinstance(options, (str, bytes)) or options is None:
+        options = []
+    items = option_items(options)
+    if not items:
+        raise QuestionError(
+            "a question needs at least one ready-made option"
+        )
+    return QuestionRequest(
+        prompt=text,
+        options=tuple(items),
+        multi_select=bool(multi_select),
+    )
+
+
+def _request_from_mapping(item: Mapping[str, Any]) -> QuestionRequest:
+    value = item.get("question")
+    if value is None:
+        value = item.get("prompt")
+    if isinstance(value, Mapping):
+        return _request_from_mapping(value)
+    multi = (
+        item.get("multi_select")
+        if "multi_select" in item
+        else item.get("multiSelect")
+    )
+    return _request(value, item.get("options"), multi)
+
+
+def requests_from_arguments(
+    arguments: Mapping[str, Any],
+) -> list[QuestionRequest]:
+    """Read one question or a list of questions from an action's arguments."""
+
+    if not isinstance(arguments, Mapping):
+        raise QuestionError("an owner question must be an object")
+    if "questions" in arguments and arguments.get("questions") is not None:
+        raw = arguments.get("questions")
+        if isinstance(raw, Mapping):
+            raw = [raw]
+        if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
+            raise QuestionError(
+                "questions must be a list of question objects"
+            )
+        if not raw:
+            raise QuestionError(
+                "a question needs at least one ready-made option"
+            )
+        requests: list[QuestionRequest] = []
+        for item in raw:
+            if not isinstance(item, Mapping):
+                raise QuestionError("each question must be an object")
+            requests.append(_request_from_mapping(item))
+        return requests
+    if arguments.get("question") is None:
+        return []
+    return [_request_from_mapping(arguments)]
+
+
+def has_question_request(data: Any) -> bool:
+    """Whether an answer object carries a question for the owner."""
+
+    if not isinstance(data, Mapping):
+        return False
+    if str(data.get("action") or "").strip() == QUESTION_CAPABILITY:
+        return True
+    questions = data.get("questions")
+    if isinstance(questions, list) and questions:
+        return True
+    if isinstance(questions, Mapping):
+        return True
+    value = data.get("question")
+    if isinstance(value, Mapping):
+        nested = value.get("question")
+        if nested is None:
+            nested = value.get("prompt")
+        return bool(str(nested or "").strip())
+    if isinstance(value, str):
+        return bool(value.strip())
+    return False
+
+
+def requests_from_answer(data: Any) -> list[QuestionRequest]:
+    """Read a question request from a plain-text answer object."""
+
+    if not isinstance(data, Mapping):
+        return []
+    if str(data.get("action") or "").strip() == QUESTION_CAPABILITY:
+        arguments = {
+            key: value
+            for key, value in data.items()
+            if key != "action"
+        }
+        return requests_from_arguments(arguments)
+    if not has_question_request(data):
+        return []
+    return requests_from_arguments(data)
+
+
+def read_call(call: Any) -> tuple[list[QuestionRequest] | None, str]:
+    """Read one native call to the owner-question action."""
+
+    name = str(getattr(call, "name", "") or "").strip()
+    if name != QUESTION_CAPABILITY:
+        return None, (
+            f"call failed: unknown action {name!r}; available actions: "
+            f"{QUESTION_CAPABILITY}"
+        )
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, (
+                f"call failed: arguments for {name!r} are not valid JSON: "
+                f"{exc}"
+            )
+    else:
+        return None, (
+            f"call failed: arguments for {name!r} cannot be interpreted"
+        )
+    if not isinstance(arguments, dict):
+        return None, (
+            f"call failed: arguments for {name!r} must be a JSON object"
+        )
+    try:
+        requests = requests_from_arguments(arguments)
+    except QuestionError as exc:
+        return None, f"call failed: {exc}"
+    if not requests:
+        return None, (
+            "call failed: the call names no question to ask the owner"
+        )
+    return requests, ""
+
+
+def record(
+    layout: ProjectLayout,
+    agent: str,
+    requests: Sequence[QuestionRequest],
+    session: str = "",
+) -> list[Question]:
+    """Record one or several structured questions for the owner."""
+
+    _require(agent)
+    return [
+        ask(
+            layout,
+            agent,
+            request.prompt,
+            request.options,
+            multi_select=request.multi_select,
+            session=session,
+        )
+        for request in requests
+    ]
+
+
+def repeated_request(
+    requests: Sequence[QuestionRequest],
+    answered: Mapping[str, Question],
+) -> Question | None:
+    """The recorded answer to a question the model asks again, if any."""
+
+    for request in requests:
+        question = answered.get(normalized_prompt(request.prompt))
+        if question is not None:
+            return question
+    return None
+
+
+def action_result(records: Sequence[Question]) -> str:
+    """The tool result reported after a question action was executed."""
+
+    return json.dumps(
+        {
+            "recorded": [
+                {
+                    "id": question.id,
+                    "agent": question.agent,
+                    "prompt": question.prompt,
+                    "status": question.status,
+                }
+                for question in records
+            ]
+        },
+        ensure_ascii=False,
+    )
 
 
 def ask(

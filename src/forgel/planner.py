@@ -309,10 +309,12 @@ Return exactly one JSON object:
 Rules:
 - If the owner's request has more than one plausible reading that the request
   itself, the recorded product decisions and the repository contents do not
-  settle, ask the owner: return only {{"question": "the one question that
-  resolves it", "options": ["...", "..."]}} with concrete ready-made options
-  and produce no plan until the owner answers. Do not resolve an ambiguity by
-  your own assumption; the release requirements gate rejects such a plan.
+  settle, ask the owner: return only {{"question": "one question",
+  "options": [{{"label": "option", "description": "short reason"}}],
+  "multi_select": false}} or {{"questions": [ ... ]}} for several questions,
+  with concrete ready-made options, and produce no plan until the owner
+  answers. Do not resolve an ambiguity by your own assumption; the release
+  requirements gate rejects such a plan.
 - Every recorded owner question and answer is in the context. When the owner
   has answered a recorded question, use that answer, never ask that same
   question again, and cite the recorded question and the owner's own answer in
@@ -634,6 +636,8 @@ def _apply_repositories(
 def _spec_call(func, *args, **kwargs):
     try:
         return func(*args, **kwargs)
+    except specs.SpecQuestion:
+        raise
     except specs.SpecError as exc:
         raise PlanningError(str(exc)) from exc
 
@@ -1088,10 +1092,28 @@ def plan_project(
             )
     usage = UsageCounter(model_client)
     model_client = usage
+    native = questions.native_supported(model_client)
+    declaration = questions.declaration(questions.PLANNER)
     from . import conversation as conversation_store
     repos = manifest_entries(layout)
     known = [str(entry["id"]) for entry in repos]
     default_repo = known[0] if len(known) == 1 else ""
+    if native:
+        question_instruction = (
+            "The owner-question action is declared natively: when the owner "
+            "must decide an ambiguity, call that action with the question, "
+            "its ordered options and multi_select; ask one or several "
+            "questions at once. Never return a question object as JSON. "
+            "Return the plan JSON object as plain text when no owner "
+            "question is needed."
+        )
+    else:
+        question_instruction = (
+            "When a question to the owner is needed return question, its "
+            "ordered options and multi_select in a question object, or a "
+            "questions list of several such objects, and no plan. Return the "
+            "plan JSON object when no owner question is needed."
+        )
     messages = [
         ModelMessage("system", _system_prompt(max_tasks)),
         ModelMessage(
@@ -1100,7 +1122,8 @@ def plan_project(
             f"source of truth):\n{plan_goal}\n\n"
             f"Real conversation history:\n"
             f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
-            f"{intent_note}{scope_note}" + _context(layout, project, ledger),
+            f"{intent_note}{scope_note}" + _context(layout, project, ledger)
+            + "\n\n" + question_instruction,
         ),
     ]
     raw = ""
@@ -1108,6 +1131,7 @@ def plan_project(
         tuple[str, list[dict[str, Any]], list[dict[str, Any]]] | None
     ) = None
     while True:
+        reply_calls: tuple[Any, ...] = ()
         try:
             with activity.action(
                 layout,
@@ -1119,13 +1143,89 @@ def plan_project(
                 work_id=release_id,
                 title=plan_goal,
             ):
-                raw = model_client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
+                if native:
+                    reply = model_client.complete_with_tools(
+                        messages,
+                        declaration.tool_specs(),
+                        model=project_model_name(layout.control),
+                    )
+                    raw = str(getattr(reply, "text", "") or "")
+                    reply_calls = tuple(
+                        getattr(reply, "tool_calls", ()) or ()
+                    )
+                else:
+                    raw = model_client.complete(
+                        messages, model=project_model_name(layout.control)
+                    )
         except ModelError as exc:
             raise PlanningError(
                 f"planner model call failed: {exc}"
             ) from exc
+        if reply_calls:
+            messages.append(
+                ModelMessage("assistant", raw, tool_calls=reply_calls)
+            )
+            asked_records: list[questions.Question] = []
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                requests, error = questions.read_call(call)
+                if error:
+                    messages.append(
+                        ModelMessage("tool", error, tool_call_id=call_id)
+                    )
+                    continue
+                repeated = questions.repeated_request(requests, asked_before)
+                if repeated is not None:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: that question is already answered "
+                            "by the owner; the recorded answer is binding. "
+                            "Do not ask it again.\n"
+                            + questions.decision_json(repeated),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                try:
+                    recorded = questions.record(
+                        layout,
+                        questions.PLANNER,
+                        requests,
+                        session=goal,
+                    )
+                except questions.QuestionError as exc:
+                    messages.append(
+                        ModelMessage(
+                            "tool", f"call failed: {exc}",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                asked_records.extend(recorded)
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        questions.action_result(recorded),
+                        tool_call_id=call_id,
+                    )
+                )
+            if asked_records:
+                questions.deliver(layout, delivered)
+                log(
+                    f"[plan] {project['id']}: question asked: "
+                    f"{asked_records[0].prompt}"
+                )
+                return _paused_plan(
+                    goal,
+                    release_id,
+                    asked_records,
+                    "the plan waits for the owner's decision: "
+                    + asked_records[0].prompt,
+                    sizing,
+                    sizing_statement,
+                )
+            continue
         page_before = conversation_store.page_request(raw)
         if page_before is not None:
             messages.append(ModelMessage("assistant", raw.strip()))
@@ -1183,10 +1283,35 @@ def plan_project(
             )
         if finals:
             final = finals[-1]
-            question = str(final.get("question") or "").strip()
-            if question:
-                normalized = " ".join(question.split()).casefold()
-                already = asked_before.get(normalized)
+            if questions.has_question_request(final):
+                if native:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "That reply carried a question as text, but the "
+                            "owner-question action is declared natively. Call "
+                            "that action now instead of writing the question "
+                            "as text.",
+                        )
+                    )
+                    continue
+                try:
+                    requests = questions.requests_from_answer(final)
+                except questions.QuestionError as exc:
+                    messages.append(ModelMessage("assistant", raw.strip()))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "A question to the owner needs at least one "
+                            "concrete ready-made option. Return the question "
+                            'with "options" as a list of at least two '
+                            "ready-made answers, and no plan.\n"
+                            + str(exc),
+                        )
+                    )
+                    continue
+                already = questions.repeated_request(requests, asked_before)
                 if already is not None:
                     messages.append(ModelMessage("assistant", raw.strip()))
                     messages.append(
@@ -1201,12 +1326,13 @@ def plan_project(
                     )
                     continue
                 try:
-                    options = questions.option_items(
-                        final.get("options") or []
+                    records = questions.record(
+                        layout,
+                        questions.PLANNER,
+                        requests,
+                        session=goal,
                     )
-                except questions.QuestionError:
-                    options = []
-                if not options:
+                except questions.QuestionError as exc:
                     messages.append(ModelMessage("assistant", raw.strip()))
                     messages.append(
                         ModelMessage(
@@ -1214,25 +1340,22 @@ def plan_project(
                             "A question to the owner needs at least one "
                             "concrete ready-made option. Return the question "
                             'with "options" as a list of at least two '
-                            "ready-made answers, and no plan.",
+                            "ready-made answers, and no plan.\n"
+                            + str(exc),
                         )
                     )
                     continue
-                record = questions.ask(
-                    layout,
-                    questions.PLANNER,
-                    question,
-                    options,
-                    multi_select=bool(final.get("multi_select")),
-                    session=goal,
-                )
                 questions.deliver(layout, delivered)
-                log(f"[plan] {project['id']}: question asked: {question}")
+                log(
+                    f"[plan] {project['id']}: question asked: "
+                    f"{records[0].prompt}"
+                )
                 return _paused_plan(
                     goal,
                     release_id,
-                    [record],
-                    "the plan waits for the owner's decision: " + question,
+                    records,
+                    "the plan waits for the owner's decision: "
+                    + records[0].prompt,
                     sizing,
                     sizing_statement,
                 )
@@ -1303,6 +1426,17 @@ def plan_project(
                 )
                 spec = _dependency_call(
                     layout, item, spec, model_client, log
+                )
+            except specs.SpecQuestion as exc:
+                questions.deliver(layout, delivered)
+                return _paused_plan(
+                    goal,
+                    release_id,
+                    exc.questions,
+                    "the plan waits for the owner's decision: "
+                    + exc.questions[0].prompt,
+                    sizing,
+                    sizing_statement,
                 )
             except PlanningError as exc:
                 blocked = _blocked_spec(item, exc)
@@ -1429,6 +1563,21 @@ def plan_project(
                 spec = _dependency_call(
                     layout, item, spec, model_client, log
                 )
+            except specs.SpecQuestion as exc:
+                questions.deliver(layout, delivered)
+                log(
+                    f"[plan] {project['id']}: question asked: "
+                    f"{exc.questions[0].prompt}"
+                )
+                return _paused_plan(
+                    goal,
+                    release_id,
+                    exc.questions,
+                    "the plan waits for the owner's decision: "
+                    + exc.questions[0].prompt,
+                    sizing,
+                    sizing_statement,
+                )
             except dependencies.DependencyBlocked as exc:
                 decision, controller_error = _dependency_decision(
                     settings,
@@ -1477,6 +1626,17 @@ def plan_project(
                         spec = revised
                         revised = _dependency_call(
                             layout, item, revised, model_client, log
+                        )
+                    except specs.SpecQuestion as question_exc:
+                        questions.deliver(layout, delivered)
+                        return _paused_plan(
+                            goal,
+                            release_id,
+                            question_exc.questions,
+                            "the plan waits for the owner's decision: "
+                            + question_exc.questions[0].prompt,
+                            sizing,
+                            sizing_statement,
                         )
                     except (
                         PlanningError,
@@ -1762,6 +1922,17 @@ def plan_project(
                         layout, items[index], revised, model_client, log
                     )
                     task_specs[index] = revised
+            except specs.SpecQuestion as question_exc:
+                questions.deliver(layout, delivered)
+                return _paused_plan(
+                    goal,
+                    release_id,
+                    question_exc.questions,
+                    "the plan waits for the owner's decision: "
+                    + question_exc.questions[0].prompt,
+                    sizing,
+                    sizing_statement,
+                )
             except (
                 PlanningError,
                 dependencies.DependencyBlocked,

@@ -68,6 +68,18 @@ class SpecError(RuntimeError):
     """The requirements writer could not produce a usable specification."""
 
 
+class SpecQuestion(SpecError):
+    """The requirements writer suspended on a recorded owner question."""
+
+    def __init__(self, records: Sequence[question_store.Question]) -> None:
+        self.questions = list(records)
+        prompt = records[0].prompt if records else "an owner decision"
+        super().__init__(
+            "the requirements writer waits for the owner's decision: "
+            + prompt
+        )
+
+
 @dataclass
 class ReleaseReview:
     sufficient: bool
@@ -825,6 +837,77 @@ def write_task_spec(
 ) -> dict[str, Any]:
     """Turn one planner intent into a formal, structured specification."""
 
+    waiting = question_store.pending(layout, question_store.REQUIREMENTS_WRITER)
+    if waiting:
+        raise SpecQuestion(waiting)
+    delivered = question_store.deliveries(
+        layout, question_store.REQUIREMENTS_WRITER
+    )
+    declined = [
+        item for item in delivered if item.status == question_store.DECLINED
+    ]
+    if not declined:
+        declined = [
+            item
+            for item in question_store.all_questions(layout)
+            if item.agent == question_store.REQUIREMENTS_WRITER
+            and item.status == question_store.DECLINED
+        ]
+    if declined:
+        question_store.deliver(layout, delivered)
+        raise SpecQuestion(declined)
+    answered = [
+        item for item in delivered if item.status == question_store.ANSWERED
+    ]
+    delivered_ids = {item.id for item in delivered}
+    recorded_answers = [
+        item
+        for item in question_store.all_questions(layout)
+        if item.agent == question_store.REQUIREMENTS_WRITER
+        and item.status == question_store.ANSWERED
+        and (
+            not item.session
+            or item.session == goal
+            or item.id in delivered_ids
+        )
+    ]
+    asked_before = {
+        question_store.normalized_prompt(item.prompt): item
+        for item in recorded_answers
+    }
+    decision_note = ""
+    if recorded_answers:
+        decision_note = (
+            "Owner decisions on your questions (binding; use them and do not "
+            "ask these questions again):\n"
+            + "\n\n".join(
+                question_store.decision_json(item)
+                for item in recorded_answers
+            )
+            + "\n\n"
+        )
+    native = question_store.native_supported(client)
+    declaration = question_store.declaration(
+        question_store.REQUIREMENTS_WRITER
+    )
+    if native:
+        question_instruction = (
+            "The owner-question action is declared natively: when a product "
+            "decision only the owner can make blocks this specification, "
+            "call that action with the question, its ordered options and "
+            "multi_select; ask one question or several at once. Never write "
+            "a question object as text. Return the specification JSON when "
+            "no owner decision is needed.\n\n"
+        )
+    else:
+        question_instruction = (
+            "When a product decision only the owner can make blocks this "
+            "specification, return either a question object with question, "
+            "its ordered options and multi_select, or a questions list of "
+            "several such objects, and stop; the owner's answer returns in "
+            "this context. Return the specification JSON when no owner "
+            "decision is needed.\n\n"
+        )
     repo_id = str(intent.get("repo_id") or "").strip()
     decisions_path = layout.artifact("docs/program/decisions.md")
     try:
@@ -860,6 +943,7 @@ def write_task_spec(
                 if owner
                 else ""
             )
+            + decision_note
             + f"Task intent:\n{json.dumps(dict(intent), ensure_ascii=False)}\n\n"
             f"User decision log:\n{decisions_text}\n\n"
             f"Project repositories:\n{repo_lines}\n\n"
@@ -926,6 +1010,7 @@ def write_task_spec(
                 if requested_changes
                 else ""
             )
+            + question_instruction
             + "Write the formal specification now.",
         ),
     ]
@@ -937,6 +1022,7 @@ def write_task_spec(
     research_paths: list[str] = []
     last_observation = ""
     while True:
+        reply_calls: tuple[Any, ...] = ()
         attempts += 1
         try:
             with activity.action(
@@ -947,13 +1033,83 @@ def write_task_spec(
                 target=str(intent.get("title") or ""),
                 attempt=attempts,
             ):
-                raw = client.complete(messages, model=model)
+                if native:
+                    reply = client.complete_with_tools(
+                        messages,
+                        declaration.tool_specs(),
+                        model=model,
+                    )
+                    raw = str(getattr(reply, "text", "") or "")
+                    reply_calls = tuple(
+                        getattr(reply, "tool_calls", ()) or ()
+                    )
+                else:
+                    raw = client.complete(messages, model=model)
         except ModelError as exc:
             raise SpecError(
                 f"the requirements writer failed on model call {attempts}: "
                 f"{exc}; research: "
                 f"{', '.join(research_paths[-8:]) or 'none'}"
             ) from exc
+        if reply_calls:
+            messages.append(
+                ModelMessage("assistant", raw, tool_calls=reply_calls)
+            )
+            asked_records: list[question_store.Question] = []
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                requests, error = question_store.read_call(call)
+                if error:
+                    messages.append(
+                        ModelMessage("tool", error, tool_call_id=call_id)
+                    )
+                    continue
+                repeated = question_store.repeated_request(
+                    requests, asked_before
+                )
+                if repeated is not None:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: that question is already answered "
+                            "by the owner; the recorded answer is binding. "
+                            "Do not ask it again.\n"
+                            + question_store.decision_json(repeated),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                try:
+                    recorded = question_store.record(
+                        layout,
+                        question_store.REQUIREMENTS_WRITER,
+                        requests,
+                        session=goal,
+                    )
+                except question_store.QuestionError as exc:
+                    messages.append(
+                        ModelMessage(
+                            "tool", f"call failed: {exc}",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                asked_records.extend(recorded)
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        question_store.action_result(recorded),
+                        tool_call_id=call_id,
+                    )
+                )
+            if asked_records:
+                log(
+                    f"[spec] {intent.get('title') or intent.get('repo_id')}: "
+                    f"question asked: {asked_records[0].prompt}"
+                )
+                question_store.deliver(layout, delivered)
+                raise SpecQuestion(asked_records)
+            continue
         if looks_like_tool_markup(raw):
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
@@ -965,6 +1121,74 @@ def write_task_spec(
             )
             continue
         objects = json_objects(raw)
+        question_objects = [
+            item
+            for item in objects
+            if question_store.has_question_request(item)
+        ]
+        if question_objects:
+            question_item = question_objects[-1]
+            if native:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "That reply carried a question as text, but the "
+                        "owner-question action is declared natively. Call "
+                        "that action now instead of writing the question as "
+                        "text.",
+                    )
+                )
+                continue
+            try:
+                requests = question_store.requests_from_answer(question_item)
+            except question_store.QuestionError as exc:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        f"The question to the owner is invalid: {exc}. "
+                        "Every question needs at least one ready-made option. "
+                        "Ask it again.",
+                    )
+                )
+                continue
+            repeated = question_store.repeated_request(requests, asked_before)
+            if repeated is not None:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "That question is already answered by the owner; the "
+                        "recorded answer is binding. Do not ask it again.\n"
+                        + question_store.decision_json(repeated),
+                    )
+                )
+                continue
+            try:
+                records = question_store.record(
+                    layout,
+                    question_store.REQUIREMENTS_WRITER,
+                    requests,
+                    session=goal,
+                )
+            except question_store.QuestionError as exc:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        f"The question to the owner is invalid: {exc}. Ask it "
+                        "again with at least one ready-made option for every "
+                        "question.",
+                    )
+                )
+                continue
+            log(
+                f"[spec] {intent.get('title') or intent.get('repo_id')}: "
+                f"question asked: {records[0].prompt}"
+            )
+            question_store.deliver(layout, delivered)
+            raise SpecQuestion(records)
         actions = [
             item
             for item in objects
@@ -1048,6 +1272,33 @@ def write_task_spec(
                 documentation = documentation_problems(intent, parsed)
                 if documentation:
                     raise SpecError("; ".join(documentation[:5]))
+                repeated_open = next(
+                    (
+                        asked_before[
+                            question_store.normalized_prompt(question)
+                        ]
+                        for question in parsed.get("open_questions") or []
+                        if question_store.normalized_prompt(question)
+                        in asked_before
+                    ),
+                    None,
+                )
+                if repeated_open is not None:
+                    if not observations:
+                        messages.append(
+                            ModelMessage("assistant", raw.strip())
+                        )
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "That open question is already answered by the "
+                            "owner; the recorded answer is binding. Do not "
+                            "ask it again.\n"
+                            + question_store.decision_json(repeated_open),
+                        )
+                    )
+                    continue
+                question_store.deliver(layout, delivered)
                 break
             except SpecError as exc:
                 if not observations:

@@ -13,7 +13,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from . import activity, conversation as conversation_store
 from . import questions as question_store
@@ -1141,31 +1141,26 @@ def _digest(goal: str, conversation: str) -> str:
     ).hexdigest()
 
 
-def _ask_owner(
-    layout: ProjectLayout,
-    prompt: str,
-    options: Iterable[Any],
-    multi_select: bool,
-) -> question_store.Question | None:
-    """Record the product decision as a structured question.
+def _question_answer(
+    current: Mapping[str, Any],
+    records: Sequence[question_store.Question],
+) -> dict[str, Any]:
+    """The product agent's suspended result for one or several questions."""
 
-    A question the model sent without usable options is still reported to the
-    planner, but it is not recorded as a decision the owner can answer.
-    """
-
-    try:
-        items = question_store.option_items(options)
-    except question_store.QuestionError:
-        return None
-    if not items:
-        return None
-    return question_store.ask(
-        layout,
-        question_store.PRODUCT,
-        prompt,
-        items,
-        multi_select=multi_select,
-    )
+    entries = [
+        {
+            "question": record.prompt,
+            "options": [item.label for item in record.options],
+            "multi_select": record.multi_select,
+            "id": record.id,
+        }
+        for record in records
+    ]
+    answer: dict[str, Any] = dict(entries[0])
+    answer["product"] = current
+    if len(entries) > 1:
+        answer["questions"] = entries
+    return answer
 
 
 def needs_refresh(layout: ProjectLayout, goal: str) -> bool:
@@ -1227,6 +1222,16 @@ def refresh(
     answered = [
         item for item in delivered if item.status == question_store.ANSWERED
     ]
+    recorded_answers = [
+        item
+        for item in question_store.all_questions(layout)
+        if item.agent == question_store.PRODUCT
+        and item.status == question_store.ANSWERED
+    ]
+    asked_before = {
+        question_store.normalized_prompt(item.prompt): item
+        for item in recorded_answers
+    }
     decision_note = ""
     if answered:
         decision_note = (
@@ -1236,6 +1241,23 @@ def refresh(
                 question_store.decision_json(item) for item in answered
             )
         )
+    native = question_store.native_supported(client)
+    declaration = question_store.declaration(question_store.PRODUCT)
+    if native:
+        question_instruction = (
+            "The owner-question action is declared natively: when a "
+            "question for the owner is needed, call that action with the "
+            "question, its ordered options and whether several options may "
+            "be chosen; never write a question object as text. Return the "
+            "complete product JSON now."
+        )
+    else:
+        question_instruction = (
+            "Return the complete product JSON now. For a question to the "
+            "owner put the question, its ordered options and multi_select "
+            "in the question field, or several questions in a questions "
+            "list."
+        )
     messages = [
         ModelMessage("system", PRODUCT_SYSTEM),
         ModelMessage(
@@ -1244,11 +1266,11 @@ def refresh(
             f"{json.dumps(current, ensure_ascii=False, indent=2)}\n\n"
             f"Latest owner request:\n{goal}\n\n"
             f"Real conversation history:\n{conversation or '(none)'}\n"
-            f"{decision_note}\n\n"
-            "Return the complete product JSON now.",
+            f"{decision_note}\n\n{question_instruction}",
         ),
     ]
     while True:
+        reply_calls: tuple[Any, ...] = ()
         try:
             with activity.action(
                 layout,
@@ -1257,11 +1279,78 @@ def refresh(
                 action="update the product description",
                 target=goal,
             ):
-                raw = client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
+                if native:
+                    reply = client.complete_with_tools(
+                        messages,
+                        declaration.tool_specs(),
+                        model=project_model_name(layout.control),
+                    )
+                    raw = str(getattr(reply, "text", "") or "")
+                    reply_calls = tuple(
+                        getattr(reply, "tool_calls", ()) or ()
+                    )
+                else:
+                    raw = client.complete(
+                        messages, model=project_model_name(layout.control)
+                    )
         except ModelError as exc:
             raise ValueError(f"the product agent is unavailable: {exc}") from exc
+        if reply_calls:
+            messages.append(
+                ModelMessage("assistant", raw, tool_calls=reply_calls)
+            )
+            records: list[question_store.Question] = []
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                requests, error = question_store.read_call(call)
+                if error:
+                    messages.append(
+                        ModelMessage("tool", error, tool_call_id=call_id)
+                    )
+                    continue
+                repeated = question_store.repeated_request(
+                    requests, asked_before
+                )
+                if repeated is not None:
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            "call failed: that question is already answered "
+                            "by the owner; the recorded answer is binding. "
+                            "Do not ask it again.\n"
+                            + question_store.decision_json(repeated),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                try:
+                    recorded = question_store.record(
+                        layout, question_store.PRODUCT, requests
+                    )
+                except question_store.QuestionError as exc:
+                    messages.append(
+                        ModelMessage(
+                            "tool", f"call failed: {exc}",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                records.extend(recorded)
+                messages.append(
+                    ModelMessage(
+                        "tool",
+                        question_store.action_result(recorded),
+                        tool_call_id=call_id,
+                    )
+                )
+            if records:
+                log(
+                    "[product] a decision contradicts an earlier decision; "
+                    "asking the owner"
+                )
+                question_store.deliver(layout, answered)
+                return _question_answer(current, records)
+            continue
         page_before = conversation_store.page_request(raw)
         if page_before is not None:
             messages.extend(
@@ -1285,6 +1374,11 @@ def refresh(
                 data = item
                 break
         if data is None:
+            for item in reversed(json_objects(raw)):
+                if question_store.has_question_request(item):
+                    data = item
+                    break
+        if data is None:
             messages.extend(
                 [
                     ModelMessage("assistant", raw.strip()),
@@ -1295,39 +1389,74 @@ def refresh(
                 ]
             )
             continue
-        question = data.get("question")
-        if isinstance(question, dict) and str(
-            question.get("question") or ""
-        ).strip():
-            prompt = str(question.get("question")).strip()
-            record = _ask_owner(
-                layout, prompt, question.get("options") or [],
-                bool(question.get("multi_select")),
-            )
+        if question_store.has_question_request(data):
+            if native:
+                messages.extend(
+                    [
+                        ModelMessage("assistant", raw.strip()),
+                        ModelMessage(
+                            "user",
+                            "That reply carried a question as text, but the "
+                            "owner-question action is declared natively. "
+                            "Call that action now instead of writing the "
+                            "question as text.",
+                        ),
+                    ]
+                )
+                continue
+            try:
+                requests = question_store.requests_from_answer(data)
+            except question_store.QuestionError as exc:
+                messages.extend(
+                    [
+                        ModelMessage("assistant", raw.strip()),
+                        ModelMessage(
+                            "user",
+                            f"The question to the owner is invalid: {exc}. "
+                            "Every question needs at least one ready-made "
+                            "option. Ask it again.",
+                        ),
+                    ]
+                )
+                continue
+            repeated = question_store.repeated_request(requests, asked_before)
+            if repeated is not None:
+                messages.extend(
+                    [
+                        ModelMessage("assistant", raw.strip()),
+                        ModelMessage(
+                            "user",
+                            "That question is already answered by the owner; "
+                            "the recorded answer is binding. Do not ask it "
+                            "again.\n"
+                            + question_store.decision_json(repeated),
+                        ),
+                    ]
+                )
+                continue
+            try:
+                records = question_store.record(
+                    layout, question_store.PRODUCT, requests
+                )
+            except question_store.QuestionError as exc:
+                messages.extend(
+                    [
+                        ModelMessage("assistant", raw.strip()),
+                        ModelMessage(
+                            "user",
+                            f"The question to the owner is invalid: {exc}. "
+                            "Ask it again with at least one ready-made option "
+                            "for every question.",
+                        ),
+                    ]
+                )
+                continue
             log(
                 "[product] a decision contradicts an earlier decision; "
                 "asking the owner"
             )
             question_store.deliver(layout, answered)
-            try:
-                labels = [
-                    item.label
-                    for item in question_store.option_items(
-                        question.get("options") or []
-                    )
-                ]
-            except question_store.QuestionError:
-                labels = []
-            answer: dict[str, Any] = {
-                "question": prompt,
-                "options": labels,
-                "multi_select": bool(question.get("multi_select")),
-                "product": current,
-            }
-            if record is not None:
-                answer["id"] = record.id
-                answer["multi_select"] = record.multi_select
-            return answer
+            return _question_answer(current, records)
         proposed = _normalize(data)
         if not (proposed.get("sizing") or {}).get("kind"):
             # The decision refresh does not size the request; the recorded
