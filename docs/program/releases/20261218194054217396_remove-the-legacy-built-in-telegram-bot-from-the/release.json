@@ -50,7 +50,8 @@
     "20261220111927_carry-user-questions-answers-and-request",
     "20261220111927_remove-the-legacy-built-in-telegram-bot-",
     "20261220111927_verify-the-daemon-api-contract-and-test-",
-    "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss"
+    "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss",
+    "20261221160935_make-the-engine-unit-suite-pass-again"
   ],
   "repos": {
     "main": {
@@ -68,9 +69,9 @@
     }
   },
   "audit": {
-    "rounds": 5,
+    "rounds": 6,
     "verdict": "fail",
-    "summary": "Release 1 of 4 (engine daemon API contract, removal of the legacy Telegram bot, the single test-progress wrapper with its adapters, and the watchdog verdict fix) is largely delivered and green on this release's own engine gates: the engine unit suite exits 0 and all seven declared end-to-end runs (including run_control_e2e and the new run_daemon_api_e2e) exit 0. The audit verdict gate, the task-review correction loop, the audit/finalizer activity reporting and the version-finalization/control-publication work are attributed to reviewed tasks 29, 30 and 31; my earlier claim that they were unattributed is withdrawn. The audit still fails on blocking findings: (1) critical code defect in task 31's finalize_release in src/forgel/release_train.py, which assigns the undefined name `control_problem`, so every release finalization raises NameError at the control-publication step and no release can be finalized or published; (2) major security defect in the endpoint rule of task 9: the client now falls back to a predictable socket in the shared temporary directory and sends its whole environment (API keys) to whatever answers there, with no ownership check and a swallowed chmod; (3) major defect in task 16's interruption surface: no request the engine's own client forwards carries a request_id, so the daemon's registry is empty for it and interruption of its own running requests never works. Several minor code and documentation defects are recorded. Product decisions D-116..D-135 match the owner's real conversation and both recorded ambiguities were answered by the owner, so there is no product finding. The release record's coverage matrix (audit round 4) is corrected below: the engine unit run and run_control_e2e both exit 0 now, and the gate, reviewer, reporting and finalization work covered by tasks 29, 30 and 31 is given rows of its own. Version 0.15.0-alpha.19 is an internal alpha and no final version is present, as expected.",
+    "summary": "Release 1 of 4 (daemon API contract in the engine, removal of the legacy Telegram bot, single structured test-progress wrapper, watchdog verdict fix) is substantively delivered: the legacy bot is gone from code/configuration/deployment/docs/tests, the versioned contract is documented and served, questions/answers/interruption and protocol versioning are contract operations, the event stream is real, tests run through one wrapper with the adapter-first rule delivered to every role, and the watchdog now distinguishes an answer without a verdict (re-asked, never counted) from no answer at all (five calls stop it) on both paths. Both recorded owner questions are answered and every owner decision in the release statement traces to the owner's own messages (refactor request, test-progress replan, watchdog replan), so no ambiguity or unattributed decision arises. The release cannot pass because two required checks produced a nonzero exit and the round-5 matrix claims about them are stale: the engine unit run (run_results unit index 1) exited 1 and the declared terminal client end-to-end run (e2e index 6, run_client_terminal_e2e.py) exited 1 with five failing scenarios. The terminal failures trace to a concrete regression of this release: a daemon-served `say` now prints a raw JSON line per answer piece to stdout whatever the caller asked for, breaking the documented \"exactly one JSON object\" client contract that the shipped Forgel Code client parses. Further defects are reported in the event stream subscription order, owner-message recognition, question text language, the per-scenario e2e declaration, the wrapper's own self-detection and the new verdict gate. Scope note: the SDK, the Forgel Code rewrite and the new Telegram bot belong to later recorded releases and are correctly absent from this change set; they are not findings and are not in the matrix.",
     "report": "docs/program/releases/20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the/audit.md",
     "task_ids": [
       "20261218200154_define-the-versioned-daemon-api-contract",
@@ -116,14 +117,14 @@
       "20261218200154_verify-the-daemon-api-contract-in-a-real": "cancelled||0",
       "20261219004119_add-a-structured-test-progress-stream-on": "done|d6a1572d3a6351aa5b5e31d05cbcdd809c91fc95|0",
       "20261219004119_carry-user-questions-answers-and-in-flig": "cancelled|f7ecffc2ce1e935eded7372711e01f6e5f91977b|0",
-      "20261219004119_deliver-the-documented-versioned-daemon-": "done|1ff024e8071031fbf3a73312bd4bc58e16f9ddef|0",
+      "20261219004119_deliver-the-documented-versioned-daemon-": "done|5a90ec3d88c4206b70e8864921ad31b1a2d1fe23|0",
       "20261219004119_move-this-project-s-own-test-environment": "done|77c8c75678b55a03e92a15148056cfe9184cf62d|0",
       "20261219004119_remove-the-legacy-built-in-telegram-bot-": "cancelled|0c1e68888a885d2ecb2bafd36d990b2ad884960a|0",
       "20261219004119_stream-real-time-work-events-over-the-da": "done|c08da5f5aa05e6c49144f26ef0c06b4373060727|0",
       "20261219004119_verify-the-daemon-api-contract-and-test-": "cancelled||0",
       "20261220102209_attribute-only-a-task-s-own-commits-and-": "cancelled||0",
       "20261220111927_add-the-structured-test-progress-stream-": "done|e84a6c2ce3790cd5cee930b8e3c34795956a4da0|0",
-      "20261220111927_carry-user-questions-answers-and-request": "done|959929fce5e7aa547ffd1d8ea69e94585fdb38c4|1",
+      "20261220111927_carry-user-questions-answers-and-request": "done|40c7fbe6274d54c2460ef71226826fa1099b7634|0",
       "20261220111927_deliver-the-documented-versioned-daemon-": "done|a8c8dbb04997c9822a5113cba8d7e18cfb9dec70|0",
       "20261220111927_fix-the-watchdog-verdict-logic-so-a-miss": "done|99d1a858bf2da152bf44c3fbc6577c5c2f1ebe7d|0",
       "20261220111927_move-this-project-s-own-test-environment": "done|e35f78b482963ea86d82802c66b88c48cba3dbf5|1",
@@ -138,11 +139,11 @@
       "20261220173108_telegram-bot-on-the-daemon-api-sdk": "cancelled||0",
       "20261221100204_attribute-and-review-the-delivered-relea": "done|521889f4487f0569bb9a7df223867ad0f7d1713b|0",
       "20261221100204_report-the-release-audit-and-finalizer-s": "done|42fc20d4a14f8150092dd416a2620b0cf97c852c|0",
-      "20261221100204_restore-release-finalization-final-versi": "done|47242ec26e8eb80f2e349dd08c40731ed8327759|0"
+      "20261221100204_restore-release-finalization-final-versi": "done|56644ed5606189918629d58b3a42b1b0cd9392d7|0"
     },
-    "at": "2026-12-21T13:03:04+00:00",
+    "at": "2026-12-21T16:09:35+00:00",
     "phase": "done",
-    "calls": 68,
+    "calls": 42,
     "scope": {
       "release": {
         "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
@@ -168,302 +169,307 @@
     "errors": 0,
     "findings": [
       {
-        "action": "rework",
-        "evidence": "src/forgel/release_train.py, finalize_release diff hunk: after `control_push = _push_repo(settings, control)` the new line `problem = control_problem` reads a name that is neither defined nor imported anywhere in the module (the only nearby local is `problem` inside the earlier `if remaining:` block); it runs unconditionally before `_control_state_problem(settings, control)` and before any status/record update. The task's own gate (tests/test_release_train.py, 4 tests) does not reach this line, so the crash is unobserved by its suite.",
-        "feedback": [
-          "In `finalize_release`, remove the reference to the undefined `control_problem`: start from an empty problem and let the `_push_repo` result and `_control_state_problem` supply it.",
-          "Add coverage for the path that runs after the control push, so a release whose publication completes is recorded as released or tagged with a clean, pushed control state, and a failed control push is recorded as incomplete with a reason and a retry time instead of crashing."
-        ],
-        "issue": "finalize_release reads the undefined name `control_problem`, so every release finalization raises NameError at the control-publication step.",
         "kind": "code_defect",
-        "repo_id": "main",
         "severity": "critical",
-        "task_id": "20261221100204_restore-release-finalization-final-versi"
+        "repo_id": "main",
+        "issue": "A daemon-served `say` prints one raw JSON object per streamed answer piece to stdout regardless of the caller's surface, breaking the documented single-JSON-object client contract and the shipped client's output parsing.",
+        "evidence": "src/forgel/client_cli.py say(): the `_on_text` closure is installed whenever `api_requests.current_request().interruptible` is true and it `print(json.dumps({\"kind\": \"text\", \"text\": piece, \"live\": bool(live)}), flush=True)`; unlike the step-event surface it is not gated by `decidable = bool(getattr(args, \"json\", False) and _answer_stream())`. src/forgel/forwarding.py relays those writes as ordinary `output` frames to the caller's stdout, so `forgel say --json` emits several JSON objects before the closing envelope and a text caller sees JSON mixed into the answer. The engine's own client e2e records the client calling `say --text ... --project ... --json` expecting one object.",
+        "behavior": "With a daemon running, `say` no longer returns exactly one JSON object to a JSON client and no longer prints only human text to a terminal caller; the partial answer arrives twice and any client that parses the single-object envelope (including the shipped Forgel Code client) cannot read the reply.",
+        "task_id": "20261219004119_deliver-the-documented-versioned-daemon-",
+        "suggestion": "Emit live answer pieces only on the surface that consumes the live stream and keep the closing envelope as the only stdout object for JSON callers.",
+        "action": "rework",
+        "feedback": [
+          "Gate the per-piece text output in client_cli.say on the same streaming condition that enables the step events (a JSON caller whose input is answerable), not merely on the request being interruptible.",
+          "A plain-text caller must receive no JSON on stdout, and a `--json` caller must receive exactly one JSON object on stdout with the partial/interrupted answer carried inside it, in both the normal and the interrupted case.",
+          "Cover the daemon-served `say` in text mode and `--json` mode (including interruption) so stdout stays clean in both."
+        ]
       },
       {
-        "action": "rework",
-        "evidence": "src/forgel/forwarding.py: socket_paths() returns (standard <home>/daemon.sock, alternate tempfile.gettempdir()/forgel-<sha256(home)[:24]>.sock); _connect_endpoint() and _wait_connect_endpoint() try the standard then the alternate path and return whichever answers, without checking the peer's ownership or mode; _bind() wraps `os.chmod(path, 0o600)` in `try/except OSError: pass`; forward() sends daemon_api.request_from_argv(..., env=dict(os.environ), ...) over that connection.",
-        "feedback": [
-          "A client must only talk to an endpoint it can verify belongs to the current user and is private to that user (a socket file owned by the current user with private permissions, or an endpoint inside a user-private directory); an unexpected listener on the alternate endpoint must produce a clear daemon-unavailable failure and never receive the request or its environment.",
-          "Do not fall back to the shared temporary-directory path merely because the standard endpoint did not answer; the documented endpoint rule and its tests must match the ownership-checked behaviour.",
-          "A failed chmod of the bound socket must not be silently ignored: the daemon must not expose an endpoint it could not make private."
-        ],
-        "issue": "The client falls back to a predictable socket in the shared temporary directory and sends its whole environment to whatever answers there, with no ownership check and a swallowed chmod.",
         "kind": "code_defect",
+        "severity": "critical",
         "repo_id": "main",
-        "severity": "major",
-        "task_id": "20261219004119_deliver-the-documented-versioned-daemon-"
+        "issue": "The declared terminal client end-to-end run exits 1 with five failing scenarios, so the existing client-visible behaviour is not preserved by this release.",
+        "evidence": "run_results e2e index 6 (`run_client_terminal_e2e.py`) exit_code 1, output page 10: FAIL folder_project 'everything sent in the session belongs to the folder project' (screen shows 'you Describe the fixture briefly.' and 'state: ready for the next message'), FAIL project_command 'a message sent in the session belongs to the active project', FAIL live_progress 'the session settles on the answer once the work ends' (work stuck at 'release: running'), FAIL live_activity 'the actions arrive successively over time rather than in one block at the end' and 'the task status change and release stage transition appeared while the request was in flight' (seven repeated running→done entries, 'release stage entries none'), FAIL in_flight_indicator (no indicator appears). The installed Forgel Code client (0.13.0) drives the engine through its parameterised `--json` command surface, which this release moved onto the daemon API.",
+        "behavior": "Starting the shipped Forgel Code client against the new engine, a message sent in the session is neither attributed to nor answered by the active project, the in-flight indicator never appears, live activity arrives duplicated and without release-stage entries, and the session never settles on the answer.",
+        "task_id": "20261219004119_deliver-the-documented-versioned-daemon-",
+        "suggestion": "Restore the client-visible behaviour of the command surface the shipped client relies on (one JSON object per `--json` call, answers reaching the client, in-flight and live activity state) so the real-terminal gate passes again.",
+        "action": "rework",
+        "feedback": [
+          "Make the declared terminal client end-to-end run pass with all its scenarios green against the new engine, without weakening or deleting any scenario.",
+          "Confirm that the regression introduced with the structured client operations is removed (the extra JSON lines on a daemon-served `say` are the first suspect) and that answers, in-flight indication, live activity and task/release transitions reach the shipped client as before."
+        ]
       },
       {
-        "action": "rework",
-        "evidence": "src/forgel/daemon_api.py request_from_argv() returns only api_version, type, operation, params and context — no request_id; src/forgel/forwarding.py forward() sends that dict unchanged; DaemonRequestServer._execute_request() reads `request_id = str(request.get(\"request_id\") or \"\")` and calls _begin_tracking() only `if request_id:`; src/forgel/client_cli.py say() reads api_requests.current_request(), which is therefore None; docs/daemon-api.md states 'A `say` request that names a `request_id` can be interrupted while it is in flight'.",
-        "feedback": [
-          "A request forwarded by the engine's client must carry a client-chosen request identifier in the request frame so the daemon registers it in the request registry and another caller can name it in an interrupt.",
-          "The identifier must be echoed in the terminal result frame and be the same one reported for the running request, so interrupting a client-issued request actually stops it at the next step boundary and yields the interrupted outcome with the part of the answer already delivered."
-        ],
-        "issue": "No request the engine's own client forwards carries a request_id, so the daemon's request registry stays empty for it and interruption of its own running requests never works.",
         "kind": "code_defect",
+        "severity": "critical",
         "repo_id": "main",
-        "severity": "major",
-        "task_id": "20261220111927_carry-user-questions-answers-and-request"
+        "issue": "The engine unit suite run for this audit exited 1, leaving the required unit check failed.",
+        "evidence": "run_results unit index 1: `python3 -m unittest discover -s tests` in the engine repository exited with code 1 (output page 1; the recorded output is truncated after 262144 of 1172285 characters, so the failing test is beyond the shown page). The previous round's matrix claim that unit index 1 exited 0 is stale.",
+        "behavior": "The engine's declared unit suite is not green: at least one test fails, so the repository test gate the release relies on cannot be trusted as passed.",
+        "suggestion": "Find the failing test(s) in the engine suite and make the suite pass again without weakening or deleting tests.",
+        "action": "new_task",
+        "task": {
+          "title": "Make the engine unit suite pass again",
+          "request": "Running the engine repository's own unit suite finishes with every test passing and no test weakened, skipped or removed, so the release's repository test gate is green.",
+          "acceptance": [
+            "The engine repository's declared unit suite finishes with exit status 0 and reports no failing or errored test.",
+            "No existing test is deleted, skipped or loosened to reach that result."
+          ],
+          "repo_id": "main"
+        }
       },
       {
-        "action": "rework",
-        "evidence": "src/forgel/api_requests.py Registry.interrupt(): the `if request_id in self._finished` branch runs before the `if project_id and handle.project_id != project_id` check, and _finished stores only handle.operation (no project id), while the method's docstring states that with a project scope set a request of another project reads as an unknown request.",
-        "feedback": [
-          "A project-scoped interruption must answer identically for an unknown identifier and for a finished identifier that belonged to another project; no other project's operation or identifier may be revealed through the finished-request path."
-        ],
-        "issue": "Registry.interrupt applies the project scope only to running requests, so a finished request of another project is disclosed to a project-scoped caller.",
         "kind": "code_defect",
-        "repo_id": "main",
         "severity": "minor",
-        "task_id": "20261220111927_carry-user-questions-answers-and-request"
-      },
-      {
+        "repo_id": "main",
+        "issue": "A newly subscribed event-stream client can receive live events before the snapshot frame that is documented to arrive first.",
+        "evidence": "src/forgel/event_stream.py DaemonEventStream.subscribe: the watcher is attached first, then `holder[\"subscriber\"] = subscriber` is set before `subscriber.send(subscribed_frame)` and before the snapshot and collected frames are enqueued; the emit callback then enqueues live frames straight into the subscriber queue ahead of the snapshot. This contradicts the module docstring and the documented 'snapshot then subsequent events' guarantee.",
+        "behavior": "A client subscribing while work runs may see events before the current-work snapshot and may see events swapped around the snapshot boundary, making a view built from the snapshot and then events inconsistent.",
+        "task_id": "20261219004119_stream-real-time-work-events-over-the-da",
+        "suggestion": "Put the acknowledgement, the snapshot(s) and the frames collected before subscription on the subscriber's queue before any live event can be enqueued.",
         "action": "rework",
-        "evidence": "src/forgel/orchestrator.py environment-command loop (~line 1205 of the new file): `run_test = getattr(session, \"run_test\", None); if callable(run_test): returncode, text = run_test(argv)` is applied to every environment command right after `raise StageError(\"environment command is empty\")`, with no test_wrapper.is_test_command(...) gate; src/forgel/sandbox.py DockerSession.run_test() unconditionally calls test_wrapper.sandbox_argv(); src/forgel/coding_agent.py (_run) and src/forgel/controller.py (_tool_observation) both gate the identical call on test_wrapper.is_test_command(command).",
         "feedback": [
-          "At the environment-command call site, run a command that is not a test command exactly as before (no wrapper), and wrap only commands recognised as test commands, as the other call sites do."
-        ],
-        "issue": "The environment-command loop hands setup and install commands to the sandbox test-running entry point without checking that the command is a test command.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "task_id": "20261219004119_add-a-structured-test-progress-stream-on"
+          "Order the subscriber's frames so the acknowledgement is followed by the snapshot(s) and the frames collected up to that point, and only then live events, so no live event can overtake its snapshot."
+        ]
       },
       {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Deferral and the owner-message guard recognise an owner message only for the structured `say` operation, while the request registry also treats a command-passthrough `say` as an owner message.",
+        "evidence": "src/forgel/preemption.py Controller._take_one defers only when `request.get(\"operation\") == \"say\"`; src/forgel/forwarding.py _execute_request applies preemption.owner_message_guard() only when `operation == \"say\"`; but forwarding._begin_tracking sets interruptible for `operation == \"say\" or (operation == COMMAND_OPERATION and argv[0] == \"say\")`.",
+        "behavior": "An owner message that arrives as a command-passthrough `say` runs nested inside another message being handled and without suspending background work, contrary to the rule that handling an owner message defers another message and pauses background work.",
+        "task_id": "20261219004119_deliver-the-documented-versioned-daemon-",
+        "suggestion": "Use one shared determination of 'this request is an owner message' everywhere it matters.",
         "action": "rework",
-        "evidence": "src/forgel/locales/en.json key `chat_agent_missing` (unchanged context line of the hunk: '... /secret set model.api_key <value>, then restart the gateway.') and the same key in ru.json ('... затем перезапустите шлюз.'), while the same diff removes every other gateway/Telegram string (chat_secret_restart, tg_*, cli_telegram_started, cli_doctor_telegram) and deletes src/forgel/telegram.py; PLAN.md D-057 ('the chat has a selected project per chat session ... the ledger stores chat_id -> project_id') and the M0.5 bullet 'Multi-project chat sessions: one daemon, a selected project per chat' are unchanged while D-055/D-077/D-089 and the M0/M0.5 lines in the same diff replace Telegram/chat with the console and client interface.",
         "feedback": [
-          "Leave no operator-facing text that refers to the removed gateway: the missing-model message must name only a component the operator can actually restart (the daemon or console), in both locales.",
-          "Bring the remaining chat-only wording in PLAN.md (D-057 and the M0.5 feature list) in line with the session-based console/client interface the release delivers."
-        ],
-        "issue": "Residual references to the removed chat/Telegram gateway remain in operator-facing text (locales) and in PLAN.md after the bot was removed.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "task_id": "20261220111927_remove-the-legacy-built-in-telegram-bot-"
+          "Recognise both the structured say operation and the command-passthrough say argv in one shared place used for deferral, for the owner-message guard and for interruptibility."
+        ]
       },
       {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Question and interruption text served by the daemon is hard-coded to English regardless of the configured user language.",
+        "evidence": "src/forgel/api_questions.py calls `_t(\"en\", \"client_question_multi\")`, `_t(\"en\", \"client_question_free_text\")`, `_t(\"en\", \"client_questions_header\")` and `_t(\"en\", \"client_questions_none\")` with a literal language code, while surrounding client code selects the user's language when rendering human text.",
+        "behavior": "A user whose interface language is not English receives the pending-question list and interruption outcome text in English when served by the daemon.",
+        "task_id": "20261220111927_carry-user-questions-answers-and-request",
+        "suggestion": "Render the human-readable text of these operations in the user's configured language, as other client text output does.",
         "action": "rework",
-        "evidence": "docs/daemon-api.md 'Ordering and concurrency': bullet 1 'One operation is carried out at a time ... operations are served in the order they arrive and never overlap one another' versus bullet 4 'An `interrupt` operation submitted while a request runs is taken up at the next step boundary rather than queued behind the request it names' (and the bullet about an answer or interruption from one client being observed while the daemon keeps serving); the request-frame table row `operation` says 'One of the operations in Operations', while the Operations section lists say, projects, session, use, history, tasks, active, project-for, questions, answer, interrupt, status, task, plan, pause, resume, command and the stream is opened by 'one `subscribe` request frame' under 'Live work-event stream > Subscribing'.",
         "feedback": [
-          "Qualify the serialization rule in 'Ordering and concurrency' so it states explicitly that an interrupt and an answer to a pending question are accepted ahead of the request they concern while other operations are served one at a time.",
-          "Make `subscribe` part of the documented operation surface (added to the Operations section or explicitly exempted in the request-frame rule with a pointer to its parameters under the stream section)."
-        ],
-        "issue": "docs/daemon-api.md contains a self-contradiction about concurrent operations and omits the stream's subscribe operation from the operation list its own request-frame rule requires.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "task_id": "20261219004119_deliver-the-documented-versioned-daemon-"
+          "Pass the user's configured language to the question-list and interruption text rendering instead of a fixed English language code."
+        ]
       },
       {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The per-scenario end-to-end declaration for the daemon API gate omits the endpoint-rule scenario the driver itself declares and runs.",
+        "evidence": "environment.yaml adds the e2e_scenarios entry daemon_lifecycle,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog, while tests/e2e/run_daemon_api_e2e.py declares SCENARIO_ORDER = (\"daemon_lifecycle\", \"endpoint_rule\", \"contract_errors\", ...) with a registered endpoint-rule scenario; every other e2e_scenarios entry lists all scenarios of its driver.",
+        "behavior": "Running the gate through the environment's per-scenario entries exercises and reports progress for every daemon API scenario except the endpoint rule, so its behaviour has no individually declared scenario or per-scenario progress report.",
+        "task_id": "20261220111927_verify-the-daemon-api-contract-and-test-",
+        "suggestion": "Declare every scenario the daemon API driver runs, including the endpoint rule, in the per-scenario list.",
         "action": "rework",
-        "evidence": "tests/e2e/run_daemon_api_e2e.py: every scenario ends with `return _result(checks, signature, state.reset_seconds)` inside a try whose `finally: state.close()` runs after that value has been read, so the `self.reset_seconds += time.monotonic() - started` accumulation in ScenarioState.close() is dead; the setup work (add_project, start_daemon, start_bridge) happens after ScenarioState construction and lands in scenario_seconds, not in the reset value that _run_scenarios compares against `allowed`.",
         "feedback": [
-          "Aggregate the reset value after the scenario's state is closed and include the scenario's own fresh-state setup (project creation, daemon start and bridge start, with their teardown) so the reset-proportionality check measures what its failure detail claims and can turn the run red."
-        ],
-        "issue": "The daemon-API e2e driver reports a reset time that excludes the scenario's own fresh-state setup and its teardown, so its 'state reset stays proportionate' check can never fail.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "task_id": "20261220111927_verify-the-daemon-api-contract-and-test-"
+          "Add the endpoint-rule scenario to the environment's per-scenario daemon API entry so the declared set matches the scenarios the driver declares and runs."
+        ]
       },
       {
-        "action": "none",
-        "evidence": "src/forgel/runtime_model.py TEST_PROGRESS_RULES, AGENTS.md 'Test Progress Rules (Non-Negotiable)' and docs/prompts.md all state 'No ready-made per-environment adapters or presets are offered'; src/forgel/test_wrapper.py defines ADAPTERS = ('unittest', 'overall', 'forgel-e2e') with UnittestAdapter, ForgelE2EAdapter and OverallAdapter, while the Makefile runs `--adapter unittest` and environment.yaml runs `--adapter forgel-e2e` for every declared run.",
-        "issue": "The delivered test-progress rule says no ready-made per-environment adapters or presets are offered, while this release ships and depends on named adapters for its own test environments.",
-        "kind": "process_defect",
-        "repo_id": "main",
+        "kind": "code_defect",
         "severity": "minor",
-        "suggestion": "Reword the rule so it matches what the wrapper provides: adapters built for this project's own environments exist, no adapter is offered for another project's environment, and a missing test environment is still raised as a task in the required form."
+        "repo_id": "main",
+        "issue": "The test wrapper does not recognise its own sandbox wrapper form as already wrapped and does not classify a known e2e script invoked by bare filename as the e2e adapter.",
+        "evidence": "src/forgel/test_wrapper.py: `is_wrapped` matches only `item == MODULE and items[index - 1] == \"-m\"`, while `sandbox_argv` produces `[\"python3\", \"-c\", source, \"--adapter\", chosen, \"--\", *command]`, so an already sandbox-wrapped command is wrapped again and the inner structured events are lost; and `_is_project_e2e_command` requires `path.name in PROJECT_E2E_SCRIPTS and \"e2e\" in path.parts`, which fails for a bare script filename, so such a run gets only one synthetic overall test instead of per-scenario progress.",
+        "behavior": "A test command already wrapped for the sandbox is wrapped a second time, breaking the single-wrapper guarantee and hiding the inner progress events; an end-to-end script invoked by bare filename is not reported per scenario.",
+        "task_id": "20261219004119_add-a-structured-test-progress-stream-on",
+        "suggestion": "Centralise wrapper detection on a marker that is recognisable in every generated form and detect known e2e scripts without requiring a directory component.",
+        "action": "rework",
+        "feedback": [
+          "Make wrapper detection recognise the sandbox `-c` form as well as `-m forgel.test_wrapper` so every wrap entry point is idempotent and never double-wraps or loses the event stream.",
+          "Recognise a known project e2e script invoked by bare filename as the e2e adapter so its scenario start/finish lines become progress events."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The audit verdict gate accepts a done task with both independent review and QA recorded as skipped, and accepts a pass verdict that carries no coverage rows.",
+        "evidence": "src/forgel/verdict_gate.py `_task_evidence`: after `status == \"done\"` it returns True when `review in {\"pass\", \"skipped\"}` and `qa in {\"pass\", \"review\", \"skipped\"}`, so both skipped satisfies both; `audit_result_errors` iterates `result.get(\"coverage\") or []` and validates only rows that exist, so an empty coverage list yields no gate error.",
+        "behavior": "The gate that is supposed to refuse an unevidenced audit or review verdict accepts a task with no review or QA evidence and a pass with no coverage matrix, so a required check can pass without the evidence the release policy demands.",
+        "task_id": "20261221100204_attribute-and-review-the-delivered-relea",
+        "suggestion": "Require a real passing review or QA outcome for a done task and a non-empty coverage matrix covering the audited requirements for a pass verdict.",
+        "action": "rework",
+        "feedback": [
+          "Require at least one real passing review or QA outcome for a done task; do not treat skipped review plus skipped QA as evidence.",
+          "Treat a pass verdict with an empty coverage matrix, or coverage that does not cover the audited requirements, as invalid and return concrete gate errors."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Native audit retries after a verdict-gate return reuse the previous activity attempt number.",
+        "evidence": "src/forgel/release_train.py: `_native_audit_turn` starts the audit activity with `attempt=corrections + 1`, while the text path uses `attempt=corrections + gate_returns + 1`; `audit_release` increments `gate_returns` on a gate return but not `corrections`.",
+        "behavior": "In the live activity record, a retry after the audit verdict gate returns is shown as the same attempt as the rejected one instead of a new attempt.",
+        "task_id": "20261221100204_attribute-and-review-the-delivered-relea",
+        "suggestion": "Count gate-return retries in the native attempt number as the text path does.",
+        "action": "rework",
+        "feedback": [
+          "Include the gate-return count in the native audit activity attempt number so every retry after a gate return is recorded as a new attempt."
+        ]
       }
     ],
     "coverage": [
       {
-        "acceptance": [
-          "The engine offers no built-in Telegram bot behaviour, and no residual Telegram configuration, secret entry, health check, deployment setting, test or documentation describes a built-in bot"
-        ],
-        "evidence": "diff:main deletes src/forgel/telegram.py (673 lines), renames tests/test_telegram.py to tests/test_chat_router.py, drops TELEGRAM_* and bot-only keys from .env.example, .env.deploy.example, compose.yaml, deploy/compose.yaml, docs/deploy.md, src/forgel/secrets.py, local_env.py, daemon_config.py, config_store.py, doctor output and both locales; README/PLAN/CONTRIBUTING/docs/engine-behaviour rewritten; tests test_cli_entry (test_the_removed_bot_operation_fails_as_unknown), test_doctor (ignores_former_bot_settings), test_deploy (test_deployment_definitions_launch_the_daemon_not_a_bot), test_secrets, test_config_store, test_local_env; task 20 QA+review pass; engine unit run (run_results unit index 1) exit 0. One residual operator message still tells the operator to restart the gateway and PLAN.md keeps chat-only wording (minor finding).",
         "requirement": "Remove the legacy built-in Telegram bot from the engine (command, logic, configuration, secrets, health reporting, deployment, tests, documentation) with no residual artefact of a built-in bot",
         "tasks": [
           20
-        ]
+        ],
+        "acceptance": [
+          "The engine offers no built-in Telegram bot behaviour, and no residual Telegram configuration, secret entry, health check, deployment setting, test or documentation describes a built-in bot"
+        ],
+        "evidence": "diff:main deletes src/forgel/telegram.py; renames tests/test_telegram.py to tests/test_chat_router.py; drops TELEGRAM_* from .env.example/.env.deploy.example/compose.yaml/deploy/compose.yaml/docs/deploy.md/src/forgel/secrets.py/local_env.py/daemon_config.py/config_store.py/doctor and both locales; test_cli_entry (removed bot operation fails as unknown), test_doctor, test_deploy, test_secrets, test_config_store, test_local_env; task 20 QA+review pass."
       },
       {
-        "acceptance": [
-          "The contract document is a standalone document covering operations, results, errors, the real-time event stream, questions and answers, interruption and protocol versioning, sufficient for a client author without engine code",
-          "Incompatible protocol versions between client and daemon are reported clearly to the user while supported versions are served"
-        ],
-        "evidence": "docs/daemon-api.md (629 added lines: endpoint rule, frames, result/error envelope, every base operation, ordering/concurrency, live work-event stream, daemon life cycle); src/forgel/daemon_api.py (727 lines: API_VERSION 1 with strict integer validation, operations, params, frames), src/forgel/event_stream.py (632 lines), src/forgel/api_questions.py, src/forgel/api_requests.py; tests/test_daemon_api.py (37-test gate on task 9, 24-test gate on task 17), tests/test_daemon_event_stream.py (9 tests), tests/test_daemon_questions_interrupt.py (21 tests); e2e run_daemon_api_e2e.py exit 0 (e2e index 7) with contract_errors, protocol_version and replay-in-another-order PASS; tasks 9, 12, 16, 17, 21 QA+review pass. Internal inconsistencies in the document are reported as a finding.",
-        "requirement": "Engine exposes one documented, versioned daemon API contract (operations, results, error envelopes, protocol versioning, live stream) as a standalone document a third-party client author can build on without engine code",
+        "requirement": "Engine exposes one documented, versioned daemon API contract (operations, results, error envelopes, protocol versioning, live stream) as a standalone document a client author can use without engine code",
         "tasks": [
           9,
           12,
           16,
           17,
           21
-        ]
+        ],
+        "acceptance": [
+          "The contract document is standalone and covers operations, results, errors, the real-time event stream, questions and answers, interruption and protocol versioning; incompatible versions are reported clearly while supported versions are served"
+        ],
+        "evidence": "docs/daemon-api.md, src/forgel/daemon_api.py (API_VERSION 1, OPERATIONS, result/error frames), tests/test_daemon_api.py, tests/test_daemon_event_stream.py, tests/test_daemon_questions_interrupt.py; e2e run_daemon_api_e2e.py exit 0 (run_results e2e index 7) with daemon_lifecycle, contract_errors, live_delivery, questions_and_answers, interrupt_in_flight, protocol_version, endpoint_rule and progress_reaches_watchdog PASS; tasks 9, 12, 16, 17, 21 QA+review pass."
       },
       {
-        "acceptance": [
-          "Starting, stopping and checking the daemon status remain direct CLI operations, while every client operation in the contract is performed through the daemon",
-          "A client operation invoked while no daemon runs starts one, completes through it and does not start a second daemon",
-          "In the running product each operation current clients rely on reaches the daemon as a structured request and returns a structured result, and a failing request returns a structured error"
-        ],
-        "evidence": "src/forgel/forwarding.py (DIRECT_COMMANDS keeps daemon/version/cost/chat/serve/live direct; structured request/result relay), client_cli.py, daemon.py, daemon_api.request_from_argv/argv_for_operation; tests/test_command_forwarding.py (55-test gate incl. lifecycle direct, lifecycle starts no daemon, baseline parity, deferred requests), tests/test_daemon_api.py ContractOperations/ContractBehaviour/DaemonLifecycleContract/EndpointRule, tests/test_owner_message_interruption.py; e2e indices 1,2,3,5,6,7 exit 0 and daemon_lifecycle PASS.",
-        "requirement": "Every client operation goes through the daemon API; the daemon's own start/stop/status stay direct CLI operations; a client operation with no running daemon starts one; existing client-visible behaviour is preserved",
+        "requirement": "Every client operation goes through the daemon API; the daemon's own start/stop/status stay direct CLI operations; a client operation with no daemon starts one; existing client-visible behaviour is preserved",
         "tasks": [
           9,
           17
-        ]
+        ],
+        "acceptance": [
+          "Starting, stopping and checking daemon status stay direct CLI operations while every client operation in the contract is performed through the daemon",
+          "A client operation invoked while no daemon runs starts one and completes through it",
+          "The client-visible outcome of each operation current clients rely on is unchanged"
+        ],
+        "evidence": "src/forgel/forwarding.py (DIRECT_COMMANDS, structured relay, auto-start, endpoint trust rule), daemon_api.request_from_argv/argv_for_operation, client_cli.py, daemon.py; tests/test_command_forwarding.py, tests/test_daemon_api.py; e2e indices 1,2,3,4,5,7 exit 0. CORRECTED: e2e index 6 (run_client_terminal_e2e.py, the installed Forgel Code client against the running engine) exited 1 with folder_project, project_command, live_progress, live_activity and in_flight_indicator failing — client-visible behaviour is NOT preserved as shipped (blocking findings)."
       },
       {
-        "acceptance": [
-          "A subscribed client receives ordered, attributed events while work runs, a snapshot first, and slow or disconnecting clients never block the work",
-          "Reply text and live progress arrive before the operation completes"
-        ],
-        "evidence": "src/forgel/event_stream.py (DaemonEventStream, snapshot-then-live, bounded per-subscriber queue of 1024 dropping oldest, project/release/task/stage attribution), subscribe path in daemon_api.py/forwarding.py, activity recording in preemption.py/forwarding.py; tests/test_daemon_event_stream.py (BoundedDeliveryTest, RejoinTest, ProjectScopeTest, VersionAndMainLoopTest); docs/daemon-api.md 'Live work-event stream' and 'Ordering, state and disconnection'; e2e live_delivery PASS (e2e index 7 exit 0); tasks 12 and 21 QA+review pass.",
         "requirement": "Real-time event stream over the daemon API delivering live work progress, streamed reply text, status/stage changes and questions without polling",
         "tasks": [
           12,
           21
-        ]
+        ],
+        "acceptance": [
+          "A subscribed client receives ordered, attributed events while work runs, a snapshot first, and slow or disconnecting clients never block the work"
+        ],
+        "evidence": "src/forgel/event_stream.py (snapshot-then-live, bounded per-subscriber queue, attribution), subscribe path in daemon_api.py/forwarding.py; tests/test_daemon_event_stream.py; e2e live_delivery PASS (e2e index 7 exit 0); tasks 12 and 21 QA+review pass. Snapshot/live ordering around subscription is not strictly guaranteed (minor finding)."
       },
       {
-        "acceptance": [
-          "A running daemon lists pending questions in the caller's scope oldest first with prompt, options, multi-select and free text, and answers/declines by id with refused invalid answers leaving the question pending",
-          "A named in-flight request stops at its next step boundary as interrupted, with distinct reasons when nothing is stopped, and the daemon keeps serving"
-        ],
-        "evidence": "src/forgel/api_questions.py (206 lines), src/forgel/api_requests.py (158 lines), docs/daemon-api.md questions/answer/interrupt sections; tests/test_daemon_questions_interrupt.py (21-test gate: QuestionListingTest, QuestionAnswerTest, InterruptionTest, QuestionCommandSurfaceTest); e2e questions_and_answers and interrupt_in_flight PASS; task 16 QA+review pass. Two defects in this surface are reported as findings (the client never sends a request_id; project scope not applied to finished ids).",
         "requirement": "User questions and answers (single option, multi-select, free text, decline) and interruption of an in-flight request are daemon API operations with documented outcomes and refusals",
         "tasks": [
           16
-        ]
-      },
-      {
-        "acceptance": [
-          "A client and a daemon whose versions do not match are told so clearly, naming the version the client speaks and the versions the daemon supports, while a supported version is always served"
         ],
-        "evidence": "src/forgel/daemon_api.py (_is_supported_version strict int, VERSION_MISMATCH frames, daemon_version_mismatch on the client side, version_mismatch error carrying client_version/supported_versions); ContractRejectionTest (test_the_daemon_rejects_an_unsupported_version_clearly, test_an_incompatible_daemon_is_reported_clearly_to_the_client, test_a_daemon_that_names_no_version_is_reported_as_a_mismatch); e2e protocol_version PASS.",
-        "requirement": "Incompatible client and daemon protocol versions are reported clearly instead of failing obscurely, and a supported version is always served",
-        "tasks": [
-          9,
-          17
-        ]
-      },
-      {
         "acceptance": [
-          "A declared real end-to-end run drives a real daemon over the documented contract (operations, stream, questions/answers, interruption, protocol version, progress reaching the watchdog), each scenario resets its own state, the set is replayed in another order with the same outcome, and any missing progress or broken behaviour turns it red"
+          "A running daemon lists pending questions in the caller's scope oldest first and answers/declines by id, refusing invalid answers while leaving the question pending",
+          "A named in-flight request stops at its next step boundary as interrupted with distinct reasons when nothing is stopped, and the daemon keeps serving"
         ],
-        "evidence": "tests/e2e/run_daemon_api_e2e.py (3013 lines, 7 scenarios), registered in environment.yaml e2e and e2e_scenarios and in test_wrapper PROJECT_E2E_SCRIPTS; tests/test_daemon_api_e2e.py; run_results e2e index 7 exit 0 with 7 scenarios PASS and replay in another order PASS; the daemon and its storage are real, only the external model provider is a deterministic stand-in; task 22 QA+review pass. The reset-proportionality measurement is vacuous (minor finding).",
-        "requirement": "Real end-to-end verification of the daemon API contract and test-progress reporting against a real local daemon, with deterministic scenarios and full state reset between them",
-        "tasks": [
-          22
-        ]
+        "evidence": "src/forgel/api_questions.py, src/forgel/api_requests.py, docs/daemon-api.md; tests/test_daemon_questions_interrupt.py (21 tests); e2e questions_and_answers and interrupt_in_flight PASS; task 16 QA+review pass."
       },
       {
+        "requirement": "Internal structured test-progress stream, one single wrapper for every test run at every stage (task, QA, audit, e2e), with progress handed live to the watchdog",
+        "tasks": [
+          7,
+          15
+        ],
         "acceptance": [
-          "Every wrapped run emits per-test start/finish events with status and duration in real time, closed by a summary consistent with the reports, and a failing run reports failure",
+          "Every wrapped run emits per-test start/finish events with status and duration in real time and closes with a consistent summary; failing runs report failure",
           "The coder, controller, QA, orchestrator e2e environment and release audit all run test commands through the wrapper, and the wrapper's live progress reaches the liveness judgement before the run ends"
         ],
-        "evidence": "src/forgel/test_wrapper.py (988 lines: FORGEL_TEST_EVENT start/finish/summary, EventStream flushing per line, live_progress for the watchdog); wiring in coding_agent.py, controller.py, orchestrator.py, task_qa.py, repo_init.py, sandbox.py, runtime_model.py, release_train.py, watchdog.py; tests/test_test_progress.py (TestProgressStreamTest, StageWrapperTest incl. the release audit running its unit suite through the wrapper, WrapperOutcomeTest, ProcessRuleDeliveryTest); the audit's own unit and all seven e2e outputs carry FORGEL_TEST_EVENT lines; tasks 7 and 15 QA+review pass. One call site wraps non-test environment commands (minor finding).",
-        "requirement": "Internal structured test-progress stream and one single wrapper through which every test run at every stage (task, QA, audit, e2e) is executed and which hands progress to the watchdog",
+        "evidence": "src/forgel/test_wrapper.py (FORGEL_TEST_EVENT stream, adapters, live_progress), wiring in coding_agent.py, controller.py, orchestrator.py, task_qa.py, repo_init.py, sandbox.py, release_train.py, watchdog.py; tests/test_test_progress.py; audit unit output and all seven e2e outputs carry FORGEL_TEST_EVENT lines; tasks 7 and 15 QA+review pass."
+      },
+      {
+        "requirement": "Test-environment setup rule fixed in prompts and process: adapter first, progress streamed in real time without buffered accumulation, no presets",
         "tasks": [
           7,
           15
-        ]
-      },
-      {
+        ],
         "acceptance": [
           "Every planning, requirements, implementation, verification, review and audit role receives the adapter-first/unbuffered/no-presets rule and removing it fails the process-rule check",
-          "No ready-made per-environment presets are shipped; the project's own environments run through their own adapters"
+          "No ready-made per-environment presets are shipped"
         ],
-        "evidence": "AGENTS.md 'Test Progress Rules (Non-Negotiable)', docs/prompts.md added paragraph, src/forgel/runtime_model.py TEST_PROGRESS_RULES delivered through process_model() to every role; tests/test_test_progress.py ProcessRuleDeliveryTest (every listed role receives the rule; removing it fails; the rule names no environment/tool/example); no cross-project preset surface; tasks 7 and 15 review pass. A wording tension between the rule and the shipped adapters is recorded as a non-blocking process finding.",
-        "requirement": "Test-environment setup rule fixed in prompts and process: adapter first, progress streamed in real time without accumulated buffering, no ready-made presets",
-        "tasks": [
-          7,
-          15
-        ]
+        "evidence": "AGENTS.md 'Test Progress Rules (Non-Negotiable)', docs/prompts.md, src/forgel/runtime_model.py process rules; tests/test_test_progress.py ProcessRuleDeliveryTest; tasks 7 and 15 review pass."
       },
       {
-        "acceptance": [
-          "The project's unit suite and every declared end-to-end run are started only through the single test-progress wrapper with their own adapters, the declared scenario set is unchanged, and no test or scenario is removed, skipped or loosened"
-        ],
-        "evidence": "Makefile test target uses `python3 -m forgel.test_wrapper --adapter unittest`; environment.yaml e2e (six existing runs plus run_daemon_api_e2e) and every e2e_scenarios entry use `--adapter forgel-e2e`; tests/test_project_test_environment.py (AdapterFidelityTest, DeclaredProjectEnvironmentTest, ProjectE2ETranslationTest, UnitSuiteProgressTest); current audit: engine unit run exit 0 (run_results unit index 1) and all seven declared e2e runs exit 0 (e2e indices 1-7). The round-4 matrix claim that run_control_e2e and the unit run exited 1 is stale and corrected here.",
         "requirement": "The project's own test environment is reconfigured onto the wrapper — unit suite and every declared end-to-end run, each with its own adapter",
         "tasks": [
           10,
           19,
           22
-        ]
+        ],
+        "acceptance": [
+          "The project's unit suite and every declared end-to-end run are started only through the single test-progress wrapper with their own adapters, the declared scenario set is unchanged, and no test or scenario is removed, skipped or loosened"
+        ],
+        "evidence": "Makefile test target and environment.yaml e2e/e2e_scenarios use the wrapper; tests/test_project_test_environment.py. CORRECTED: run_results unit index 1 (engine unit suite) exited 1 and e2e index 6 (run_client_terminal_e2e.py) exited 1 — the round-5 matrix claim that every run exited 0 is stale and false; e2e index 7's per-scenario list also omits the endpoint_rule scenario the driver declares."
       },
       {
-        "acceptance": [
-          "A judge answer without a usable verdict is asked again and never counted, and no limit or retry counter exists for that case",
-          "Five consecutive judge calls with no answer stop the command (137 with the shared unavailability reason) and raise ModelUnavailable on the model path, while a valid verdict clears the count",
-          "Both paths apply the same rule"
-        ],
-        "evidence": "src/forgel/watchdog.py (UnusableVerdict, _judge_unavailable_reason, no_answer/5 in watch_process and guard_call, renew at every judge check, re-ask with fresh evidence on an unusable answer); src/forgel/model.py (ModelUnavailable and call-budget semantics); docs/liveness.md rewritten to the corrected rule on both paths; tests/test_watchdog.py (41 tests incl. answers_without_a_verdict_are_asked_again_and_never_counted, repeated_answers_without_a_verdict_never_stop_a_running_command, five_calls_without_an_answer_stop_the_command_as_unavailable, a valid verdict clears the count, model-path budget renewal); task 18 QA+review pass and its task test run green.",
-        "requirement": "Watchdog: an answer carrying no valid verdict is re-asked without being counted and never stops the process; only five consecutive calls with no answer at all stop it; identical on the command path and the model path; no counter or hard limit for missing verdicts",
+        "requirement": "Watchdog: an answer carrying no valid verdict is re-asked without being counted and never stops the process; only five consecutive calls with no answer stop it; identical on the command path and the model path; no counter or hard limit for missing verdicts",
         "tasks": [
           18
-        ]
+        ],
+        "acceptance": [
+          "A judge answer without a usable verdict is asked again and never counted, with no limit or retry counter for that case",
+          "Five consecutive judge calls with no answer stop the command (137, shared unavailability reason) and raise ModelUnavailable on the model path, while a valid verdict clears the count",
+          "Both paths apply the same rule"
+        ],
+        "evidence": "src/forgel/watchdog.py (UnusableVerdict, no_answer/5, budget renewal at each judge check), src/forgel/model.py, docs/liveness.md; tests/test_watchdog.py (41 tests); task 18 QA+review pass."
       },
       {
+        "requirement": "Replan: keep every existing task unchanged and add the watchdog fix as its own task without introducing any hard limit or retry counter that interrupts the development loop",
+        "tasks": [
+          18
+        ],
         "acceptance": [
           "No hard limit or retry counter interrupts the development loop on a missing verdict; the existing tasks are kept and the watchdog fix is an additional task"
         ],
-        "evidence": "release tasks 7,9,10,12,15-22 kept and task 18 added ('Fix the watchdog verdict logic so a missing verdict is re-asked and only a missing answer stops the process'); watchdog.py re-ask branch never raises and clears no_answer; docs/liveness.md states no limit or retry counter exists for answers without a verdict; tests/test_watchdog.py asserts repeated unusable answers never stop a running command; the audit gate and review correction loop also re-ask without a counter.",
-        "requirement": "Replan: keep existing tasks unchanged and add the watchdog fix as its own task without introducing any hard limit or retry counter that interrupts the development loop",
-        "tasks": [
-          18
-        ]
+        "evidence": "release tasks kept and task 18 added; docs/liveness.md states no limit or counter exists for answers without a verdict; tests/test_watchdog.py asserts repeated unusable answers never stop a running command."
       },
       {
-        "acceptance": [
-          "Every audit result, pass or fail, is judged on the same data before anything is published; an incorrect result is returned to the auditor naming the concrete errors and never reaches publication, and a correct result proceeds by the recorded policy",
-          "A task review that does not cover every acceptance criterion, passes while a criterion failed or lacks evidence, or contradicts the recorded check outcomes is never accepted and the reviewer is asked again with the concrete errors named",
-          "The release record states the returned verdict and findings, the gate's decision, the concrete errors named on a re-ask, and the internal alpha versions replaced by the final version"
-        ],
-        "evidence": "src/forgel/verdict_gate.py (324 lines), wiring in src/forgel/release_train.py (audit gate, native audit actions, _render_audit_gate, _gate_normalize_decision, _audit_conclusion), src/forgel/task_review.py (_expected_criteria, _review_errors, _review_correction_message), src/forgel/prerelease.py (finalize_versions rewrite, versions_finalized); tests/test_verdict_gate.py (AuditResultGateTest, ReviewResultGateTest), tests/test_release_train.py, tests/test_task_review.py, tests/test_prerelease.py, tests/test_activity_stream.py (audit and finalizer steps in the stream); tasks 29 and 30 QA and review pass with their task gates green (38 and 23 tests).",
-        "requirement": "Every returned audit result and task review verdict is judged against recorded evidence before anything is published, an incorrect result is asked again with the concrete errors named, and the audit and final-versioning steps are reported in the live activity stream",
+        "requirement": "Every returned audit result and task review verdict is judged against recorded evidence before publication, and publication completes only with the final version in the release's product files and a clean, pushed control repository",
         "tasks": [
           29,
-          30
-        ]
-      },
-      {
-        "acceptance": [
-          "Version replacement at publication: after publication every product file of the release that carried the internal alpha version carries the final version instead, and no internal alpha occurrence remains in those product files",
-          "Clean and complete control state: after publication the control state has no pending local control change and no control change absent from its published copy, and the published copy contains the published control state",
-          "Control end-to-end protection: the declared control end-to-end run exits successfully with both of its scenarios passing, and it fails when the final version replacement or a pending-free, complete control state is missing or broken"
-        ],
-        "evidence": "src/forgel/release_train.py (finalize_release: version finalization before publication, control commit and push, _control_state_problem, _finish_control_push), src/forgel/prerelease.py (finalize_versions, versions_finalized, scan_alpha_tokens gate), src/forgel/git_ops.py (remote_branch_sha), tests/test_release_train.py (4-test gate: publication replaces internal versions, publication refused while an internal version remains, publication finishes with a clean pushed control repository, a failed control push does not report publication), tests/e2e/run_control_e2e.py; task 31 QA+review pass; run_results e2e index 4 (run_control_e2e.py) exit 0. Caveat: finalization currently raises NameError on the undefined name `control_problem` (blocking finding).",
-        "requirement": "Release publication completes only with the final version in the release's product files and a clean, pushed control repository, and the declared control end-to-end run proves both",
-        "tasks": [
+          30,
           31
-        ]
+        ],
+        "acceptance": [
+          "Every audit result, pass or fail, is judged on the same data before publication; an incorrect result is returned naming concrete errors and never reaches publication",
+          "A task review that does not cover every acceptance criterion, passes while a criterion failed or lacks evidence, or contradicts the recorded check outcomes is never accepted",
+          "After publication the release's product files carry the final version and the control state has no pending local change and matches its published copy"
+        ],
+        "evidence": "src/forgel/verdict_gate.py, wiring in release_train.py/task_review.py, src/forgel/prerelease.py finalize_versions, git_ops.remote_branch_sha; tests/test_verdict_gate.py, test_task_review.py, test_release_train.py (5-test finalization gate), test_prerelease.py; e2e run_control_e2e.py exit 0 (run_results e2e index 4); tasks 29, 30, 31 QA+review pass. The gate accepts skipped review+QA as task evidence and a pass with no coverage rows (minor findings)."
       },
       {
-        "acceptance": [
-          "No acceptance run includes a check that reads documentation text; installation and API documentation are accepted or returned by review of the text"
-        ],
-        "evidence": "Reviews of tasks 7, 15, 20, 22 state no documentation-reading test was added or required; docs/daemon-api.md, README, PLAN, CONTRIBUTING, docs/liveness.md, docs/prompts.md, docs/deploy.md and docs/engine-behaviour.md changes were judged by the task reviews and by this audit's reading; the new daemon-API e2e driver states explicitly that no check of the gate reads documentation. Documentation inconsistencies found by reading are reported as findings.",
         "requirement": "Documentation correctness is established by review of the text; no automated check reads documentation files",
         "tasks": [
           7,
           15,
           20,
           22
-        ]
+        ],
+        "acceptance": [
+          "No acceptance run includes a check that reads documentation text; installation and API documentation are accepted or returned by review of the text"
+        ],
+        "evidence": "Reviews of tasks 7, 15, 20, 22 and this audit's reading of docs/daemon-api.md, docs/liveness.md, docs/prompts.md, README, PLAN, CONTRIBUTING, docs/deploy.md, docs/engine-behaviour.md; no documentation-reading test added."
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail is justified by confirmed blocking defects, including the undefined `control_problem` NameError in `finalize_release` and the unverified daemon socket fallback that sends the full environment to any listener in the shared temp directory.",
+      "reason": "The fail verdict is supported by recorded non-zero exits (engine unit run in main exited 1; declared run_client_terminal_e2e.py exited 1 with five failing scenarios) and by diff evidence of the daemon-served `say` emitting per-piece JSON on stdout, and all findings are within this release's bounded scope while later-release work (SDK, client rewrite, new Telegram bot) is correctly excluded.",
       "errors": [],
-      "at": "2026-12-21T13:03:04+00:00"
+      "at": "2026-12-21T16:09:34+00:00"
     }
   },
   "control_push": {},
