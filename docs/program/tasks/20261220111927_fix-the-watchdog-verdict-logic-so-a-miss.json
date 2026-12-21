@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,11 +99,15 @@
     {
       "status": "running",
       "at": "2026-12-21T00:23:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T00:25:08+00:00"
     }
   ],
   "created_at": "2026-12-20T11:19:27+00:00",
   "started_at": "2026-12-21T00:19:17+00:00",
-  "finished_at": "2026-12-21T00:23:34+00:00",
+  "finished_at": "2026-12-21T00:25:08+00:00",
   "result": {
     "summary": "Fixed the watchdog verdict logic so an answer without a usable verdict is re-asked at the configured check interval with freshly collected evidence, is never counted, and never stops the watched call or raises on the model path; only five consecutive judge calls with no answer at all stop the call with the shared model-unavailability reason, identically on the command and model paths.\n\nThis retry addressed the review feedback on the previous attempt:\n- Re-asks after an unusable verdict now wait the configured check interval (`next_check = time.monotonic() + interval`) instead of re-asking in an immediate loop, on both the command path (`watch_process`) and the model path (`guard_call`); the command wait loop also wakes at the scheduled check time.\n- Evidence is reset after every check outcome, so each re-ask collects fresh elapsed time, output growth and tail, process tree, process state and live test progress; a healthy command that keeps producing output is not judged hung from a stale snapshot.\n- An unusable verdict still clears the consecutive-unanswered run without being counted and never adds a limit, counter or stop condition.\n- Updated `docs/liveness.md` and the `UnusableVerdict` docstring to state the re-ask happens after the same interval with a fresh record.\n- Reworked the repeated-unusable-verdict tests on both paths to be deterministic (gate-driven), assert interval-spaced re-asks and fresh evidence, and added tests proving fresh evidence prevents a false hung verdict on the command path and fresh evidence is seen on the model path.\n\nVerification: `python3 -m unittest discover -s tests -p test_watchdog.py` (41 tests, passed twice) and `python3 -m unittest discover -s tests -p test_model.py` (33 tests, passed); `compileall` clean.",
     "files_changed": [
@@ -512,7 +516,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "last_failure": {
