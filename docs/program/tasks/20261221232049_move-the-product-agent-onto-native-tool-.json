@@ -82,7 +82,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,11 +99,15 @@
     {
       "status": "running",
       "at": "2026-12-21T23:48:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:49:24+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-21T23:39:27+00:00",
-  "finished_at": "2026-12-21T23:48:02+00:00",
+  "finished_at": "2026-12-21T23:49:24+00:00",
   "result": {
     "summary": "Moved the product agent onto the shared native tool-calling foundation. The product agent now declares its stage actions once via an `ActionDeclaration` (`product_declaration()`): the read-only repository/web research actions (`list_files`, `read_file`, `search_files`, `web_search`, `web_fetch`), `update_product`, `size_request`, and the shared owner-question action `ask_owner` from the question mechanism. No action of another role's stage is offered.\n\nOn a tool-capable model service the declared actions are offered as native tool definitions and structured calls are carried out in order through one product turn runner (`_run_turn`), with each result fed back before the next model turn. Unknown actions, malformed arguments and semantically invalid arguments are not carried out and are reported back with a failure naming the offered actions. Research calls feed their observations back and continue; `update_product`, `size_request` and `ask_owner` record the agent's outcome and end the run. There is no turn, call or repetition cap or counter. Both `refresh` and `size` use the same declaration and rules, and produce the same recorded product description, decisions, sizing, roadmap entries and owner questions as the free-text path: existing decisions and roadmap items are still protected, explicit replacements are recorded without a question, contradictions produce one question with options, and split requests place later releases on the roadmap.\n\nOn a service without tool support the product agent keeps the free-text path, never attempts a tool call, and the same declaration accepts the structured action objects present in the free-text answer (including reporting an undeclared action object with the offered action names). The fixed free-text answer shape moved from the shared system prompts into the free-text-only instruction so the native instruction asks for declared tool calls, and the free-text legacy answer shapes still work on both paths. The coding agent, controller, chat agent and the shared foundation were not changed.\n\nTests added to `tests/test_product.py` cover: the exact offered action set and native vs free-text instructions on both entry points; unoffered and unusable calls reported with the offered actions; native product update parity with free-text, including history protection and explicit replacement without a question; native contradiction question with options; native one-release and several-release sizing parity including roadmap entries; every research action carried out natively in order; free-text structured action objects for update, sizing and question with no tool call attempted; free-text undeclared action reporting; and 25 repeated calls on both paths continuing without a counter. The existing product question test in `tests/test_question_native.py` was updated to assert the full stage declaration is offered instead of only the question action.",
     "plan_note": "the release review correction returned no respec changes",
@@ -342,6 +346,15 @@
         "detail": "branch push: push failed (no force-push is attempted): Connection closed by 140.82.121.3 port 22\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует."
       },
       "status": "failed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
