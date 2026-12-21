@@ -1,0 +1,60 @@
+{
+  "id": "20261221160935_make-the-engine-unit-suite-pass-again",
+  "title": "Make the engine unit suite pass again",
+  "spec": "docs/program/specs/20261221160935_make-the-engine-unit-suite-pass-again.md",
+  "summary": "Running the engine repository's own unit suite finishes with every test passing and no test weakened, skipped or removed, so the release's repository test gate is green.",
+  "requirements": [
+    "The engine's declared unit suite completes successfully and reports no failing, errored or skipped test.",
+    "Every test present in the declared unit suite before the change is still present, enabled and unweakened, and every executed test passes.",
+    "Any genuine defect exposed by the suite is corrected in product behaviour, so the passing result comes from fixed behaviour rather than from relaxed expectations."
+  ],
+  "acceptance": [
+    "The engine's declared unit suite completes successfully and reports no failing, errored or skipped test.",
+    "No existing test is deleted, skipped, disabled or loosened, and the suite runs every test it ran before, all of them passing.",
+    "The declared unit suite passes again on a fresh, unaided run of the engine, with no manual step and no outside service involved."
+  ],
+  "work_packages": [
+    {
+      "title": "Green engine unit gate",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API contract in the engine and removal of the legacy Telegram bot",
+  "release_id": "20261218194054217396_remove-the-legacy-built-in-telegram-bot-from-the",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-21T16:09:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-21T17:26:55+00:00"
+    }
+  ],
+  "created_at": "2026-12-21T16:09:35+00:00",
+  "started_at": "2026-12-21T17:26:55+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
