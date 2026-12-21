@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,11 +106,15 @@
     {
       "status": "running",
       "at": "2026-12-21T23:38:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-21T23:39:21+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-21T23:29:20+00:00",
-  "finished_at": "2026-12-21T23:38:36+00:00",
+  "finished_at": "2026-12-21T23:39:21+00:00",
   "result": {
     "summary": "Implemented native declared owner-question actions for the shared question mechanism and wired the product agent, planner and requirements writer to it.\n\nChanges:\n- `src/forgel/questions.py`: added the `ask_owner` `Action` declaration (question text, ordered options, optional multi-select, free-text answer, and several questions at once), entitlement-gated `declaration`/`native_supported` helpers, structured parsing of action arguments and plain-text answers, shared recording of one or several questions, native call reading, repeated-question lookup and actionable tool results. The requirements writer is now entitled alongside the product agent and planner.\n- `src/forgel/product.py`: the product agent offers and executes the native `ask_owner` action, rejects text questions when native support exists, uses the shared parser/recorder on the plain-text fallback, pauses on recorded questions, resumes with recorded answers and refuses to re-ask answered questions.\n- `src/forgel/planner.py`: the planning loop offers and executes the native `ask_owner` action, rejects text questions on the native path, uses the shared parser/recorder for several questions and multi-select on the fallback path, pauses planning on owner questions and refuses repeated questions. Requirements writer question suspensions pause the plan.\n- `src/forgel/specs.py`: the requirements writer offers and executes the native `ask_owner` action, rejects text questions on the native path, accepts the shared question shape on the plain-text fallback, records/suspends on questions via `SpecQuestion`, resumes from recorded answers and avoids re-asking answered questions.\n- `tests/test_question_native.py`: tests for the shared mechanism, entitlement/schema, invalid-answer retries without limits, the product agent, planner and requirements writer on both native and plain-text paths, identical recorded outcomes across paths, native rejection of text questions, and planner suspension on a writer question.\n\nValidation: the new tests pass (15 tests), existing planner, coding agent, native tool, chat/controller native, question, product and specification tests pass, and `python3 -m compileall -q -x templates src tests` exits clean.",
     "plan_note": "the release review correction returned no respec changes",
@@ -384,6 +388,15 @@
         "tag": "v0.16.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
