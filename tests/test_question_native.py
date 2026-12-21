@@ -14,7 +14,7 @@ from forgel.controller import controller_declaration
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ModelMessage, ModelReply, ScriptedModelClient, ToolCall
-from forgel.planner import plan_project
+from forgel.planner import PRODUCE_PLAN, plan_project
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.tasks import list_tasks
@@ -98,6 +98,15 @@ def _call(call_id: str, arguments: dict[str, Any]) -> ModelReply:
                 questions.QUESTION_CAPABILITY,
                 json.dumps(arguments),
             ),
+        ),
+    )
+
+
+def _plan_call(call_id: str) -> ModelReply:
+    return ModelReply(
+        "",
+        tool_calls=(
+            ToolCall(call_id, PRODUCE_PLAN, json.dumps(PLAN)),
         ),
     )
 
@@ -715,17 +724,18 @@ class PlannerQuestionNativeTest(QuestionCase):
         )
         self.assertEqual(paused.questions[0]["id"], pending[0].id)
         self.assertEqual(client.text_requests, [])
-        self.assertEqual(
-            [tool["function"]["name"] for tool in client.requests[0][1]],
-            [questions.QUESTION_CAPABILITY],
-        )
+        offered = [
+            tool["function"]["name"] for tool in client.requests[0][1]
+        ]
+        self.assertIn(PRODUCE_PLAN, offered)
+        self.assertIn(questions.QUESTION_CAPABILITY, offered)
 
         words = "Public, because the team checks it from outside."
         questions.answer(self.layout, pending[0].id, [], words)
         next_client = _ToolClient(
             [
                 _call("call-2", question),
-                ModelReply(json.dumps(PLAN)),
+                _plan_call("call-3"),
                 ModelReply(json.dumps(SPEC)),
             ],
             text_replies=[json.dumps({"sufficient": True, "findings": []})],
@@ -800,7 +810,7 @@ class PlannerQuestionNativeTest(QuestionCase):
         self._manifests()
         client = _ToolClient(
             [
-                ModelReply(json.dumps(PLAN)),
+                _plan_call("call-1"),
                 _call(
                     "call-2",
                     {

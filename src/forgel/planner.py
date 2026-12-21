@@ -32,8 +32,14 @@ from .environment import load_e2e_environment
 from .integration import integration_problem, integration_warning
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
 from .model_profiles import adapter_for
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    NATIVE_TOOL_INSTRUCTION,
+    TOOL_MARKUP_INSTRUCTION,
+)
 from .project_config import e2e_enabled
 from .model import (
     ModelClient,
@@ -61,6 +67,169 @@ from .web_tools import provider_for
 
 MAX_TASKS = 20
 DEFAULT_TASKS = 8
+
+PRODUCE_PLAN = "produce_plan"
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _integer_schema(description: str) -> dict[str, Any]:
+    return {"type": "integer", "description": description}
+
+
+_RESEARCH_ACTION_SPECS: dict[
+    str, tuple[str, dict[str, Any], tuple[str, ...]]
+] = {
+    "list_files": (
+        "List the files of a project repository or of one directory in it; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The directory to list, relative to the repository root; the "
+                "repository root when omitted."
+            ),
+        },
+        (),
+    ),
+    "read_file": (
+        "Read the numbered text of one file in a project repository; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The file to read, relative to the repository root."
+            ),
+            "offset": _integer_schema(
+                "The first line to read, starting at 1."
+            ),
+            "limit": _integer_schema("How many lines to read."),
+        },
+        ("path",),
+    ),
+    "search_files": (
+        "Search text or a regular expression in project repository files and "
+        "return the matching lines; read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "pattern": _text_schema(
+                "The text or regular expression to search for."
+            ),
+            "path": _text_schema(
+                "The directory or file to search, relative to the repository "
+                "root; the repository root when omitted."
+            ),
+            "glob": _text_schema("A file-name pattern to limit the search."),
+        },
+        ("pattern",),
+    ),
+    "web_search": (
+        "Search the web and return matching results with their links.",
+        {
+            "query": _text_schema("The search query."),
+            "limit": _integer_schema("The maximum number of results."),
+        },
+        ("query",),
+    ),
+    "web_fetch": (
+        "Fetch the readable text of one web page.",
+        {"url": _text_schema("The page address.")},
+        ("url",),
+    ),
+}
+
+_PRODUCE_PLAN_ACTION = Action(
+    PRODUCE_PLAN,
+    (
+        "Produce the complete ordered backlog of task intents for this "
+        "release: notes with the assumptions and ordering rationale, any "
+        "repositories to create or add, and the tasks in execution order."
+    ),
+    {
+        "notes": _text_schema(
+            "Assumptions and ordering rationale in a few sentences."
+        ),
+        "repositories": {
+            "type": "array",
+            "description": (
+                "Repositories to create or add before the tasks run."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": _text_schema("The repository identifier."),
+                    "role": _text_schema("The repository role."),
+                    "path": _text_schema(
+                        "The local path for an existing repository."
+                    ),
+                    "create": {
+                        "type": "boolean",
+                        "description": (
+                            "True to create a new repository, false to add "
+                            "an existing local one."
+                        ),
+                    },
+                    "private": {
+                        "type": "boolean",
+                        "description": "Whether a new repository is private.",
+                    },
+                    "org": _text_schema("The optional GitHub owner."),
+                    "description": _text_schema(
+                        "What the repository is for."
+                    ),
+                    "depends_on": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "Existing or earlier planned repository ids."
+                        ),
+                    },
+                },
+                "required": ["id"],
+            },
+        },
+        "tasks": {
+            "type": "array",
+            "description": "The task intents in execution order.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": _text_schema("A short imperative title."),
+                    "summary": _text_schema(
+                        "The outcome this task delivers and why it is "
+                        "needed."
+                    ),
+                    "repo_id": _text_schema(
+                        "One project repository id, or empty for the sole "
+                        "one."
+                    ),
+                },
+                "required": ["title"],
+            },
+        },
+    },
+    ("notes", "tasks"),
+)
+
+
+def planner_declaration() -> ActionDeclaration:
+    """The actions the planner may take in its stage.
+
+    Inspecting the project repositories and the public web, producing the
+    ordered backlog of task intents for the release and asking the owner a
+    clarifying question; no action of another role's stage is offered.
+    """
+
+    actions = [
+        Action(name, description, properties, required)
+        for name, (description, properties, required) in (
+            _RESEARCH_ACTION_SPECS.items()
+        )
+    ]
+    actions.append(_PRODUCE_PLAN_ACTION)
+    return questions.declaration(questions.PLANNER, actions)
 
 
 class PlanningError(RuntimeError):
@@ -583,6 +752,24 @@ def _cap(text: str, limit: int = MAX_READ_CHARS) -> str:
     )
 
 
+def _tool_arguments(call: Any) -> tuple[dict[str, Any] | None, str]:
+    """The arguments of one native call, or a failure the action reports."""
+
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, f"arguments are not valid JSON: {exc}"
+    else:
+        return None, "arguments cannot be interpreted"
+    if not isinstance(arguments, dict):
+        return None, "arguments must be a JSON object"
+    return arguments, ""
+
+
 def _apply_repositories(
     settings: Settings,
     ledger: Ledger,
@@ -1093,19 +1280,21 @@ def plan_project(
     usage = UsageCounter(model_client)
     model_client = usage
     native = questions.native_supported(model_client)
-    declaration = questions.declaration(questions.PLANNER)
+    declaration = planner_declaration()
     from . import conversation as conversation_store
     repos = manifest_entries(layout)
     known = [str(entry["id"]) for entry in repos]
     default_repo = known[0] if len(known) == 1 else ""
     if native:
         question_instruction = (
-            "The owner-question action is declared natively: when the owner "
-            "must decide an ambiguity, call that action with the question, "
-            "its ordered options and multi_select; ask one or several "
-            "questions at once. Never return a question object as JSON. "
-            "Return the plan JSON object as plain text when no owner "
-            "question is needed."
+            "The planner actions are declared natively: call the declared "
+            "research actions to inspect the repositories and the web, call "
+            "the produce_plan action with the complete plan (notes, "
+            "repositories and tasks) when you have enough context, and call "
+            "the owner-question action when the owner must decide an "
+            "ambiguity, with the question, its ordered options and "
+            "multi_select; ask one or several questions at once. Never "
+            "return a plan or a question object as JSON text."
         )
     else:
         question_instruction = (
@@ -1126,6 +1315,8 @@ def plan_project(
             + "\n\n" + question_instruction,
         ),
     ]
+    if native:
+        messages.append(ModelMessage("user", NATIVE_TOOL_INSTRUCTION))
     raw = ""
     parsed: (
         tuple[str, list[dict[str, Any]], list[dict[str, Any]]] | None
@@ -1166,47 +1357,131 @@ def plan_project(
                 ModelMessage("assistant", raw, tool_calls=reply_calls)
             )
             asked_records: list[questions.Question] = []
+            chosen_plan: (
+                tuple[str, list[dict[str, Any]], list[dict[str, Any]]] | None
+            ) = None
             for call in reply_calls:
                 call_id = str(getattr(call, "id", "") or "")
-                requests, error = questions.read_call(call)
-                if error:
-                    messages.append(
-                        ModelMessage("tool", error, tool_call_id=call_id)
-                    )
-                    continue
-                repeated = questions.repeated_request(requests, asked_before)
-                if repeated is not None:
+                name = str(getattr(call, "name", "") or "").strip()
+                if name not in declaration:
                     messages.append(
                         ModelMessage(
                             "tool",
-                            "call failed: that question is already answered "
-                            "by the owner; the recorded answer is binding. "
-                            "Do not ask it again.\n"
-                            + questions.decision_json(repeated),
+                            "call failed: unknown action "
+                            f"{name!r}; available actions: "
+                            + ", ".join(declaration.names),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                if name == questions.QUESTION_CAPABILITY:
+                    requests, error = questions.read_call(call)
+                    if error:
+                        messages.append(
+                            ModelMessage(
+                                "tool", error, tool_call_id=call_id
+                            )
+                        )
+                        continue
+                    repeated = questions.repeated_request(
+                        requests, asked_before
+                    )
+                    if repeated is not None:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                "call failed: that question is already "
+                                "answered by the owner; the recorded answer "
+                                "is binding. Do not ask it again.\n"
+                                + questions.decision_json(repeated),
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    try:
+                        recorded = questions.record(
+                            layout,
+                            questions.PLANNER,
+                            requests,
+                            session=goal,
+                        )
+                    except questions.QuestionError as exc:
+                        messages.append(
+                            ModelMessage(
+                                "tool", f"call failed: {exc}",
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    asked_records.extend(recorded)
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            questions.action_result(recorded),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                arguments, argument_error = _tool_arguments(call)
+                if argument_error:
+                    messages.append(
+                        ModelMessage(
+                            "tool", f"call failed: {argument_error}",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                assert arguments is not None
+                if name in RESEARCH_ACTIONS:
+                    research = provider_for(
+                        settings,
+                        project_model_name(layout.control),
+                        model_client,
+                    )
+                    try:
+                        observation = execute_repo_action(
+                            layout,
+                            repos,
+                            {"action": name, **arguments},
+                            research,
+                            actor="planner",
+                            stage="planning",
+                            work="release",
+                            work_id=release_id,
+                            title=plan_goal,
+                        )
+                    except RepoActionError as exc:
+                        observation = f"error: {exc}"
+                    messages.append(
+                        ModelMessage(
+                            "tool", _cap(observation),
                             tool_call_id=call_id,
                         )
                     )
                     continue
                 try:
-                    recorded = questions.record(
-                        layout,
-                        questions.PLANNER,
-                        requests,
-                        session=goal,
+                    chosen_plan = _parse_plan(
+                        json.dumps(arguments, ensure_ascii=False),
+                        known,
+                        default_repo,
+                        max_tasks,
                     )
-                except questions.QuestionError as exc:
+                except PlanningError as exc:
                     messages.append(
                         ModelMessage(
-                            "tool", f"call failed: {exc}",
+                            "tool",
+                            "call failed: the plan is invalid: "
+                            f"{exc}. Existing repositories are context: do "
+                            "not list one in repositories; use its id in a "
+                            "task.",
                             tool_call_id=call_id,
                         )
                     )
                     continue
-                asked_records.extend(recorded)
                 messages.append(
                     ModelMessage(
                         "tool",
-                        questions.action_result(recorded),
+                        "plan recorded",
                         tool_call_id=call_id,
                     )
                 )
@@ -1225,6 +1500,9 @@ def plan_project(
                     sizing,
                     sizing_statement,
                 )
+            if chosen_plan is not None:
+                parsed = chosen_plan
+                break
             continue
         page_before = conversation_store.page_request(raw)
         if page_before is not None:
@@ -1234,10 +1512,37 @@ def plan_project(
                     "user",
                     "Earlier conversation:\n"
                     + conversation_store.page_reply(layout, page_before)
-                    + "\n\nReply with another page request or the final "
-                    "plan JSON object.",
+                    + (
+                        "\n\nReply with another page request or call the "
+                        "declared produce_plan action."
+                        if native
+                        else "\n\nReply with another page request or the "
+                        "final plan JSON object."
+                    ),
                 )
             )
+            continue
+        if native:
+            objects = json_objects(raw)
+            if looks_like_tool_markup(raw):
+                correction = TOOL_MARKUP_INSTRUCTION
+            elif any(
+                questions.has_question_request(item) for item in objects
+            ):
+                correction = (
+                    "That reply carried a question as text, but the "
+                    "owner-question action is declared natively. Call that "
+                    "action now instead of writing the question as text."
+                )
+            else:
+                correction = (
+                    "That reply carried no declared planner action. Call the "
+                    "produce_plan action with the complete plan, a declared "
+                    "research action, or the declared owner-question action "
+                    "when the owner must decide an ambiguity."
+                )
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(ModelMessage("user", correction))
             continue
         objects = json_objects(raw)
         actions = [
