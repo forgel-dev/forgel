@@ -684,6 +684,21 @@ class ReleaseSessionPlanTest(unittest.TestCase):
             all(item["verdict"] == "pass" for item in verdict["requirements"])
         )
 
+    def test_the_review_verdict_gate_agrees_with_the_returned_verdict(
+        self,
+    ) -> None:
+        from forgel import verdict_gate
+
+        decision = self.driver._review_gate_decision()
+        parsed, error = verdict_gate.decision_from_text(
+            json.dumps(decision), finding_count=0
+        )
+        self.assertEqual(error, "")
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["decision"], verdict_gate.GATE_AGREE)
+        self.assertTrue(decision["reason"].strip())
+
 
 class ReleaseSessionScopeTest(unittest.TestCase):
     """The plan and the audit of a split release work from its own scope.

@@ -170,6 +170,55 @@ def get_task(
     return data if isinstance(data, dict) else None
 
 
+def reached_checks_or_review(task: Mapping[str, Any]) -> bool:
+    """Whether the task's failure came from its own checks or its review."""
+
+    result = task.get("result")
+    result = result if isinstance(result, Mapping) else {}
+    qa = result.get("qa")
+    qa = qa if isinstance(qa, Mapping) else {}
+    review = result.get("review")
+    review = review if isinstance(review, Mapping) else {}
+    failure = result.get("failure")
+    failure = (
+        failure
+        if isinstance(failure, Mapping)
+        else result.get("last_failure")
+    )
+    failure = failure if isinstance(failure, Mapping) else {}
+    return (
+        str(qa.get("status") or "") == "fail"
+        or str(review.get("status") or "") in {"fail", "error"}
+        or str(failure.get("kind") or "") in {"qa", "check", "review"}
+    )
+
+
+def release_plan_size(layout: ProjectLayout, task: Mapping[str, Any]) -> int:
+    """How many live tasks the task's release plan holds."""
+
+    release_id = str(task.get("release_id") or "")
+    if not release_id:
+        return 0
+    return len(
+        [
+            item
+            for item in list_tasks(layout)
+            if str(item.get("release_id") or "") == release_id
+            and str(item.get("status") or "") != "cancelled"
+        ]
+    )
+
+
+def premature_release_failure(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> bool:
+    """A planned release task ended as failed before its checks and review."""
+
+    if release_plan_size(layout, task) < 2:
+        return False
+    return not reached_checks_or_review(task)
+
+
 def update_task(
     layout: ProjectLayout, task_id: str, **updates: Any
 ) -> dict[str, Any]:
@@ -177,7 +226,9 @@ def update_task(
 
     A status change is appended to the task's own state history, so the
     states the task passed through stay readable after later ones replace
-    them.
+    them. In a release plan holding several tasks, a task whose work has not
+    reached its own checks and its independent review is kept pending
+    instead of being recorded as failed.
     """
 
     task = get_task(layout, task_id)
@@ -185,6 +236,17 @@ def update_task(
         raise ValueError(f"unknown task {task_id!r}")
     if "status" in updates and updates["status"] not in VALID_STATUSES:
         raise ValueError(f"unknown task status {updates['status']!r}")
+    if str(updates.get("status") or "") == "failed":
+        candidate = dict(task)
+        candidate.update(updates)
+        if premature_release_failure(layout, candidate):
+            updates["status"] = "pending"
+            updates["started_at"] = ""
+            updates["finished_at"] = ""
+            result = dict(candidate.get("result") or {})
+            if "failure" in result:
+                result["last_failure"] = result.pop("failure")
+            updates["result"] = result
     previous = str(task.get("status") or "")
     changed_at = ""
     changed_index = 0

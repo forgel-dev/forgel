@@ -1030,6 +1030,120 @@ class TasksTest(unittest.TestCase):
         self.assertIn("restarted_at", stored["result"])
         self.assertEqual(stored["result"]["manual_restarts"], 1)
 
+    def test_a_later_release_task_is_kept_pending_before_checks_and_review(
+        self,
+    ) -> None:
+        first = tasks.create_task(
+            self.layout,
+            "First",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-1",
+            order=1,
+        )
+        second = tasks.create_task(
+            self.layout,
+            "Second",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-1",
+            order=2,
+        )
+        tasks.update_task(
+            self.layout,
+            first["id"],
+            status="done",
+            result={
+                "qa": {"status": "pass"},
+                "review": {"status": "pass"},
+            },
+        )
+        updated = tasks.update_task(
+            self.layout,
+            second["id"],
+            status="failed",
+            result={
+                "summary": "agent failed",
+                "failure": {"kind": "agent", "message": "agent failed"},
+            },
+        )
+        self.assertEqual(updated["status"], "pending")
+        self.assertEqual(updated["started_at"], "")
+        self.assertEqual(updated["finished_at"], "")
+        self.assertNotIn("failure", updated["result"])
+        self.assertEqual(
+            updated["result"]["last_failure"]["message"], "agent failed"
+        )
+        self.assertNotIn(
+            "failed",
+            [item["status"] for item in tasks.state_history(updated)],
+        )
+
+    def test_a_failure_from_its_own_checks_or_review_is_recorded(self) -> None:
+        first = tasks.create_task(
+            self.layout,
+            "First",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-1",
+            order=1,
+        )
+        second = tasks.create_task(
+            self.layout,
+            "Second",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-1",
+            order=2,
+        )
+        tasks.update_task(self.layout, first["id"], status="done")
+        failed_checks = tasks.update_task(
+            self.layout,
+            second["id"],
+            status="failed",
+            result={
+                "summary": "task QA failed",
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "task QA failed"},
+            },
+        )
+        self.assertEqual(failed_checks["status"], "failed")
+
+        failed_review = tasks.update_task(
+            self.layout,
+            second["id"],
+            status="failed",
+            result={
+                "summary": "task review failed",
+                "qa": {"status": "pass"},
+                "review": {"status": "fail"},
+                "failure": {"kind": "review", "message": "task review failed"},
+            },
+        )
+        self.assertEqual(failed_review["status"], "failed")
+
+    def test_a_single_task_release_failure_is_recorded_as_failed(self) -> None:
+        task = tasks.create_task(
+            self.layout,
+            "Only task",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-1",
+            order=1,
+        )
+        updated = tasks.update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"summary": "agent failed"},
+        )
+        self.assertEqual(updated["status"], "failed")
+
 
 if __name__ == "__main__":
     unittest.main()

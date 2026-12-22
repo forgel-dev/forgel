@@ -344,6 +344,7 @@ SPEC_MARKER = "You are Forgel's requirements writer for exactly one"
 GATE_MARKER = "You are Forgel's release requirements gate"
 CODING_MARKER = "You are Forgel's coding agent for exactly one repository."
 REVIEW_MARKER = "You are an independent reviewer."
+VERDICT_GATE_MARKER = "You review one returned task review verdict"
 COMPLETION_MARKER = "You are the completion step, not the coding agent"
 REQUEST_MARKER = "You maintain the recorded product request for one milestone"
 
@@ -650,6 +651,17 @@ def _required_criteria(prompt: str) -> int:
         return 0
 
 
+def _review_gate_decision() -> dict[str, Any]:
+    """The review verdict gate's decision: the returned verdict holds."""
+
+    return {
+        "decision": "agree",
+        "reason": "The returned review verdict matches the recorded evidence.",
+        "findings": [],
+        "errors": [],
+    }
+
+
 def _review_verdict(prompt: str) -> dict[str, Any]:
     """The reviewer's verdict: a pass covering every acceptance criterion."""
 
@@ -801,6 +813,8 @@ class Bridge(threading.Thread):
             return self._coding()
         if REVIEW_MARKER in system:
             return _json(_review_verdict(prompt))
+        if VERDICT_GATE_MARKER in system:
+            return _json(_review_gate_decision())
         if COMPLETION_MARKER in system:
             return _json(self._completion(prompt))
         if REQUEST_MARKER in system:
