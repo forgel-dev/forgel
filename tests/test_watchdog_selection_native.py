@@ -822,39 +822,53 @@ class WatchdogJudgeNativeTest(unittest.TestCase):
         self,
     ) -> None:
         calls: list[int] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "judge_calls"
+            marker.write_text("", encoding="utf-8")
 
-        class Client:
-            supports_tools = False
+            class Client:
+                supports_tools = False
 
-            def complete(self, messages, model=None):
-                calls.append(1)
-                return "I cannot decide."
+                def complete(self, messages, model=None):
+                    calls.append(1)
+                    with marker.open("a", encoding="utf-8") as handle:
+                        handle.write(f"{len(calls)}\n")
+                    return "I cannot decide."
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(
-            os.environ,
-            {"FORGEL_WATCHDOG_AFTER": "0.1", "FORGEL_WATCHDOG_INTERVAL": "0.1"},
-        ):
-            code, output = watchdog.run_command(
-                _python(
-                    "import sys, time\n"
-                    "deadline = time.monotonic() + 0.8\n"
-                    "while time.monotonic() < deadline:\n"
-                    "    sys.stdout.write('tick\\n')\n"
-                    "    sys.stdout.flush()\n"
-                    "    time.sleep(0.02)\n"
-                    "print('done')\n"
-                ),
-                cwd=Path(tmp),
-                env=_env(),
-                context=self.CONTEXT,
-                diagnoser=Diagnoser(Client()),
-                log=lambda _m: None,
+            # The watched command ends only once the judge has answered more
+            # rounds than consecutive unanswered calls may stop, so the number
+            # of rounds does not depend on how fast this host is. The safety
+            # deadline ends the command when the judge is never asked again.
+            script = (
+                "import sys, time\n"
+                "from pathlib import Path\n"
+                f"marker = Path({str(marker)!r})\n"
+                "deadline = time.monotonic() + 15.0\n"
+                "while time.monotonic() < deadline:\n"
+                "    if len(marker.read_text().splitlines()) >= 6:\n"
+                "        break\n"
+                "    sys.stdout.write('tick\\n')\n"
+                "    sys.stdout.flush()\n"
+                "    time.sleep(0.02)\n"
+                "print('done')\n"
             )
+            with mock.patch.dict(
+                os.environ,
+                {"FORGEL_WATCHDOG_AFTER": "0.1", "FORGEL_WATCHDOG_INTERVAL": "0.1"},
+            ):
+                code, output = watchdog.run_command(
+                    _python(script),
+                    cwd=Path(tmp),
+                    env=_env(),
+                    context=self.CONTEXT,
+                    diagnoser=Diagnoser(Client()),
+                    log=lambda _m: None,
+                )
 
         self.assertEqual(code, 0)
         self.assertIn("done", output)
         self.assertNotIn("the watchdog stopped the command", output)
-        self.assertGreaterEqual(len(calls), 6)
+        self.assertGreater(len(calls), watchdog.no_verdict_checks())
 
 
 def _e2e_driver(name: str) -> Any:
