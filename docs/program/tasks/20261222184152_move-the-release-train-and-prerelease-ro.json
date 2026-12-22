@@ -54,7 +54,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_train_prerelease_native"
+  ],
   "assumptions": [],
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
@@ -74,7 +79,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -87,45 +92,323 @@
     {
       "status": "failed",
       "at": "2026-12-22T18:42:42+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-22T20:26:06+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T20:26:06+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T20:37:43+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
-  "started_at": "2026-12-22T18:42:40+00:00",
-  "finished_at": "2026-12-22T18:42:42+00:00",
+  "started_at": "2026-12-22T20:26:06+00:00",
+  "finished_at": "2026-12-22T20:37:43+00:00",
   "result": {
-    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "summary": "Moved the release train's delegated reviewer subagent and the prerelease release finalizer onto native structured action declaration and execution, keeping the existing plain-text path for models without the native facility. The release-train reviewer subagent now refuses a reply without a structured selection (text, fixed structured text or tool-call markup), returns a failed result for unknown or malformed calls, and asks again under the existing continuation rules with no counter or hard limit; the prerelease finalizer declares a single `propose_replacements` stage action through the shared native facility, applies the structured selection to replace internal alpha versions with the final release version, feeds malformed or stage-invalid calls back and asks again, and keeps the unchanged text path and replacement/state outcome for non-native models. Documentation states the behaviour at behaviour level. Added unit tests cover both roles on the native path, the no-selection and unknown/markup cases, the no-limit re-ask, the text fallback and equivalent outcomes.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
-    "files_changed": [],
-    "commands": [],
-    "test_output": "",
-    "assumptions": [],
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/prerelease.py",
+      "src/forgel/release_train.py",
+      "tests/test_release_train_prerelease_native.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "7d32404d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "0c23ded7"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "--",
+          "src/forgel/prerelease.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "0c23ded7^..0c23ded7"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "ea91308d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "ea91308d~1",
+          "ea91308d",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "ea91308d",
+          "--stat",
+          "--oneline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "08850063"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "9d324af5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--stat",
+          "--oneline",
+          "-14"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--grep",
+          "release train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--grep",
+          "prerelease"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "a28fe5d2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train_prerelease_native",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train_prerelease_native",
+          "tests.test_prerelease"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_activity_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/release_train.py",
+          "src/forgel/prerelease.py",
+          "tests/test_release_train_prerelease_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train_prerelease_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train_prerelease_native"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_asks_again_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_asks_again_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_asks_again_without_a_limit (0.978s)\nFORGEL_TEST_EVENT {\"duration\": 0.977566, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_asks_again_without_a_limit\", \"type\": \"test_finish\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_executes_the_structured_replacement\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_executes_the_structured_replacement\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_executes_the_structured_replacement (4.084s)\nFORGEL_TEST_EVENT {\"duration\": 4.083891, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_executes_the_structured_replacement\", \"type\": \"test_finish\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_refuses_markup_and_unknown_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_refuses_markup_and_unknown_action\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_refuses_markup_and_unknown_action (0.811s)\nFORGEL_TEST_EVENT {\"duration\": 0.81065, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_refuses_markup_and_unknown_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_rejects_fixed_text_and_asks_again\", \"type\": \"test_start\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_rejects_fixed_text_and_asks_again\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_rejects_fixed_text_and_asks_again (0.681s)\nFORGEL_TEST_EVENT {\"duration\": 0.681212, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_rejects_fixed_text_and_asks_again\", \"type\": \"test_finish\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_answer_performs_no_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_answer_performs_no_action\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_answer_performs_no_action (0.530s)\nFORGEL_TEST_EVENT {\"duration\": 0.530385, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_answer_performs_no_action\", \"type\": \"test_finish\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_fallback_reaches_the_same_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_fallback_reaches_the_same_state\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_fallback_reaches_the_same_state (0.670s)\nFORGEL_TEST_EVENT {\"duration\": 0.670355, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_prerelease_role_text_fallback_reaches_the_same_state\", \"type\": \"test_finish\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_asks_again_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_asks_again_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_asks_again_without_a_limit (0.199s)\nFORGEL_TEST_EVENT {\"duration\": 0.198815, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_asks_again_without_a_limit\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_declares_only_its_action\", \"type\": \"test_start\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_declares_only_its_action\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_declares_only_its_action (0.195s)\nFORGEL_TEST_EVENT {\"duration\": 0.195485, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_declares_only_its_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_refuses_markup_and_unknown\", \"type\": \"test_start\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_refuses_markup_and_unknown\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_refuses_markup_and_unknown (0.197s)\nFORGEL_TEST_EVENT {\"duration\": 0.197254, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_refuses_markup_and_unknown\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_rejects_fixed_text\", \"type\": \"test_start\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_rejects_fixed_text\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_rejects_fixed_text (0.218s)\nFORGEL_TEST_EVENT {\"duration\": 0.217902, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_rejects_fixed_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_text_fallback_matches_native\", \"type\": \"test_start\"}\nrunning tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_text_fallback_matches_native\npassed tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_text_fallback_matches_native (0.201s)\nFORGEL_TEST_EVENT {\"duration\": 0.201268, \"status\": \"passed\", \"test\": \"tests.test_release_train_prerelease_native.ReleaseTrainPrereleaseNativeTest.test_the_release_train_review_subagent_text_fallback_matches_native\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 11 tests in 8.767s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 11, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The release train role's remaining model-backed action at its stage is the delegated reviewer subagent (`report_findings`); the release auditor's native loop and the audit verdict gate were already converted by earlier tasks and were left unchanged.",
+      "The prerelease role's model-backed action is the release finalizer's version replacement action, now declared as `propose_replacements` through the shared native facility.",
+      "A native-capable model returning a structured selection with malformed arguments receives a failed tool result and is asked again (existing continuation rules); a well-formed selection that does not cover every internal version keeps the existing failure handling."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 0,
-      "estimated_input_tokens": 28295,
-      "provider_input_tokens": 0,
-      "provider_output_tokens": 0,
-      "cache_hit_tokens": 0,
-      "cache_miss_tokens": 0,
-      "estimated_tokens": 28295,
+      "model_calls": 96,
+      "estimated_input_tokens": 13395414,
+      "provider_input_tokens": 16232913,
+      "provider_output_tokens": 59779,
+      "cache_hit_tokens": 15993088,
+      "cache_miss_tokens": 239825,
+      "estimated_tokens": 239257,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "587a67b6d515dd5771e54d7374fae30e9944b560",
-      "head": "587a67b6d515dd5771e54d7374fae30e9944b560",
-      "commit": "",
-      "commits": []
+      "base": "aa621498667d5080828d539959cc30a1dba90b3e",
+      "head": "32d8c40a56a901366524ded3d540ea713c201bf8",
+      "commit": "32d8c40a56a901366524ded3d540ea713c201bf8",
+      "commits": [
+        "32d8c40a56a901366524ded3d540ea713c201bf8"
+      ]
     },
-    "failure": {
+    "report": "docs/program/agent/20261222184152_move-the-release-train-and-prerelease-ro.md",
+    "last_failure": {
       "kind": "infrastructure",
       "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
     },
-    "report": "docs/program/agent/20261222184152_move-the-release-train-and-prerelease-ro.md"
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1,
+    "failure": {}
   }
 }
