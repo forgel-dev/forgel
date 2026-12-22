@@ -81,7 +81,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,11 +110,15 @@
     {
       "status": "running",
       "at": "2026-12-22T20:45:28+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T20:46:25+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
   "started_at": "2026-12-22T20:39:05+00:00",
-  "finished_at": "2026-12-22T20:45:28+00:00",
+  "finished_at": "2026-12-22T20:46:25+00:00",
   "result": {
     "summary": "Moved the independent task reviewer onto native tool calling while keeping the text-answer path as fallback. The reviewer now declares only review-stage actions (the read-only inspection tools and two review decisions, pass and fail, each with the summary, requirements and blocking findings inputs), executes the structured calls it receives, runs read-only research calls and feeds their observations back, and records the verdict and blocking findings from the call arguments rather than from answer prose. Calls outside the review stage or malformed decision calls receive a failed tool result and never become a verdict. While native tool calling is available, an answer carrying no structured call (fixed JSON text, action syntax in text or action markup) is never accepted and the reviewer is asked again with no hard limit or retry counter. The existing text-answer path produces the same review outcome for services without native tool calling, and the existing native paths of the coding agent, controller and chat agent were left untouched. Documentation of engine behaviour was updated to describe the reviewer's native path. Tests were added for the declaration, stage-limited action set, native pass/fail execution, prose independence, research calls, refusal of out-of-stage and unstructured answers, repeated re-asking without a counter, text fallback and native/text equivalence; the existing native gate tests were adapted to the reviewer's native replies.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
@@ -387,6 +391,15 @@
         "tag": "v0.17.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
