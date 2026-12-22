@@ -1128,23 +1128,20 @@ def write_task_spec(
     delivered = question_store.deliveries(
         layout, question_store.REQUIREMENTS_WRITER
     )
+    delivered_ids = {item.id for item in delivered}
     declined = [
-        item for item in delivered if item.status == question_store.DECLINED
+        item
+        for item in question_store.all_questions(layout)
+        if item.agent == question_store.REQUIREMENTS_WRITER
+        and item.status == question_store.DECLINED
+        and (not item.session or item.session == goal)
     ]
-    if not declined:
-        declined = [
-            item
-            for item in question_store.all_questions(layout)
-            if item.agent == question_store.REQUIREMENTS_WRITER
-            and item.status == question_store.DECLINED
-        ]
     if declined:
         question_store.deliver(layout, delivered)
         raise SpecQuestion(declined)
     answered = [
         item for item in delivered if item.status == question_store.ANSWERED
     ]
-    delivered_ids = {item.id for item in delivered}
     recorded_answers = [
         item
         for item in question_store.all_questions(layout)

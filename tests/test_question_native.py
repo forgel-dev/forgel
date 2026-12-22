@@ -1041,6 +1041,39 @@ class RequirementsWriterQuestionNativeTest(QuestionCase):
         self.assertIn(words, prompt)
         self.assertIn(pending[0].id, prompt)
 
+    def test_a_declined_question_from_an_earlier_session_does_not_block(
+        self,
+    ) -> None:
+        earlier = questions.ask(
+            self.layout,
+            questions.REQUIREMENTS_WRITER,
+            "Where does the data live?",
+            OPTIONS,
+            session="An earlier release goal",
+        )
+        questions.decline(self.layout, earlier.id)
+        client = _ToolClient([ModelReply(json.dumps(SPEC))])
+        written = self._write(client)
+        self.assertEqual(written["requirements"], SPEC["requirements"])
+        self.assertEqual(client.text_requests, [])
+
+    def test_a_declined_question_of_the_current_session_suspends(self) -> None:
+        current = questions.ask(
+            self.layout,
+            questions.REQUIREMENTS_WRITER,
+            "Where does the data live?",
+            OPTIONS,
+            session="Bring the project to M1",
+        )
+        questions.decline(self.layout, current.id)
+        client = _ToolClient([])
+        with self.assertRaises(specs.SpecQuestion) as caught:
+            self._write(client)
+        self.assertEqual(
+            [item.id for item in caught.exception.questions], [current.id]
+        )
+        self.assertEqual(client.requests, [])
+
 
 if __name__ == "__main__":
     unittest.main()
