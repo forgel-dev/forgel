@@ -64,7 +64,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -81,11 +81,15 @@
     {
       "status": "running",
       "at": "2026-12-22T12:39:12+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T12:42:05+00:00"
     }
   ],
   "created_at": "2026-12-22T04:16:44+00:00",
   "started_at": "2026-12-22T10:09:56+00:00",
-  "finished_at": "2026-12-22T12:39:12+00:00",
+  "finished_at": "2026-12-22T12:42:05+00:00",
   "result": {
     "summary": "Implemented the multi-task release-session guarantees and restored the declared release-session e2e.\n\nChanges:\n- `src/forgel/tasks.py`: added `reached_checks_or_review`, `release_plan_size` and `premature_release_failure`; a task in a release plan holding several tasks that would be recorded as `failed` before its own checks or independent review have produced a failure is kept `pending` instead, with the failure preserved as `last_failure`. Failures coming from QA/checks or review still record `failed`, and single-task release failures keep their existing behaviour.\n- `tests/e2e/run_release_session_e2e.py`: the release-session bridge now answers the review verdict gate role deterministically (`agree` when the returned verdict matches the recorded evidence), so the planned tasks complete through their own checks and independent review. The full `release_lifecycle` scenario was run and passed, showing all three planned tasks in plan order completed with checks and review, and the release continuing from the first to the second to the third.\n- `tests/test_tasks.py`: added tests for a later release task kept pending before checks/review, failures from checks or review still recorded, and single-task release failures unchanged.\n- `tests/test_e2e.py`: added a test that the bridge's review verdict gate decision is a valid gate decision.\n\nVerification: `python3 -m unittest tests.test_tasks tests.test_e2e tests.test_release_train.ReleaseTrainTest.test_the_release_context_separates_stopped_from_done_tasks`, the related coding/QA/review suites, and `python3 -m compileall -q -x templates src tests` passed; `FORGEL_E2E_SCENARIOS=release_lifecycle PYTHONPATH=src python3 tests/e2e/run_release_session_e2e.py` passed in both the scenario checks and its repeat-order run.",
     "files_changed": [
@@ -707,6 +711,15 @@
         "tag": "v0.16.0-alpha.11"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
