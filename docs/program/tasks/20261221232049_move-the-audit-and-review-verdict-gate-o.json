@@ -83,7 +83,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -140,11 +140,15 @@
     {
       "status": "running",
       "at": "2026-12-22T16:43:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T16:48:23+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T16:33:28+00:00",
-  "finished_at": "2026-12-22T16:43:32+00:00",
+  "finished_at": "2026-12-22T16:48:23+00:00",
   "result": {
     "summary": "Addressed the review feedback by bringing the scripted end-to-end drivers in line with the verdict gate now asking the model on services without native tool support. run_self_hosting_e2e.py now supplies a gate agree response after the returned review verdict so the review verdict gate reaches a decision; run_control_e2e.py now supplies an agree response for both the review verdict gate and the audit verdict gate. Both declared end-to-end drivers now exit 0 (self-hosting and control extraction/acceptance scenarios), and the task's unit tests plus the e2e driver unit tests (`tests.test_e2e`) and `make lint` pass. No limit or retry counter was added, and the gate still asks the model on non-native services.",
     "plan_note": "the release review correction returned no respec changes",
@@ -774,7 +778,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "feedback": [
