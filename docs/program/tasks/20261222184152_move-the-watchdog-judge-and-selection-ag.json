@@ -109,7 +109,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -158,11 +158,15 @@
     {
       "status": "running",
       "at": "2026-12-22T21:02:54+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T21:06:29+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
   "started_at": "2026-12-22T21:01:12+00:00",
-  "finished_at": "2026-12-22T21:02:53+00:00",
+  "finished_at": "2026-12-22T21:06:29+00:00",
   "result": {
     "summary": "Addressed the QA failure in tests/test_watchdog_selection_native.py (test_repeated_text_answers_without_a_verdict_never_stop_a_command) by removing the wall-clock dependence: the watched command now runs until the stub judge client has answered 6 times (recorded in a marker file), with a 15s safety deadline, and the assertion checks more than `watchdog.no_verdict_checks()` judge rounds while the command still exits 0 after printing `done`. The test therefore fails only when the product counts an unusable answer toward the five-no-answer stop (or never asks the judge), not when a host is slow. Checked the sibling timing-based assertions in the same module: test_the_converted_judge_stopped_a_hung_command uses a 30s sleeping command with a hung verdict on the first judge call, so it needs one round inside 30s and is not round-count dependent; no change was needed there. The rest of the module and the earlier work (selection agent and liveness judge native tool calling, fallback paths, checks and the declared end-to-end selection scenario) are unchanged. Verified: the full task test set passes (98 tests, OK), and the rewritten test passed in repeated runs.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
@@ -586,6 +590,15 @@
         "tag": "v0.17.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
