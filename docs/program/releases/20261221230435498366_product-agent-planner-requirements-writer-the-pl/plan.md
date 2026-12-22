@@ -27,12 +27,12 @@ Product agent, planner, requirements writer, the planner gates that filter revie
 - `20261221232049_move-the-planner-gates-onto-native-tool-` — Move the planner gates onto native tool calling (main, done)
 - `20261221232049_move-the-planner-onto-native-tool-callin` — Move the planner onto native tool calling (main, done)
 - `20261221232049_move-the-product-agent-onto-native-tool-` — Move the product agent onto native tool calling (main, done)
-- `20261221232049_move-the-requirements-writer-onto-native` — Move the requirements writer onto native tool calling (main, pending)
+- `20261221232049_move-the-requirements-writer-onto-native` — Move the requirements writer onto native tool calling (main, done)
 - `20261222041644_keep-every-planned-task-of-a-release-run` — Keep every planned task of a release running to completion in the release session (main, pending)
-- `20261222041644_make-the-engine-unit-suite-pass-as-one-r` — Make the engine unit suite pass as one run (main, pending)
+- `20261222041644_make-the-engine-unit-suite-pass-as-one-r` — Make the engine unit suite pass as one run (main, done)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261221230435498366_product-agent-planner-requirements-writer-the-pl/audit.md`

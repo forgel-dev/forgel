@@ -35,9 +35,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "Release scope: \"Native tool calling for the roles that turn an owner request into work\" (bounded_scope empty, so the release request is the scope), narrowed by the owner's recorded answer q-f043c429db91 to the product agent, planner, requirements writer, the release requirements gate, the planner's correction decision, the audit/review verdict gate, and the shared owner-question mechanism, each with tests, the JSON/text fallback kept and no new hard limit. The later roadmap items (native tool calling for the remaining model-using roles with a real-run regression check, user messages in the daemon, SDK, Forgel Code, new Telegram bot) are recorded for later releases and were kept out of this judgement.\n\nDelivered: seven reviewed tasks (0 shared decision layer, 1 owner-question mechanism, 2 audit/review verdict gate, 3 release requirements gate + planner correction decision, 4 planner, 5 product agent, 6 requirements writer) map one-to-one onto the request and the owner's answer; every changed file is attributed to a reviewed task; the internal alpha version 0.16.0-alpha.7 is the correct pre-publication state. Role decisions were checked against the owner's real conversation: no invented owner decision and no unanswered or declined question was substituted.\n\nWhy it fails (blocking):\n- the recorded unit run of the main repository exited 1 (run_results unit index 1);\n- the declared e2e run run_release_session_e2e.py exited 1: release_lifecycle fails because the second and third planned tasks (\"Add the keybinding editor\", \"Add the help screen\") end failed with their checks and independent review never run;\n- the requirements writer now re-raises any declined requirements-writer question of the whole project, so one declined owner question permanently stops planning of every later release;\n- the review verdict gate returns a deterministic decision for model services without native tools, so the model judgement of findings is never made there, while the audit gate in the same release does make it through the text path: the JSON/text fallback required by the request is unreachable for this gate;\n- the shared native decision loop tells a role with no declared decision actions to \"call one of the declared decision actions\", and the tool-markup retry offers plain text while a decision-only role rejects plain text; with no counter this can spin the role indefinitely.\n\nNon-blocking: question-object misdetection in the shared question module, loose validation and missing preemption checkpoints in the verdict gate, e2e assertions weaker than the checks they are named for, and duplicated research action schemas between planner and requirements writer. Plan-time coverage was stale (verdict fail, tasks 5/6 conflict, \"no e2e for the gates\"); the delivered plan resolved the task conflict (task 2 owns the verdict gate, task 3 the planner gates) and task 3 delivered a real-engine e2e for the three gates that passes; the coverage below is corrected accordingly.",
+    "summary": "The release delivers its core request: the product agent, planner, requirements writer, the release requirements gate and planner correction decision, the audit/review verdict gate and the shared owner-question mechanism declare their stage actions natively, execute structured calls and keep the JSON/text path; each role has its own tests; no limit or retry counter was added; the repository unit suite is green (both recorded runs exit 0) and the new native-gate end-to-end scenario set passes (run_planner_gates_native_e2e exit 0). The recorded owner questions (including which gates the request covers) are answered and match the owner's real conversation, and no product decision was contradicted. However, the audit's own end-to-end runs show three of the eight declared end-to-end commands of the repository exiting non-zero, two of them directly after the review/audit verdict gate's new text-path model answer and one after task 7's own release-session review step, so the release cannot be published as delivered; two change blocks are also not attributed to the reviewed tasks that own them.",
     "report": "docs/program/releases/20261221230435498366_product-agent-planner-requirements-writer-the-pl/audit.md",
     "task_ids": [
       "20261221232049_extend-the-shared-native-tool-calling-la",
@@ -46,198 +46,109 @@
       "20261221232049_move-the-planner-gates-onto-native-tool-",
       "20261221232049_move-the-planner-onto-native-tool-callin",
       "20261221232049_move-the-product-agent-onto-native-tool-",
-      "20261221232049_move-the-requirements-writer-onto-native"
+      "20261221232049_move-the-requirements-writer-onto-native",
+      "20261222041644_keep-every-planned-task-of-a-release-run",
+      "20261222041644_make-the-engine-unit-suite-pass-as-one-r"
     ],
     "revisions": {
-      "20261221232049_extend-the-shared-native-tool-calling-la": "done|1c0e3994c79e9ca25ac94aa6e9a03911c8a0b4eb|0",
+      "20261221232049_extend-the-shared-native-tool-calling-la": "done|db46e1298cee32aeaba686c158b9ff709d65c3b4|0",
       "20261221232049_give-the-shared-owner-question-mechanism": "done|cc037b8387474f23ecd24d2a840a5630b559dcca|0",
-      "20261221232049_move-the-audit-and-review-verdict-gate-o": "done|d1c63a19b3cec0176dad3a00152891abc95754d3|0",
+      "20261221232049_move-the-audit-and-review-verdict-gate-o": "done|b62d374df70d8785d4ef039a52e1f753f530cc88|0",
       "20261221232049_move-the-planner-gates-onto-native-tool-": "done|a00c4428ab8255a066bf4834ef87a22d62add0fd|0",
       "20261221232049_move-the-planner-onto-native-tool-callin": "done|fe8bd45da8420ac7f691c97b4ab8dd676783e71a|0",
       "20261221232049_move-the-product-agent-onto-native-tool-": "done|f9c5eda9e7c4822d68f71c242cd05b8aa99095ac|0",
-      "20261221232049_move-the-requirements-writer-onto-native": "done|2f3b296cab7fcd497338fbfadc22c2cd1b96b5bf|0"
+      "20261221232049_move-the-requirements-writer-onto-native": "done|2fa07cfc7715f0a8e59090d5b0f85c86e3a9f8d8|0",
+      "20261222041644_keep-every-planned-task-of-a-release-run": "done|c3d10fe647575f74087ca66af761763ba4f91c45|0",
+      "20261222041644_make-the-engine-unit-suite-pass-as-one-r": "done|dee853a9d7d22bf6b043c0f799a205aefeeb5c5f|0"
     },
-    "at": "2026-12-22T04:16:44+00:00",
+    "at": "2026-12-22T16:33:28+00:00",
     "phase": "done",
-    "calls": 44,
+    "calls": 33,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict rests on evidence the record confirms: unit run index 1 exited 1, the declared release-session e2e exited 1 with the second and third planned tasks failed and unchecked, and each blocking code finding (unscoped declined-question lookup in write_task_spec, the review gate's non-native short-circuit that leaves the JSON/text path dead, contradictory retry wording in _run_native_decision) is verifiable in the diff and inside the release's owner-narrowed scope.",
+        "reason": "The fail verdict is supported by the recorded exit codes (run_self_hosting_e2e, run_control_e2e and run_release_session_e2e all exit 1) and each finding matches the diff and task records (verdict-gate text path breaking the scripted drivers, four failing owner-message scenarios after review, watchdog and e2e-registration files not attributed to any reviewed task), all findings stay inside the release scope confirmed by the owner's answer, and the blocking findings carry usable rework actions.",
         "errors": [],
-        "at": "2026-12-22T04:16:44+00:00",
+        "at": "2026-12-22T16:33:27+00:00",
         "verdict": "fail",
-        "findings": 10
+        "findings": 4
       }
     ],
     "scope": {},
-    "verdict_gate": {
-      "decision": "agree",
-      "reason": "The fail verdict rests on evidence the record confirms: unit run index 1 exited 1, the declared release-session e2e exited 1 with the second and third planned tasks failed and unchecked, and each blocking code finding (unscoped declined-question lookup in write_task_spec, the review gate's non-native short-circuit that leaves the JSON/text path dead, contradictory retry wording in _run_native_decision) is verifiable in the diff and inside the release's owner-narrowed scope.",
-      "errors": [],
-      "at": "2026-12-22T04:16:44+00:00",
-      "calls": 9
-    },
     "errors": 0,
     "findings": [
       {
         "kind": "code_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The audit's recorded unit run of the main repository exited with code 1, so the repository unit gate is not green for this change set.",
-        "behavior": "The engine repository's unit suite does not pass as a whole after this release's change set.",
-        "evidence": "run_results unit index 1: 'python3 -m unittest discover -s tests' in /Users/okalistratov/Documents/sites/metaharness, exit_code 1 (units page 1). The recorded output is truncated before the failure summary; the visible portion up to test_live_work shows only passing tests, so the failing case lies in the remainder of the suite.",
-        "suggestion": "Find the failing unit test of the full suite and repair the product behaviour or the test's premise, without weakening any test.",
+        "issue": "The declared release-session end-to-end run exits 1: four owner-message scenarios of tests/e2e/run_release_session_e2e.py end with the task recorded as failed after its review stage and the daemon exiting 1, although task 7's change added the review-verdict gate answer to that driver.",
+        "behavior": "In a real interactive release session, a task that gets an owner message while it runs must still reach completion through its own checks and its independent review; instead the task ends as failed, the runtime then calls the controlling agent (whose prompt the driver does not answer), the daemon exits 1 and the scenario's own fact 'the task resumed from the step it reached and completed' is false. The release-session end-to-end exercise therefore does not prove the behaviour task 7 was created for and fails on the very scenarios it was meant to make green.",
+        "task_id": "20261222041644_keep-every-planned-task-of-a-release-run",
+        "evidence": "e2e run 5 (run_release_session_e2e.py) exit 1. Pages 4-9 of the e2e results: scenarios owner_message_step_boundary, owner_message_other_agent, owner_message_task_respec and owner_message_roadmap_request all fail; step_boundary reports task_status 'failed', daemon exit 1 and unhandled controlling-agent prompts; other_agent reports roles [... 'completion', 'review', '', ...] with daemon exit 1; the verifier lines show 'the task resumed from the step it reached and completed [not holding]'. The diff of tests/e2e/run_release_session_e2e.py (task 7) adds VERDICT_GATE_MARKER and _review_gate_decision() but the scenarios still break right after the review/gate stage.",
+        "suggestion": "Make the review-verdict gate answer the driver supplies consistent with what the gate actually asks for in a service without native tools, so the review stage concludes and the task reaches completion through its review in every owner-message scenario.",
+        "action": "rework",
+        "feedback": [
+          "The declared release-session end-to-end run exits 1: the scenarios owner_message_step_boundary, owner_message_other_agent, owner_message_task_respec and owner_message_roadmap_request end with the task recorded as failed right after the review stage, the controlling agent invoked and the daemon exiting 1.",
+          "The review-verdict gate answer added to the release-session driver is not sufficient: after the reviewer's verdict the session still shows a run of further model calls with no role and the review never concludes. Check what the review verdict gate actually sends and expects when the model service does not report native tool support, and make the driver answer that request in the required form so the review completes.",
+          "The scenario's own acceptance fact 'the task resumed from the step it reached and completed' must hold, and every scenario of the run must pass, including the second, re-ordered pass."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The verdict gate's new text-path model call breaks two declared end-to-end commands of this repository: run_self_hosting_e2e.py exits 1 with the scripted model client out of responses and run_control_e2e.py exits 1 with the release never reaching publication.",
+        "behavior": "A service that does not report native tool support now gets the gate question as a model request instead of a decision derived from the recorded evidence alone, and the scripted end-to-end drivers of this repository do not supply that answer: the self-hosting run exhausts its scripted responses inside the runtime's decision path and the daemon stops with 'the controlling model is unavailable'; the control run writes its audit artifacts but never publishes, leaving the internal alpha version 0.1.0-alpha.1 in the product file, the control repository dirty and the release record in state 'running'. The unit tests of the gate path were updated with the extra gate answer, the declared end-to-end drivers were not.",
+        "task_id": "20261221232049_move-the-audit-and-review-verdict-gate-o",
+        "evidence": "e2e run 1 (run_self_hosting_e2e.py) exit 1: traceback at src/forgel/controller.py:1802 in decide -> src/forgel/model.py:1045 'scripted model client has no response left', surfacing as ModelUnavailable in src/forgel/daemon.py:828 handle_failure. e2e run 4 (run_control_e2e.py) exit 1: 'FAIL the release is published [local=[v0.1.0-alpha.1]]', 'FAIL the finalizer replaced the internal version in every product file [alpha in pyproject.toml]', 'FAIL the control repository has no pending local change ... audit-e2e.txt, audit-units.txt', 'FAIL the published release record reports complete publication [running]'. The change that adds the extra model turn is the removal of verdict_gate.deterministic_decision and of the text_fallback parameter in src/forgel/verdict_gate.py together with the new text prompt in src/forgel/task_review.py; the same diff updated tests/test_task_review.py, test_task_review_own_change.py, test_activity_stream.py and test_verdict_gate.py to add the gate answer, but not these end-to-end drivers.",
+        "suggestion": "Keep the text-path gate judgement, and make the repository's scripted and stub end-to-end drivers answer the gate the way the updated unit tests do, so both declared end-to-end commands exit 0 again.",
+        "action": "rework",
+        "feedback": [
+          "With the verdict gate now asking the model on services without native tool support, two declared end-to-end commands of this repository fail: run_self_hosting_e2e.py exits 1 because the scripted model client runs out of responses inside the runtime decision path, and run_control_e2e.py exits 1 because the release never reaches publication and its record stays 'running'.",
+          "The unit suites were updated to supply the gate's answer (tests/test_task_review.py, tests/test_task_review_own_change.py, tests/test_activity_stream.py, tests/test_verdict_gate.py) but the scripted and stubbed end-to-end drivers were not. Bring them in line so a run drives the review and audit verdict gates to a decision and both commands exit 0.",
+          "Do not weaken the gate back to a decision that skips the model on a non-native service, and do not add a limit or retry counter."
+        ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The watchdog change in src/forgel/watchdog.py (and tests/test_watchdog.py) is not part of the recorded change set of any release task and so reached the release unreviewed.",
+        "behavior": "A stack sample taken while a command is watched now stops at the watchdog's diagnosis budget instead of continuing behind the next check, a command that has already finished is no longer judged or stopped, and the next check is scheduled from the moment its own check started; this behaviour belongs to no reviewed task of this release.",
+        "evidence": "diff:main pages 2-3 change src/forgel/watchdog.py (stack_sample gains a seconds budget and loses its OSError/SubprocessError guard, _bounded_stack passes the budget, watch_process breaks when proc.poll() is not None, next_check becomes check_started + interval in watch_process and guard_call) plus 36 new lines in tests/test_watchdog.py. None of the recorded tasks 0, 1, 2, 3, 4, 5, 6, 7 lists src/forgel/watchdog.py or tests/test_watchdog.py in files_changed (task 0: native_tools; 1: planner/product/questions/specs; 2: release_train/task_review/verdict_gate; 3: environment.yaml/native_tools/planner/release_train/specs/e2e; 4: planner; 5: product; 6: specs; 7: tasks/e2e driver/test_e2e/test_tasks).",
+        "suggestion": "Keep the working behaviour; it only needs to pass through a reviewed task of its own with the behaviour stated in product terms.",
         "action": "new_task",
         "task": {
-          "title": "Make the engine unit suite pass as one run",
-          "request": "With this release's changes in place, the engine's complete unit test suite passes when it is run as a whole, and no unit test is weakened or removed to get there.",
+          "title": "Watchdog: end a stack sample at its budget and never judge or stop a command that already finished",
+          "request": "While a long-running command is watched, a stack sample taken from it ends when its time budget runs out instead of continuing behind the next check. A command that has already ended before the stopping check is left with its own exit code: it is not judged and not stopped. The next check of the watched command is scheduled from the moment its own check began, so a slow check does not shift the cadence. A model answer that carries no usable verdict is still asked again with no counter, and only a repeated total absence of an answer stops the process, identically on the command and the model path.",
           "acceptance": [
-            "The engine repository's unit test gate passes when the whole suite is run together.",
-            "No existing unit test expectation is relaxed to make the suite pass."
+            "A stack sample never keeps running past the watchdog's diagnosis budget.",
+            "A command that exits just before the stopping check ends with its own exit code, is not judged again and is not reported as stopped.",
+            "Repeated verdict-less answers are re-asked at the same cadence with no counter, and only repeated calls with no answer at all stop the process.",
+            "Unit tests cover each of these behaviours and pass in the repository suite."
           ],
           "repo_id": "main"
         }
       },
       {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The declared end-to-end run run_release_session_e2e.py failed (exit 1): scenario release_lifecycle ends its second and third planned tasks as failed with their checks and independent review never run.",
-        "behavior": "A release whose plan holds several tasks does not run them all to completion: the second task (Add the keybinding editor) and the third task (Add the help screen) end failed with no QA checks and no independent review, so the release-session user experience is broken.",
-        "evidence": "run_results e2e index 5 exit_code 1; e2e pages 4-7: 'FAIL the second planned task completes through its own checks and its independent review [task 20261222033047_add-the-keybinding-editor ... is failed; its own checks are not run (none); its independent review is not run]' and the same FAIL for 20261222033047_add-the-help-screen.",
-        "suggestion": "Repair the regression that stops later planned tasks in the release session and keep the declared scenario as the regression guard.",
-        "action": "new_task",
-        "task": {
-          "title": "Keep every planned task of a release running to completion in the release session",
-          "request": "In the release session, every task of a planned release runs through its own checks and its independent review and completes; a release whose plan holds several tasks never ends a later task as failed while its checks and review have not run.",
-          "acceptance": [
-            "The declared release-session end-to-end run passes with a plan of several tasks, each task reaching completion through its checks and its independent review."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "write_task_spec raises SpecQuestion on any declined requirements-writer question of the whole project, not only those of the current planning session, so one declined question permanently stops planning.",
-        "behavior": "Once the owner declines a requirements-writer question in any earlier planning session, every later task specification suspends on that old question and the plan waits for a decision the owner already gave; the release can never be planned again.",
-        "evidence": "src/forgel/specs.py write_task_spec (diff page 21): `declined = [item for item in question_store.all_questions(layout) if item.agent == question_store.REQUIREMENTS_WRITER and item.status == question_store.DECLINED]` with no session or delivery filter, whereas the answered lookup immediately below scopes with `item.session == goal or item.id in delivered_ids`; if declined is non-empty it delivers and raises SpecQuestion.",
-        "suggestion": "Scope the declined lookup to the current planning session or to questions delivered to this stage, mirroring the answered lookup.",
-        "action": "rework",
-        "task_id": "20261221232049_move-the-requirements-writer-onto-native",
-        "feedback": [
-          "In write_task_spec, restrict the DECLINED question lookup to the current planning session (session == goal) or to questions delivered to the requirements writer, exactly as the answered-question lookup does.",
-          "A declined question recorded in an earlier release or session must not raise SpecQuestion and must not pause planning of the current release; only a declined question of the current session may suspend the specification.",
-          "Add behaviour coverage showing that a declined requirements-writer question of an earlier session does not block a later task specification, while a declined question of the current session still suspends the plan."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The review verdict gate short-circuits to a deterministic decision for every model service without native tool support, so the model judgement of the returned review's findings never runs there.",
-        "behavior": "On a model service that cannot call tools, a returned task review verdict's blocking findings are never judged against the recorded evidence: the gate silently keeps or drops them by the deterministic consistency check, while the audit gate of the same release does judge findings through the text path on the same service. The JSON/text fallback the request requires for the gate is unreachable in the review path.",
-        "evidence": "src/forgel/task_review.py _review_verdict_gate (diff page 26): after review_result_errors it returns verdict_gate.deterministic_decision('review', parsed, evidence) whenever `not verdict_gate.supports_native_tools(client)`, before judge_verdict is reached; the call_text callback and the JSON fallback paragraph of REVIEW_VERDICT_GATE_PROMPT are therefore dead. release_train.py _audit_verdict_gate (diff page 19) passes both call_with_tools and call_text to the same judge_verdict.",
-        "suggestion": "Let the review gate judge findings on both native and text-only services, as the audit gate does.",
-        "action": "rework",
-        "task_id": "20261221232049_move-the-audit-and-review-verdict-gate-o",
-        "feedback": [
-          "Remove the non-native short-circuit in _review_verdict_gate that returns deterministic_decision before judge_verdict: on a text-only model client the gate must still judge the returned review's findings against the recorded evidence through judge_verdict with the text call path, exactly as _audit_verdict_gate does.",
-          "Cover both paths of the review gate: a native client issues agree/return with per-finding judgements, and a text-only client returns the gate JSON object and produces the same retained and rejected findings with their evidence."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The shared native decision loop sends retry instructions that contradict the role's declared actions: a role with no decision actions is told to call one, and a decision-only role is offered plain text it will reject.",
-        "behavior": "On a tool-capable service, a role whose declaration carries no decision action that returns an unusable text decision is asked to 'call one of the declared decision actions', which does not exist, and a decision-only role whose reply carries tool markup is told it may 'state your final answer as plain text' while the loop rejects plain text; with no counter the role can be asked again indefinitely.",
-        "evidence": "src/forgel/native_tools.py _run_native_decision (diff page 2): inside the `decision_names`-empty branch the text-decision failure path appends `ModelMessage('user', _decision_instruction(error, True))`, whose native wording is 'Call one of the declared decision actions now.'; the tool-markup branch appends TOOL_MARKUP_INSTRUCTION ('... or state your final answer as plain text.') even when decision_names is non-empty and plain text is rejected a few lines later.",
-        "suggestion": "Choose the retry wording from whether decision actions are declared and whether plain text is accepted.",
-        "action": "rework",
-        "task_id": "20261221232049_extend-the-shared-native-tool-calling-la",
-        "feedback": [
-          "In _run_native_decision, do not use the native decision wording when no decision actions are declared: tell the role to restate its decision in the required form instead of calling a non-existent decision action.",
-          "When decision actions are declared and the reply carries tool markup, do not offer plain text as an accepted answer; ask for a declared tool call.",
-          "Cover both cases: a role with no decision actions and a decision-only role that answers with tool markup or plain text."
-        ]
-      },
-      {
-        "kind": "code_defect",
+        "kind": "process_defect",
         "severity": "minor",
         "repo_id": "main",
-        "issue": "The shared question module treats any answer object carrying a question or questions field as an owner-question request even when it names a different action.",
-        "behavior": "A plain-text answer for another action that happens to include a question field is read as an owner question, so it can raise a question error or record an unintended question instead of returning the intended action.",
-        "evidence": "src/forgel/questions.py has_question_request (diff page 16): after the action == QUESTION_CAPABILITY check it returns True for a non-empty `questions` list or mapping and for a non-empty `question` string or mapping, regardless of a different action value present on the same object.",
-        "suggestion": "Treat an object as a question request only when its action is the question action or no action is named.",
-        "action": "rework",
-        "task_id": "20261221232049_give-the-shared-owner-question-mechanism",
-        "feedback": [
-          "In has_question_request, return False when an action is present and is not the question action, before inspecting question or questions; keep action-less objects as potential question requests.",
-          "Add behaviour coverage that an answer naming another action with an incidental question field is not read or recorded as an owner question."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The verdict gate accepts non-concrete errors, accepts finding judgements outside the returned verdict when it carries no findings, and sizes finding indexes inconsistently when a malformed finding is skipped.",
-        "behavior": "A return decision whose errors list holds only null is accepted and reports the text 'None' to the verdict producer; an agree decision can carry a judgement for finding index 1 when the verdict has no findings; when a non-mapping finding precedes a valid one, the valid finding's judgement is rejected as out of range.",
-        "evidence": "src/forgel/verdict_gate.py (diff page 28): normalize_gate_decision builds `error_list = [str(entry).strip() for entry in errors if str(entry).strip()]` so None becomes 'None'; _finding_judgements guards with `if finding_count and index > finding_count`, skipping the range check when finding_count is 0; gate_findings enumerates the raw list and skips non-mappings without reindexing while judge_verdict passes len(gate_findings(...)) as finding_count.",
-        "suggestion": "Accept only non-empty string errors, validate the index against the real finding count including zero, and use one index scheme for findings and judgements.",
-        "action": "rework",
-        "task_id": "20261221232049_move-the-audit-and-review-verdict-gate-o",
-        "feedback": [
-          "In normalize_gate_decision, ignore or reject error entries that are not strings with non-whitespace content; never stringify null or objects into an accepted error.",
-          "In _finding_judgements, apply the index range check even when the returned verdict carries zero findings.",
-          "Make gate_findings indexes and the count used for validation come from the same enumeration, and keep resolve_findings using those keys."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The verdict gate's native and text loops carry no preemption checkpoint, unlike the shared role-decision loops.",
-        "behavior": "A gate that repeatedly receives unusable decisions, tool markup or page requests keeps running with no point where an owner message or preemption can be taken, while every other converted role checks at each action.",
-        "evidence": "src/forgel/verdict_gate.py judge_verdict (diff pages 30-31): both while True loops iterate model turns and page_reader calls without calling preemption.checkpoint(); src/forgel/native_tools.py _run_native_decision and _run_text_decision call it before and after every executed action (diff pages 2-3).",
-        "suggestion": "Add preemption checkpoints around model turns and tool executions in the gate loops.",
-        "action": "rework",
-        "task_id": "20261221232049_move-the-audit-and-review-verdict-gate-o",
-        "feedback": [
-          "Call preemption.checkpoint() before and after each model turn and each page_reader or tool execution in both judge_verdict loops, matching the shared role-decision loops."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "Two end-to-end checks assert behaviour they do not exercise: the planner correction scenario returns a single call, and the audit gate scenario never tries an unsupported finding or inspects retained and rejected findings.",
-        "behavior": "The planner correction gate's ordered execution of several returned calls with their results fed back, and the audit gate's recorded-evidence rules for unsupported and supported findings, are claimed by the end-to-end run but not demonstrated by it.",
-        "evidence": "tests/e2e/run_planner_gates_native_e2e.py: run_planner_correction's responder returns one call in the decision turn and the check 'runs the returned calls in order' asserts only `not service.errors and len(correction_calls) == 3`; run_audit_verdict_gate uses only the supported FAIL_AUDIT finding and its check 'keeps its recorded-evidence rules' asserts only `not service.errors and len(gate_calls) == 4`; the audit run output (e2e page 26) shows those facts with only errors/gate_turns.",
-        "suggestion": "Return at least two calls in the planner correction turn and assert both results are fed back in order; add an unsupported finding to the audit gate scenario and assert it does not block and is recorded as rejected with the evidence relied on.",
-        "action": "rework",
+        "issue": "Registering the new declared end-to-end script in the project's declared end-to-end command set (src/forgel/test_wrapper.py and tests/test_project_test_environment.py) is not part of the change set recorded for task 3, which owns the declaration.",
+        "behavior": "The project's declared end-to-end set now carries the fifth scenario group of the new native-gate end-to-end script; the change belongs to the task that introduced and declared that script but is not attributed to it.",
+        "evidence": "diff:main page 2 adds 'run_planner_gates_native_e2e.py' to PROJECT_E2E_SCRIPTS in src/forgel/test_wrapper.py and page 4 raises the declared scenario count from 4 to 5 in tests/test_project_test_environment.py. Task 3 (20261221232049_move-the-planner-gates-onto-native-tool-) records environment.yaml and tests/e2e/run_planner_gates_native_e2e.py in files_changed but neither of these two files.",
+        "suggestion": "Attach the two files to the task that declared the new end-to-end script so the declaration is reviewed with the work it belongs to.",
         "task_id": "20261221232049_move-the-planner-gates-onto-native-tool-",
+        "action": "rework",
         "feedback": [
-          "In the planner correction scenario, return at least two native calls in one turn (one disallowed and one allowed) and assert the engine executes them in the returned order and sends both results back before the next model turn.",
-          "In the audit verdict gate scenario, include a finding the recorded evidence does not support and assert the gate does not enforce it as blocking while recording the evidence relied on and the retained and rejected findings."
+          "The registration of the new declared end-to-end script in the project's declared command list, together with the matching test change, is not part of this task's recorded change set although the task introduced and declared that script.",
+          "Record those two files on this task so the declaration is attributed and reviewed with the end-to-end work it belongs to; the behaviour itself is correct and stays."
         ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The native research action schemas are duplicated verbatim in the planner and in the requirements writer, so the two stage declarations can drift apart.",
-        "behavior": "No user-visible defect today: the planner and the requirements writer expose the same five research tools only because two copies of the same definition currently agree.",
-        "evidence": "src/forgel/planner.py _RESEARCH_ACTION_SPECS (diff page 3) and src/forgel/specs.py _RESEARCH_ACTION_SPECS (diff page 20) define identical descriptions, property schemas and required lists for list_files, read_file, search_files, web_search and web_fetch.",
-        "suggestion": "Keep one shared definition of the research action schemas that both stage declarations use.",
-        "action": "none"
       }
     ],
     "coverage": [
       {
-        "requirement": "Product agent declares its allowed stage actions through the provider's native tool-calling API and executes structured tool calls instead of text markup or guessed JSON",
+        "requirement": "Product agent declares its allowed stage actions through the provider's native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, keeping the text path",
         "tasks": [
           5
         ],
@@ -246,7 +157,7 @@
           "Returned structured calls are executed in order with results fed back; unoffered or unusable calls are reported with the offered action names",
           "Native and free-text sizing, product update, roadmap recording and contradiction question reach the same recorded state"
         ],
-        "evidence": "tests/test_product.py ProductNativeToolTest (native declaration, every action executed natively, repeated calls without a counter, free-text parity); task 5 test run OK and review pass"
+        "evidence": "tests/test_product.py ProductNativeToolTest (task 5 test run OK, review pass); repository unit suite exit 0 in this audit"
       },
       {
         "requirement": "Planner declares its allowed stage actions through the native tool-calling API and executes structured tool calls (research, owner question, plan production)",
@@ -255,10 +166,10 @@
         ],
         "acceptance": [
           "The planner declaration offers only its stage actions",
-          "A structured plan call yields the same plan as the text path; unknown or malformed calls are rejected with feedback",
-          "A model service without tool support keeps the text path; repeated unusable calls do not stop planning"
+          "A structured plan call yields the same plan as the text path",
+          "unknown or malformed calls are rejected with feedback and the last text path is kept for a service without tool support"
         ],
-        "evidence": "tests/test_planner_native.py PlannerNativeCase (declaration, outcome parity, research, multi-question pause/resume, no counter); tests/test_question_native.py; task 4 test run OK and review pass"
+        "evidence": "tests/test_planner_native.py PlannerNativeCase, tests/test_question_native.py (task 4 test run OK, review pass); unit suite exit 0"
       },
       {
         "requirement": "Requirements writer declares its allowed stage actions through the native tool-calling API and executes structured tool calls, keeping the free-text fallback",
@@ -270,7 +181,7 @@
           "Structured calls run in order with results fed back; unknown actions and unusable arguments become failure results without any counter",
           "The free-text path produces the same specification for a service without tool support"
         ],
-        "evidence": "tests/test_specs_native.py RequirementsWriterNativeTest and tests/test_question_native.py RequirementsWriterQuestionNativeTest; task 6 test run OK and review pass. NOTE: the declined-question handling added to write_task_spec breaks later planning (see finding)"
+        "evidence": "tests/test_specs_native.py RequirementsWriterNativeTest and tests/test_question_native.py RequirementsWriterQuestionNativeTest (task 6 test run OK, review pass); the declined-question handling is now scoped to the asking session, covered by two new tests in the audit diff; unit suite exit 0"
       },
       {
         "requirement": "The release requirements gate and the planner's correction decision declare their stage-allowed actions natively and reach their judgments through structured calls",
@@ -280,21 +191,23 @@
         "acceptance": [
           "Each gate declares only its stage actions and runs returned calls in order with results fed back",
           "Action syntax in prose and fixed JSON action text are asked again while native calls are available",
-          "Invalid, disallowed and repeated calls continue to judgment without a counter; the native and text paths reach the same judgment"
+          "the native and text paths reach the same judgment",
+          "A declared end-to-end run exercises the converted gates against the real engine"
         ],
-        "evidence": "tests/test_specs_native.py ReleaseRequirementsGateNativeTest, tests/test_planner_native.py PlannerNativeCase correction cases; tests/e2e/run_planner_gates_native_e2e.py scenarios release_requirements_gate and planner_correction_decision passed in the audit e2e run (exit 0)"
+        "evidence": "tests/test_specs_native.py ReleaseRequirementsGateNativeTest, tests/test_planner_native.py correction cases; tests/e2e/run_planner_gates_native_e2e.py exit 0 in this audit with its three scenarios green and a re-ordered repetition equal"
       },
       {
-        "requirement": "The audit/review verdict gate (the gate that judges a returned audit or review verdict against the recorded evidence and filters its findings) declares its decisions natively, acts on the structured choice, records decision, evidence and retained/rejected findings and keeps the returned verdict unchanged",
+        "requirement": "The audit/review verdict gate declares its decisions natively, acts on the structured choice, records decision, evidence and retained/rejected findings and keeps the returned verdict unchanged, keeping the JSON/text path for services without tools",
         "tasks": [
-          2
+          2,
+          3
         ],
         "acceptance": [
           "Only agree, return and context_page are offered; a structured decision is executed and an answer without a usable decision is asked again without a counter",
           "The gate records its decision, the evidence relied on and the retained and rejected findings while the returned verdict stays distinguishable",
-          "Findings the recorded evidence supports stay available for routing and reporting; unsupported findings do not block"
+          "A service without native tools reaches the gate's judgement through the text path instead of skipping the judgement"
         ],
-        "evidence": "tests/test_verdict_gate.py, tests/test_release_train.py audit-gate cases (routing of only supported findings, fail with an unsupported finding), tests/test_task_review.py review-gate cases, tests/verdict_gate_model_stub.py; e2e scenario audit_verdict_gate passed (exit 0). NOTE: the review gate skips the model judgement on services without native tools (see finding)"
+        "evidence": "tests/test_verdict_gate.py (text fallback now goes through the model and is equal to the native judgement), tests/test_task_review.py (text gate returns and re-obtains a verdict), tests/test_release_train.py audit-gate cases; the earlier gap where the review gate skipped the model judgement on non-native services is closed in this diff. Regression: run_self_hosting_e2e.py and run_control_e2e.py exit 1 (see findings)"
       },
       {
         "requirement": "The shared owner-question handling offers the question action natively to entitled roles, records the owner's answer and resumes the asking role, with the text/JSON path kept",
@@ -306,7 +219,7 @@
           "A role not entitled to ask the owner is never offered the owner-question action",
           "A question raised during planning suspends the plan and planning continues from the recorded owner answer instead of ending in an error"
         ],
-        "evidence": "tests/test_question_native.py NativeQuestionMechanismTest, PlannerQuestionNativeTest, ProductQuestionNativeTest, RequirementsWriterQuestionNativeTest, ProductQuestionFallbackTest; task 1 test run OK and review pass"
+        "evidence": "tests/test_question_native.py NativeQuestionMechanismTest, PlannerQuestionNativeTest, ProductQuestionNativeTest, RequirementsWriterQuestionNativeTest, ProductQuestionFallbackTest (task 1 test run OK, review pass); unit suite exit 0"
       },
       {
         "requirement": "Each covered role is proven by its own tests, including that a tool-capable service is not answered through text action syntax or fixed JSON",
@@ -323,7 +236,7 @@
           "Every role's own test module covers the native path, the free-text fallback and its stage-allowed action set",
           "A tool-capable model service that receives an action as text is asked again instead of the text being parsed"
         ],
-        "evidence": "tests/test_native_tools.py, test_product.py, test_planner_native.py, test_specs_native.py, test_verdict_gate.py, test_task_review.py, test_release_train.py, test_question_native.py; each task's recorded test run OK. NOTE: the audit's own full unit run of the repository exited 1 (see finding)"
+        "evidence": "tests/test_native_tools.py, test_product.py, test_planner_native.py, test_specs_native.py, test_verdict_gate.py, test_task_review.py, test_release_train.py, test_question_native.py; every task's recorded test run OK; both repository unit runs in this audit exit 0"
       },
       {
         "requirement": "No hard limit or retry counter is introduced that interrupts the development loop",
@@ -340,10 +253,10 @@
           "A role that keeps returning unusable or invalid calls is asked again until it states a decision or final answer",
           "A complete absence of an answer behaves identically on the native and the text path"
         ],
-        "evidence": "tests/test_native_tools.py test_no_counter_or_hard_limit_ends_the_repetition, test_decision_role_asks_again_without_a_limit, test_complete_absence_of_answer_is_identical_on_both_paths; tests/test_specs_native.py test_no_counter_interrupts_repeated_unusable_calls; tests/test_planner_native.py test_repeated_unusable_calls_do_not_stop_planning, test_native_correction_continues_after_invalid_calls_without_limit; tests/test_product.py test_repeated_calls_continue_without_a_counter_until_the_model_decides; tests/test_question_native.py test_invalid_answers_leave_the_question_pending_without_a_limit"
+        "evidence": "tests/test_native_tools.py test_no_counter_or_hard_limit_ends_the_repetition and test_decision_role_asks_again_without_a_limit; tests/test_specs_native.py test_no_counter_interrupts_repeated_unusable_calls; tests/test_planner_native.py test_repeated_unusable_calls_do_not_stop_planning; tests/test_product.py test_repeated_calls_continue_without_a_counter_until_the_model_decides; tests/test_question_native.py test_invalid_answers_leave_the_question_pending_without_a_limit; unit suite exit 0"
       },
       {
-        "requirement": "Existing native paths of the coding agent, controller and chat agent stay in force unchanged",
+        "requirement": "Existing native paths of the coding agent, controller and chat agent stay in force and existing behaviour does not regress",
         "tasks": [
           0,
           1,
@@ -351,25 +264,36 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ],
         "acceptance": [
-          "The coding agent, controlling agent and chat agent keep their native tool behaviour and their existing coverage passes unchanged"
+          "The coding agent, controlling agent and chat agent keep their native tool behaviour and their existing coverage passes unchanged",
+          "The existing suites and the declared end-to-end set pass"
         ],
-        "evidence": "each task review confirms those roles are untouched (files_changed contains only planner, product, specs, questions, release_train, task_review, verdict_gate, native_tools and their tests); existing suites pass in every task test run"
+        "evidence": "each task review confirms those roles are untouched; unit suite exit 0. NOT MET end to end: run_self_hosting_e2e.py, run_control_e2e.py and run_release_session_e2e.py exit 1 in this audit (see findings)"
       },
       {
-        "requirement": "A real engine end-to-end run proves the converted gates use native structured calls, reject text action syntax and fixed JSON, and the declared e2e environment carries it",
+        "requirement": "Multi-task release session: every planned task of a release runs through its own checks and independent review and completes, the release keeps going to the next planned task, and no task whose work has not reached its checks and review is recorded as failed",
         "tasks": [
-          3
+          7
         ],
         "acceptance": [
-          "The declared e2e command and its three named scenarios run from fresh state and pass against the real engine with a native-tool-capable model service",
-          "A regression to prose action syntax or fixed JSON action text fails the run"
+          "Multi-task release session — a task of such a release is recorded as complete together with the recorded results of its own checks and the verdict of its independent review",
+          "Multi-task release session — no task is recorded as failed at a moment when its own checks have not run and its independent review has not returned a verdict",
+          "Multi-task release session — after the first task completes the release is still running and takes up the next planned task until all are complete",
+          "Declared real-run evidence — the declared release-session exercise succeeds with a plan of several tasks and fails when any later task ends without them; re-ordered scenarios give the same outcome"
         ],
-        "evidence": "environment.yaml e2e and e2e_scenarios entries; tests/e2e/run_planner_gates_native_e2e.py; tests/test_e2e.py declared-commands check; audit e2e run exit 0 with release_requirements_gate, planner_correction_decision and audit_verdict_gate green and re-ordered repetition equal"
+        "evidence": "tests/test_tasks.py (5 new cases) pass in the unit suite exit 0. NOT MET: the declared release-session end-to-end run exits 1 and four owner-message scenarios fail, each ending with the task recorded as failed after its review stage and the daemon exiting 1 (see finding on task 7)"
       }
-    ]
+    ],
+    "verdict_gate": {
+      "decision": "agree",
+      "reason": "The fail verdict is supported by the recorded exit codes (run_self_hosting_e2e, run_control_e2e and run_release_session_e2e all exit 1) and each finding matches the diff and task records (verdict-gate text path breaking the scripted drivers, four failing owner-message scenarios after review, watchdog and e2e-registration files not attributed to any reviewed task), all findings stay inside the release scope confirmed by the owner's answer, and the blocking findings carry usable rework actions.",
+      "errors": [],
+      "at": "2026-12-22T16:33:27+00:00",
+      "calls": 20
+    }
   },
   "control_push": {},
   "finalized_at": "",
