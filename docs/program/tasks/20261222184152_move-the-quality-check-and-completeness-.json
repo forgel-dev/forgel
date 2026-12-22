@@ -65,7 +65,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e.NativeGateScenarioTest"
+  ],
   "assumptions": [],
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
@@ -93,7 +98,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,45 +111,987 @@
     {
       "status": "failed",
       "at": "2026-12-22T18:42:32+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-22T20:02:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T20:02:09+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T20:17:06+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
-  "started_at": "2026-12-22T18:42:26+00:00",
-  "finished_at": "2026-12-22T18:42:32+00:00",
+  "started_at": "2026-12-22T20:02:09+00:00",
+  "finished_at": "2026-12-22T20:17:06+00:00",
   "result": {
-    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "summary": "Recorded the real starting point and added the declared deterministic proof for both judgement gates. In the engine, the quality-check verdict and the release-completeness decision are the review and audit kinds of the shared verdict gate (`verdict_gate`); their native declarations (`verdict_gate_declaration(\"review\"|\"audit\")`), structured execution, text fallback and no-limit re-ask are already delivered from release 0.16.0, so no product-code conversion was needed. Added two new real-engine end-to-end scenarios to `tests/e2e/run_planner_gates_native_e2e.py` — `quality_check_verdict` (drives `task_review._review_verdict_gate`) and `completeness_decision` (drives `release_train._audit_verdict_gate`) — through the real model client over the local deterministic HTTP stand-in. Each scenario verifies the gate declares exactly its stage-allowed actions natively, rejects a reply carrying tool markup and fixed JSON prose while native calls are available and asks again, refuses a disallowed call and feeds its failed result back, runs a `context_page` call for the completeness gate, accepts the final structured decision, and yields the same verdict on the native and text-only fallback paths. Registered both scenarios in `environment.yaml`'s declared `e2e_scenarios` list, updated `tests/e2e/README.md`, and added a unit test asserting the contract and driver select both scenarios in order. Verified: `make lint`, `python3 -m unittest tests.test_e2e.NativeGateScenarioTest tests.test_e2e.DeclaredE2ETest tests.test_verdict_gate`, and the declared e2e command through `forgel.test_wrapper` with `FORGEL_E2E_SCENARIOS=quality_check_verdict,completeness_decision` (all scenarios passed in both orders, proving state reset).",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
-    "files_changed": [],
-    "commands": [],
-    "test_output": "",
-    "assumptions": [],
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_planner_gates_native_e2e.py",
+      "tests/test_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/task_qa.py",
+          "src/forgel/release_train.py",
+          "src/forgel/release.py",
+          "src/forgel/native_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "completeness",
+          "tests",
+          "src",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality check\\|completeness decision\\|quality_check\\|completeness_decision",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality",
+          "docs/program/state.md",
+          "docs/engine-behaviour.md",
+          "docs/agent-context.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-n",
+          "30",
+          "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-A",
+          "6",
+          "-B",
+          "2",
+          "quality",
+          "docs/program/plans/20261222181437_release-auditor-task-reviewer-release-tr.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-A",
+          "6",
+          "-B",
+          "2",
+          "completeness",
+          "docs/program/plans/20261222181437_release-auditor-task-reviewer-release-tr.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality_check\\|completeness_decision\\|quality-check\\|completeness-decision",
+          ".",
+          "--exclude-dir=.git",
+          "--exclude-dir=__pycache__"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "tests",
+          "-name",
+          "*native*",
+          "-o",
+          "-name",
+          "*planner_gates*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/releases/20261222181351284924_release-auditor-task-reviewer-release-train-prer/coverage.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "verdict\\|judge\\|quality",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "complete_with_tools",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^    def ",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "quality\\|completeness",
+          "docs/program/specs/20261222184152_move-the-task-reviewer-onto-native-tool-.md",
+          "docs/program/specs/20261222184152_move-the-release-train-and-prerelease-ro.md",
+          "docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_E2E_SCENARIOS\\|quality_check\\|completeness_decision",
+          "tests",
+          "environment.yaml",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality\\|complete",
+          "src/forgel/release.py",
+          "src/forgel/orchestrator.py",
+          "src/forgel/daemon.py",
+          "src/forgel/control.py",
+          "src/forgel/control_flow.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality\\|completeness\\|model call\\|judg",
+          "docs/engine-behaviour.md",
+          "docs/agent-context.md",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "role=",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client",
+          "src/forgel/task_qa.py",
+          "src/forgel/task_review.py",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "complete\\|quality\\|verdict\\|judge",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "is complete\\|is_complete\\|release_complete\\|completion\\|complete the\\|completeness",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "judge_verdict\\|decision_from_text\\|run_decision\\|verdict_gate_declaration",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality check\\|completeness decision\\|quality-check",
+          "docs/program/plans",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality\\|completeness",
+          "docs/program/requests/20261217183431176447_native-tool-calling-for-all-model-using-agents-with-next-rel.md",
+          "docs/program/requests/20261217164802051635_native-tool-calling-for-every-model-using-agent.md",
+          "docs/program/requests/20261216101752095894_native-tool-calling-for-every-model-using-agent.md",
+          "docs/program/requests/20261215193040339731_support-native-tool-calling-for-every-model-using-agent.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ModelClient",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client\\.complete\\|\\.complete(",
+          "src/forgel/prerelease.py",
+          "src/forgel/protocol.py",
+          "src/forgel/selection.py",
+          "src/forgel/watchdog.py",
+          "src/forgel/specs.py",
+          "src/forgel/planner.py",
+          "src/forgel/product.py",
+          "src/forgel/task_review.py",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def ",
+          "src/forgel/prerelease.py",
+          "src/forgel/protocol.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/selection.py",
+          "src/forgel/prompts.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "passed\\|passed\\?\\|checks\\? pass",
+          "src/forgel/release_train.py",
+          "src/forgel/task_review.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality\\|completeness",
+          "src/forgel/prompts.py",
+          "src/forgel/contract.py",
+          "src/forgel/runtime_model.py",
+          "src/forgel/state.py",
+          "src/forgel/control.py",
+          "src/forgel/control_flow.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality check\\|completeness decision\\|quality-check\\|completeness-decision",
+          "docs",
+          "PLAN.md",
+          "README.md",
+          "CHANGELOG.md",
+          "--exclude-dir=program"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "complete_with_tools\\|supports_tools\\|tool_calls",
+          "src/forgel/task_qa.py",
+          "src/forgel/orchestrator.py",
+          "src/forgel/control_flow.py",
+          "src/forgel/outcome.py",
+          "src/forgel/verdict_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "ModelMessage(",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "complete(",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "complete(",
+          "src/forgel/task_review.py",
+          "src/forgel/task_qa.py",
+          "src/forgel/prerelease.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality\\|completeness",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "complete\\|verdict\\|judge",
+          "src/forgel/native_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^    def \\|^class ",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^    def \\|^class ",
+          "src/forgel/control_flow.py",
+          "src/forgel/control.py",
+          "src/forgel/outcome.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality_check\\|completeness\\|quality-check\\|complete_release",
+          "src/forgel",
+          "tests",
+          "--exclude-dir=__pycache__"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"status\"\\|\"id\"",
+          "docs/program/releases/20261222181351284924_release-auditor-task-reviewer-release-train-prer/release.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"status\"\\|\"state\"",
+          "docs/program/tasks/20261222184152_move-the-release-auditor-onto-native-too.json",
+          "docs/program/tasks/20261222184152_move-the-task-reviewer-onto-native-tool-.json",
+          "docs/program/tasks/20261222184152_move-the-quality-check-and-completeness-.json",
+          "docs/program/tasks/20261222184152_move-the-release-train-and-prerelease-ro.json",
+          "docs/program/tasks/20261222184152_move-the-watchdog-judge-and-selection-ag.json",
+          "docs/program/tasks/20261222184152_move-the-adoption-repository-init-and-de.json",
+          "docs/program/tasks/20261222184152_prove-in-a-real-run-and-an-end-to-end-ch.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "complete_with_tools\\|native",
+          "tests/test_task_qa.py",
+          "tests/test_task_review.py",
+          "tests/test_prerelease.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality check",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "completeness decision",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "completeness",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "release.*complete\\|complete.*release\\|is complete\\|whether.*complete\\|completeness",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "checks passed\\|check passed\\|checks that passed\\|passed checks\\|task.*checks",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SCENARIO\\|_SCENARIO =\\|scenario_selection\\|run_.*(",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "cat",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "quality check\\|quality-check\\|completeness",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "quality check\\|completeness decision",
+          "docs",
+          "--exclude-dir=program"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"e2e\"",
+          "-A",
+          "12",
+          "docs/program/tasks/20261222184152_move-the-release-auditor-onto-native-too.json",
+          "docs/program/tasks/20261222184152_move-the-task-reviewer-onto-native-tool-.json",
+          "docs/program/tasks/20261222184152_move-the-release-train-and-prerelease-ro.json",
+          "docs/program/tasks/20261222184152_move-the-watchdog-judge-and-selection-ag.json",
+          "docs/program/tasks/20261222184152_move-the-adoption-repository-init-and-de.json",
+          "docs/program/tasks/20261222184152_prove-in-a-real-run-and-an-end-to-end-ch.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "quality check",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "completeness decision",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "2",
+          "quality check",
+          "docs/program/tasks/20261217191009_add-the-next-release-selection-stage-whe.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "2",
+          "quality check",
+          "docs/program/tasks/20261217191009_add-the-next-release-selection-stage-whe.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class ",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class ",
+          "src/forgel/task_qa.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/protocol.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "quality\\|completeness",
+          ".pytest_cache",
+          "tests/__pycache__"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rl",
+          "quality\\|completeness",
+          "docs/program/agent",
+          "--include=*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "docs/program/agent/20261222184152_move-the-task-reviewer-onto-native-tool-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "docs/program/agent/20261222184152_move-the-release-train-and-prerelease-ro.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "docs/program/agent/20261222184152_move-the-release-auditor-onto-native-too.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "quality",
+          "docs/engine-behaviour.md",
+          "PLAN.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "complete",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^#\\|^##\\|^###",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "model\\|client\\|llm",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "verify\\|quality\\|complet\\|check",
+          "src/forgel/task_qa.py",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class Environment\\|e2e_scenarios\\|def scenarios\\|scenarios:",
+          "src/forgel/environment.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_planner_gates_native_e2e\\|release_requirements_gate\\|audit_verdict_gate\\|planner_correction_decision",
+          "tests",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "REVIEW_VERDICT_GATE_PROMPT\\|AUDIT_VERDICT_GATE_PROMPT",
+          "tests",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|^def ",
+          "src/forgel/context_window.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def process_model",
+          "src/forgel/runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=quality_check_verdict,completeness_decision",
+          "python3",
+          "tests/e2e/run_planner_gates_native_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.NativeGateScenarioTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.DeclaredE2ETest",
+          "tests.test_e2e.NativeGateScenarioTest",
+          "tests.test_verdict_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "lint:",
+          "-A",
+          "4",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=quality_check_verdict,completeness_decision",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_planner_gates_native_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.NativeGateScenarioTest"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_e2e.NativeGateScenarioTest.test_the_driver_selects_the_two_gate_scenarios_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_e2e.NativeGateScenarioTest.test_the_driver_selects_the_two_gate_scenarios_in_order\", \"type\": \"test_start\"}\npassed tests.test_e2e.NativeGateScenarioTest.test_the_driver_selects_the_two_gate_scenarios_in_order (0.041s)\nrunning tests.test_e2e.NativeGateScenarioTest.test_the_two_gate_scenarios_are_declared_in_the_contract\nFORGEL_TEST_EVENT {\"duration\": 0.041435, \"status\": \"passed\", \"test\": \"tests.test_e2e.NativeGateScenarioTest.test_the_driver_selects_the_two_gate_scenarios_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_e2e.NativeGateScenarioTest.test_the_two_gate_scenarios_are_declared_in_the_contract\", \"type\": \"test_start\"}\npassed tests.test_e2e.NativeGateScenarioTest.test_the_two_gate_scenarios_are_declared_in_the_contract (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001219, \"status\": \"passed\", \"test\": \"tests.test_e2e.NativeGateScenarioTest.test_the_two_gate_scenarios_are_declared_in_the_contract\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 2 tests in 0.043s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 2, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The engine has no separate model-backed roles literally named quality check and completeness decision; the model-backed verification gates that declare stage actions, judge whether a task's recorded checks support its verdict, and decide whether a release audit is complete are the review and audit kinds of the shared verdict_gate. Both are already on native tool calling with the text fallback from release 0.16.0.",
+      "The text-only fallback inside the end-to-end scenarios hides native tool support on the same real model client and HTTP stand-in rather than introducing a separate fake product path."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 0,
-      "estimated_input_tokens": 29361,
-      "provider_input_tokens": 0,
-      "provider_output_tokens": 0,
-      "cache_hit_tokens": 0,
-      "cache_miss_tokens": 0,
-      "estimated_tokens": 29361,
+      "model_calls": 100,
+      "estimated_input_tokens": 44683295,
+      "provider_input_tokens": 50301372,
+      "provider_output_tokens": 97687,
+      "cache_hit_tokens": 49555584,
+      "cache_miss_tokens": 745788,
+      "estimated_tokens": 725692,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "9a7c2526c4ae7dbf9ca54b6695ade2d3f5d2bc80",
-      "head": "9a7c2526c4ae7dbf9ca54b6695ade2d3f5d2bc80",
-      "commit": "",
-      "commits": []
+      "base": "5d054d20254304daa95c9266048ce632e410544c",
+      "head": "b69aa14a8280571941ec62a3a26c90e888ae5e40",
+      "commit": "b69aa14a8280571941ec62a3a26c90e888ae5e40",
+      "commits": [
+        "b69aa14a8280571941ec62a3a26c90e888ae5e40"
+      ]
     },
-    "failure": {
+    "report": "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.md",
+    "last_failure": {
       "kind": "infrastructure",
       "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
     },
-    "report": "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.md"
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1,
+    "failure": {}
   }
 }
