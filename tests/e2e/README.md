@@ -1,6 +1,6 @@
 # Forgel E2E
 
-Seven end-to-end drivers live here:
+Eight end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
@@ -15,6 +15,8 @@ Seven end-to-end drivers live here:
 - `run_daemon_api_e2e.py` — the documented daemon API contract and test
   progress reporting against a real local daemon, declared in
   `environment.yaml`.
+- `run_planner_gates_native_e2e.py` — the planner-facing gates on native
+  tool calling in the real engine, declared in `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
 
 ## Self-hosting gate
@@ -454,6 +456,26 @@ events of the scenarios reach the watchdog while the run is still going and that
 a run without them, or one that loses them, is red. Correctness of the API
 documentation itself is judged by reviewing its text; no check of this gate
 reads documentation.
+
+## Planner gates native gate
+
+```bash
+python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py
+```
+
+The run exercises the real engine and its real model client against a local
+stand-in for the external model service that speaks native structured calls.
+It drives the release requirements gate, the planner's correction decision
+and the release audit's verdict gate through their real paths. Each role must
+declare only its stage-allowed actions natively, execute returned calls in
+order and receive their results back, and refuse action syntax in prose or a
+fixed JSON action while native calls are available; a regression that stops a
+role from declaring or using native structured calls fails the run even when
+the old text path would still reach the same outcome. Each role's scenario
+starts from a fresh engine home and project state, and the selection is
+repeated in another order to show that the reset is complete. Its named
+scenarios are `release_requirements_gate`, `planner_correction_decision` and
+`audit_verdict_gate`.
 
 ## Where the e2e lives
 
