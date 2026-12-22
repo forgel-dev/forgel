@@ -96,7 +96,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -113,11 +113,15 @@
     {
       "status": "running",
       "at": "2026-12-22T00:01:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T00:02:37+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-21T23:56:49+00:00",
-  "finished_at": "2026-12-22T00:01:35+00:00",
+  "finished_at": "2026-12-22T00:02:37+00:00",
   "result": {
     "summary": "Moved the requirements writer onto native tool calling. The role now declares exactly its planning-stage actions (repository inspection, repository search, public-web research and owner-question handling) through one shared declaration that drives both routes. On tool-capable services the model is offered those tools and every returned call is executed in order with each result fed back until the final specification is stated as plain text; undeclared actions, malformed arguments and missing required inputs yield tool failure results and the loop continues without any interrupting counter. Services without structured action support keep the existing free-text route, including research actions and owner questions written in the answer, with the native route never executing free-text action objects. Existing specification rules and sections are preserved in the native prompt, and the existing native-question assertion was re-aimed at the full declared set. Added the writer's own tests for the declaration boundary, native prompt/tools, ordered multi-call execution, failure results, unlimited continuation, fallback parity and rejection of text actions on native services. Verified with: python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs (40 tests passed).",
     "plan_note": "the release review correction returned no respec changes",
@@ -462,6 +466,15 @@
         "tag": "v0.16.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
