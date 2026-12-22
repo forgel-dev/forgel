@@ -96,7 +96,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -109,11 +109,19 @@
     {
       "status": "done",
       "at": "2026-12-22T00:18:44+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T00:18:50+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-22T00:19:41+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
-  "started_at": "2026-12-22T00:02:44+00:00",
-  "finished_at": "2026-12-22T00:18:44+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Moved the planner-facing gates onto native tool calling while preserving text fallback and existing judgments.\n\n- Release requirements gate (`src/forgel/specs.py`): added `release_review_declaration()` with only `context_page` and `submit_release_review`, a native prompt, and shared `run_decision` execution; kept structured-text action/JSON fallback, paged context, findings/coverage parsing, recorded owner questions/answers and assumption rejection.\n- Planner correction decision (`src/forgel/planner.py`): added `planner_correction_declaration()` with only `respec`, `revise` and `ask`; executes structured decisions through the shared layer, returns failed results for unknown/disallowed/malformed calls and continues without a new limit; keeps respec/revise/ask outcomes, recorded owner answers and text fallback.\n- Verdict gate (`src/forgel/release_train.py`): marked `agree`/`return` as decision actions, kept the existing native path, added structured action-text execution and failed-action results in the text fallback, and made the native path reject fixed JSON/action text.\n- Shared decision layer (`src/forgel/native_tools.py`): added a decision-role native instruction and required native decision calls when a tool-capable service offers decision actions; text-only services keep the same decision fallback.\n- Coverage (`tests/test_specs_native.py`, `tests/test_planner_native.py`, `tests/test_question_native.py`, `tests/test_release_train.py`): added per-role tests for stage-only declarations, native call order and result feedback, structured-text fallback equivalence, invalid/disallowed/repeated calls continuing past 25 rounds, rejection of action syntax and fixed JSON in native mode, and recorded owner questions/answers for both planner gates. Existing planner native tests now expect the release gate to use native tools on native-capable clients.\n\nValidation: changed test modules and new verdict-gate tests pass; `tests.test_release_train` (147 tests), `tests.test_activity_stream` (23 tests), and `make lint` passed.",
     "plan_note": "the release review correction returned no respec changes",
@@ -435,13 +443,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "FR-11 and AC-12 require a declared real end-to-end run proving native structured calls for the three roles",
-        "problem": "The task specification's End-to-end Scope is empty ('—') and the task metadata declares no e2e command or scenarios, so no declared end-to-end run can be executed for this task.",
-        "proposal": "Either declare the affected e2e command and named scenarios in the specification/task, or remove the declared end-to-end proof requirement from this task and leave it to the release that owns the real-run regression check."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "04008a8f5aed751d4e82107b69e83f5ecf64e9f2",
@@ -451,7 +452,23 @@
         "9d324af5eb126662880a87eebe6794c0fff659fa"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261221232049_move-the-planner-gates-onto-native-tool-.md"
+    "report": "docs/program/agent/20261221232049_move-the-planner-gates-onto-native-tool-.md",
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The specification contains no defect here. FR-11 and AC-12 require 'the declared real end-to-end run' and AC-11 requires that every new or changed check be observable through 'the project's declared verification process' — that declaration lives in the project's verification/end-to-end mechanism, not in the specification text. The revision history (1.1.0) explicitly records that the end-to-end command was deliberately removed from the specification so it carries no test command; the empty 'End-to-end Scope' field is therefore by design, and the Assumptions section already fixes how the run is performed (engine's own end-to-end scenario runs with externally supplied model answers, real runtime and gate paths exercised, deterministic with state reset). The requirement is achievable: the implementer registers the three role scenarios and their command in the project's end-to-end declaration as part of this task. Removing FR-11/AC-12 would delete the task's central anti-regression proof — that no gate falls back to action syntax in prose when native structured calls exist — and is not justified by the absence of a pre-written command in the spec."
+    ],
+    "rework_count": 1,
+    "feedback": [
+      "Follow the accepted specification as it stands; the planner rejected the deviation and confirmed the specification text has no defect. Its empty 'End-to-end Scope' field is by design (the spec carries no test command); FR-11/AC-12 and AC-11 instead require the implementer to register the three gate scenario(s) and their command in the project's declared end-to-end verification list as part of this task.",
+      "Missing deliverable: no real end-to-end run exists for the three gate roles. Commits 9d324af5 and 4b6776c4 change only src/forgel/native_tools.py, src/forgel/planner.py, src/forgel/release_train.py, src/forgel/specs.py and tests/test_planner_native.py, tests/test_question_native.py, tests/test_release_train.py, tests/test_specs_native.py; no tests/e2e scenario was added and the project's declared end-to-end list (environment.yaml 'e2e' / 'e2e_scenarios') is unchanged, so the new checks are not observable through the project's declared verification process (AC-11). The report assumption 'No e2e command or scenario was added because the specification's End-to-end Scope is empty' is not accepted.",
+      "Required result: a real engine run — real runtime and gate paths, model answers supplied from outside the product — covering the release requirements gate, the planner's correction decision and the audit/review verdict gate when the model service offers native structured calls, showing each role declares its stage actions and executes structured calls instead of action syntax in prose or guessed/fixed JSON action text.",
+      "Required anti-regression behaviour: the declared end-to-end check must fail when any of the three roles regresses to emitting action syntax in prose or fixed action text while native structured calls are available, and its scenarios must be deterministic with full state reset between scenarios or related groups (D-122).",
+      "Observed fact to account for: in the current engine, only the OpenAI-compatible HTTP model client implements the native structured-call entry point (src/forgel/model.py complete_with_tools at line 630 and the counting wrapper at line 1004); the script and bridge model clients have no such method. The external model service may be stubbed (it is external to the product), but the product's own runtime, gates and model-client path must be exercised for real, not a fake screen or simulated product path (D-019, D-071, end-to-end rules).",
+      "Keep all existing behaviour and previously delivered native paths unchanged, and add no test that inspects written guidance instead of behaviour (AC-11, D-123)."
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The specification contains no defect here. FR-11 and AC-12 require 'the declared real end-to-end run' and AC-11 requires that every new or changed check be observable through 'the project's declared verification process' — that declaration lives in the project's verification/end-to-end mechanism, not in the specification text. The revision history (1.1.0) explicitly records that the end-to-end command was deliberately removed from the specification so it carries no test command; the empty 'End-to-end Scope' field is therefore by design, and the Assumptions section already fixes how the run is performed (engine's own end-to-end scenario runs with externally supplied model answers, real runtime and gate paths exercised, deterministic with state reset). The requirement is achievable: the implementer registers the three role scenarios and their command in the project's end-to-end declaration as part of this task. Removing FR-11/AC-12 would delete the task's central anti-regression proof — that no gate falls back to action syntax in prose when native structured calls exist — and is not justified by the absence of a pre-written command in the spec.",
+      "retryable": false
+    }
   }
 }
