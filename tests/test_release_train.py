@@ -31,6 +31,7 @@ from forgel.providers.github import GithubProvider
 from forgel.providers.github_api import GithubAPIError
 from forgel.providers.github_auth import GithubCredentialMissingError
 from forgel.release_train import (
+    AUDIT_DECLARATION,
     AUDIT_PROMPT,
     AUDIT_VERDICT_GATE_DECLARATION,
     AUDIT_VERDICT_GATE_PROMPT,
@@ -4980,6 +4981,275 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["audit"]["verdict"], "pass")
         self.assertEqual(stored["audit"]["calls"], 2)
+
+    def test_the_auditor_declares_exactly_its_stage_actions(self) -> None:
+        release, task = self._release()
+        client = _GateToolClient(
+            [_submit_reply("audit-1", PASS_AUDIT)],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(client.audit_tools[0], AUDIT_DECLARATION.tool_specs())
+        names = [
+            str(tool["function"]["name"])
+            for tool in client.audit_tools[0]
+        ]
+        self.assertEqual(
+            names, ["context_page", "review_chunk", "submit_audit"]
+        )
+        for foreign in (
+            "report_findings",
+            "agree",
+            "return",
+            "read_file",
+            "write_file",
+            "produce_plan",
+            "run",
+        ):
+            self.assertNotIn(foreign, names)
+
+    def test_the_auditor_native_rejects_fixed_json_text(self) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativefixedjson",
+            title="Native fixed JSON",
+        )
+        client = _GateToolClient(
+            [ModelReply(PASS_AUDIT), _submit_reply("audit-1", PASS_AUDIT)],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 2)
+        self.assertEqual(
+            client.audit_requests[1][-2].content, PASS_AUDIT
+        )
+        correction = client.audit_requests[1][-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn(
+            "not accepted while native tools are available",
+            correction.content,
+        )
+        self.assertIn("submit_audit", correction.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 2)
+
+    def test_the_auditor_native_rejects_action_syntax_in_prose(self) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativeactionprose",
+            title="Native action prose",
+        )
+        action_text = json.dumps(
+            {
+                "action": "context_page",
+                "key": "observation",
+                "page": 1,
+            }
+        )
+        client = _GateToolClient(
+            [ModelReply(action_text), _submit_reply("audit-1", PASS_AUDIT)],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 2)
+        correction = client.audit_requests[1][-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn(
+            "not accepted while native tools are available",
+            correction.content,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 2)
+
+    def test_the_auditor_native_returns_failed_results_and_continues(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativebadcalls",
+            title="Native bad calls",
+        )
+        client = _GateToolClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "bad-name",
+                            "write_file",
+                            json.dumps({"path": "x.py"}),
+                        ),
+                    ),
+                ),
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall("bad-json", "context_page", "{not json"),
+                    ),
+                ),
+                _submit_reply("audit-1", PASS_AUDIT),
+            ],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 3)
+        unknown = client.audit_requests[1][-1]
+        self.assertEqual(unknown.role, "tool")
+        self.assertEqual(unknown.tool_call_id, "bad-name")
+        self.assertIn("call failed", unknown.content)
+        self.assertIn("unknown action", unknown.content)
+        self.assertIn("write_file", unknown.content)
+        malformed = client.audit_requests[2][-1]
+        self.assertEqual(malformed.role, "tool")
+        self.assertEqual(malformed.tool_call_id, "bad-json")
+        self.assertIn("call failed", malformed.content)
+        self.assertIn("not valid JSON", malformed.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 3)
+
+    def test_the_auditor_native_rejects_a_submit_beside_a_failed_call(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativemixed",
+            title="Native mixed calls",
+        )
+        client = _GateToolClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "bad-name",
+                            "write_file",
+                            json.dumps({"path": "x.py"}),
+                        ),
+                        ToolCall("audit-1", "submit_audit", PASS_AUDIT),
+                    ),
+                ),
+                _submit_reply("audit-2", PASS_AUDIT),
+            ],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 2)
+        follow_up = client.audit_requests[1]
+        results = {
+            message.tool_call_id: message.content
+            for message in follow_up
+            if message.role == "tool"
+        }
+        self.assertIn("call failed", results["bad-name"])
+        self.assertIn("unknown action", results["bad-name"])
+        self.assertIn(
+            "submit_audit was not recorded", results["audit-1"]
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 2)
+
+    def test_the_auditor_native_asks_again_without_a_limit(self) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativereask",
+            title="Native re-ask",
+        )
+        client = _GateToolClient(
+            [ModelReply(PASS_AUDIT)] * 6
+            + [_submit_reply("audit-1", PASS_AUDIT)],
+            [_gate_agree_reply()],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.audit_requests), 7)
+        for request in client.audit_requests[1:]:
+            correction = request[-1]
+            self.assertEqual(correction.role, "user")
+            self.assertIn(
+                "not accepted while native tools are available",
+                correction.content,
+            )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["verdict"], "pass")
+        self.assertEqual(stored["audit"]["calls"], 7)
+
+    def test_the_auditor_native_and_text_paths_record_the_same_result(
+        self,
+    ) -> None:
+        payload = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Only a style issue remains.",
+                "coverage": [
+                    {
+                        "requirement": "The widget is rendered",
+                        "tasks": [0],
+                        "acceptance": ["The widget is rendered"],
+                        "evidence": "the repository test passed",
+                    }
+                ],
+                "findings": [
+                    {
+                        "kind": "code_defect",
+                        "severity": "minor",
+                        "repo_id": "web",
+                        "issue": "The widget import is unused",
+                        "suggestion": "Remove the unused import",
+                        "action": "none",
+                    }
+                ],
+            }
+        )
+        text_release, text_task = self._release(
+            release_id="20261120120000_textsame",
+            title="Text same result",
+        )
+        text_client = ScriptedModelClient([payload, GATE_AGREE])
+        text_passed = self._audit_with_results(
+            text_release, text_task, text_client
+        )
+        native_release, native_task = self._release(
+            release_id="20261120120000_nativesame",
+            title="Native same result",
+        )
+        native_client = _GateToolClient(
+            [_submit_reply("audit-1", payload)],
+            [_gate_agree_reply("gate-1")],
+        )
+        native_passed = self._audit_with_results(
+            native_release, native_task, native_client
+        )
+
+        self.assertTrue(text_passed)
+        self.assertTrue(native_passed)
+        text_stored = load_release(
+            self.layout, str(text_release["id"])
+        )
+        native_stored = load_release(
+            self.layout, str(native_release["id"])
+        )
+        assert text_stored is not None and native_stored is not None
+        for field in ("verdict", "summary", "findings", "coverage"):
+            self.assertEqual(
+                text_stored["audit"][field],
+                native_stored["audit"][field],
+                field,
+            )
 
     def test_the_audit_report_states_the_release_scope_it_judged(
         self,

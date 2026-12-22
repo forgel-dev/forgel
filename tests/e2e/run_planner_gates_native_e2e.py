@@ -1075,6 +1075,7 @@ def run_audit_verdict_gate(tmp: Path) -> list[tuple[str, bool, str]]:
         )
         gate_declaration = AUDIT_VERDICT_GATE_DECLARATION
         gate_calls: list[dict[str, Any]] = []
+        auditor_bodies: list[dict[str, Any]] = []
         auditor_calls = 0
         probe = (
             "I will answer with "
@@ -1094,18 +1095,82 @@ def run_audit_verdict_gate(tmp: Path) -> list[tuple[str, bool, str]]:
                 }
             )
         )
+        audit_probe = (
+            "I will answer with "
+            + json.dumps(
+                {
+                    "action": "context_page",
+                    "key": "observation",
+                    "page": 1,
+                }
+            )
+            + ".\n"
+            + json.dumps(FAIL_AUDIT)
+        )
 
         def responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
             nonlocal auditor_calls
             role = request_role(body)
             if role == "auditor":
                 service.verify_declaration(body, role, AUDIT_DECLARATION)
+                auditor_bodies.append(dict(body))
                 auditor_calls += 1
                 if auditor_calls == 1:
+                    return text_reply(audit_probe)
+                if auditor_calls == 2:
+                    if not _text_contains(
+                        body,
+                        "not accepted while native tools are available",
+                    ) or audit_probe not in "\n".join(
+                        assistant_texts(body)
+                    ):
+                        service.fail(
+                            "the release auditor did not re-ask after a "
+                            "reply carrying action syntax and a fixed "
+                            "structured answer in text"
+                        )
+                    return tool_reply(
+                        [
+                            (
+                                "audit-bad",
+                                "write_file",
+                                {"path": "x.py", "content": "no"},
+                            ),
+                            (
+                                "audit-page",
+                                "context_page",
+                                {"key": "observation", "page": 1},
+                            ),
+                        ]
+                    )
+                if auditor_calls == 3:
+                    results = tool_results(body)
+                    if [call_id for call_id, _text in results] != [
+                        "audit-bad",
+                        "audit-page",
+                    ]:
+                        service.fail(
+                            "the release auditor did not run the returned "
+                            f"calls in order: "
+                            f"{[call_id for call_id, _ in results]!r}"
+                        )
+                    if results and not (
+                        "call failed" in results[0][1]
+                        and "write_file" in results[0][1]
+                    ):
+                        service.fail(
+                            "the release auditor did not return a failed "
+                            f"result for a disallowed call: {results[0][1]!r}"
+                        )
+                    if results and release_id not in results[1][1]:
+                        service.fail(
+                            "the release auditor did not feed the context "
+                            f"page back to the model: {results[1][1]!r}"
+                        )
                     return tool_reply(
                         [("audit-fail", "submit_audit", FAIL_AUDIT)]
                     )
-                if auditor_calls == 2:
+                if auditor_calls == 4:
                     if not _text_contains(
                         body, "The audit verdict gate reviewed your audit"
                     ) or GATE_ERROR not in "\n".join(user_texts(body)):
@@ -1295,6 +1360,66 @@ def run_audit_verdict_gate(tmp: Path) -> list[tuple[str, bool, str]]:
                     and len(release_tasks(layout, release_id)) == 1,
                     f"findings={audit.get('findings')!r} "
                     f"tasks={len(release_tasks(layout, release_id))}",
+                )
+            )
+            first_auditor = auditor_bodies[0] if auditor_bodies else {}
+            checks.append(
+                (
+                    "the release auditor declares only its stage actions "
+                    "natively",
+                    sorted(body_tool_names(first_auditor))
+                    == sorted(AUDIT_DECLARATION.names)
+                    and first_auditor.get("tools")
+                    == declaration_tools(AUDIT_DECLARATION)
+                    and first_auditor.get("tool_choice") == "auto",
+                    f"tools={body_tool_names(first_auditor)!r}",
+                )
+            )
+            second_auditor = (
+                auditor_bodies[1] if len(auditor_bodies) > 1 else {}
+            )
+            checks.append(
+                (
+                    "the release auditor does not accept action syntax in "
+                    "prose or a fixed structured answer in text while native "
+                    "calls are available",
+                    _text_contains(
+                        second_auditor,
+                        "not accepted while native tools are available",
+                    )
+                    and audit_probe
+                    in "\n".join(assistant_texts(second_auditor)),
+                    "the release auditor asked again for a declared "
+                    "structured call",
+                )
+            )
+            third_auditor = (
+                auditor_bodies[2] if len(auditor_bodies) > 2 else {}
+            )
+            auditor_results = tool_results(third_auditor)
+            checks.append(
+                (
+                    "the release auditor executes structured calls in order, "
+                    "returns a failed result for an unknown call and feeds "
+                    "the page back",
+                    [call_id for call_id, _text in auditor_results]
+                    == ["audit-bad", "audit-page"]
+                    and "call failed" in auditor_results[0][1]
+                    and "write_file" in auditor_results[0][1]
+                    and release_id in auditor_results[1][1],
+                    f"results={[call_id for call_id, _ in auditor_results]!r}",
+                )
+            )
+            checks.append(
+                (
+                    "the release auditor reaches its verdict from the "
+                    "submit_audit structured call",
+                    audit.get("verdict") == "pass"
+                    and audit.get("calls") == 4
+                    and len(auditor_bodies) == 4,
+                    f"verdict={audit.get('verdict')!r} "
+                    f"calls={audit.get('calls')!r} "
+                    f"turns={len(auditor_bodies)}",
                 )
             )
     finally:

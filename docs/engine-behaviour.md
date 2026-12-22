@@ -536,6 +536,18 @@ release is a new version, never a rewrite of the published one: a version that
 is already published is refused for a later change, and the published version's
 own record and its entry in the change history stay exactly as published.
 
+**The release auditor acts through declared actions.** The release auditor
+declares the actions valid at its stage to the model service through native
+tool calling and acts on the structured calls it returns, feeding each result
+back into the audit conversation until the audit verdict, with its summary,
+findings and coverage, is stated through the declared audit action. A call
+naming an unknown, disallowed or malformed action receives a failed result and
+the audit continues; an answer carrying action syntax or a fixed structured
+answer as text is not taken as the verdict, and the auditor is asked again
+without a repeat counter or hard limit. A model service without native tool
+calling, and answers supplied from outside the product, reach the same audit
+result through the plain text path.
+
 **Every verdict is judged before anything is published.** Every release audit
 result, whether it reports a pass or a fail, is judged before any publication
 step against the same recorded evidence the audit was performed on: the
@@ -630,6 +642,13 @@ confirm each of the following from the text above:
   no action, the runtime creates no task from a finding or a failed command,
   and a blocking finding without a usable action stops the release for the
   controlling agent;
+- the release auditor declares its stage actions through native tool calling,
+  executes the returned calls with their results fed back, returns a failed
+  result for an unknown, disallowed or malformed call and continues, refuses
+  action syntax or a fixed structured answer in text while native calls are
+  available and asks again without a repeat counter or hard limit, and reaches
+  the same audit result through the plain text path when the service lacks that
+  capability or the answers come from outside the product;
 - every audit result, pass or fail, is judged before publication on its
   recorded evidence, an incorrect result publishes nothing and is returned to
   the auditor with the concrete errors named, an answer without a valid verdict

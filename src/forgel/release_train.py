@@ -2721,73 +2721,11 @@ def _native_audit_turn(
         reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
         reply_text = str(getattr(reply, "text", "") or "")
         if not reply_calls:
-            parsed: dict[str, Any] | None = None
-            if reply_text.strip():
-                try:
-                    parsed = _parse_audit(reply_text)
-                except ValueError:
-                    parsed = None
-            if parsed is not None:
-                messages.append(ModelMessage("assistant", reply_text))
-                audit_action.finish(
-                    activity.STATE_COMPLETED,
-                    f"verdict {parsed.get('verdict')}",
-                )
-                return (
-                    parsed,
-                    reply_text,
-                    calls,
-                    corrections,
-                    audit_action.id,
-                )
-            request = _page_request(reply_text)
-            if request is not None:
-                key, page = request
-                text = _context_page_text(window, key, page)
-                messages.append(ModelMessage("assistant", reply_text))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        text
-                        + "\n\nCall the declared tools: context_page for "
-                        "another page, review_chunk for a reviewer "
-                        "subagent, or submit_audit for the final audit.",
-                    )
-                )
-                audit_action.finish(
-                    activity.STATE_COMPLETED, "requested a context page"
-                )
-                previous_audit = audit_action.id
-                continue
-            review = _review_request(reply_text)
-            if review is not None:
-                findings = _run_review_subagent(
-                    layout, release, review, client, log
-                )
-                messages.append(ModelMessage("assistant", reply_text))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Reviewer findings for "
-                        + ", ".join(review)
-                        + ":\n"
-                        + findings
-                        + "\n\nRe-check each concrete finding against the "
-                        "diff pages yourself, then submit the final audit "
-                        "with submit_audit.",
-                    )
-                )
-                audit_action.finish(
-                    activity.STATE_COMPLETED,
-                    "requested a reviewer subagent",
-                )
-                previous_audit = audit_action.id
-                continue
             corrections += 1
             previous_audit = audit_action.id
             log(
                 f"[release] {release['id']}: the auditor reply had no "
-                f"verdict; asking again ({corrections})"
+                f"usable structured call; asking again ({corrections})"
             )
             log(f"[release] {release['id']}: auditor reply:\n{reply_text}")
             audit_action.finish(
@@ -2804,11 +2742,12 @@ def _native_audit_turn(
                 )
             else:
                 reminder = (
-                    "Your previous message contained no audit verdict. "
-                    "Call the submit_audit tool with \"verdict\" set to "
-                    "\"pass\" or \"fail\", plus \"summary\", \"findings\" "
-                    "and \"coverage\". Use context_page or review_chunk "
-                    "first when needed."
+                    "An audit verdict or tool request written as text is "
+                    "not accepted while native tools are available. Call "
+                    "the declared tools: context_page, review_chunk or "
+                    "submit_audit with \"verdict\" set to \"pass\" or "
+                    "\"fail\", plus \"summary\", \"findings\" and "
+                    "\"coverage\"."
                 )
             messages.append(ModelMessage("user", reminder))
             continue
@@ -2828,9 +2767,9 @@ def _native_audit_turn(
             if action is not None and action.name == "submit_audit"
         ]
         others = [
-            action
-            for _call_id, action, _failure in entries
-            if action is not None and action.name != "submit_audit"
+            (call_id, action, failure)
+            for call_id, action, failure in entries
+            if action is None or action.name != "submit_audit"
         ]
         if submits and others:
             for call_id, action, failure in entries:
