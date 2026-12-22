@@ -43,8 +43,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forgel import questions, release_train, specs  # noqa: E402
+from forgel import questions, release_train, specs, task_review  # noqa: E402
 from forgel.config import Settings  # noqa: E402
+from forgel.context_window import ContextWindow, Item  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.model import build_model_client  # noqa: E402
@@ -74,10 +75,14 @@ import scenario_progress  # noqa: E402
 REQUIREMENTS_GATE_SCENARIO = "release_requirements_gate"
 CORRECTION_SCENARIO = "planner_correction_decision"
 VERDICT_GATE_SCENARIO = "audit_verdict_gate"
+QUALITY_CHECK_SCENARIO = "quality_check_verdict"
+COMPLETENESS_SCENARIO = "completeness_decision"
 SCENARIOS = (
     REQUIREMENTS_GATE_SCENARIO,
     CORRECTION_SCENARIO,
     VERDICT_GATE_SCENARIO,
+    QUALITY_CHECK_SCENARIO,
+    COMPLETENESS_SCENARIO,
 )
 
 RELEASE_REVIEW_OK = {
@@ -313,6 +318,8 @@ def request_role(body: Mapping[str, Any]) -> str:
         return REQUIREMENTS_GATE_SCENARIO
     if system == AUDIT_VERDICT_GATE_PROMPT:
         return VERDICT_GATE_SCENARIO
+    if system == task_review.REVIEW_VERDICT_GATE_PROMPT:
+        return QUALITY_CHECK_SCENARIO
     if system == AUDIT_PROMPT:
         return "auditor"
     users = user_texts(body)
@@ -1295,12 +1302,598 @@ def run_audit_verdict_gate(tmp: Path) -> list[tuple[str, bool, str]]:
     return checks
 
 
+class TextOnlyModelClient:
+    """The real model client with native tool support unavailable."""
+
+    supports_tools = False
+    answers_local = True
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+
+    def complete(
+        self,
+        messages: Sequence[Any],
+        model: str | None = None,
+    ) -> str:
+        return self.inner.complete(messages, model=model)
+
+
+def _gate_verdict_view(decision: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "decision": decision.get("decision"),
+        "reason": decision.get("reason"),
+        "errors": list(decision.get("errors") or []),
+        "retained_findings": list(decision.get("retained_findings") or []),
+        "rejected_findings": list(decision.get("rejected_findings") or []),
+        "evidence": decision.get("evidence"),
+    }
+
+
+def run_quality_check_verdict(tmp: Path) -> list[tuple[str, bool, str]]:
+    checks: list[tuple[str, bool, str]] = []
+    settings = base_settings(tmp)
+    ledger = Ledger(settings.db_path)
+    try:
+        project, layout, _repo = attach_single_repo(
+            settings, ledger, "Quality check verdict native"
+        )
+        task = create_task(
+            layout,
+            "Add a widget",
+            ["Add a widget", "Save the widget"],
+            ["The widget is rendered", "The widget is saved"],
+            repo_id="main",
+            release_id="20261120120000_widget",
+            release_class="minor",
+            summary="Adds a widget to the page",
+        )
+        stored = get_task(layout, str(task["id"])) or task
+        parsed = {
+            "verdict": "fail",
+            "summary": "Saving the widget does not work.",
+            "requirements": [
+                {
+                    "requirement": "The widget is rendered",
+                    "verdict": "pass",
+                    "note": "",
+                },
+                {
+                    "requirement": "The widget is saved",
+                    "verdict": "fail",
+                    "note": "not saved",
+                },
+            ],
+            "blocking": ["The change breaks the widget save"],
+        }
+        evidence = {
+            "criteria": ["The widget is rendered", "The widget is saved"],
+            "qa_status": "pass",
+            "checks": [
+                {
+                    "criterion": "unit suite",
+                    "command": "python3 -m unittest",
+                    "verdict": "pass",
+                    "exit_code": 0,
+                }
+            ],
+        }
+        declaration = task_review.REVIEW_VERDICT_GATE_DECLARATION
+        findings = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded failing criterion supports the finding.",
+                "evidence": "recorded QA outcome pass and failing criterion",
+            }
+        ]
+        gate_calls: list[dict[str, Any]] = []
+        probe = (
+            "I will answer with "
+            + json.dumps(
+                {
+                    "action": "agree",
+                    "reason": "The verdict is supported.",
+                    "findings": findings,
+                }
+            )
+            + ".\n"
+            + json.dumps(
+                {
+                    "decision": "agree",
+                    "reason": "The verdict is supported.",
+                    "findings": findings,
+                    "errors": [],
+                }
+            )
+        )
+
+        def responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            if system_text(body) != task_review.REVIEW_VERDICT_GATE_PROMPT:
+                service.fail(
+                    "the quality check scenario saw an unexpected model "
+                    f"request: {system_text(body)[:80]!r}"
+                )
+                return text_reply("unexpected request")
+            gate_calls.append(body)
+            service.verify_declaration(
+                body, QUALITY_CHECK_SCENARIO, declaration
+            )
+            if len(gate_calls) == 1:
+                return text_reply(probe)
+            if len(gate_calls) == 2:
+                if not _text_contains(
+                    body, "Call the agree or return tool now."
+                ):
+                    service.fail(
+                        "the native quality check gate did not re-ask after "
+                        "a reply carrying action syntax and fixed JSON"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "gate-bad",
+                            "write_file",
+                            {"path": "x.py", "content": "no"},
+                        )
+                    ]
+                )
+            if len(gate_calls) == 3:
+                results = tool_results(body)
+                if [call_id for call_id, _text in results] != ["gate-bad"]:
+                    service.fail(
+                        "the quality check gate did not return the failed "
+                        f"call result: {results!r}"
+                    )
+                elif not (
+                    "call failed" in results[0][1]
+                    and "write_file" in results[0][1]
+                ):
+                    service.fail(
+                        "the quality check gate did not refuse a disallowed "
+                        f"call: {results[0][1]!r}"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "gate-final",
+                            "agree",
+                            {
+                                "reason": (
+                                    "The recorded QA check passed and the "
+                                    "blocking finding is supported."
+                                ),
+                                "findings": findings,
+                            },
+                        )
+                    ]
+                )
+            service.fail(
+                "the quality check gate asked for another turn after its "
+                "final decision"
+            )
+            return text_reply("unexpected extra quality check turn")
+
+        with StubModelService(responder) as service:
+            client = model_client(settings, service)
+            decision = task_review._review_verdict_gate(
+                layout,
+                stored,
+                parsed,
+                evidence,
+                client,
+                None,
+                lambda _message: None,
+            )
+            checks.append(
+                (
+                    "the quality check gate reaches its verdict through "
+                    "native structured calls with the same outcome",
+                    decision.get("decision") == "agree"
+                    and decision.get("calls") == 3
+                    and [
+                        entry.get("index")
+                        for entry in (decision.get("retained_findings") or [])
+                    ]
+                    == [1],
+                    f"decision={decision.get('decision')!r} "
+                    f"calls={decision.get('calls')!r} "
+                    f"retained="
+                    f"{len(decision.get('retained_findings') or [])}",
+                )
+            )
+            checks.append(
+                (
+                    "the quality check gate declares only its stage actions "
+                    "natively and runs the returned calls in order",
+                    not service.errors and len(gate_calls) == 3,
+                    f"errors={service.errors} "
+                    f"gate_turns={len(gate_calls)}",
+                )
+            )
+            checks.append(
+                (
+                    "the quality check gate does not accept action syntax in "
+                    "prose or fixed JSON while native calls are available",
+                    _text_contains(
+                        gate_calls[1] if len(gate_calls) > 1 else {},
+                        "Call the agree or return tool now.",
+                    )
+                    and probe
+                    in "\n".join(
+                        assistant_texts(
+                            gate_calls[1] if len(gate_calls) > 1 else {}
+                        )
+                    ),
+                    "the gate asked again for a declared decision call",
+                )
+            )
+            first = gate_calls[0] if gate_calls else {}
+            checks.append(
+                (
+                    "the quality check gate declared no foreign action",
+                    sorted(body_tool_names(first))
+                    == sorted(declaration.names)
+                    and first.get("tools")
+                    == declaration_tools(declaration),
+                    f"tools={body_tool_names(first)!r}",
+                )
+            )
+        text_requests: list[dict[str, Any]] = []
+
+        def text_responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            text_requests.append(body)
+            if body.get("tools"):
+                service.fail(
+                    "the text-only quality check gate was offered native tools"
+                )
+            return text_reply(
+                json.dumps(
+                    {
+                        "decision": "agree",
+                        "reason": (
+                            "The recorded QA check passed and the blocking "
+                            "finding is supported."
+                        ),
+                        "findings": findings,
+                        "errors": [],
+                    }
+                )
+            )
+
+        with StubModelService(text_responder) as service:
+            inner = model_client(settings, service)
+            fallback = task_review._review_verdict_gate(
+                layout,
+                stored,
+                parsed,
+                evidence,
+                TextOnlyModelClient(inner),
+                None,
+                lambda _message: None,
+            )
+        checks.append(
+            (
+                "the quality check gate reports the same verdict on the "
+                "native and text paths",
+                _gate_verdict_view(decision)
+                == _gate_verdict_view(fallback),
+                f"native={_gate_verdict_view(decision)} "
+                f"text={_gate_verdict_view(fallback)}",
+            )
+        )
+    finally:
+        ledger.close()
+    return checks
+
+
+def run_completeness_decision(tmp: Path) -> list[tuple[str, bool, str]]:
+    checks: list[tuple[str, bool, str]] = []
+    settings = base_settings(tmp)
+    ledger = Ledger(settings.db_path)
+    try:
+        project, layout, _repo = attach_single_repo(
+            settings, ledger, "Completeness decision native"
+        )
+        release = {
+            "id": "20261120120000_widget",
+            "title": "Add a widget",
+            "request": "Add a widget",
+            "release_class": "minor",
+        }
+        window = ContextWindow(
+            [
+                Item(
+                    "observation",
+                    "the release record",
+                    "Release 20261120120000_widget: Add a widget. "
+                    "The required unit suite passed.",
+                )
+            ]
+        )
+        parsed = {
+            "verdict": "fail",
+            "summary": "The widget has no test.",
+            "findings": [
+                {
+                    "kind": "requirement_gap",
+                    "severity": "major",
+                    "repo_id": "main",
+                    "issue": "The widget has no test",
+                    "suggestion": "Add a test that renders the widget",
+                    "action": "new_task",
+                    "task": {
+                        "title": "Prove the widget renders",
+                        "request": "The widget renders the saved value.",
+                        "acceptance": [
+                            "The rendered widget shows the value."
+                        ],
+                        "repo_id": "main",
+                    },
+                }
+            ],
+            "coverage": [],
+        }
+        evidence = {
+            "required_checks": [
+                {
+                    "kind": "unit",
+                    "command": "python3 -m unittest",
+                    "exit_code": 0,
+                }
+            ],
+            "tasks": [
+                {
+                    "id": "task-1",
+                    "status": "done",
+                    "acceptance": ["The widget is rendered"],
+                    "qa_status": "pass",
+                    "review_status": "pass",
+                }
+            ],
+            "known_repos": ["main"],
+        }
+        declaration = release_train.AUDIT_VERDICT_GATE_DECLARATION
+        findings = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded evidence supports the finding.",
+                "evidence": (
+                    "recorded unit check and task acceptance evidence"
+                ),
+            }
+        ]
+        gate_calls: list[dict[str, Any]] = []
+        probe = (
+            "I will answer with "
+            + json.dumps(
+                {
+                    "action": "return",
+                    "reason": "The audit result is incorrect.",
+                    "errors": ["The finding is unsupported."],
+                }
+            )
+            + ".\n"
+            + json.dumps(
+                {
+                    "decision": "agree",
+                    "reason": "The audit result is correct.",
+                    "findings": findings,
+                    "errors": [],
+                }
+            )
+        )
+
+        def responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            if system_text(body) != release_train.AUDIT_VERDICT_GATE_PROMPT:
+                service.fail(
+                    "the completeness decision scenario saw an unexpected "
+                    f"model request: {system_text(body)[:80]!r}"
+                )
+                return text_reply("unexpected request")
+            gate_calls.append(body)
+            service.verify_declaration(
+                body, COMPLETENESS_SCENARIO, declaration
+            )
+            if len(gate_calls) == 1:
+                return text_reply(probe)
+            if len(gate_calls) == 2:
+                if not _text_contains(
+                    body, "Call the agree or return tool now"
+                ):
+                    service.fail(
+                        "the native completeness decision did not re-ask "
+                        "after a reply carrying action syntax and fixed JSON"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "gate-bad",
+                            "write_file",
+                            {"path": "x.py", "content": "no"},
+                        ),
+                        (
+                            "gate-page",
+                            "context_page",
+                            {"key": "observation", "page": 1},
+                        ),
+                    ]
+                )
+            if len(gate_calls) == 3:
+                results = tool_results(body)
+                if [call_id for call_id, _text in results] != [
+                    "gate-bad",
+                    "gate-page",
+                ]:
+                    service.fail(
+                        "the completeness decision did not run the returned "
+                        f"calls in order: "
+                        f"{[call_id for call_id, _ in results]!r}"
+                    )
+                elif not (
+                    "call failed" in results[0][1]
+                    and "write_file" in results[0][1]
+                ):
+                    service.fail(
+                        "the completeness decision did not refuse a "
+                        f"disallowed call: {results[0][1]!r}"
+                    )
+                elif release["id"] not in results[1][1]:
+                    service.fail(
+                        "the completeness decision did not feed the context "
+                        f"page back to the model: {results[1][1]!r}"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "gate-final",
+                            "agree",
+                            {
+                                "reason": (
+                                    "The audit finding is supported by the "
+                                    "recorded evidence."
+                                ),
+                                "findings": findings,
+                            },
+                        )
+                    ]
+                )
+            service.fail(
+                "the completeness decision asked for another turn after "
+                "its final decision"
+            )
+            return text_reply("unexpected extra completeness turn")
+
+        with StubModelService(responder) as service:
+            client = model_client(settings, service)
+            decision = release_train._audit_verdict_gate(
+                layout,
+                project,
+                release,
+                window,
+                "",
+                parsed,
+                evidence,
+                client,
+                None,
+                lambda _message: None,
+            )
+            checks.append(
+                (
+                    "the completeness decision reaches the same decision "
+                    "through native structured calls",
+                    decision.get("decision") == "agree"
+                    and decision.get("calls") == 3
+                    and [
+                        entry.get("index")
+                        for entry in (decision.get("retained_findings") or [])
+                    ]
+                    == [1],
+                    f"decision={decision.get('decision')!r} "
+                    f"calls={decision.get('calls')!r} "
+                    f"retained="
+                    f"{len(decision.get('retained_findings') or [])}",
+                )
+            )
+            checks.append(
+                (
+                    "the completeness decision declares only its stage "
+                    "actions natively and runs the returned calls in order",
+                    not service.errors and len(gate_calls) == 3,
+                    f"errors={service.errors} "
+                    f"gate_turns={len(gate_calls)}",
+                )
+            )
+            checks.append(
+                (
+                    "the completeness decision does not accept action "
+                    "syntax in prose or fixed JSON while native calls are "
+                    "available",
+                    _text_contains(
+                        gate_calls[1] if len(gate_calls) > 1 else {},
+                        "Call the agree or return tool now",
+                    )
+                    and probe
+                    in "\n".join(
+                        assistant_texts(
+                            gate_calls[1] if len(gate_calls) > 1 else {}
+                        )
+                    ),
+                    "the decision asked again for a declared action call",
+                )
+            )
+            first = gate_calls[0] if gate_calls else {}
+            checks.append(
+                (
+                    "the completeness decision declared no foreign action",
+                    sorted(body_tool_names(first))
+                    == sorted(declaration.names)
+                    and first.get("tools")
+                    == declaration_tools(declaration),
+                    f"tools={body_tool_names(first)!r}",
+                )
+            )
+        text_requests: list[dict[str, Any]] = []
+
+        def text_responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            text_requests.append(body)
+            if body.get("tools"):
+                service.fail(
+                    "the text-only completeness decision was offered native "
+                    "tools"
+                )
+            return text_reply(
+                json.dumps(
+                    {
+                        "decision": "agree",
+                        "reason": (
+                            "The audit finding is supported by the recorded "
+                            "evidence."
+                        ),
+                        "findings": findings,
+                        "errors": [],
+                    }
+                )
+            )
+
+        with StubModelService(text_responder) as service:
+            inner = model_client(settings, service)
+            fallback = release_train._audit_verdict_gate(
+                layout,
+                project,
+                release,
+                window,
+                "",
+                parsed,
+                evidence,
+                TextOnlyModelClient(inner),
+                None,
+                lambda _message: None,
+            )
+        checks.append(
+            (
+                "the completeness decision reports the same decision on the "
+                "native and text paths",
+                _gate_verdict_view(decision)
+                == _gate_verdict_view(fallback),
+                f"native={_gate_verdict_view(decision)} "
+                f"text={_gate_verdict_view(fallback)}",
+            )
+        )
+    finally:
+        ledger.close()
+    return checks
+
+
 SCENARIO_RUNNERS: dict[
     str, Callable[[Path], list[tuple[str, bool, str]]]
 ] = {
     REQUIREMENTS_GATE_SCENARIO: run_release_requirements_gate,
     CORRECTION_SCENARIO: run_planner_correction,
     VERDICT_GATE_SCENARIO: run_audit_verdict_gate,
+    QUALITY_CHECK_SCENARIO: run_quality_check_verdict,
+    COMPLETENESS_SCENARIO: run_completeness_decision,
 }
 
 

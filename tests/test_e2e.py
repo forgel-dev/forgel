@@ -91,6 +91,35 @@ class DeclaredE2ETest(unittest.TestCase):
             self.assertIn(name, scripts)
 
 
+class NativeGateScenarioTest(unittest.TestCase):
+    """The quality-check and completeness-decision scenarios are declared."""
+
+    def test_the_two_gate_scenarios_are_declared_in_the_contract(self) -> None:
+        environment = load_environment(ProjectLayout.detect(REPO_ROOT))
+        self.assertIsNotNone(environment)
+        assert environment is not None
+        declared = {
+            name
+            for _command, names in environment.e2e_scenarios
+            for name in names
+        }
+        for name in ("quality_check_verdict", "completeness_decision"):
+            self.assertIn(name, declared)
+
+    def test_the_driver_selects_the_two_gate_scenarios_in_order(self) -> None:
+        driver = _driver("run_planner_gates_native_e2e")
+        self.assertIn("quality_check_verdict", driver.SCENARIOS)
+        self.assertIn("completeness_decision", driver.SCENARIOS)
+        self.assertEqual(
+            driver.scenario_selection(
+                "quality_check_verdict,completeness_decision"
+            ),
+            ["quality_check_verdict", "completeness_decision"],
+        )
+        with self.assertRaises(Exception):
+            driver.scenario_selection("unknown")
+
+
 class EndToEndTest(unittest.TestCase):
     def test_pipeline_reaches_done(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
