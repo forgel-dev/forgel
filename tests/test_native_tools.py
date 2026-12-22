@@ -851,6 +851,9 @@ class SingleDecisionRoleTest(unittest.TestCase):
                 for message in client.requests[1][0]
             )
         )
+        reask = client.requests[1][0][-1].content
+        self.assertIn("declared decision actions", reask)
+        self.assertNotIn("plain text", reask)
 
     def test_same_decision_and_action_results_on_both_paths(self) -> None:
         declaration = _decision_declaration()
@@ -1254,6 +1257,107 @@ class SingleDecisionRoleTest(unittest.TestCase):
         self.assertEqual(
             decision_owner, [["context_page:a"]]
         )
+
+    def test_decision_only_role_reasks_markup_and_plain_answers(
+        self,
+    ) -> None:
+        declaration = ActionDeclaration(
+            [
+                Action(
+                    "agree",
+                    "Agree with the result.",
+                    {"reason": {"type": "string"}},
+                    ["reason"],
+                    decision=True,
+                ),
+                Action(
+                    "return",
+                    "Return the result as incorrect.",
+                    {
+                        "reason": {"type": "string"},
+                        "errors": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                    },
+                    ["reason", "errors"],
+                    decision=True,
+                ),
+            ]
+        )
+        rule = _decision_rule()
+        markup = (
+            '<tool_call>{"decision": "agree", "reason": "settled"}'
+            "</tool_call>"
+        )
+        client = _ToolClient(
+            [
+                ModelReply(markup),
+                ModelReply('{"decision": "agree", "reason": "settled"}'),
+                ModelReply(
+                    "",
+                    (ToolCall("d1", "agree", '{"reason": "settled"}'),),
+                ),
+            ]
+        )
+        decision = run_decision(
+            client,
+            [ModelMessage("user", "judge")],
+            declaration,
+            rule,
+            lambda _name, _args: "ok",
+        )
+        self.assertEqual(
+            decision,
+            {"decision": "agree", "reason": "settled", "errors": []},
+        )
+        self.assertEqual(len(client.requests), 3)
+        markup_reask = client.requests[1][0][-1].content
+        self.assertIn("declared decision actions", markup_reask)
+        self.assertNotIn("plain text", markup_reask)
+        plain_reask = client.requests[2][0][-1].content
+        self.assertIn("declared decision actions", plain_reask)
+        self.assertNotIn("plain text", plain_reask)
+
+    def test_no_decision_action_role_asks_for_the_required_form(
+        self,
+    ) -> None:
+        declaration = _declaration()
+        rule = DecisionRule(
+            from_call=lambda _name, _args: (
+                None,
+                "this role has no decision actions",
+            ),
+            from_text=lambda raw: (
+                ({"answer": raw}, "")
+                if raw.startswith("verdict:")
+                else (None, "the decision must be stated as verdict: ...")
+            ),
+        )
+        markup = '<tool_call>{"action": "read_notes", "path": "a"}</tool_call>'
+        client = _ToolClient(
+            [
+                ModelReply(markup),
+                ModelReply("plain answer"),
+                ModelReply("verdict: accept"),
+            ]
+        )
+        decision = run_decision(
+            client,
+            [ModelMessage("user", "judge")],
+            declaration,
+            rule,
+            lambda _name, _args: "ok",
+        )
+        self.assertEqual(decision, {"answer": "verdict: accept"})
+        self.assertEqual(len(client.requests), 3)
+        markup_reask = client.requests[1][0][-1].content
+        self.assertIn("markup", markup_reask)
+        self.assertIn("required form", markup_reask)
+        self.assertNotIn("declared decision", markup_reask)
+        form_reask = client.requests[2][0][-1].content
+        self.assertIn("required form", form_reask)
+        self.assertNotIn("declared decision", form_reask)
 
     def test_declaration_marks_only_its_decision_actions(self) -> None:
         declaration = _decision_declaration()

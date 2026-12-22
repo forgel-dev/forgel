@@ -39,6 +39,18 @@ TOOL_MARKUP_INSTRUCTION = (
     "the provided tools directly, or state your final answer as plain text."
 )
 
+DECISION_TOOL_MARKUP_INSTRUCTION = (
+    "That reply carried tool-call markup instead of a structured call. Use "
+    "the provided tools directly and state the final decision by calling "
+    "one of the declared decision actions."
+)
+
+DECISION_TEXT_MARKUP_INSTRUCTION = (
+    "That reply carried tool-call markup instead of a structured call. Use "
+    "the provided tools directly, or state your decision in the required "
+    "form."
+)
+
 
 @dataclass(frozen=True)
 class Action:
@@ -372,7 +384,12 @@ def _run_native_decision(
             if looks_like_tool_markup(text):
                 conversation.append(ModelMessage("assistant", text))
                 conversation.append(
-                    ModelMessage("user", TOOL_MARKUP_INSTRUCTION)
+                    ModelMessage(
+                        "user",
+                        DECISION_TOOL_MARKUP_INSTRUCTION
+                        if decision_names
+                        else DECISION_TEXT_MARKUP_INSTRUCTION,
+                    )
                 )
                 continue
             if decision_names:
@@ -392,7 +409,7 @@ def _run_native_decision(
                 return decision
             conversation.append(ModelMessage("assistant", text))
             conversation.append(
-                ModelMessage("user", _decision_instruction(error, True))
+                ModelMessage("user", _decision_instruction(error, False))
             )
             continue
         conversation.append(
