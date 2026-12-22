@@ -96,7 +96,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -133,11 +133,15 @@
     {
       "status": "running",
       "at": "2026-12-22T04:20:47+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T04:23:20+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T04:19:12+00:00",
-  "finished_at": "2026-12-22T04:20:47+00:00",
+  "finished_at": "2026-12-22T04:23:20+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on write_task_spec: the declined owner-question lookup is now scoped to the current planning session (session == goal, or a legacy question without a session), matching the answered-question lookup, so a declined requirements-writer question from an earlier release or session no longer raises SpecQuestion or pauses planning of the current release, while a declined question of the current session still suspends the specification. Added behaviour tests for both cases (earlier-session declined question produces the specification; current-session declined question still suspends). The native tool-calling implementation of the requirements writer from the previous attempt is retained, and the task test set passes: python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs (49 tests).",
     "plan_note": "the release review correction returned no respec changes",
@@ -504,7 +508,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
