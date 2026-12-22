@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Native tool calling for the roles that turn an owner request into work
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-21T23:20:50+00:00
 - Plan: `20261221230511_product-agent-planner-requirements-write`
 
@@ -17,7 +17,7 @@ Product agent, planner, requirements writer, the planner gates that filter revie
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.15.0, releases 0.16.0
+- `main` — released, preset python, base 0.15.0, releases 0.16.0
 
 ## Tasks
 
