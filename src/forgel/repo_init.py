@@ -10,7 +10,6 @@ is not.
 
 from __future__ import annotations
 
-import json
 import os
 import shlex
 from pathlib import Path
@@ -19,7 +18,7 @@ from typing import Any, Callable, Mapping
 from . import test_wrapper, watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
 from .model import ModelClient, ModelError, ModelMessage
-from .model_output import json_objects
+from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
 
 MAX_OUTPUT = 6_000
 READ_BYTES = 100_000
@@ -44,6 +43,7 @@ SAFE_ENV_KEYS = {
     "COMSPEC",
 }
 INVALID_EXIT_CODES = {124, 125, 126, 127, 137}
+REPO_INIT_DECISION = "done"
 
 SYSTEM_PROMPT = """You initialize one repository for a project.
 
@@ -71,14 +71,144 @@ Reply with exactly one JSON object per turn:
 {"action": "write_file", "path": "relative/path", "content": "..."}
 {"action": "run", "command": ["command", "arg"]}
 {"action": "done", "test": ["command string", "another command"]}
+{"action": "fail"}
 
 On done, list only commands you actually ran and that were valid. Return JSON
 only; do not emit tool-call markup or prose.
 """
 
+NATIVE_SYSTEM_PROMPT = """You initialize one repository for a project.
+
+Your job is to establish the command or commands that run this repository's
+test suite, and to prove that they run. You may inspect files, run commands,
+and, only for a new repository, write files. You never write to an existing
+repository and never touch git.
+
+Rules:
+- Determine the stack from the repository and the project. For a new
+  repository without a test setup, create the minimal configuration and an
+  empty test set, then run the test command with that empty set. For an
+  existing repository, use the command it already has; do not create a new
+  test framework or rewrite its setup.
+- Run every command you intend to report. A command is valid when the process
+  starts and returns, whatever its exit code: tests may be absent or failing.
+  A missing executable or a command stopped as hung is not valid.
+- Prefer one command that runs the whole suite. If several commands are
+  needed, return them in execution order.
+- If no command can be established, report an empty list.
+
+The actions allowed at this stage are declared natively: call the provided
+inspection, write, run and completion actions. On done, list only commands you
+actually ran and that were valid. Never write an action as text and never emit
+tool-call markup.
+"""
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def repo_init_declaration() -> ActionDeclaration:
+    """The actions the repository-init role may take in its stage.
+
+    Inspecting files, writing a new repository's setup, running allowed
+    commands and reporting the test gate; no action of another role's stage
+    is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                "list_files",
+                "List the files of the repository; read-only.",
+                {},
+            ),
+            Action(
+                "read_file",
+                "Read one text file of the repository; read-only.",
+                {"path": _text_schema("The file path relative to the repository.")},
+                ["path"],
+            ),
+            Action(
+                "write_file",
+                "Create or overwrite one file; allowed only for a new "
+                "repository.",
+                {
+                    "path": _text_schema(
+                        "The file path relative to the repository."
+                    ),
+                    "content": _text_schema("The complete file content."),
+                },
+                ["path", "content"],
+            ),
+            Action(
+                "run",
+                "Run one allowed command in the repository and return its "
+                "output.",
+                {
+                    "command": {
+                        "type": "array",
+                        "description": "The command and its arguments.",
+                        "items": {"type": "string"},
+                    },
+                },
+                ["command"],
+            ),
+            Action(
+                "done",
+                "Finish repository initialization with the test commands that "
+                "were run and are valid.",
+                {
+                    "test": {
+                        "type": "array",
+                        "description": (
+                            "The test commands, in execution order, that were "
+                            "run and are valid."
+                        ),
+                        "items": {"type": "string"},
+                    },
+                },
+                ["test"],
+                decision=True,
+            ),
+            Action(
+                "fail",
+                "Report that no test gate can be established for this "
+                "repository.",
+                {},
+                decision=True,
+            ),
+        ]
+    )
+
 
 class RepoInitError(RuntimeError):
     """The repository test gate could not be established."""
+
+
+def _native_supported(client: Any) -> bool:
+    return bool(getattr(client, "supports_tools", False)) and callable(
+        getattr(client, "complete_with_tools", None)
+    )
+
+
+def _missing_required(
+    declaration: ActionDeclaration,
+    name: str,
+    arguments: Mapping[str, Any],
+) -> str:
+    action = next(
+        (item for item in declaration.actions if item.name == name), None
+    )
+    if action is None:
+        return (
+            f"unknown action {name!r}; available actions: "
+            + ", ".join(declaration.names)
+        )
+    for required in action.required:
+        if required not in arguments or arguments[required] is None:
+            return f"missing required input {required!r} for {name!r}"
+    return ""
 
 
 class RepoInitAgent:
@@ -107,8 +237,12 @@ class RepoInitAgent:
         repo = repo.resolve()
         if not repo.is_dir():
             return []
+        native = _native_supported(self.client)
+        declaration = repo_init_declaration()
         messages = [
-            ModelMessage("system", SYSTEM_PROMPT),
+            ModelMessage(
+                "system", NATIVE_SYSTEM_PROMPT if native else SYSTEM_PROMPT
+            ),
             ModelMessage(
                 "user",
                 self._task_prompt(
@@ -116,46 +250,50 @@ class RepoInitAgent:
                 ),
             ),
         ]
-        while True:
-            try:
-                raw = self.client.complete(
-                    messages, model=self.model or None
-                )
-            except ModelError as exc:
-                self.log(f"[init] {repo_id}: model failed: {exc}")
-                return []
-            objects = json_objects(raw)
-            action = objects[0] if objects else None
-            if not isinstance(action, dict):
-                messages.append(ModelMessage("assistant", raw.strip()))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Return exactly one JSON action object with an "
-                        "action from the list. No prose, no tool markup.",
-                    )
-                )
-                continue
-            kind = str(action.get("action") or "").strip()
-            messages.append(
-                ModelMessage(
-                    "assistant",
-                    json.dumps(action, ensure_ascii=False),
-                )
+
+        def from_call(
+            name: str, arguments: Mapping[str, Any]
+        ) -> tuple[list[str] | None, str]:
+            if name == "fail":
+                return [], ""
+            if name != REPO_INIT_DECISION:
+                return None, f"unknown action {name!r}"
+            if "test" not in arguments or arguments.get("test") is None:
+                return None, "missing required input 'test' for 'done'"
+            reported = arguments.get("test")
+            if not isinstance(reported, list):
+                return None, "done needs a list of test commands"
+            return self._accepted(reported), ""
+
+        def from_text(_raw: str) -> tuple[list[str] | None, str]:
+            return None, (
+                "Return exactly one JSON action object with an action "
+                "from the declared actions."
             )
-            if kind == "done":
-                reported = action.get("test")
-                if not isinstance(reported, list):
-                    return []
-                return self._accepted(reported)
-            if kind == "fail":
-                return []
-            observation = self._execute(
-                repo, action, allow_write=allow_write
+
+        def dispatch(
+            name: str, arguments: Mapping[str, Any]
+        ) -> str:
+            missing = _missing_required(declaration, name, arguments)
+            if missing:
+                return f"call failed: {missing}"
+            return self._execute(
+                repo, {"action": name, **dict(arguments)}, allow_write=allow_write
             )
-            messages.append(ModelMessage("user", observation))
-        self.log(f"[init] {repo_id}: step limit reached")
-        return []
+
+        try:
+            accepted = run_decision(
+                self.client,
+                messages,
+                declaration,
+                DecisionRule(from_call=from_call, from_text=from_text),
+                dispatch,
+                model=self.model or None,
+            )
+        except ModelError as exc:
+            self.log(f"[init] {repo_id}: model failed: {exc}")
+            return []
+        return list(accepted)
 
     def _accepted(self, reported: list[Any]) -> list[str]:
         accepted: list[str] = []

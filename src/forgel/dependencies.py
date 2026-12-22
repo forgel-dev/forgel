@@ -21,10 +21,12 @@ from . import activity
 from .layout import ProjectLayout
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
 from .model_output import json_objects
+from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RepoActionError, execute_repo_action
 
 MODES = {"direct", "stub", "unavailable"}
+DEPENDENCY_DECISION = "report_dependencies"
 
 
 class DependencyError(RuntimeError):
@@ -70,6 +72,134 @@ object:
 ]}
 """
 
+DEPENDENCY_NATIVE_PROMPT = """You are Forgel's dependency scout. The
+specification lists external dependencies; decide how each one can be used
+deterministically by the code and its tests.
+
+Inspect the repository first (environment contract, docs, vendored source,
+tests) and cite what you find. Do not run commands and do not invent an
+interface. You may inspect any repository of this project by passing its
+``repo_id`` in an action.
+
+A dependency that is another repository in this same project, a locally
+installed executable, or a local/test service declared by the project's
+environment contract is "direct": cite the repository/source/contract in
+evidence. Check those before calling a dependency unavailable.
+
+For every dependency choose one mode:
+- "direct": it is available through a local or test interface in this
+  environment; put the concrete command, service, package or fixture in
+  evidence and interface.
+- "stub": it is not available; provide a deterministic stub implementation and
+  base it on documentation or source present in the repository. Put the exact
+  source (path, URL or excerpt) in evidence and the complete stub code in
+  "stub". A stub without evidence is invalid.
+- "unavailable": no reliable documentation or source exists. Never guess the
+  interface; this blocks the task.
+
+Every listed dependency must appear in the answer. The allowed actions are
+declared natively: inspect the repository through the declared inspection
+actions, then report every dependency through the declared dependency action
+with its name, mode, interface, docs, evidence and stub. Never write an action
+or the dependency report as text and never emit tool-call markup.
+"""
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def dependency_declaration() -> ActionDeclaration:
+    """The actions the dependency scout may take in its stage.
+
+    Inspecting the project repositories and reporting every external
+    dependency's mode, evidence and stub; no action of another role's stage
+    is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                "list_files",
+                "List the files of a project repository or of one directory "
+                "in it; read-only.",
+                {
+                    "repo_id": _text_schema(
+                        "The repository identifier; main when omitted."
+                    ),
+                    "path": _text_schema(
+                        "The directory to list, relative to the repository "
+                        "root; the repository root when omitted."
+                    ),
+                },
+            ),
+            Action(
+                "read_file",
+                "Read the numbered text of one file in a project repository; "
+                "read-only.",
+                {
+                    "repo_id": _text_schema(
+                        "The repository identifier; main when omitted."
+                    ),
+                    "path": _text_schema(
+                        "The file to read, relative to the repository root."
+                    ),
+                    "offset": {
+                        "type": "integer",
+                        "description": "The first line to read, starting at 1.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "How many lines to read.",
+                    },
+                },
+                ["path"],
+            ),
+            Action(
+                DEPENDENCY_DECISION,
+                "Report the resolved mode, interface, docs, evidence and stub "
+                "for every external dependency.",
+                {
+                    "dependencies": {
+                        "type": "array",
+                        "description": (
+                            "One report per external dependency listed in the "
+                            "specification."
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": _text_schema(
+                                    "The dependency name from the "
+                                    "specification."
+                                ),
+                                "mode": _text_schema(
+                                    "direct, stub or unavailable."
+                                ),
+                                "interface": _text_schema(
+                                    "How the dependency is used."
+                                ),
+                                "docs": _text_schema(
+                                    "Source of the contract."
+                                ),
+                                "evidence": _text_schema(
+                                    "What document or source proves the "
+                                    "contract."
+                                ),
+                                "stub": _text_schema(
+                                    "Complete stub code, or empty."
+                                ),
+                            },
+                            "required": ["name", "mode"],
+                        },
+                    },
+                },
+                ["dependencies"],
+                decision=True,
+            ),
+        ]
+    )
+
 
 def _listing(
     dependencies: Sequence[Mapping[str, Any]],
@@ -91,10 +221,7 @@ def _listing(
     return "\n".join(lines)
 
 
-def _parse(
-    raw: str,
-    dependencies: Sequence[Mapping[str, Any]],
-) -> list[dict[str, str]]:
+def _dependency_items(raw: str) -> list[dict[str, Any]] | None:
     objects = json_objects(raw)
     items: list[dict[str, Any]] = []
     for obj in objects:
@@ -111,11 +238,13 @@ def _parse(
             if str(item.get("name") or "").strip()
             and str(item.get("mode") or "").strip()
         ]
-    if not items:
-        raise DependencyError(
-            "the dependency scout did not return a dependency list; "
-            f"output: {raw[:600]}"
-        )
+    return items or None
+
+
+def _validate_items(
+    items: Sequence[Mapping[str, Any]],
+    dependencies: Sequence[Mapping[str, Any]],
+) -> list[dict[str, str]]:
     reported = {
         str(item.get("name") or "").strip(): item for item in items
     }
@@ -171,6 +300,55 @@ def _parse(
     return result
 
 
+def _parse(
+    raw: str,
+    dependencies: Sequence[Mapping[str, Any]],
+) -> list[dict[str, str]]:
+    items = _dependency_items(raw)
+    if items is None:
+        raise DependencyError(
+            "the dependency scout did not return a dependency list; "
+            f"output: {raw[:600]}"
+        )
+    return _validate_items(items, dependencies)
+
+
+def _native_supported(client: Any) -> bool:
+    return bool(getattr(client, "supports_tools", False)) and callable(
+        getattr(client, "complete_with_tools", None)
+    )
+
+
+def _missing_required(
+    declaration: ActionDeclaration,
+    name: str,
+    arguments: Mapping[str, Any],
+) -> str:
+    action = next(
+        (item for item in declaration.actions if item.name == name), None
+    )
+    if action is None:
+        return (
+            f"unknown action {name!r}; available actions: "
+            + ", ".join(declaration.names)
+        )
+    for required in action.required:
+        if required not in arguments or arguments[required] is None:
+            return f"missing required input {required!r} for {name!r}"
+    return ""
+
+
+def _action_arguments(arguments: Mapping[str, Any]) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
+    nested = arguments.get("action_args")
+    if isinstance(nested, Mapping):
+        merged.update(nested)
+    for key, value in arguments.items():
+        if key != "action_args" and key not in merged:
+            merged[key] = value
+    return merged
+
+
 def investigate(
     layout: ProjectLayout,
     intent: Mapping[str, Any],
@@ -193,8 +371,13 @@ def investigate(
     instructions = instruction_context(
         layout, [repo_id] if repo_id else None
     )
+    native = _native_supported(client)
+    declaration = dependency_declaration()
     messages = [
-        ModelMessage("system", DEPENDENCY_PROMPT),
+        ModelMessage(
+            "system",
+            DEPENDENCY_NATIVE_PROMPT if native else DEPENDENCY_PROMPT,
+        ),
         ModelMessage(
             "user",
             "Task: "
@@ -206,93 +389,82 @@ def investigate(
                 else ""
             )
             + _listing(dependencies, repo_id, repos)
-            + "\n\nInspect the repository, then return the dependency JSON.",
+            + "\n\n"
+            + (
+                "Inspect the repository, then report the dependencies with "
+                "the declared action."
+                if native
+                else "Inspect the repository, then return the dependency JSON."
+            ),
         ),
     ]
-    while True:
+
+    def from_call(
+        name: str, arguments: Mapping[str, Any]
+    ) -> tuple[list[dict[str, str]] | None, str]:
+        if name != DEPENDENCY_DECISION:
+            return None, f"unknown action {name!r}"
+        items = arguments.get("dependencies")
+        if not isinstance(items, list):
+            return None, (
+                "the dependency report needs a dependencies list"
+            )
         try:
-            with activity.action(
+            return _validate_items(
+                [item for item in items if isinstance(item, Mapping)],
+                dependencies,
+            ), ""
+        except DependencyBlocked:
+            raise
+        except DependencyError as exc:
+            return None, str(exc)
+
+    def from_text(raw: str) -> tuple[list[dict[str, str]] | None, str]:
+        items = _dependency_items(raw)
+        if items is None:
+            return None, (
+                "the dependency scout did not return a dependency list; "
+                f"output: {raw[:600]}"
+            )
+        try:
+            return _validate_items(items, dependencies), ""
+        except DependencyBlocked:
+            raise
+        except DependencyError as exc:
+            return None, str(exc)
+
+    def dispatch(name: str, arguments: Mapping[str, Any]) -> str:
+        args = _action_arguments(arguments)
+        missing = _missing_required(declaration, name, args)
+        if missing:
+            return f"call failed: {missing}"
+        try:
+            return execute_repo_action(
                 layout,
+                repos,
+                {"action": name, **args},
                 actor="dependency scout",
                 stage="planning",
-                action="decide the external dependencies",
-                target=str(intent.get("title") or spec.get("title") or ""),
-            ):
-                raw = client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
-        except ModelError as exc:
-            raise DependencyError(
-                f"the dependency scout failed: {exc}"
-            ) from exc
-        objects = json_objects(raw)
-        actions = [
-            item
-            for item in objects
-            if str(item.get("action", "")) in {"list_files", "read_file"}
-        ]
-        finals = [
-            item
-            for item in objects
-            if str(item.get("action", ""))
-            not in {"list_files", "read_file"}
-        ]
-        observations: list[str] = []
-        for action in actions:
-            args = dict(action.get("action_args") or {})
-            for key in ("path", "repo_id"):
-                if key in action and key not in args:
-                    args[key] = action[key]
-            try:
-                observation = execute_repo_action(
-                    layout,
-                    repos,
-                    {"action": str(action["action"]), **args},
-                    actor="dependency scout",
-                    stage="planning",
-                    title=str(intent.get("title") or spec.get("title") or ""),
-                )
-            except RepoActionError as exc:
-                observation = f"error: {exc}"
-            observations.append(observation)
-        if observations:
-            messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    "Observations:\n"
-                    + "\n\n".join(item[:6000] for item in observations)
-                    + "\n\nReturn the dependency JSON.",
-                )
+                title=str(intent.get("title") or spec.get("title") or ""),
             )
-            continue
-        if finals:
-            try:
-                result = _parse(raw, dependencies)
-            except DependencyBlocked:
-                raise
-            except DependencyError as exc:
-                messages.append(ModelMessage("assistant", raw.strip()))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Return exactly one JSON object with every "
-                        "dependency: {\"dependencies\": [{\"name\", "
-                        "\"mode\", \"interface\", \"docs\", \"evidence\", "
-                        "\"stub\"}]}. " + str(exc),
-                    )
-                )
-                continue
-            log(
-                f"[deps] {repo_id or 'main'}: "
-                f"{len(dependencies)} dependency(ies) checked"
-            )
-            return result
-        messages.append(ModelMessage("assistant", raw.strip()))
-        messages.append(
-            ModelMessage(
-                "user",
-                "Return exactly one JSON object with the dependencies "
-                "list. Do not use prose or tool-call markup.",
-            )
+        except RepoActionError as exc:
+            return f"error: {exc}"
+
+    try:
+        result = run_decision(
+            client,
+            messages,
+            declaration,
+            DecisionRule(from_call=from_call, from_text=from_text),
+            dispatch,
+            model=project_model_name(layout.control),
         )
+    except ModelError as exc:
+        raise DependencyError(
+            f"the dependency scout failed: {exc}"
+        ) from exc
+    log(
+        f"[deps] {repo_id or 'main'}: "
+        f"{len(dependencies)} dependency(ies) checked"
+    )
+    return result
