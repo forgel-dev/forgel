@@ -96,7 +96,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -108,6 +108,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-22T00:01:35+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-22T00:01:35+00:00"
     }
   ],
@@ -285,6 +289,179 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261221232049_move-the-requirements-writer-onto-native.md"
+    "report": "docs/program/agent/20261221232049_move-the-requirements-writer-onto-native.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261221232049_move-the-requirements-writer-onto-native.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change moves the requirements writer onto the shared native tool mechanism. src/forgel/specs.py adds requirements_writer_declaration(), which combines the read-only repository research actions, the web research actions and the owner-question action, each with a readable description and declared required inputs; provides a native system prompt that drops the free-text action demand while keeping the full section block and formal content rules shared with the text prompt; drives the model through complete_with_tools on services that support structured calls and executes returned calls in order, feeding each result back, returning failure results for undeclared actions or unusable arguments, and continuing without any added limit or counter; and keeps the existing free-text prompt and text action route for services without structured support. Tests for the native route, the free-text fallback, the no-free-text-action rule on a native service and the stage boundary of the declared set are added or re-aimed in tests/test_specs_native.py and tests/test_question_native.py, and QA reports both the task test command and the environment e2e command passing. The change touches only the requirements writer and its tests, so the coding agent, controller and chat agent structured paths are unchanged, and no unrelated, temporary or generated file is included.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: On a model service that supports structured action declarations, the role's requests offer exactly its declared stage actions, and the role does not demand a fixed structured answer in free text.",
+          "verdict": "pass",
+          "note": "requirements_writer_declaration() is passed as the tool declaration on the native call path, and write_task_spec uses SPEC_NATIVE_SYSTEM_PROMPT plus the native question instruction, both of which omit the 'Return exactly one JSON object:' demand and the hand-written action examples carried by the text header."
+        },
+        {
+          "requirement": "**AC-2**: The declared set contains no action outside the role's stage and contains every action the role can take, including repository inspection, external-source research and owner-question handling.",
+          "verdict": "pass",
+          "note": "_RESEARCH_ACTION_SPECS declares list_files, read_file, search_files, web_search and web_fetch, and question_store.declaration(REQUIREMENTS_WRITER, ...) adds the owner-question action. No write, commit, plan or accept action is offered; the final specification stays the model's plain final answer."
+        },
+        {
+          "requirement": "**AC-3**: A turn returning several calls carries them out in order, feeds each result back, and the role returns the model's final specification unchanged.",
+          "verdict": "pass",
+          "note": "The reply_calls loop walks the calls in order, appends one tool message per call carrying the action result or the failure reason, and then continues the existing request/answer loop; the final answer is still parsed and validated by the unchanged specification path."
+        },
+        {
+          "requirement": "**AC-4**: A call with an undeclared action or unusable inputs yields a failure result to the model, and the role continues.",
+          "verdict": "pass",
+          "note": "A name outside the declaration yields 'call failed: unknown action ... available actions: ...'; _native_tool_arguments returns a failure reason for invalid JSON, non-object arguments and missing or blank required inputs. Each case appends a tool message carrying that failure result for the model and continues the loop instead of aborting."
+        },
+        {
+          "requirement": "**AC-5**: On a model service without structured action support the role produces the same specification through the existing free-text route, including carrying out action requests written in the answer.",
+          "verdict": "pass",
+          "note": "The native flag still gates the change: without structured support the code keeps SPEC_SYSTEM_PROMPT with its action examples, and the pre-existing text action handling after the tool loop is retained, so research requests written in the answer are still executed and the same specification is produced."
+        },
+        {
+          "requirement": "**AC-6**: A model service able to return structured calls never receives the role's own actions through the free-text action route.",
+          "verdict": "pass",
+          "note": "The native system prompt and the native question instruction tell the model to call the declared tools and never to write an action or question object as text, and the JSON action examples present in the text header are absent from the native header."
+        },
+        {
+          "requirement": "**AC-7**: Every specification section and every rule the role applied before the change is still produced and still enforced on the structured route.",
+          "verdict": "pass",
+          "note": "The shared _SPEC_FIELDS_AND_RULES block, carrying every field and every formal rule (reference product not an external dependency, research before asking, functional-only content and the rest), is concatenated into both the text and the native prompt, and the downstream parsing and validation of the specification are unchanged."
+        },
+        {
+          "requirement": "**AC-8**: The role's own tests pass for the structured route, the fallback route, the stage boundary and the absence of an interrupting counter, and the existing checks of the product still pass.",
+          "verdict": "pass",
+          "note": "tests/test_specs_native.py is added for the native route, the text fallback, the no-free-text-action rule on a native service and the stage boundary, and the declaration assertions in tests/test_question_native.py are re-aimed at the widened set rather than deleted. QA reports both the task test command and the environment e2e command exiting 0."
+        },
+        {
+          "requirement": "**AC-9**: Review of the change confirms that no counter or limit interrupts the role's loop, that the free-text fallback stays intact, and that the other roles' structured paths are unchanged.",
+          "verdict": "pass",
+          "note": "The native dispatch introduces no cap, attempt counter or repeat counter (the only retry counter in write_task_spec is pre-existing and unchanged); the fallback branch is retained behind the same native flag; and the diff touches only src/forgel/specs.py and its tests, leaving the coder, controller and chat agent paths untouched."
+        },
+        {
+          "requirement": "**FR-1**: When the model service supports structured action declarations, the requirements writer declares the actions allowed at its stage to that service and works through the calls the service returns, instead of asking the model to write one fixed structured answer in free text.",
+          "verdict": "pass",
+          "note": "Implemented by requirements_writer_declaration() together with the native prompt and the native tool loop in write_task_spec."
+        },
+        {
+          "requirement": "**FR-2**: The declared set holds only actions valid for the requirements-writer stage - the repository and external-source research the role performs and the owner-question handling it may use - and no action belonging to another stage, such as editing files, committing work, planning a release or accepting a task.",
+          "verdict": "pass",
+          "note": "The declaration holds only the five read-only research actions plus the owner-question action gated to REQUIREMENTS_WRITER."
+        },
+        {
+          "requirement": "**FR-3**: Every declared action carries a readable description and a stated set of needed inputs, with every required input included among the declared ones.",
+          "verdict": "pass",
+          "note": "Each entry of _RESEARCH_ACTION_SPECS carries a description, typed properties and a required tuple (read_file: path; search_files: pattern; web_search: query; web_fetch: url); the owner-question action brings its own schema through question_store.declaration."
+        },
+        {
+          "requirement": "**FR-4**: Calls returned by the model service are carried out in the order returned, several calls may arrive together, each result is returned to the model, and the role continues until the model states its final answer; nothing in this loop is capped by a limit, an attempt counter or a repeat counter.",
+          "verdict": "pass",
+          "note": "The reply_calls loop executes each call in order and appends its tool result; execution then re-enters the existing loop, and no new counter or bound was added."
+        },
+        {
+          "requirement": "**FR-5**: A returned call that names an action the role did not declare, or that carries unusable inputs, is answered with a failure result the model can act on, and the role continues instead of aborting.",
+          "verdict": "pass",
+          "note": "Unknown action names and invalid arguments both produce a 'call failed: ...' tool message naming the available actions or the missing input, and the loop continues."
+        },
+        {
+          "requirement": "**FR-6**: When the model service cannot return structured calls, the role uses the existing free-text route with the same declaration: action requests written in the answer are carried out and their results returned to the model, and a plain answer is accepted as before.",
+          "verdict": "pass",
+          "note": "The native flag leaves the text prompt and pre-existing text action handling in place, so the free-text route keeps working with its action requests and plain answers."
+        },
+        {
+          "requirement": "**FR-7**: The final specification produced through the structured route carries the same content as before: problem, outcome, product intent, user experience, scope and non-goals, requirements and acceptance criteria, constraints, end-to-end scope, assumptions, external dependencies, risks, goals, user decisions with their sources, user stories, open questions with their research justification, related documents and revision history.",
+          "verdict": "pass",
+          "note": "The shared _SPEC_FIELDS_AND_RULES block lists every one of these fields and is used by the native prompt; the specification parsing path is unchanged."
+        },
+        {
+          "requirement": "**FR-8**: The role's existing behaviour is preserved in full: research before asking, recorded owner questions and answers available and cited, a respec decision removes the rejected option without leaving an alternative open, open questions are reserved for product decisions only the owner can make, a reference product is never treated as an external dependency, acceptance criteria carry a real check, and documentation is judged by review with no automated check reading it.",
+          "verdict": "pass",
+          "note": "Owner-question handling (read_call, repeated_request, record, action_result and the asked_records bookkeeping) is preserved on the native route, the text route is left in place, and the shared rules block keeps every formal content rule."
+        },
+        {
+          "requirement": "**FR-9**: The role has its own tests covering the structured route, the free-text fallback route, that a service able to return structured calls is not driven down the free-text action route for the role's own actions, and the stage boundary of the declared set.",
+          "verdict": "pass",
+          "note": "tests/test_specs_native.py covers these cases; tests/test_question_native.py re-aims its declaration assertions at the widened requirements-writer set."
+        },
+        {
+          "requirement": "**FR-10**: No hard limit, attempt counter or repeat counter is introduced in the role's structured path or in the mechanism the role relies on.",
+          "verdict": "pass",
+          "note": "No cap, attempt counter or repeat counter is added; failure results for unknown actions and unusable arguments let the loop continue unbounded."
+        },
+        {
+          "requirement": "**FR-11**: The already-existing structured paths of the coding agent, the controller and the chat agent keep their current behaviour.",
+          "verdict": "pass",
+          "note": "The change is confined to src/forgel/specs.py and its tests; no coding, controller or chat agent module or declaration is modified."
+        },
+        {
+          "requirement": "Constraints and non-goals: one coherent change with every needed file, no unrelated, temporary, debug or generated file, no change to other roles or to specification content rules, and no automated check that reads documentation text.",
+          "verdict": "pass",
+          "note": "The diff contains only src/forgel/specs.py, tests/test_question_native.py and tests/test_specs_native.py; no generated or temporary file is present, no other role is touched, and no test reads a documentation file."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261221232049_move-the-requirements-writer-onto-native.review.md"
+    },
+    "prerelease": {
+      "version": "0.16.0-alpha.5",
+      "tag": "v0.16.0-alpha.5",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.16.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   }
 }
