@@ -64,7 +64,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -101,11 +101,15 @@
     {
       "status": "running",
       "at": "2026-12-22T16:54:46+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T17:01:24+00:00"
     }
   ],
   "created_at": "2026-12-22T04:16:44+00:00",
   "started_at": "2026-12-22T16:48:30+00:00",
-  "finished_at": "2026-12-22T16:54:46+00:00",
+  "finished_at": "2026-12-22T17:01:24+00:00",
   "result": {
     "summary": "Fixed the remaining release-session e2e failure: the owner-message bridge in `tests/e2e/run_release_session_e2e.py` did not recognise or answer the review verdict gate role, so after the reviewer's verdict it requested a role it could not answer and the review never concluded. The bridge now recognises the review verdict gate role and replies in the required text form when the bridge model service reports no native tool support (`{\"decision\": \"agree\", \"reason\": ..., \"findings\": [], \"errors\": []}`), matching what the gate expects from its prompt and `verdict_gate.judge_verdict` text path. Added a unit test in `tests/test_e2e.py` that the owner-message bridge recognises the gate role and returns a decision accepted by `verdict_gate.decision_from_text`. The earlier multi-task release-session changes in `src/forgel/tasks.py` and their tests remain in place. Verified the full declared release-session e2e run (`python3 tests/e2e/run_release_session_e2e.py`) passes all scenarios, including the reverse re-ordered pass, and the owner-message scenarios' \"task resumed from the step it reached and completed\" fact holds. `python3 -m unittest tests.test_tasks tests.test_e2e` passes 81 tests.",
     "files_changed": [
@@ -805,7 +809,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
