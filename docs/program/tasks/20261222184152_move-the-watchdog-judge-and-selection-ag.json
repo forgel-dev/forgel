@@ -1,0 +1,158 @@
+{
+  "id": "20261222184152_move-the-watchdog-judge-and-selection-ag",
+  "title": "Move the watchdog judge and selection agent onto native tool calling",
+  "spec": "docs/program/specs/20261222184152_move-the-watchdog-judge-and-selection-ag.md",
+  "summary": "The liveness judge and the selection agent that chooses the next release declare their stage-allowed actions as native tools and execute structured calls with the JSON/text fallback preserved; the selection agent keeps choosing only by the dependency, continuation and importance information already recorded on releases and roadmap entries, falling through to the next criterion and finally to queue order when a criterion cannot be judged.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Selection agent acts through declared stage-bounded actions",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Selection agent fallback, recorded ranking and recorded choice",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Liveness judge acts through declared stage-bounded actions",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Liveness judge fallback, unchanged limits and preserved existing roles",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Demonstration of both roles and of the selection choice",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Model service capable of declared actions",
+      "interface": "Use the repository's model abstraction with the offline/scripted model setup: roles declare their stage-allowed actions as native tools, the abstraction returns structured tool calls when the model reports support, and a plain answer otherwise for the JSON/text fallback. Unit tests run through `make test` against the in-repository model abstraction; the declared end-to-end run uses the project's offline model setup (`make scenario-test` is the scripted, token-free suite).",
+      "docs": "Repository source for the model abstraction under `src/forgel/`, the project environment contract `environment.yaml`, and `AGENTS.md` (Guardrails and Change Workflow).",
+      "mode": "direct",
+      "evidence": "`AGENTS.md` Guardrails state: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" The same file defines the environment contract as `environment.yaml` and the workflow test command as `make test`. This establishes a local/test model interface and an offline model setup for the declared end-to-end run.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "selection_multi_releases",
+        "selection_multi_roadmap",
+        "selection_release_and_roadmap",
+        "selection_criterion_dependency",
+        "selection_criterion_continuation",
+        "selection_criterion_importance"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:42:50+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T18:42:53+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "2026-12-22T18:42:50+00:00",
+  "finished_at": "2026-12-22T18:42:53+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 28813,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 28813,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7d32404d4aa48cb031e7764515494413fcc9083b",
+      "head": "7d32404d4aa48cb031e7764515494413fcc9083b",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
+    },
+    "report": "docs/program/agent/20261222184152_move-the-watchdog-judge-and-selection-ag.md"
+  }
+}
