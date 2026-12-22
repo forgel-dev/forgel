@@ -21,7 +21,7 @@ Product agent, planner, requirements writer, the planner gates that filter revie
 
 ## Tasks
 
-- `20261221232049_extend-the-shared-native-tool-calling-la` — Extend the shared native tool-calling layer to single-shot decision roles (main, pending)
+- `20261221232049_extend-the-shared-native-tool-calling-la` — Extend the shared native tool-calling layer to single-shot decision roles (main, done)
 - `20261221232049_give-the-shared-owner-question-mechanism` — Give the shared owner-question mechanism native tool declarations (main, done)
 - `20261221232049_move-the-audit-and-review-verdict-gate-o` — Move the audit and review verdict gate onto native tool calling (main, pending)
 - `20261221232049_move-the-planner-gates-onto-native-tool-` — Move the planner gates onto native tool calling (main, done)

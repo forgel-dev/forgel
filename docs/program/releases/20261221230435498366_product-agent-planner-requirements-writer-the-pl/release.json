@@ -9,15 +9,15 @@
   "created_at": "2026-12-21T23:20:50+00:00",
   "status": "running",
   "tasks": [
+    "20261222041644_keep-every-planned-task-of-a-release-run",
+    "20261222041644_make-the-engine-unit-suite-pass-as-one-r",
     "20261221232049_extend-the-shared-native-tool-calling-la",
     "20261221232049_give-the-shared-owner-question-mechanism",
     "20261221232049_move-the-product-agent-onto-native-tool-",
     "20261221232049_move-the-planner-onto-native-tool-callin",
     "20261221232049_move-the-requirements-writer-onto-native",
     "20261221232049_move-the-planner-gates-onto-native-tool-",
-    "20261221232049_move-the-audit-and-review-verdict-gate-o",
-    "20261222041644_make-the-engine-unit-suite-pass-as-one-r",
-    "20261222041644_keep-every-planned-task-of-a-release-run"
+    "20261221232049_move-the-audit-and-review-verdict-gate-o"
   ],
   "repos": {
     "main": {
