@@ -1,9 +1,9 @@
 # Release plan 20261222181351284924_release-auditor-task-reviewer-release-train-prer
 
 - Project: `forgel-1d2bf685`
-- Request: Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.
+- Request: Native tool calling for the remaining model-using roles with a real-run regression check
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-22T18:41:52+00:00
 - Plan: `20261222181437_release-auditor-task-reviewer-release-tr`
 
@@ -17,7 +17,7 @@ Release auditor, task reviewer, release train, prerelease, adoption, repository-
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.16.0
+- `main` — pending, preset python, base 0.16.0, releases 0.17.0
 
 ## Tasks
 

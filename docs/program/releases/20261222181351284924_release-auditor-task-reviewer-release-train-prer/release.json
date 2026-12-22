@@ -1,13 +1,13 @@
 {
   "id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
   "project": "forgel-1d2bf685",
-  "title": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
   "request": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
   "release_class": "minor",
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "scope": {},
   "created_at": "2026-12-22T18:41:52+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261222184152_move-the-release-auditor-onto-native-too",
     "20261222184152_move-the-task-reviewer-onto-native-tool-",
@@ -23,8 +23,8 @@
       "base_version": "0.16.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.17.0",
+      "version": "0.17.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -46,6 +46,16 @@
     {
       "status": "planned",
       "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:41:53+00:00"
     }
-  ]
+  ],
+  "roadmap_entry": {
+    "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+    "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+    "index": 1
+  },
+  "next_at": ""
 }

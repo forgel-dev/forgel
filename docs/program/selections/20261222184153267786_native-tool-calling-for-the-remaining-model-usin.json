@@ -1,0 +1,84 @@
+{
+  "id": "20261222184153267786_native-tool-calling-for-the-remaining-model-usin",
+  "at": "2026-12-22T18:41:53+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "Candidates 1–3 are dependency-free with no indicated direct continuation, and importance cannot be decided from the descriptions, so the first queue entry wins.",
+  "chosen": {
+    "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+    "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+    "id": "roadmap:1:native-tool-calling-for-the-remaining-model-usin",
+    "kind": "roadmap_entry",
+    "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Native tool calling for the remaining model-using roles with a real-run regression check",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+      "request_digest": "d5a791a64f1b47fe8112fed14c5afe055edc149a700ebfb5e5b8a613e29d35ef",
+      "id": "roadmap:1:native-tool-calling-for-the-remaining-model-usin",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+      "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551",
+      "id": "roadmap:2:user-messages-handled-inside-the-daemon-step-lev",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    },
+    {
+      "title": "SDK for the daemon API in its own new repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:3:sdk-for-the-daemon-api-in-its-own-new-repository",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 3
+    },
+    {
+      "title": "Forgel Code rewritten on the SDK",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:4:forgel-code-rewritten-on-the-sdk",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 4
+    },
+    {
+      "title": "New Telegram bot in its own new repository over the SDK",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.",
+      "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+      "id": "roadmap:5:new-telegram-bot-in-its-own-new-repository-over-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 5,
+      "queue_position": 5
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer"
+}
