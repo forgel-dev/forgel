@@ -529,6 +529,7 @@ def run_control_extraction(
                 json.dumps(AGENT_DONE),
                 json.dumps(COMMIT),
                 json.dumps(REVIEW),
+                json.dumps(GATE_AGREE),
                 json.dumps(AUDIT),
                 json.dumps(GATE_AGREE),
                 json.dumps(FINALIZER),

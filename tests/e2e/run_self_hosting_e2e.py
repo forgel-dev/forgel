@@ -128,6 +128,12 @@ REVIEW = {
     ],
     "blocking": [],
 }
+GATE_AGREE = {
+    "decision": "agree",
+    "reason": "The review result is correct.",
+    "errors": [],
+    "findings": [],
+}
 
 
 class GateError(RuntimeError):
@@ -241,6 +247,7 @@ def _responses() -> list[str]:
         json.dumps(AGENT_DONE),
         json.dumps({"commit": ["greeting.py", ".gitignore"], "revert": [], "ignore": [], "escalate": []}),
         json.dumps(REVIEW),
+        json.dumps(GATE_AGREE),
     ]
 
 
