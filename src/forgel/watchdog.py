@@ -28,6 +28,11 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import test_wrapper
+from .native_tools import (
+    NATIVE_DECISION_INSTRUCTION,
+    Action,
+    ActionDeclaration,
+)
 
 AFTER_SECONDS = 600.0
 INTERVAL_SECONDS = 600.0
@@ -221,7 +226,7 @@ def _judge_unavailable_reason(count: int) -> str:
 # The judge
 # --------------------------------------------------------------------------
 
-JUDGE_PROMPT = """
+JUDGE_RECORD = """
 You are the liveness judge for one operation the runtime is carrying out.
 You decide one question only: can this operation finish by itself, or must it
 be stopped?
@@ -256,83 +261,103 @@ its output, I/O, children and state do not change is spinning, and a spin is
 hung. Use stack_sample and open_files when the provided evidence is not
 enough. Output alone is not progress, and a silent process is not hung by
 itself.
+""".strip()
 
-Answer with one JSON object and nothing else:
-{"verdict": "alive" or "hung", "reason": "one sentence"}
-
+JUDGE_VERDICT_MEANING = """
 A verdict of "alive" means the operation is still making progress or is in a
 state that ends by itself; a verdict of "hung" means it cannot finish without
 external intervention and the runtime will stop it. Do not judge correctness,
 quality, purpose or safety of the work. Do not propose other work.
 """.strip()
 
-JUDGE_TOOLS: tuple[dict[str, Any], ...] = (
-    {
-        "type": "function",
-        "function": {
-            "name": "read_output",
-            "description": (
+JUDGE_PROMPT = (
+    JUDGE_RECORD
+    + """
+Answer with one JSON object and nothing else:
+{"verdict": "alive" or "hung", "reason": "one sentence"}
+
+"""
+    + JUDGE_VERDICT_MEANING
+)
+
+JUDGE_NATIVE_PROMPT = (
+    JUDGE_RECORD
+    + """
+
+The actions allowed at this stage are declared natively: call the declared
+inspection actions when the provided evidence is not enough, and state the
+single verdict by calling the declared verdict action. Never write an action
+or the verdict as text and never emit tool-call markup.
+
+"""
+    + JUDGE_VERDICT_MEANING
+)
+
+JUDGE_VERDICT = "verdict"
+
+
+def judge_declaration() -> ActionDeclaration:
+    """The actions the liveness judge may take in its stage.
+
+    Reading the evidence it was given and stating its single verdict; no
+    action of another stage is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                "read_output",
                 "Read the operation's captured output. Without an offset the "
-                "end of the output is returned."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
+                "end of the output is returned.",
+                {
                     "offset": {"type": "integer"},
                     "limit": {"type": "integer"},
                 },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "process_tree",
-            "description": (
+            ),
+            Action(
+                "process_tree",
                 "The operation's whole process tree sampled over time, with "
                 "per-process state, CPU time and delta, wait channel, file "
                 "and socket counts, I/O bytes, TCP bytes and connections, new "
-                "and exited processes, and output growth."
+                "and exited processes, and output growth.",
+                {"limit": {"type": "integer"}},
             ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "limit": {"type": "integer"},
+            Action(
+                "process_state",
+                "The process that carries the operation and its children.",
+                {},
+            ),
+            Action(
+                "stack_sample",
+                "A short stack sample of one process in the tree.",
+                {"pid": {"type": "integer"}},
+            ),
+            Action(
+                "open_files",
+                "The files and sockets one process in the tree holds open.",
+                {"pid": {"type": "integer"}},
+            ),
+            Action(
+                JUDGE_VERDICT,
+                "State the single liveness verdict for the operation: alive "
+                "when it is still making progress or is in a state that ends "
+                "by itself, hung when it cannot finish without external "
+                "intervention.",
+                {
+                    "verdict": {
+                        "type": "string",
+                        "description": "alive or hung.",
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "One sentence stating why.",
+                    },
                 },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "process_state",
-            "description": "The process that carries the operation and its children.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "stack_sample",
-            "description": "A short stack sample of one process in the tree.",
-            "parameters": {
-                "type": "object",
-                "properties": {"pid": {"type": "integer"}},
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "open_files",
-            "description": "The files and sockets one process in the tree holds open.",
-            "parameters": {
-                "type": "object",
-                "properties": {"pid": {"type": "integer"}},
-            },
-        },
-    },
-)
+                ["verdict", "reason"],
+                decision=True,
+            ),
+        ]
+    )
 
 
 def _run_inspection(argv: Sequence[str], timeout: float = 8.0) -> str:
@@ -901,19 +926,19 @@ class Diagnoser:
             return None
         from .model import ModelMessage
 
+        native = bool(getattr(self.client, "supports_tools", False)) and callable(
+            getattr(self.client, "complete_with_tools", None)
+        )
         prompt = self._prompt(context, evidence)
         messages = [
-            ModelMessage("system", JUDGE_PROMPT),
+            ModelMessage(
+                "system", JUDGE_NATIVE_PROMPT if native else JUDGE_PROMPT
+            ),
             ModelMessage("user", prompt),
         ]
         deadline = time.monotonic() + diagnosis_seconds()
-        supports_tools = bool(getattr(self.client, "supports_tools", False))
-        if supports_tools:
-            outcome = self._with_tools(
-                list(messages), evidence, deadline
-            )
-            if outcome is not None:
-                return outcome
+        if native:
+            return self._with_tools(messages, evidence, deadline)
         raw = _bounded(
             lambda: self.client.complete(messages, model=self.model),
             max(1.0, deadline - time.monotonic()),
@@ -963,46 +988,91 @@ class Diagnoser:
         deadline: float,
     ) -> Verdict | UnusableVerdict | None:
         from .model import ModelMessage
+        from .verdict_gate import parse_action_call
 
-        rounds = 4
-        for _ in range(rounds):
+        declaration = judge_declaration()
+        tools = declaration.tool_specs()
+        messages.append(ModelMessage("user", NATIVE_DECISION_INSTRUCTION))
+        while True:
             if time.monotonic() >= deadline:
                 return None
             reply = _bounded(
                 lambda: self.client.complete_with_tools(
-                    messages, list(JUDGE_TOOLS), model=self.model
+                    messages, tools, model=self.model
                 ),
                 max(1.0, deadline - time.monotonic()),
             )
             if reply is None:
                 return None
-            if not reply.tool_calls:
-                text = str(getattr(reply, "text", "") or "")
-                verdict = self._verdict(text)
-                if verdict is not None:
-                    return verdict
+            calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            text = str(getattr(reply, "text", "") or "")
+            if not calls:
                 return UnusableVerdict(text)
             messages.append(
-                ModelMessage(
-                    "assistant",
-                    reply.text or "",
-                    tool_calls=reply.tool_calls,
-                )
+                ModelMessage("assistant", text, tool_calls=calls)
             )
-            for call in reply.tool_calls:
+            decided: Verdict | None = None
+            for call in calls:
+                call_id = str(getattr(call, "id", "") or "")
+                action, failure = parse_action_call(call, declaration)
+                if action is None:
+                    messages.append(
+                        ModelMessage(
+                            "tool", failure, tool_call_id=call_id
+                        )
+                    )
+                    continue
+                if action.name == JUDGE_VERDICT:
+                    verdict, error = self._verdict_from_action(
+                        action.arguments
+                    )
+                    if verdict is None:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                f"call failed: {error}",
+                                tool_call_id=call_id,
+                            )
+                        )
+                    else:
+                        decided = verdict
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                "verdict recorded",
+                                tool_call_id=call_id,
+                            )
+                        )
+                    continue
                 messages.append(
                     ModelMessage(
                         "tool",
-                        self._tool_result(call, evidence),
-                        tool_call_id=call.id,
+                        self._tool_result(
+                            action.name, action.arguments, evidence
+                        ),
+                        tool_call_id=call_id,
                     )
                 )
-        return UnusableVerdict("tool calls without a verdict")
+            if decided is not None:
+                return decided
 
-    def _tool_result(self, call: Any, evidence: Mapping[str, Any]) -> str:
-        from .model_output import first_object
+    def _verdict_from_action(
+        self, arguments: Mapping[str, Any]
+    ) -> tuple[Verdict | None, str]:
+        outcome = str(arguments.get("verdict") or "").strip().lower()
+        if outcome not in {"alive", "hung"}:
+            return None, "the verdict must be 'alive' or 'hung'"
+        reason = str(arguments.get("reason") or "").strip()
+        if not reason:
+            return None, "the verdict needs one reason"
+        return Verdict(hung=outcome == "hung", reason=reason), ""
 
-        arguments = first_object(call.arguments) or {}
+    def _tool_result(
+        self,
+        name: str,
+        arguments: Mapping[str, Any],
+        evidence: Mapping[str, Any],
+    ) -> str:
         log_path = str(evidence.get("log_path") or "")
         pid = int(evidence.get("pid") or 0)
         allowed = {int(item) for item in evidence.get("pids") or [pid]}
@@ -1012,7 +1082,7 @@ class Diagnoser:
             requested = pid
         if requested not in allowed:
             return "not a process of this operation"
-        if call.name == "read_output":
+        if name == "read_output":
             try:
                 offset = arguments.get("offset")
                 offset = int(offset) if offset is not None else None
@@ -1024,22 +1094,24 @@ class Diagnoser:
                 limit = EVIDENCE_TAIL
             limit = max(1, min(limit, MAX_OUTPUT))
             return _read_output(log_path, offset, limit) or "(no output captured)"
-        if call.name == "process_tree":
+        if name == "process_tree":
             try:
                 limit = int(arguments.get("limit") or 10)
             except (TypeError, ValueError):
                 limit = 10
             text = str(evidence.get("process_tree") or "")
             return text[:MAX_OUTPUT] or "(no process tree captured)"
-        if call.name == "process_state":
-            return json.dumps(process_state(requested), ensure_ascii=False)[:MAX_OUTPUT]
-        if call.name == "stack_sample":
+        if name == "process_state":
+            return json.dumps(process_state(requested), ensure_ascii=False)[
+                :MAX_OUTPUT
+            ]
+        if name == "stack_sample":
             return stack_sample(requested) or "(no stack sample available)"
-        if call.name == "open_files":
+        if name == "open_files":
             return _run_inspection(["lsof", "-p", str(requested)], timeout=6)[
                 :MAX_OUTPUT
             ] or "(no open files reported)"
-        return f"unknown inspection: {call.name}"
+        return f"unknown inspection: {name}"
 
 
 def _judge_client(client: Any) -> Any:

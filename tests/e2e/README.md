@@ -468,16 +468,22 @@ The run exercises the real engine and its real model client against a local
 stand-in for the external model service that speaks native structured calls.
 It drives the release requirements gate, the planner's correction decision,
 the audit and review verdict gates — the release-completeness decision and the
-quality-check verdict — through their real paths. Each role must declare only
-its stage-allowed actions natively, execute returned calls in order and
-receive their results back, and refuse action syntax in prose or a fixed JSON
-action while native calls are available; a regression that stops a role from
-declaring or using native structured calls fails the run even when the old
-text path would still reach the same outcome. Each role's scenario starts from
-a fresh engine home and project state, and the selection is repeated in another
-order to show that the reset is complete. Its named scenarios are
+quality-check verdict — and the next-release selection agent through their
+real paths. Each role must declare only its stage-allowed actions natively,
+execute returned calls in order and receive their results back, and refuse
+action syntax in prose or a fixed JSON action while native calls are available;
+a regression that stops a role from declaring or using native structured calls
+fails the run even when the old text path would still reach the same outcome.
+The selection agent chooses by the recorded criteria through its declared
+action, refuses an action outside its stage and a candidate that was never
+offered, records the same selection as the free-text fallback, and fails the
+run when it accepts markup or a fixed-form choice while native calls are
+available. Each role's scenario starts from a fresh engine home and project
+state, and the selection is repeated in another order to show that the reset
+is complete. Its named scenarios are
 `release_requirements_gate`, `planner_correction_decision`, `audit_verdict_gate`,
-`quality_check_verdict` and `completeness_decision`.
+`quality_check_verdict`, `completeness_decision` and
+`selection_declared_action`.
 
 ## Where the e2e lives
 

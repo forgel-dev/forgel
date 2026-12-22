@@ -18,6 +18,12 @@ Each gate role is exercised with three checks that must hold at once:
   disallowed call receives a failed result and the gate continues to its
   final judgment.
 
+The selection-agent scenario drives the next-release selection stage through
+the real engine with the same stand-in: the agent declares only its stage
+action, re-asks after tool markup or a fixed-form choice written in free text,
+refuses an action outside its stage and a candidate that was never offered, and
+records the same chosen candidate and criterion as the free-text fallback.
+
 A product regression that stops a role from declaring its native tools or
 from executing structured calls makes the run red, even when the old
 text path would still reach the same outcome. Every scenario starts from a
@@ -43,7 +49,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forgel import questions, release_train, specs, task_review  # noqa: E402
+from forgel import (  # noqa: E402
+    questions,
+    release_train,
+    selection,
+    specs,
+    task_review,
+)
 from forgel.config import Settings  # noqa: E402
 from forgel.context_window import ContextWindow, Item  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
@@ -77,12 +89,14 @@ CORRECTION_SCENARIO = "planner_correction_decision"
 VERDICT_GATE_SCENARIO = "audit_verdict_gate"
 QUALITY_CHECK_SCENARIO = "quality_check_verdict"
 COMPLETENESS_SCENARIO = "completeness_decision"
+SELECTION_SCENARIO = "selection_declared_action"
 SCENARIOS = (
     REQUIREMENTS_GATE_SCENARIO,
     CORRECTION_SCENARIO,
     VERDICT_GATE_SCENARIO,
     QUALITY_CHECK_SCENARIO,
     COMPLETENESS_SCENARIO,
+    SELECTION_SCENARIO,
 )
 
 RELEASE_REVIEW_OK = {
@@ -2011,6 +2025,345 @@ def run_completeness_decision(tmp: Path) -> list[tuple[str, bool, str]]:
     return checks
 
 
+def _selection_fixture(
+    root: Path, name: str
+) -> tuple[Settings, Ledger, dict[str, Any], ProjectLayout]:
+    settings = base_settings(root)
+    ledger = Ledger(settings.db_path)
+    project, layout, _repo = attach_single_repo(settings, ledger, name)
+    releases = (
+        (
+            "20260101000000_first_planned",
+            "First pending release",
+            {"depends_on": ["20260101000001_second_planned"]},
+        ),
+        (
+            "20260101000001_second_planned",
+            "Second pending release",
+            {"continues": "Earlier work", "importance": "low"},
+        ),
+        (
+            "20260101000002_third_planned",
+            "Third pending release",
+            {"importance": "high"},
+        ),
+    )
+    for release_id, title, extra in releases:
+        release = {
+            "id": release_id,
+            "project": project["id"],
+            "title": title,
+            "request": f"Request for {title}",
+            "release_class": "minor",
+            "plan_id": f"plan-{release_id}",
+            "scope": {},
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "status": "planned",
+            "tasks": [],
+            "repos": {},
+            "audit": {
+                "rounds": 0,
+                "verdict": "",
+                "summary": "",
+                "report": "",
+                "task_ids": [],
+            },
+            "control_push": {},
+            "finalized_at": "",
+            "detail": "",
+        }
+        release.update(extra)
+        release_train.save_release(layout, release)
+    return settings, ledger, project, layout
+
+
+def _selection_record_view(record: Mapping[str, Any]) -> dict[str, Any]:
+    chosen = record.get("chosen") or {}
+    return {
+        "status": record.get("status"),
+        "source": record.get("source"),
+        "criterion": record.get("criterion"),
+        "reason": record.get("reason"),
+        "applied": record.get("applied"),
+        "chosen_id": chosen.get("id"),
+        "chosen_title": chosen.get("title"),
+        "offered": [
+            (item.get("id"), item.get("title"), item.get("queue_position"))
+            for item in record.get("offered") or []
+        ],
+    }
+
+
+def run_selection_declared_action(
+    tmp: Path,
+) -> list[tuple[str, bool, str]]:
+    checks: list[tuple[str, bool, str]] = []
+    target_id = "20260101000001_second_planned"
+    expected_criterion = "direct continuation"
+    expected_reason = "Second pending release continues the preceding work."
+    wrong_candidate = "release:20260101000002_third_planned"
+    expected_offered = [
+        "release:20260101000000_first_planned",
+        "release:20260101000001_second_planned",
+        "release:20260101000002_third_planned",
+    ]
+    declaration = selection.selection_declaration()
+    native_requests: list[dict[str, Any]] = []
+    text_requests: list[dict[str, Any]] = []
+    native_errors: list[str] = []
+    text_errors: list[str] = []
+    record: dict[str, Any] = {}
+    text_record: dict[str, Any] = {}
+
+    settings, ledger, project, layout = _selection_fixture(
+        tmp / "native", "Selection native"
+    )
+    try:
+        probe_markup = (
+            "<tool_call>"
+            + json.dumps(
+                {
+                    "action": selection.SELECTION_DECISION,
+                    "candidate": wrong_candidate,
+                    "criterion": "queue order",
+                }
+            )
+            + "</tool_call>"
+        )
+        probe_fixed = "I choose " + json.dumps(
+            {
+                "candidate": wrong_candidate,
+                "criterion": "queue order",
+                "reason": "A choice written in free text.",
+            }
+        ) + "."
+
+        def responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            native_requests.append(dict(body))
+            if not system_text(body).startswith(
+                "You are the selection agent."
+            ):
+                service.fail(
+                    "the selection scenario saw an unexpected model request: "
+                    f"{system_text(body)[:80]!r}"
+                )
+                return text_reply("unexpected request")
+            service.verify_declaration(
+                body, SELECTION_SCENARIO, declaration
+            )
+            turn = len(native_requests)
+            if turn == 1:
+                return text_reply(probe_markup)
+            if turn == 2:
+                if not _text_contains(body, "markup"):
+                    service.fail(
+                        "the native selection agent did not re-ask after a "
+                        "reply carrying tool-call markup"
+                    )
+                return text_reply(probe_fixed)
+            if turn == 3:
+                if not _text_contains(
+                    body, "Call one of the declared decision actions now."
+                ):
+                    service.fail(
+                        "the native selection agent did not re-ask after a "
+                        "fixed-form choice written in free text"
+                    )
+                if not any(
+                    probe_fixed in text for text in assistant_texts(body)
+                ):
+                    service.fail(
+                        "the fixed-form choice was not kept as an assistant "
+                        "turn to be asked again"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "selection-bad",
+                            "write_file",
+                            {"path": "x.py", "content": "no"},
+                        ),
+                        (
+                            "selection-unoffered",
+                            selection.SELECTION_DECISION,
+                            {
+                                "candidate": (
+                                    "release:20260101000009_unknown"
+                                ),
+                                "criterion": "queue order",
+                            },
+                        ),
+                    ]
+                )
+            if turn == 4:
+                failures = dict(tool_results(body))
+                if "call failed" not in failures.get("selection-bad", ""):
+                    service.fail(
+                        "the native selection agent did not refuse an action "
+                        "outside its stage"
+                    )
+                if "call failed" not in failures.get(
+                    "selection-unoffered", ""
+                ):
+                    service.fail(
+                        "the native selection agent did not refuse a "
+                        "candidate that was never offered"
+                    )
+                return tool_reply(
+                    [
+                        (
+                            "selection-final",
+                            selection.SELECTION_DECISION,
+                            {
+                                "candidate": target_id,
+                                "criterion": expected_criterion,
+                                "reason": expected_reason,
+                            },
+                        )
+                    ]
+                )
+            service.fail(
+                "the selection agent asked for another turn after its "
+                "final decision"
+            )
+            return text_reply("unexpected extra selection turn")
+
+        with StubModelService(responder) as service:
+            client = model_client(settings, service)
+            record = selection.run_selection(
+                layout,
+                client=client,
+                log=lambda _message: None,
+                ledger=ledger,
+                project=project,
+                settings=settings,
+            )
+            native_errors = list(service.errors)
+    finally:
+        ledger.close()
+
+    chosen = record.get("chosen") or {}
+    chosen_release = release_train.load_release(layout, target_id) or {}
+    checks.append(
+        (
+            "the selection agent chooses by the recorded criteria through "
+            "its declared action",
+            record.get("status") == "selected"
+            and chosen.get("id") == f"release:{target_id}"
+            and record.get("criterion") == expected_criterion
+            and record.get("reason") == expected_reason
+            and record.get("source") == "model"
+            and chosen_release.get("status") == "running",
+            f"status={record.get('status')!r} "
+            f"chosen={chosen.get('id')!r} "
+            f"criterion={record.get('criterion')!r} "
+            f"source={record.get('source')!r} "
+            f"release_status={chosen_release.get('status')!r}",
+        )
+    )
+    checks.append(
+        (
+            "the selection agent declares only its stage actions natively "
+            "and its offered candidates keep the queue order",
+            not native_errors
+            and len(native_requests) == 4
+            and body_tool_names(
+                native_requests[0] if native_requests else {}
+            )
+            == [selection.SELECTION_DECISION]
+            and [
+                item.get("id") for item in record.get("offered") or []
+            ]
+            == expected_offered
+            and [
+                item.get("queue_position")
+                for item in record.get("offered") or []
+            ]
+            == [1, 2, 3],
+            f"errors={native_errors} "
+            f"selection_turns={len(native_requests)} "
+            f"tools="
+            f"{body_tool_names(native_requests[0] if native_requests else {})!r} "
+            f"offered={[item.get('id') for item in record.get('offered') or []]!r}",
+        )
+    )
+    checks.append(
+        (
+            "the selection agent does not accept tool markup or a "
+            "fixed-form choice while native calls are available",
+            len(native_requests) >= 3
+            and _text_contains(native_requests[1], "markup")
+            and _text_contains(
+                native_requests[2],
+                "Call one of the declared decision actions now.",
+            )
+            and any(
+                probe_fixed in text
+                for text in assistant_texts(native_requests[2])
+            ),
+            "the fixed-form and markup replies were asked again",
+        )
+    )
+
+    text_settings, text_ledger, text_project, text_layout = (
+        _selection_fixture(tmp / "text", "Selection text")
+    )
+    try:
+        def text_responder(body: Mapping[str, Any]) -> Mapping[str, Any]:
+            text_requests.append(dict(body))
+            if body_tools(body):
+                service.fail(
+                    "the text-only selection agent was offered native tools"
+                )
+            if "Return exactly one JSON object and nothing else" not in (
+                system_text(body)
+            ):
+                service.fail(
+                    "the text-only selection agent did not receive the "
+                    "free-text instruction"
+                )
+            return text_reply(
+                json.dumps(
+                    {
+                        "candidate": target_id,
+                        "criterion": expected_criterion,
+                        "reason": expected_reason,
+                    }
+                )
+            )
+
+        with StubModelService(text_responder) as service:
+            client = TextOnlyModelClient(
+                model_client(text_settings, service)
+            )
+            text_record = selection.run_selection(
+                text_layout,
+                client=client,
+                log=lambda _message: None,
+                ledger=text_ledger,
+                project=text_project,
+                settings=text_settings,
+            )
+            text_errors = list(service.errors)
+    finally:
+        text_ledger.close()
+
+    checks.append(
+        (
+            "the declared-action path and the free-text fallback record the "
+            "same selection",
+            not text_errors
+            and len(text_requests) == 1
+            and _selection_record_view(record)
+            == _selection_record_view(text_record),
+            f"errors={text_errors} text_turns={len(text_requests)} "
+            f"native={_selection_record_view(record)} "
+            f"text={_selection_record_view(text_record)}",
+        )
+    )
+    return checks
+
+
 SCENARIO_RUNNERS: dict[
     str, Callable[[Path], list[tuple[str, bool, str]]]
 ] = {
@@ -2019,6 +2372,7 @@ SCENARIO_RUNNERS: dict[
     VERDICT_GATE_SCENARIO: run_audit_verdict_gate,
     QUALITY_CHECK_SCENARIO: run_quality_check_verdict,
     COMPLETENESS_SCENARIO: run_completeness_decision,
+    SELECTION_SCENARIO: run_selection_declared_action,
 }
 
 

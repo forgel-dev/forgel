@@ -24,6 +24,12 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    DecisionRule,
+    run_decision,
+)
 from .release_train import (
     TERMINAL_RELEASE_STATUSES,
     fix_release_versions,
@@ -70,7 +76,9 @@ _STARTED_TASK_STATUSES = {
     "paused",
 }
 
-SELECTION_SYSTEM = """You are the selection agent. You choose which next
+SELECTION_DECISION = "select"
+
+_SELECTION_ROLE = """You are the selection agent. You choose which next
 piece of work the runtime continues with when no release is active.
 
 Your role boundary:
@@ -89,15 +97,62 @@ Selection criteria, in priority order:
 A candidate carries only the information recorded for it. When a criterion
 cannot be decided from the offered information, it does not decide and the
 next criterion in the order applies.
+""".format(**{name: text for name, text in CRITERIA})
 
+SELECTION_SYSTEM = _SELECTION_ROLE + """
 Return exactly one JSON object and nothing else:
 {{"candidate": "<offered candidate id>",
  "criterion": "<one of: {names}>",
  "reason": "<one short sentence>"}}
-""".format(
-    **{name: text for name, text in CRITERIA},
-    names=", ".join(name for name, _text in CRITERIA),
-)
+""".format(names=", ".join(name for name, _text in CRITERIA))
+
+SELECTION_NATIVE_SYSTEM = _SELECTION_ROLE + """
+The actions allowed at this stage are declared natively: call the provided
+action to choose one offered candidate and state the criterion that decided
+the choice. Never write an action as text and never emit tool-call markup.
+"""
+
+
+def selection_declaration() -> ActionDeclaration:
+    """The actions the selection agent may take in its stage.
+
+    Choosing exactly one of the offered candidates and stating the criterion
+    that decided the choice; no action that invents, adds, removes or alters
+    a candidate is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                SELECTION_DECISION,
+                "Choose exactly one of the offered candidates and state the "
+                "criterion that decided the choice.",
+                {
+                    "candidate": {
+                        "type": "string",
+                        "description": (
+                            "The offered candidate that was chosen, named "
+                            "exactly as it was offered."
+                        ),
+                    },
+                    "criterion": {
+                        "type": "string",
+                        "description": (
+                            "The criterion that decided the choice, one of: "
+                            + ", ".join(name for name, _text in CRITERIA)
+                            + "."
+                        ),
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "One short sentence stating why.",
+                    },
+                },
+                ["candidate", "criterion"],
+                decision=True,
+            )
+        ]
+    )
 
 
 def _now() -> str:
@@ -265,41 +320,98 @@ def _match_candidate(
     return None
 
 
+def _validated_choice(
+    named: Any,
+    criterion: Any,
+    reason: Any,
+    offered: Sequence[Mapping[str, Any]],
+) -> tuple[tuple[dict[str, Any], str, str] | None, str]:
+    chosen = _match_candidate(named, offered)
+    if chosen is None:
+        return None, (
+            "the chosen candidate is not one of the offered candidates"
+        )
+    name = _criterion(criterion)
+    if name not in {key for key, _text in CRITERIA}:
+        return None, (
+            "the criterion that decided the choice must be one of: "
+            + ", ".join(key for key, _text in CRITERIA)
+        )
+    return (chosen, name, str(reason or "").strip()), ""
+
+
 def _model_choice(
     client: ModelClient,
     offered: Sequence[Mapping[str, Any]],
 ) -> tuple[dict[str, Any] | None, str, str]:
     """Ask the selection agent; return candidate, criterion and reason."""
 
-    payload = json.dumps(list(offered), indent=2, ensure_ascii=False)
-    messages = [
-        ModelMessage("system", SELECTION_SYSTEM),
-        ModelMessage(
-            "user",
-            "State: no release is active.\n\n"
-            "The offered candidates, in queue order:\n"
-            f"{payload}\n\n"
-            "Choose one offered candidate by applying the criteria in "
-            "priority order.",
-        ),
-    ]
-    raw = client.complete(messages)
-    answer: Mapping[str, Any] | None = None
-    for item in reversed(json_objects(raw)):
-        if any(
-            key in item
-            for key in ("candidate", "candidate_id", "chosen")
-        ):
-            answer = item
-            break
-    if answer is None:
-        return None, "", ""
-    named = answer.get(
-        "candidate", answer.get("candidate_id", answer.get("chosen"))
+    native = bool(getattr(client, "supports_tools", False)) and callable(
+        getattr(client, "complete_with_tools", None)
     )
-    chosen = _match_candidate(named, offered)
-    criterion = _criterion(answer.get("criterion"))
-    reason = str(answer.get("reason") or "").strip()
+    payload = json.dumps(list(offered), indent=2, ensure_ascii=False)
+    prompt = (
+        "State: no release is active.\n\n"
+        "The offered candidates, in queue order:\n"
+        f"{payload}\n\n"
+        "Choose one offered candidate by applying the criteria in "
+        "priority order."
+    )
+    if native:
+        prompt += (
+            " Call the declared action with the chosen candidate and the "
+            "criterion that decided the choice."
+        )
+    messages = [
+        ModelMessage(
+            "system",
+            SELECTION_NATIVE_SYSTEM if native else SELECTION_SYSTEM,
+        ),
+        ModelMessage("user", prompt),
+    ]
+
+    def from_call(
+        name: str, arguments: Mapping[str, Any]
+    ) -> tuple[tuple[dict[str, Any], str, str] | None, str]:
+        if name != SELECTION_DECISION:
+            return None, f"unknown action {name!r}"
+        return _validated_choice(
+            arguments.get("candidate"),
+            arguments.get("criterion"),
+            arguments.get("reason"),
+            offered,
+        )
+
+    def from_text(
+        raw: str,
+    ) -> tuple[tuple[dict[str, Any], str, str] | None, str]:
+        answer: Mapping[str, Any] | None = None
+        for item in reversed(json_objects(raw)):
+            if any(
+                key in item
+                for key in ("candidate", "candidate_id", "chosen")
+            ):
+                answer = item
+                break
+        if answer is None:
+            return None, "the answer names no offered candidate"
+        named = answer.get(
+            "candidate", answer.get("candidate_id", answer.get("chosen"))
+        )
+        return _validated_choice(
+            named,
+            answer.get("criterion"),
+            answer.get("reason"),
+            offered,
+        )
+
+    chosen, criterion, reason = run_decision(
+        client,
+        messages,
+        selection_declaration(),
+        DecisionRule(from_call=from_call, from_text=from_text),
+        lambda _name, _arguments: "",
+    )
     return chosen, criterion, reason
 
 

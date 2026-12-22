@@ -504,7 +504,7 @@ class NextReleaseSelectionTest(unittest.TestCase):
             self.layout, client=client, log=lambda _m: None
         )
 
-        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["status"], "unavailable")
         self.assertIsNone(result["chosen"])
         self.assertEqual(selection.list_selections(self.layout), [])
         for release_id in (
@@ -526,15 +526,53 @@ class NextReleaseSelectionTest(unittest.TestCase):
             "{}",
             "[not json",
         ]
+        client = ScriptedModelClient(
+            [
+                *answers,
+                json.dumps(
+                    {
+                        "candidate": "Beta work",
+                        "criterion": "queue order",
+                        "reason": "Beta work is first in queue order.",
+                    }
+                ),
+            ]
+        )
+
+        result = selection.run_selection(
+            self.layout, client=client, log=lambda _m: None
+        )
+
+        self.assertEqual(result["status"], "selected")
+        self.assertEqual(result["chosen"]["title"], "Beta work")
+        self.assertEqual(result["criterion"], "queue order")
+        self.assertEqual(len(client.requests), len(answers) + 1)
+        for release_id, status in (
+            ("20260101000000_alpha", "planned"),
+            ("20260101000001_beta", "running"),
+        ):
+            stored = load_release(self.layout, release_id)
+            assert stored is not None
+            self.assertEqual(stored["status"], status)
+
+    def test_unusable_model_answers_alone_select_nothing(self) -> None:
+        self._release("20260101000000_alpha", "Alpha work")
+        self._release("20260101000001_beta", "Beta work")
+        answers = [
+            "I cannot decide.",
+            json.dumps({"candidate": "not offered", "criterion": "queue"}),
+            "{}",
+            "[not json",
+        ]
         client = ScriptedModelClient(answers)
 
-        for _index in range(len(answers)):
-            result = selection.run_selection(
-                self.layout, client=client, log=lambda _m: None
-            )
-            self.assertEqual(result["status"], "rejected")
-            self.assertIsNone(result["chosen"])
-        self.assertEqual(len(client.requests), len(answers))
+        result = selection.run_selection(
+            self.layout, client=client, log=lambda _m: None
+        )
+
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIsNone(result["chosen"])
+        self.assertGreaterEqual(len(client.requests), len(answers))
         self.assertEqual(selection.list_selections(self.layout), [])
         for release_id in (
             "20260101000000_alpha",
