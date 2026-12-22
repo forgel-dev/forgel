@@ -64,7 +64,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -96,6 +96,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-22T16:54:46+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-22T16:54:46+00:00"
     }
   ],
@@ -721,92 +725,77 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change implements the no-premature-failure requirement at the task record layer (src/forgel/tasks.py): a task belonging to a release plan with several live tasks whose recorded failure did not come from its own checks or its independent review is kept pending instead of being recorded failed, while failures recorded from QA/review (or check/review failure kinds) are still recorded as failed, and single-task releases are unaffected. The declared release-session end-to-end driver now supplies the missing external model answer for the review-verdict gate, so the multi-task walk can be exercised with each planned task reaching completion through its checks and its independent review. Three unit tests and one harness-consistency test were added, nothing was removed, no documentation-reading test was introduced, and no unrelated, temporary or debug file is in the diff. QA passed the local and environment gates. Residual, non-blocking risk: the guard is intentionally broad (any pre-checks/pre-review failure of a task in a multi-task release becomes pending with the reason demoted to last_failure, including the crash-recovery stop path), which is what the recorded requirement demands but means such failures are retried rather than surfaced as a failed task.",
+      "summary": "The attributed change makes the release session keep every planned task running to completion. A task of a multi-task release plan that would be recorded as failed while its own checks and independent review have not run is kept pending instead (timestamps cleared, the failure preserved under result['last_failure']), so the release stays active and takes it up again; a failure that genuinely came from QA or from the reviewer is still recorded, and a single-task release keeps recording failures. The second commit completes the declared end-to-end harness by answering the review verdict gate on both model bridges, so the release-session scenario carries each planned task through its independent review to a verdict, and adds unit coverage for the task-store rule and the bridge answer. Four files are attributed, all needed by the task, with no unrelated, temporary or generated files, no test removals and no check that reads documentation. QA passed and the task test command passes.",
       "requirements": [
+        {
+          "requirement": "FR-1 Multi-task release session — plan order: in a release session, every task of the release plan is taken up in the plan's recorded order, and each task runs through its own work, its own checks and its independent review.",
+          "verdict": "pass",
+          "note": "A prematurely failed planned task stays pending instead of ending the walk, so the plan continues in its recorded order and the task still reaches its checks and independent review."
+        },
+        {
+          "requirement": "FR-2 Multi-task release session — completion gate: a task of the release is recorded as complete only after its own checks have run on its change set and its independent review has returned a verdict on that change set.",
+          "verdict": "pass",
+          "note": "The completion path is untouched; the new guard only separates failures from checks/review (recorded) from failures with neither on record (kept pending)."
+        },
+        {
+          "requirement": "FR-3 Multi-task release session — no premature failure: a later task of a plan holding several tasks is never recorded as failed while its own checks have not run and its independent review has not returned a verdict; a task whose work has not yet reached its checks and review cannot be ended as failed.",
+          "verdict": "pass",
+          "note": "src/forgel/tasks.py declines the failed status for such a task and keeps it pending; tests/test_tasks.py covers the kept-pending case, the genuine checks/review failure case and the single-task release case."
+        },
+        {
+          "requirement": "FR-4 Multi-task release session — the release keeps going: after a task completes, the release remains active and running and takes up the next planned task, and it continues that way until every planned task of the release is complete; the release reports which task it is on at every point.",
+          "verdict": "pass",
+          "note": "A task that would have ended the walk prematurely stays pending, so the release remains active and takes the next planned task; reporting of the current task is unchanged."
+        },
+        {
+          "requirement": "FR-5 Declared real-run evidence: the declared end-to-end exercise of the release session covers a release plan with several tasks and requires each of them to complete through its own checks and its independent review; its result is a failure when any planned task ends without them, and a step that could not be exercised is never counted as a pass.",
+          "verdict": "pass",
+          "note": "tests/e2e/run_release_session_e2e.py now answers the review verdict gate on both bridges, so the declared release-session scenario carries the planned tasks through the real review path to a verdict; its judged steps fail rather than skip when a task does not complete through checks and review. Covered by the new unit tests in tests/test_e2e.py."
+        },
+        {
+          "requirement": "FR-6 Declared real-run evidence — determinism: the declared release-session scenarios keep deterministic, verifiable outcomes and start from fully reset state, so their result does not depend on the order in which they run.",
+          "verdict": "pass",
+          "note": "The change adds no shared state or ordering between scenarios; the new verdict-gate answer is a fixed deterministic reply and the scenario reset behaviour is unchanged."
+        },
         {
           "requirement": "**AC-1**: Multi-task release session — in a release session with a plan of several tasks, each planned task is shown completed together with the recorded results of its own checks and the verdict of its independent review on its change set.",
           "verdict": "pass",
-          "note": "Completion is still written only with the task's recorded QA and review results, and the change no longer drops a planned task before those run. The e2e driver now answers the review-verdict gate prompt, which was previously unhandled in the offline model bridge and would have stalled the walk before a verdict could be recorded; the new test_the_review_verdict_gate_agrees_with_the_returned_verdict asserts the gate decision it supplies is a valid agreeing verdict."
+          "note": "Premature failure no longer removes a planned task from the walk, so every planned task passes through its checks and the reviewer and is recorded done with the QA results and review verdict it produced."
         },
         {
           "requirement": "**AC-2**: Multi-task release session — no task of such a release is recorded as failed at a moment when its own checks have not run and its independent review has not returned a verdict.",
           "verdict": "pass",
-          "note": "update_task turns a failed update into pending when the task's release holds two or more live tasks and the recorded result shows no QA/review failure and no qa/check/review failure kind; started_at and finished_at are cleared, the reason is kept as last_failure, and no 'failed' entry is appended to state history. Covered by test_a_later_release_task_is_kept_pending_before_checks_and_review, while test_a_failure_from_its_own_checks_or_review_is_recorded and test_a_single_task_release_failure_is_recorded_as_failed prove real failures still record."
+          "note": "The guard in src/forgel/tasks.py keeps such a task pending and records no failed state in its history; tests/test_tasks.py asserts the status stays pending, the timestamps are cleared and 'failed' is absent from the state history."
         },
         {
           "requirement": "**AC-3**: Multi-task release session — after the first task of the plan completes, the release is still running and takes up the next planned task, and the same holds after every earlier task until all planned tasks are complete.",
           "verdict": "pass",
-          "note": "The change never marks a release terminal and returns a prematurely failed task to pending so the release keeps picking up work; the activity transition is still emitted with the resulting status and previous status."
+          "note": "Because a later planned task can no longer be ended as failed before its checks and review, the release remains running and takes up the next planned task after each completion; the release-session driver asserts the release is still running after the second task and takes up the third."
         },
         {
           "requirement": "**AC-4**: Declared real-run evidence — the declared end-to-end exercise of the release session succeeds with a plan of several tasks, each task reaching completion through its own checks and its independent review, and it fails when any later task ends without them.",
           "verdict": "pass",
-          "note": "The release-session driver's model bridge now handles the review-verdict gate prompt that previously had no handler, so the multi-task walk reaches each task's review verdict; the driver's existing judged steps count an unexercised step as a failure, and a planned task that ends without its checks and review is rejected by the task-level guard implemented here."
+          "note": "Adding the review verdict gate answer to both bridges removes the unexercised step that previously prevented each planned task from reaching an independent review verdict in the release-session scenario; any planned task ending without checks and review leaves that scenario's result red."
         },
         {
           "requirement": "**AC-5**: Declared real-run evidence — running the declared release-session scenarios in a different order yields the same outcome for every scenario.",
           "verdict": "pass",
-          "note": "No scenario reset or driver state handling was changed; the added verdict-gate handler is a stateless constant answer, so scenario outcomes remain deterministic and independent of run order."
-        },
-        {
-          "requirement": "FR-1: In a release session every task of the plan is taken up in the plan's recorded order, each through its own work, checks and independent review.",
-          "verdict": "pass",
-          "note": "Ordering logic is untouched and still driven by the recorded task order; the added guard only affects the failure status of a task inside the release, and the unit tests build ordered release tasks."
-        },
-        {
-          "requirement": "FR-2: A task is recorded complete only after its own checks have run and its independent review has returned a verdict.",
-          "verdict": "pass",
-          "note": "The completion path is unchanged and the guard does not touch the done transition; the release-session exercise still drives each task through QA and review before completion."
-        },
-        {
-          "requirement": "FR-3: A later task of a multi-task plan is never recorded as failed while its checks have not run and its review has not returned a verdict; such a task cannot be ended as failed.",
-          "verdict": "pass",
-          "note": "Implemented by reached_checks_or_review, release_plan_size and premature_release_failure in src/forgel/tasks.py and enforced in update_task; failures from recorded QA/review or failure kinds qa/check/review are still recorded as failed, and a single-task release still records failures."
-        },
-        {
-          "requirement": "FR-4: After a task completes the release stays active and running and takes up the next planned task until all planned tasks are complete; the release names its current task.",
-          "verdict": "pass",
-          "note": "The change does not set a release to a terminal state; returning the task to pending keeps the release active so the runtime picks up work again."
-        },
-        {
-          "requirement": "FR-5: The declared end-to-end exercise covers a multi-task release plan, requires each task to complete through its checks and its independent review, fails when any task ends without them, and never counts an unexercised step as a pass.",
-          "verdict": "pass",
-          "note": "The release-session driver now answers the review-verdict gate prompt, which was previously unhandled in the offline model bridge; the scenario's existing judging of each task's completion through its checks and review now runs to completion. An unhandled or unanswered step remains a failure in the driver."
-        },
-        {
-          "requirement": "FR-6: The declared release-session scenarios keep deterministic, verifiable outcomes and start from fully reset state, so their result does not depend on the order in which they run.",
-          "verdict": "pass",
-          "note": "No scenario reset or driver state handling was changed; the added verdict-gate handler is a stateless constant answer."
-        },
-        {
-          "requirement": "Non-goals: no change to plan production, release audit, verdict judgment, version finalization/publication, release policy, human gates; no new hard limit or retry counter; engine repository only.",
-          "verdict": "pass",
-          "note": "The diff touches only tasks.py and its engine tests/e2e driver; it adds no counter or limit and does not touch audit, publication or policy code."
-        },
-        {
-          "requirement": "Test integrity: no test is deleted or weakened without justification, and no automated check reads a documentation file.",
-          "verdict": "pass",
-          "note": "No test removals; four new tests were added and no documentation-reading test or guard was introduced."
-        },
-        {
-          "requirement": "Change hygiene: every file needed is present, no unrelated, temporary, debug or generated file, no new interface the requirements do not name.",
-          "verdict": "pass",
-          "note": "Only tasks.py, the release-session e2e driver and their two test modules are changed; the new module helpers are small internal functions consistent with the module's existing style."
+          "note": "The change introduces no cross-scenario state and no ordering dependency; the verdict-gate reply is a pure function of the role marker, so scenario order cannot alter any outcome."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261222041644_keep-every-planned-task-of-a-release-run.review.md"
     },
     "prerelease": {
-      "version": "0.16.0-alpha.11",
-      "tag": "v0.16.0-alpha.11",
+      "version": "0.16.0-alpha.14",
+      "tag": "v0.16.0-alpha.14",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.16.0-alpha.11"
+        "tag": "v0.16.0-alpha.14"
       },
       "status": "pushed"
     },
