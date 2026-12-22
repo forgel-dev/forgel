@@ -369,9 +369,16 @@ def _children(pid: int) -> list[int]:
     return found
 
 
-def stack_sample(pid: int) -> str:
-    """A bounded stack sample of one process, on the platforms that offer one."""
+def stack_sample(pid: int, seconds: float | None = None) -> str:
+    """A stack sample of one process, stopped when its budget runs out.
 
+    The sampling itself briefly pauses the sampled process, so a sample that
+    outlived its budget would hold up the call it is meant to observe. The
+    sampler is therefore terminated at the end of the budget instead of being
+    left running behind the next check.
+    """
+
+    timeout = 10.0 if seconds is None else max(0.01, seconds)
     if sys.platform == "darwin":
         handle, name = tempfile.mkstemp(
             prefix="forgel-sample-", suffix=".txt"
@@ -379,20 +386,15 @@ def stack_sample(pid: int) -> str:
         os.close(handle)
         path = Path(name)
         try:
-            subprocess.run(
+            _run_inspection(
                 ["sample", str(pid), "1", "-file", str(path)],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                check=False,
+                timeout=timeout,
             )
             try:
                 text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 return ""
             return text[:EVIDENCE_TAIL]
-        except (OSError, subprocess.SubprocessError):
-            return ""
         finally:
             try:
                 path.unlink()
@@ -402,7 +404,7 @@ def stack_sample(pid: int) -> str:
         ["py-spy", "dump", "--pid", str(pid)],
         ["gdb", "-p", str(pid), "-batch", "-ex", "thread apply all bt"],
     ):
-        text = _run_inspection(command, timeout=10)
+        text = _run_inspection(command, timeout=timeout)
         if text:
             return text[:EVIDENCE_TAIL]
     return ""
@@ -821,7 +823,7 @@ def _bounded_stack(pid: int, seconds: float | None = None) -> str:
     """One stack sample that cannot delay the judge past its next check."""
 
     budget = diagnosis_seconds() if seconds is None else seconds
-    sampled = _bounded(lambda: stack_sample(pid), budget)
+    sampled = _bounded(lambda: stack_sample(pid, budget), budget)
     return str(sampled or "")
 
 
@@ -1312,10 +1314,20 @@ def watch_process(
                 previous_size = size
                 previous_at = now
             renew_lock()
+            finished = proc.poll()
+            if finished is not None:
+                # A command that has already ended needs no judge: neither to
+                # decide it is alive nor to stop it.
+                code = finished
+                break
             verdict = diagnoser(context, evidence)
             if verdict is None:
                 no_answer += 1
                 if no_answer >= no_answer_limit:
+                    finished = proc.poll()
+                    if finished is not None:
+                        code = finished
+                        break
                     _stop(proc)
                     reader.join(timeout=5)
                     reason = _judge_unavailable_reason(no_answer)
@@ -1344,12 +1356,12 @@ def watch_process(
                         + "\n\n"
                         + capture.text()
                     )
-                next_check = time.monotonic() + interval
+                next_check = check_started + interval
                 evidence = None
                 continue
             if not isinstance(verdict, Verdict):
-                # An answer without a usable verdict is asked again after the
-                # interval, with fresh evidence: it is never counted and
+                # An answer without a usable verdict is asked again at the
+                # next check, with fresh evidence: it is never counted and
                 # never stops the call.
                 no_answer = 0
                 if log is not None:
@@ -1357,7 +1369,7 @@ def watch_process(
                         "[watchdog] answer without a verdict after %ss; "
                         "asking again" % evidence.get("elapsed_seconds")
                     )
-                next_check = time.monotonic() + interval
+                next_check = check_started + interval
                 evidence = None
                 continue
             no_answer = 0
@@ -1392,7 +1404,7 @@ def watch_process(
                     + "\n\n"
                     + capture.text()
                 )
-            next_check = time.monotonic() + interval
+            next_check = check_started + interval
             evidence = None
         reader.join(timeout=5)
         return code, capture.text()
@@ -1490,12 +1502,12 @@ def guard_call(
                     raise ModelUnavailable(
                         _judge_unavailable_reason(no_answer)
                     )
-                next_check = time.monotonic() + interval
+                next_check = check_started + interval
                 evidence = None
                 continue
             if not isinstance(verdict, Verdict):
-                # An answer without a usable verdict is asked again after the
-                # interval, with fresh evidence: it is never counted and
+                # An answer without a usable verdict is asked again at the
+                # next check, with fresh evidence: it is never counted and
                 # never stops the call.
                 no_answer = 0
                 if log is not None:
@@ -1503,7 +1515,7 @@ def guard_call(
                         "[watchdog] answer without a verdict after %ss; "
                         "asking again" % evidence.get("elapsed_seconds")
                     )
-                next_check = time.monotonic() + interval
+                next_check = check_started + interval
                 evidence = None
                 continue
             no_answer = 0
@@ -1518,7 +1530,7 @@ def guard_call(
                 )
             if verdict.hung:
                 raise WatchdogStopped(verdict.reason)
-            next_check = time.monotonic() + interval
+            next_check = check_started + interval
             evidence = None
     finally:
         observer.stop()

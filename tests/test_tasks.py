@@ -1144,6 +1144,69 @@ class TasksTest(unittest.TestCase):
         )
         self.assertEqual(updated["status"], "failed")
 
+    def test_the_first_release_task_failure_is_recorded_as_failed(self) -> None:
+        first = tasks.create_task(
+            self.layout,
+            "First",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-2",
+            order=1,
+        )
+        tasks.create_task(
+            self.layout,
+            "Second",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-2",
+            order=2,
+        )
+        updated = tasks.update_task(
+            self.layout,
+            first["id"],
+            status="failed",
+            result={
+                "summary": "agent failed",
+                "failure": {"kind": "agent", "message": "agent failed"},
+            },
+        )
+        self.assertEqual(updated["status"], "failed")
+
+    def test_a_later_release_task_stays_failed_before_its_earlier_tasks(
+        self,
+    ) -> None:
+        first = tasks.create_task(
+            self.layout,
+            "First",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-3",
+            order=1,
+        )
+        second = tasks.create_task(
+            self.layout,
+            "Second",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="release-3",
+            order=2,
+        )
+        tasks.update_task(self.layout, first["id"], status="failed")
+        updated = tasks.update_task(
+            self.layout,
+            second["id"],
+            status="failed",
+            result={
+                "summary": "agent failed",
+                "failure": {"kind": "agent", "message": "agent failed"},
+            },
+        )
+        self.assertEqual(updated["status"], "failed")
+
 
 if __name__ == "__main__":
     unittest.main()

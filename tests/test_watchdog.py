@@ -367,6 +367,42 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("done", output)
         self.assertEqual(judge.calls, 9)
 
+    def test_a_command_that_ended_before_the_stopping_check_is_not_stopped(
+        self,
+    ) -> None:
+        gate = self.cwd / "ended-before-the-stopping-check"
+        judge = FakeJudge([])
+        checks = {"count": 0}
+
+        def end_the_command(*_args, **_kwargs):
+            checks["count"] += 1
+            if checks["count"] == 2:
+                gate.write_text("done", encoding="utf-8")
+                time.sleep(0.6)
+            return {}
+
+        with mock.patch.dict(
+            os.environ, {"FORGEL_WATCHDOG_NO_VERDICT": "2"}
+        ), mock.patch.object(watchdog, "process_state", end_the_command):
+            code, output = self.run_watched(
+                _python(
+                    "import pathlib, time\n"
+                    f"gate = pathlib.Path({str(gate)!r})\n"
+                    "deadline = time.monotonic() + 30\n"
+                    "while not gate.exists() and time.monotonic() < deadline:\n"
+                    "    time.sleep(0.02)\n"
+                    "print('done')\n"
+                ),
+                judge=judge,
+                env={
+                    "FORGEL_WATCHDOG_AFTER": "0.05",
+                    "FORGEL_WATCHDOG_INTERVAL": "0.05",
+                },
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+        self.assertEqual(len(judge.calls), 1)
+
     def test_a_verdict_is_written_to_the_log(self) -> None:
         judge = FakeJudge([Verdict(hung=False, reason="still working")])
         lines: list[str] = []

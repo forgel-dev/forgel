@@ -193,28 +193,49 @@ def reached_checks_or_review(task: Mapping[str, Any]) -> bool:
     )
 
 
-def release_plan_size(layout: ProjectLayout, task: Mapping[str, Any]) -> int:
-    """How many live tasks the task's release plan holds."""
+def release_plan_tasks(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The live tasks of the task's release plan."""
 
     release_id = str(task.get("release_id") or "")
     if not release_id:
-        return 0
-    return len(
-        [
-            item
-            for item in list_tasks(layout)
-            if str(item.get("release_id") or "") == release_id
-            and str(item.get("status") or "") != "cancelled"
-        ]
-    )
+        return []
+    return [
+        item
+        for item in list_tasks(layout)
+        if str(item.get("release_id") or "") == release_id
+        and str(item.get("status") or "") != "cancelled"
+    ]
+
+
+def release_plan_size(layout: ProjectLayout, task: Mapping[str, Any]) -> int:
+    """How many live tasks the task's release plan holds."""
+
+    return len(release_plan_tasks(layout, task))
 
 
 def premature_release_failure(
     layout: ProjectLayout, task: Mapping[str, Any]
 ) -> bool:
-    """A planned release task ended as failed before its checks and review."""
+    """A later release task ended as failed before its checks and review.
 
-    if release_plan_size(layout, task) < 2:
+    The release session takes the plan's tasks in plan order, so a task is a
+    later task once the earlier tasks of its plan are complete. Ending such a
+    task as failed before its own checks and its review have run would drop
+    planned work that was never verified.
+    """
+
+    plan = release_plan_tasks(layout, task)
+    if len(plan) < 2:
+        return False
+    order = int(task.get("order") or 0)
+    earlier = [
+        item for item in plan if 0 < int(item.get("order") or 0) < order
+    ]
+    if not earlier:
+        return False
+    if any(str(item.get("status") or "") != "done" for item in earlier):
         return False
     return not reached_checks_or_review(task)
 

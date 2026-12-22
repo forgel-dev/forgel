@@ -370,6 +370,7 @@ PROJECT_E2E_SCRIPTS = (
     "run_release_session_e2e.py",
     "run_client_terminal_e2e.py",
     "run_daemon_api_e2e.py",
+    "run_planner_gates_native_e2e.py",
 )
 
 
