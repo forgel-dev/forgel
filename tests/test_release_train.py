@@ -32,6 +32,7 @@ from forgel.providers.github_api import GithubAPIError
 from forgel.providers.github_auth import GithubCredentialMissingError
 from forgel.release_train import (
     AUDIT_PROMPT,
+    AUDIT_VERDICT_GATE_DECLARATION,
     AUDIT_VERDICT_GATE_PROMPT,
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
@@ -4368,6 +4369,248 @@ class ReleaseTrainTest(unittest.TestCase):
             == "Prove the widget renders"
         ]
         self.assertEqual(len(created), 1)
+
+    def test_the_audit_verdict_gate_declares_only_its_stage_actions(
+        self,
+    ) -> None:
+        declaration = AUDIT_VERDICT_GATE_DECLARATION
+        self.assertEqual(
+            list(declaration.names),
+            ["agree", "return", "context_page"],
+        )
+        self.assertEqual(
+            declaration.decision_names, ("agree", "return")
+        )
+        for foreign in (
+            "submit_audit",
+            "report_findings",
+            "review_chunk",
+            "write_file",
+            "edit_file",
+            "run",
+            "done",
+            "respec",
+            "revise",
+            "ask",
+            "produce_plan",
+            product.UPDATE_PRODUCT,
+            product.SIZE_REQUEST,
+        ):
+            self.assertNotIn(foreign, declaration.names)
+        for action in declaration.actions:
+            self.assertTrue(action.description.strip(), action.name)
+            self.assertTrue(action.properties, action.name)
+            for required in action.required:
+                self.assertIn(required, action.properties, action.name)
+
+    def test_the_audit_verdict_gate_text_fallback_executes_actions(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_textactions",
+            title="Text actions gate",
+        )
+        client = ScriptedModelClient(
+            [
+                FAIL_AUDIT,
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "observation",
+                        "page": 2,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "return",
+                        "reason": "The finding is outside the bounded scope.",
+                        "errors": [
+                            "The finding is outside the bounded scope."
+                        ],
+                    }
+                ),
+                PASS_AUDIT,
+                json.dumps(
+                    {
+                        "action": "agree",
+                        "reason": "The audit result is correct.",
+                    }
+                ),
+            ]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 5)
+        self.assertIn("page 2/2", client.requests[2][-1].content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        history = stored["audit"]["verdict_gate_history"]
+        self.assertEqual(
+            [entry["decision"] for entry in history],
+            ["return", "agree"],
+        )
+        self.assertIn(
+            "outside the bounded scope", history[0]["errors"][0]
+        )
+        self.assertEqual(
+            stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
+
+    def test_the_audit_verdict_gate_native_continues_after_invalid_calls(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_badgate",
+            title="Invalid gate calls",
+        )
+        replies: list[ModelReply] = []
+        for index in range(25):
+            if index % 3 == 0:
+                replies.append(
+                    ModelReply(
+                        "",
+                        (ToolCall(f"bad-{index}", "deploy", "{}"),),
+                    )
+                )
+            elif index % 3 == 1:
+                replies.append(
+                    ModelReply(
+                        "",
+                        (ToolCall(f"bad-{index}", "agree", "{not json"),),
+                    )
+                )
+            else:
+                replies.append(
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                f"bad-{index}",
+                                "return",
+                                json.dumps({"reason": "No errors given."}),
+                            ),
+                        ),
+                    )
+                )
+        replies.append(_gate_agree_reply("good"))
+        client = _GateToolClient(
+            [_submit_reply("audit-1", PASS_AUDIT)],
+            replies,
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.gate_requests), 26)
+        last_messages, _tools = client.gate_requests[-1]
+        failures = [
+            message.content
+            for message in last_messages
+            if message.role == "tool"
+        ]
+        self.assertEqual(len(failures), 25)
+        for expected in (
+            "unknown action",
+            "not valid JSON",
+            "at least one concrete error",
+        ):
+            self.assertTrue(
+                any(expected in content for content in failures),
+                expected,
+            )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
+        self.assertEqual(stored["audit"]["verdict_gate"]["calls"], 26)
+
+    def test_the_audit_verdict_gate_text_fallback_reports_failed_calls(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_textbadgate",
+            title="Text invalid gate calls",
+        )
+        client = ScriptedModelClient(
+            [
+                PASS_AUDIT,
+                json.dumps({"action": "deploy", "target": "production"}),
+                GATE_AGREE,
+            ]
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+        feedback = client.requests[2][-1].content
+        self.assertIn("call failed", feedback)
+        self.assertIn("unknown action 'deploy'", feedback)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
+
+    def test_the_audit_verdict_gate_native_rejects_action_syntax_in_text(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativeactiontext",
+            title="Native action text",
+        )
+        action_text = json.dumps(
+            {"action": "agree", "reason": "The audit result is correct."}
+        )
+        client = _GateToolClient(
+            [_submit_reply("audit-1", PASS_AUDIT)],
+            [ModelReply(action_text), _gate_agree_reply("good")],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.gate_requests), 2)
+        second_messages, _tools = client.gate_requests[1]
+        correction = second_messages[-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn("Call the agree or return tool now", correction.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
+
+    def test_the_audit_verdict_gate_native_rejects_fixed_json_text(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_nativefixedjson",
+            title="Native fixed JSON",
+        )
+        fixed = json.dumps(
+            {
+                "decision": "agree",
+                "reason": "The audit result is correct.",
+                "errors": [],
+            }
+        )
+        client = _GateToolClient(
+            [_submit_reply("audit-1", PASS_AUDIT)],
+            [ModelReply(fixed), _gate_agree_reply("good")],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        self.assertEqual(len(client.gate_requests), 2)
+        second_messages, _tools = client.gate_requests[1]
+        correction = second_messages[-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn("Call the agree or return tool now", correction.content)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["audit"]["verdict_gate"]["decision"], "agree"
+        )
 
     def test_the_auditor_uses_native_tools(self) -> None:
         release, task = self._release()

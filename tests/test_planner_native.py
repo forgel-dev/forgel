@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Sequence
 
-from forgel import product, questions
+from forgel import product, questions, specs
 from forgel.agent import chat_declaration
 from forgel.coding_tools import TOOL_NAMES
 from forgel.config import Settings
@@ -16,8 +16,12 @@ from forgel.ledger import Ledger
 from forgel.model import ModelMessage, ModelReply, ScriptedModelClient, ToolCall
 from forgel.native_tools import NATIVE_TOOL_INSTRUCTION
 from forgel.planner import (
+    CORRECTION_ASK,
+    CORRECTION_RESPEC,
+    CORRECTION_REVISE,
     PRODUCE_PLAN,
     plan_project,
+    planner_correction_declaration,
     planner_declaration,
 )
 from forgel.program_manifest import set_entries
@@ -110,6 +114,17 @@ def _plan_call(
     call_id: str, payload: dict[str, Any] | None = None
 ) -> ModelReply:
     return _call(call_id, PRODUCE_PLAN, payload or PLAN)
+
+
+def _review_call(
+    call_id: str = "review-1",
+    payload: dict[str, Any] | None = None,
+) -> ModelReply:
+    return _call(
+        call_id,
+        specs.RELEASE_REVIEW_CAPABILITY,
+        payload or {"sufficient": True, "findings": [], "coverage": []},
+    )
 
 
 def _owner_call(call_id: str, arguments: dict[str, Any]) -> ModelReply:
@@ -267,8 +282,11 @@ class PlannerNativeCase(unittest.TestCase):
         )
 
         native_client = _ToolClient(
-            [_plan_call("call-1"), ModelReply(json.dumps(SPEC))],
-            text_replies=[json.dumps(CRITIC)],
+            [
+                _plan_call("call-1"),
+                ModelReply(json.dumps(SPEC)),
+                _review_call("call-2"),
+            ]
         )
         native_result = self._plan(native_client)
         self.assertFalse(native_result.paused)
@@ -315,8 +333,8 @@ class PlannerNativeCase(unittest.TestCase):
                 ),
                 _plan_call("call-3"),
                 ModelReply(json.dumps(SPEC)),
+                _review_call("call-4"),
             ],
-            text_replies=[json.dumps(CRITIC)],
         )
         result = self._plan(client)
         self.assertFalse(result.paused)
@@ -413,8 +431,8 @@ class PlannerNativeCase(unittest.TestCase):
                     },
                 ),
                 ModelReply(json.dumps(SPEC)),
-            ],
-            text_replies=[json.dumps(CRITIC)],
+                _review_call("call-3"),
+            ]
         )
         resumed = self._plan(resumed_client, goal="Local or hosted?")
         self.assertFalse(resumed.paused)
@@ -441,8 +459,8 @@ class PlannerNativeCase(unittest.TestCase):
                 ModelReply(json.dumps(PLAN)),
                 _plan_call("call-2"),
                 ModelReply(json.dumps(SPEC)),
-            ],
-            text_replies=[json.dumps(CRITIC)],
+                _review_call("call-3"),
+            ]
         )
         result = self._plan(client)
         self.assertFalse(result.paused)
@@ -484,9 +502,8 @@ class PlannerNativeCase(unittest.TestCase):
                 )
         replies.append(_plan_call("good-plan"))
         replies.append(ModelReply(json.dumps(SPEC)))
-        client = _ToolClient(
-            replies, text_replies=[json.dumps(CRITIC)]
-        )
+        replies.append(_review_call("review-1"))
+        client = _ToolClient(replies)
         result = self._plan(client)
         self.assertFalse(result.paused)
         self.assertEqual(len(result.tasks), 1)
@@ -561,3 +578,429 @@ class PlannerNativeCase(unittest.TestCase):
             PRODUCE_PLAN, controller_declaration("task_progress").names
         )
         self.assertNotIn(PRODUCE_PLAN, chat_declaration().names)
+
+    def test_planner_correction_declares_only_its_stage_actions(
+        self,
+    ) -> None:
+        declaration = planner_correction_declaration()
+        self.assertEqual(
+            list(declaration.names),
+            [CORRECTION_RESPEC, CORRECTION_REVISE, CORRECTION_ASK],
+        )
+        self.assertEqual(
+            declaration.decision_names,
+            (CORRECTION_RESPEC, CORRECTION_REVISE, CORRECTION_ASK),
+        )
+        for foreign in (
+            product.UPDATE_PRODUCT,
+            product.SIZE_REQUEST,
+            PRODUCE_PLAN,
+            "list_files",
+            "read_file",
+            "search_files",
+            "web_search",
+            "web_fetch",
+            questions.QUESTION_CAPABILITY,
+            "write_spec",
+            "write_file",
+            "edit_file",
+            "run",
+            "done",
+            "accept_task",
+            "review_chunk",
+            "report_findings",
+            "submit_audit",
+            "agree",
+            "return",
+        ):
+            self.assertNotIn(foreign, declaration.names)
+        for action in declaration.actions:
+            self.assertTrue(action.description.strip(), action.name)
+            self.assertTrue(action.properties, action.name)
+            for required in action.required:
+                self.assertIn(required, action.properties, action.name)
+        for tool in declaration.tool_specs():
+            function = tool["function"]
+            self.assertTrue(function["description"].strip())
+            parameters = function["parameters"]
+            self.assertTrue(
+                set(parameters["required"])
+                <= set(parameters["properties"]),
+                function["name"],
+            )
+
+    def test_native_correction_respec_matches_the_text_path_outcome(
+        self,
+    ) -> None:
+        issue = "the result conflicts with task 1"
+        revised = dict(SPEC)
+        revised["requirements"] = ["Deliver the corrected result"]
+        native_settings, native_ledger, native_project, native_layout = (
+            self._fresh("Native correction")
+        )
+        native_client = _ToolClient(
+            [
+                _plan_call("p1"),
+                ModelReply(json.dumps(SPEC)),
+                _review_call(
+                    "r1",
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {
+                                "task": 0,
+                                "kind": "contradiction",
+                                "issue": issue,
+                            }
+                        ],
+                    },
+                ),
+                _call(
+                    "c1",
+                    CORRECTION_RESPEC,
+                    {"respec": [{"task": 0, "issue": issue}]},
+                ),
+                ModelReply(json.dumps(revised)),
+                _review_call("r2"),
+            ]
+        )
+        native_result = plan_project(
+            native_settings,
+            native_ledger,
+            native_project,
+            GOAL,
+            client=native_client,
+            log=lambda _m: None,
+        )
+        text_settings, text_ledger, text_project, _ = self._fresh(
+            "Text correction"
+        )
+        text_client = ScriptedModelClient(
+            [
+                json.dumps(PLAN),
+                json.dumps(SPEC),
+                json.dumps(
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {
+                                "task": 0,
+                                "kind": "contradiction",
+                                "issue": issue,
+                            }
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "plan_decision": "respec",
+                        "respec": [{"task": 0, "issue": issue}],
+                    }
+                ),
+                json.dumps(revised),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+        text_result = plan_project(
+            text_settings,
+            text_ledger,
+            text_project,
+            GOAL,
+            client=text_client,
+            log=lambda _m: None,
+        )
+        self.assertFalse(native_result.blocked)
+        self.assertFalse(text_result.blocked)
+        self.assertEqual(native_client.text_requests, [])
+        self.assertEqual(
+            [item["title"] for item in native_result.tasks],
+            [item["title"] for item in text_result.tasks],
+        )
+        self.assertEqual(
+            [item["requirements"] for item in native_result.tasks],
+            [item["requirements"] for item in text_result.tasks],
+        )
+        self.assertEqual(
+            native_result.tasks[0]["requirements"],
+            ["Deliver the corrected result"],
+        )
+        declaration = planner_correction_declaration()
+        correction_requests = [
+            messages
+            for messages, tools in native_client.requests
+            if [tool["function"]["name"] for tool in tools]
+            == list(declaration.names)
+        ]
+        self.assertTrue(correction_requests)
+        prompt = "\n".join(
+            message.content for message in correction_requests[0]
+        )
+        self.assertIn(issue, prompt)
+        self.assertIn("Choose the smallest correction", prompt)
+        self.assertIn("declared tools", prompt)
+        self.assertIn("Never choose a respec or revise that drops", prompt)
+        self.assertIn("recorded owner decision", prompt)
+
+    def test_native_correction_does_not_accept_fixed_json_action_text(
+        self,
+    ) -> None:
+        issue = "the result conflicts with task 1"
+        revised = dict(SPEC)
+        revised["requirements"] = ["Deliver the corrected result"]
+        client = _ToolClient(
+            [
+                _plan_call("p1"),
+                ModelReply(json.dumps(SPEC)),
+                _review_call(
+                    "r1",
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {
+                                "task": 0,
+                                "kind": "contradiction",
+                                "issue": issue,
+                            }
+                        ],
+                    },
+                ),
+                ModelReply(
+                    json.dumps(
+                        {
+                            "plan_decision": "respec",
+                            "respec": [{"task": 0, "issue": issue}],
+                        }
+                    )
+                ),
+                _call(
+                    "c1",
+                    CORRECTION_RESPEC,
+                    {"respec": [{"task": 0, "issue": issue}]},
+                ),
+                ModelReply(json.dumps(revised)),
+                _review_call("r2"),
+            ]
+        )
+        result = self._plan(client)
+        self.assertFalse(result.blocked)
+        self.assertEqual(
+            result.tasks[0]["requirements"],
+            ["Deliver the corrected result"],
+        )
+        declaration = planner_correction_declaration()
+        correction_requests = [
+            messages
+            for messages, tools in client.requests
+            if [tool["function"]["name"] for tool in tools]
+            == list(declaration.names)
+        ]
+        self.assertEqual(len(correction_requests), 2)
+        correction = correction_requests[1][-1]
+        self.assertEqual(correction.role, "user")
+        self.assertIn("declared decision actions", correction.content)
+        self.assertIn("the decision must be called as a declared tool", correction.content)
+
+    def test_native_correction_continues_after_invalid_calls_without_limit(
+        self,
+    ) -> None:
+        issue = "the result is missing its check"
+        revised = dict(SPEC)
+        revised["requirements"] = ["Deliver the corrected result"]
+        replies: list[ModelReply] = [
+            _plan_call("p1"),
+            ModelReply(json.dumps(SPEC)),
+            _review_call(
+                "r1",
+                {
+                    "sufficient": False,
+                    "findings": [
+                        {
+                            "task": 0,
+                            "kind": "completeness",
+                            "issue": issue,
+                        }
+                    ],
+                },
+            ),
+        ]
+        for index in range(25):
+            if index % 4 == 0:
+                replies.append(_call(f"bad{index}", PRODUCE_PLAN, PLAN))
+            elif index % 4 == 1:
+                replies.append(
+                    _call(
+                        f"bad{index}",
+                        CORRECTION_RESPEC,
+                        {"respec": []},
+                    )
+                )
+            elif index % 4 == 2:
+                replies.append(
+                    _call(
+                        f"bad{index}",
+                        CORRECTION_RESPEC,
+                        {"respec": [{"task": 9, "issue": "x"}]},
+                    )
+                )
+            else:
+                replies.append(
+                    _call(
+                        f"bad{index}",
+                        CORRECTION_RESPEC,
+                        "{not json",
+                    )
+                )
+        replies.extend(
+            [
+                _call(
+                    "good-respec",
+                    CORRECTION_RESPEC,
+                    {"respec": [{"task": 0, "issue": issue}]},
+                ),
+                ModelReply(json.dumps(revised)),
+                _review_call("r2"),
+            ]
+        )
+        client = _ToolClient(replies)
+        result = self._plan(client)
+        self.assertFalse(result.paused)
+        self.assertFalse(result.blocked)
+        self.assertEqual(len(client.requests), 31)
+        self.assertEqual(client.text_requests, [])
+        failures = [
+            message.content
+            for messages, _tools in client.requests
+            for message in messages
+            if message.role == "tool"
+        ]
+        for expected in (
+            "unknown action",
+            "no respec changes",
+            "task index 9 is outside the plan",
+            "must be a JSON object",
+        ):
+            self.assertTrue(
+                any(expected in content for content in failures),
+                expected,
+            )
+        self.assertEqual(
+            result.tasks[0]["requirements"],
+            ["Deliver the corrected result"],
+        )
+
+    def test_native_correction_uses_recorded_owner_answers_and_questions(
+        self,
+    ) -> None:
+        settings, ledger, project, layout = self._fresh(
+            "Answered correction"
+        )
+        answered = questions.ask(
+            layout,
+            questions.PRODUCT,
+            "Where does the data live?",
+            [
+                {"label": "Local", "description": "One file"},
+                {"label": "Server", "description": "A database"},
+            ],
+        )
+        owner_words = "Keep it on the server."
+        questions.answer(layout, answered.id, [], owner_words)
+        pending = questions.ask(
+            layout,
+            questions.PRODUCT,
+            "Which export format is needed?",
+            ["CSV", "JSON"],
+        )
+        issue = "the result conflicts with task 1"
+        revised = dict(SPEC)
+        revised["requirements"] = ["Deliver the corrected result"]
+        client = _ToolClient(
+            [
+                _plan_call("p1"),
+                ModelReply(json.dumps(SPEC)),
+                _review_call(
+                    "r1",
+                    {
+                        "sufficient": False,
+                        "findings": [
+                            {
+                                "task": 0,
+                                "kind": "contradiction",
+                                "issue": issue,
+                            }
+                        ],
+                    },
+                ),
+                _call(
+                    "ask-again",
+                    CORRECTION_ASK,
+                    {
+                        "product_question": "Where does the data live?",
+                        "product_options": [
+                            {"label": "Local", "description": "One file"},
+                            {
+                                "label": "Server",
+                                "description": "A database",
+                            },
+                        ],
+                        "product_multi_select": False,
+                    },
+                ),
+                _call(
+                    "respec-1",
+                    CORRECTION_RESPEC,
+                    {"respec": [{"task": 0, "issue": issue}]},
+                ),
+                ModelReply(json.dumps(revised)),
+                _review_call("r2"),
+            ]
+        )
+        result = plan_project(
+            settings,
+            ledger,
+            project,
+            GOAL,
+            client=client,
+            log=lambda _m: None,
+        )
+        self.assertFalse(result.paused)
+        self.assertFalse(result.blocked)
+        self.assertEqual(client.text_requests, [])
+        failures = [
+            message.content
+            for messages, _tools in client.requests
+            for message in messages
+            if message.role == "tool"
+        ]
+        self.assertTrue(
+            any(
+                "already answered by the owner" in content
+                and owner_words in content
+                for content in failures
+            )
+        )
+        declaration = planner_correction_declaration()
+        correction_requests = [
+            messages
+            for messages, tools in client.requests
+            if [tool["function"]["name"] for tool in tools]
+            == list(declaration.names)
+        ]
+        self.assertTrue(correction_requests)
+        prompt = "\n".join(
+            message.content for message in correction_requests[0]
+        )
+        for marker in (
+            answered.id,
+            "Where does the data live?",
+            owner_words,
+            "Status: answered",
+            pending.id,
+            "Which export format is needed?",
+            "unanswered",
+        ):
+            self.assertIn(marker, prompt)
+        self.assertEqual(
+            len(questions.all_questions(layout)),
+            2,
+        )

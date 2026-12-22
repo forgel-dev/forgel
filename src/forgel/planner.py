@@ -37,8 +37,10 @@ from .model_profiles import adapter_for
 from .native_tools import (
     Action,
     ActionDeclaration,
+    DecisionRule,
     NATIVE_TOOL_INSTRUCTION,
     TOOL_MARKUP_INSTRUCTION,
+    run_decision,
 )
 from .project_config import e2e_enabled
 from .model import (
@@ -69,6 +71,9 @@ MAX_TASKS = 20
 DEFAULT_TASKS = 8
 
 PRODUCE_PLAN = "produce_plan"
+CORRECTION_RESPEC = "respec"
+CORRECTION_REVISE = "revise"
+CORRECTION_ASK = "ask"
 
 
 def _text_schema(description: str) -> dict[str, Any]:
@@ -230,6 +235,297 @@ def planner_declaration() -> ActionDeclaration:
     ]
     actions.append(_PRODUCE_PLAN_ACTION)
     return questions.declaration(questions.PLANNER, actions)
+
+
+def planner_correction_declaration() -> ActionDeclaration:
+    """The actions the planner's correction decision may take.
+
+    Choosing how to answer the release requirements review: respecifying
+    the listed tasks, revising the task set or asking the owner a product
+    question; no action of another role's stage is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                CORRECTION_RESPEC,
+                "Rewrite only the listed task specifications for the "
+                "concrete review defects.",
+                {
+                    "respec": {
+                        "type": "array",
+                        "description": (
+                            "The task specifications to rewrite and the "
+                            "concrete defect each one fixes."
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "task": {
+                                    "type": "integer",
+                                    "description": (
+                                        "Task index in the plan, 0 or "
+                                        "higher."
+                                    ),
+                                },
+                                "issue": _text_schema(
+                                    "The concrete defect the writer must "
+                                    "fix."
+                                ),
+                            },
+                            "required": ["task", "issue"],
+                        },
+                    }
+                },
+                ["respec"],
+                decision=True,
+            ),
+            Action(
+                CORRECTION_REVISE,
+                "Change the task set itself: add, remove, merge or split "
+                "tasks and return the complete revised plan.",
+                dict(_PRODUCE_PLAN_ACTION.properties),
+                ["notes", "tasks"],
+                decision=True,
+            ),
+            Action(
+                CORRECTION_ASK,
+                "Ask the owner one product decision the review and research "
+                "cannot answer, with concrete ready-made options.",
+                {
+                    "product_question": _text_schema(
+                        "One short plain question for the owner."
+                    ),
+                    "product_options": {
+                        "type": "array",
+                        "description": (
+                            "2-4 concrete ready-made answer options."
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": _text_schema("Option label."),
+                                "description": _text_schema(
+                                    "Short reason or description."
+                                ),
+                            },
+                            "required": ["label", "description"],
+                        },
+                    },
+                    "product_multi_select": {
+                        "type": "boolean",
+                        "description": (
+                            "True only when more than one option may be "
+                            "chosen at once."
+                        ),
+                    },
+                    "product_justification": _text_schema(
+                        "What was researched, what it returned and why that "
+                        "is not enough to answer."
+                    ),
+                },
+                ["product_question", "product_options"],
+                decision=True,
+            ),
+        ]
+    )
+
+
+def _correction_message(details: str, native: bool) -> str:
+    header = (
+        "The release requirements review found these defects:\n"
+        + details
+        + "\n\n"
+    )
+    if native:
+        choices = (
+            "Choose the smallest correction that fixes exactly these "
+            "defects:\n"
+            "- call the respec action to rewrite only the listed task "
+            "specifications; every entry task index must be >= 0, and a "
+            "set-level finding (task -1) requires calling the revise action "
+            "with the complete plan. Do not change other tasks or add "
+            "requirements beyond the defect;\n"
+            "- call the revise action only when the task set itself must "
+            "change (add, remove, merge or split tasks), with the complete "
+            "plan: notes, repositories and tasks;\n"
+            "- call the ask action only when a product decision the owner "
+            "must make is required and research gave no answer; pass one "
+            "short plain question in product_question, 2-4 concrete answer "
+            "options in product_options as objects with \"label\" and "
+            "\"description\", set product_multi_select to true only when "
+            "more than one option may be chosen at once, and in "
+            "product_justification what was researched, what it returned "
+            "and why that is not enough to answer. Never turn a "
+            "specification defect that can be reworked into a question.\n"
+            "Use the declared tools; never write an action or the "
+            "correction as JSON text or tool-call markup.\n"
+        )
+    else:
+        choices = (
+            "Choose the smallest correction that fixes exactly "
+            "these defects:\n"
+            "- \"respec\": rewrite only the listed task specifications; every entry task index must be >= 0, and a set-level finding (task -1) requires the complete plan JSON with \"plan_decision\": \"revise\"; "
+            "return {\"plan_decision\": \"respec\", \"respec\": "
+            "[{\"task\": 0, \"issue\": \"the concrete defect\"}]}. "
+            "Do not change other tasks or add requirements beyond the "
+            "defect;\n"
+            "- \"revise\": only when the task set itself must change "
+            "(add, remove, merge or split tasks); return the complete "
+            "plan JSON with \"plan_decision\": \"revise\";\n"
+            "- \"ask\": only when a product decision the owner must "
+            "make is required and research gave no answer; put one "
+            "short plain question in \"product_question\", 2-4 concrete "
+            "answer options in \"product_options\" as objects with "
+            "\"label\" and \"description\", set \"product_multi_select\" "
+            "to true only when more than one option may be chosen at "
+            "once, and in \"product_justification\" what was "
+            "researched, what it returned and why that is not enough "
+            "to answer. Never turn a specification defect that can be "
+            "reworked into a question.\n"
+        )
+    return header + choices + (
+        "Never ignore a finding. Never choose respec or revise for "
+        "a preference, a wording change, a simpler alternative or "
+        "an improvement to an already valid plan. Never choose a "
+        "respec or revise that drops, weakens or replaces a recorded "
+        "owner decision with a weaker observable, a manual owner "
+        "check or an assumption: a finding that conflicts with a "
+        "recorded decision is corrected by delivering the real "
+        "scenario, or by \"ask\" for an explicit owner scope change."
+    )
+
+
+def _correction_payload(
+    data: Mapping[str, Any],
+    items: Sequence[Mapping[str, Any]],
+    known: Sequence[str],
+    applied: set[str],
+    default_repo: str,
+    max_tasks: int,
+    asked_before: Mapping[str, questions.Question],
+) -> tuple[dict[str, Any] | None, str]:
+    normalized = dict(data)
+    decision = str(normalized.get("plan_decision") or "").strip().lower()
+    if not decision:
+        decision = (
+            CORRECTION_REVISE
+            if isinstance(normalized.get("tasks"), list)
+            else CORRECTION_RESPEC
+        )
+        normalized["plan_decision"] = decision
+    product_question = str(
+        normalized.get("product_question") or ""
+    ).strip()
+    if decision == CORRECTION_ASK or product_question:
+        if not product_question:
+            return None, (
+                "a question to the owner needs a short product_question"
+            )
+        normalized["plan_decision"] = CORRECTION_ASK
+        try:
+            options = questions.option_items(
+                normalized.get("product_options") or []
+            )
+        except questions.QuestionError:
+            options = []
+        if not options:
+            return None, (
+                "A question to the owner needs at least one concrete "
+                "ready-made option in \"product_options\" as objects with "
+                "\"label\" and \"description\". Return the question with "
+                "those options."
+            )
+        normalized["product_question"] = product_question
+        normalized["product_options"] = [
+            {"label": item.label, "description": item.description}
+            for item in options
+        ]
+        normalized["product_multi_select"] = bool(
+            normalized.get("product_multi_select")
+        )
+        normalized["product_justification"] = str(
+            normalized.get("product_justification") or ""
+        ).strip()
+        already = asked_before.get(
+            questions.normalized_prompt(product_question)
+        )
+        if already is not None:
+            return None, (
+                "That question is already answered by the owner; the "
+                "recorded answer is binding. Do not ask it again; return "
+                "the correction using the owner's recorded answer.\n"
+                + questions.decision_json(already)
+            )
+        return normalized, ""
+    if decision == CORRECTION_RESPEC:
+        entries = normalized.get("respec")
+        if not isinstance(entries, list) or not entries:
+            return None, (
+                "the release review correction returned no respec changes"
+            )
+        changes: list[dict[str, Any]] = []
+        try:
+            for entry in entries:
+                if not isinstance(entry, Mapping):
+                    raise ValueError("a respec entry is not an object")
+                index = int(entry.get("task"))
+                issue = str(entry.get("issue") or "").strip()
+                if index < 0 or index >= len(items):
+                    raise ValueError(
+                        f"task index {index} is outside the plan"
+                    )
+                if not issue:
+                    raise ValueError("a respec entry has no issue")
+                changes.append({"task": index, "issue": issue})
+        except (TypeError, ValueError) as exc:
+            return None, f"the respec correction is invalid: {exc}"
+        normalized["respec"] = changes
+        return normalized, ""
+    if decision == CORRECTION_REVISE:
+        try:
+            _parse_plan(
+                json.dumps(normalized, ensure_ascii=False),
+                [*known, *sorted(applied - set(known))],
+                default_repo,
+                max_tasks,
+                allow_existing=True,
+            )
+        except PlanningError as exc:
+            return None, f"plan revision invalid: {exc}"
+        return normalized, ""
+    return None, (
+        "the planner returned an unknown release review decision: "
+        + repr(decision)
+    )
+
+
+class _GateClient:
+    """Wrap a model client to report each correction call as activity."""
+
+    def __init__(self, inner: Any, open_action: Callable[[], Any]) -> None:
+        self.inner = inner
+        self._open_action = open_action
+        self.supports_tools = bool(
+            getattr(inner, "supports_tools", False)
+        ) and callable(getattr(inner, "complete_with_tools", None))
+
+    def complete(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ) -> str:
+        with self._open_action():
+            return self.inner.complete(messages, model=model)
+
+    def complete_with_tools(
+        self,
+        messages: Sequence[ModelMessage],
+        tools: Sequence[Mapping[str, Any]],
+        model: str | None = None,
+    ) -> Any:
+        with self._open_action():
+            return self.inner.complete_with_tools(
+                messages, tools, model=model
+            )
 
 
 class PlanningError(RuntimeError):
@@ -2068,40 +2364,46 @@ def plan_project(
         messages.append(
             ModelMessage(
                 "user",
-                "The release requirements review found these defects:\n"
-                + details
-                + "\n\nChoose the smallest correction that fixes exactly "
-                "these defects:\n"
-                "- \"respec\": rewrite only the listed task specifications; every entry task index must be >= 0, and a set-level finding (task -1) requires the complete plan JSON with \"plan_decision\": \"revise\"; "
-                "return {\"plan_decision\": \"respec\", \"respec\": "
-                "[{\"task\": 0, \"issue\": \"the concrete defect\"}]}. "
-                "Do not change other tasks or add requirements beyond the "
-                "defect;\n"
-                "- \"revise\": only when the task set itself must change "
-                "(add, remove, merge or split tasks); return the complete "
-                "plan JSON with \"plan_decision\": \"revise\";\n"
-                "- \"ask\": only when a product decision the owner must "
-                "make is required and research gave no answer; put one "
-                "short plain question in \"product_question\", 2-4 concrete "
-                "answer options in \"product_options\" as objects with "
-                "\"label\" and \"description\", set \"product_multi_select\" "
-                "to true only when more than one option may be chosen at "
-                "once, and in \"product_justification\" what was "
-                "researched, what it returned and why that is not enough "
-                "to answer. Never turn a specification defect that can be "
-                "reworked into a question.\n"
-                "Never ignore a finding. Never choose respec or revise for "
-                "a preference, a wording change, a simpler alternative or "
-                "an improvement to an already valid plan. Never choose a "
-                "respec or revise that drops, weakens or replaces a recorded "
-                "owner decision with a weaker observable, a manual owner "
-                "check or an assumption: a finding that conflicts with a "
-                "recorded decision is corrected by delivering the real "
-                "scenario, or by \"ask\" for an explicit owner scope change.",
+                _correction_message(details, native),
             )
         )
-        try:
-            with activity.action(
+        def correction_from_call(
+            name: str, arguments: Mapping[str, Any]
+        ) -> tuple[dict[str, Any] | None, str]:
+            data = dict(arguments)
+            if name == CORRECTION_REVISE:
+                data.pop("plan_decision", None)
+            data["plan_decision"] = name
+            return _correction_payload(
+                data,
+                items,
+                known,
+                applied,
+                default_repo,
+                max_tasks,
+                asked_before,
+            )
+
+        def correction_from_text(
+            raw: str,
+        ) -> tuple[dict[str, Any] | None, str]:
+            objects = json_objects(raw)
+            candidate = objects[-1] if objects else None
+            if not isinstance(candidate, Mapping) or "action" in candidate:
+                return None, "release review correction returned no decision"
+            return _correction_payload(
+                candidate,
+                items,
+                known,
+                applied,
+                default_repo,
+                max_tasks,
+                asked_before,
+            )
+
+        correction_client = _GateClient(
+            model_client,
+            lambda: activity.action(
                 layout,
                 actor="planner",
                 stage="planning",
@@ -2110,18 +2412,24 @@ def plan_project(
                 work="release",
                 work_id=release_id,
                 title=plan_goal,
-            ):
-                raw = model_client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
+            ),
+        )
+        try:
+            data = run_decision(
+                correction_client,
+                messages,
+                planner_correction_declaration(),
+                DecisionRule(
+                    from_call=correction_from_call,
+                    from_text=correction_from_text,
+                ),
+                lambda _name, _args: (
+                    "call failed: action is not executable in this stage"
+                ),
+                model=project_model_name(layout.control),
+            )
         except ModelError as exc:
             blockers.append(f"release review correction failed: {exc}")
-            global_blocked = True
-            break
-        objects = json_objects(raw)
-        data = objects[-1] if objects else None
-        if not isinstance(data, dict):
-            blockers.append("release review correction returned no decision")
             global_blocked = True
             break
         product_question = str(
@@ -2140,44 +2448,7 @@ def plan_project(
         decision = str(
             data.get("plan_decision") or ""
         ).strip().lower()
-        if not decision:
-            decision = (
-                "revise"
-                if isinstance(data.get("tasks"), list)
-                else "respec"
-            )
-        if decision == "ask" or product_question:
-            if product_question:
-                normalized = " ".join(product_question.split()).casefold()
-                already = asked_before.get(normalized)
-                if already is not None:
-                    messages.append(ModelMessage("assistant", raw.strip()))
-                    messages.append(
-                        ModelMessage(
-                            "user",
-                            "That question is already answered by the owner; "
-                            "the recorded answer is binding. Do not ask it "
-                            "again; return the correction using the owner's "
-                            "recorded answer.\n"
-                            + questions.decision_json(already),
-                        )
-                    )
-                    product_question = ""
-                    continue
-                if not product_options:
-                    messages.append(ModelMessage("assistant", raw.strip()))
-                    messages.append(
-                        ModelMessage(
-                            "user",
-                            "A question to the owner needs at least one "
-                            "concrete ready-made option in "
-                            '"product_options" as objects with "label" and '
-                            '"description". Return the question with those '
-                            "options.",
-                        )
-                    )
-                    product_question = ""
-                    continue
+        if decision == CORRECTION_ASK or product_question:
             break
         if decision == "respec":
             entries = data.get("respec")
@@ -2256,7 +2527,7 @@ def plan_project(
             break
         try:
             notes, items, repositories = _parse_plan(
-                raw,
+                json.dumps(data, ensure_ascii=False),
                 [*known, *sorted(applied - set(known))],
                 default_repo,
                 max_tasks,

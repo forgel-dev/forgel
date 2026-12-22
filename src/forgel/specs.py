@@ -34,8 +34,10 @@ from .model import (
 from .native_tools import (
     Action,
     ActionDeclaration,
+    DecisionRule,
     NATIVE_TOOL_INSTRUCTION,
     TOOL_MARKUP_INSTRUCTION,
+    run_decision,
 )
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
@@ -61,6 +63,7 @@ SPEC_KEYS = {
     "e2e",
 }
 SPEC_DIR = "docs/program/specs"
+RELEASE_REVIEW_CAPABILITY = "submit_release_review"
 CANCEL_MARKER = "<!-- forgel:cancelled -->"
 CANCEL_NOTE = (
     f"{CANCEL_MARKER}\n"
@@ -157,6 +160,101 @@ def requirements_writer_declaration() -> ActionDeclaration:
     ]
     return question_store.declaration(
         question_store.REQUIREMENTS_WRITER, actions
+    )
+
+
+def release_review_declaration() -> ActionDeclaration:
+    """The actions the release requirements gate may take in its stage.
+
+    Reading a page of the paged context and submitting the final review;
+    no action of another role's stage is offered.
+    """
+
+    return ActionDeclaration(
+        [
+            Action(
+                "context_page",
+                "Read one page of a paged context item when the first page "
+                "is not enough.",
+                {
+                    "key": _text_schema(
+                        "Context item key from the manifest."
+                    ),
+                    "page": _integer_schema("1-based page number."),
+                },
+                ["key", "page"],
+            ),
+            Action(
+                RELEASE_REVIEW_CAPABILITY,
+                "Submit the final release requirements review: whether the "
+                "set is sufficient, the concrete findings and the coverage "
+                "rows.",
+                {
+                    "sufficient": {
+                        "type": "boolean",
+                        "description": (
+                            "True only when the set is sound to start and "
+                            "no finding exists."
+                        ),
+                    },
+                    "findings": {
+                        "type": "array",
+                        "description": "Concrete defects in the set.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "task": {
+                                    "type": "integer",
+                                    "description": (
+                                        "Task index, or -1 for a set-level "
+                                        "finding."
+                                    ),
+                                },
+                                "kind": _text_schema(
+                                    "contradiction | coverage | completeness "
+                                    "| defect | language | open_question"
+                                ),
+                                "issue": _text_schema(
+                                    "The concrete conflicting statements or "
+                                    "missing outcome."
+                                ),
+                            },
+                            "required": ["task", "kind", "issue"],
+                        },
+                    },
+                    "coverage": {
+                        "type": "array",
+                        "description": (
+                            "One row per material owner requirement or named "
+                            "capability."
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "requirement": _text_schema(
+                                    "Owner requirement or named capability."
+                                ),
+                                "tasks": {
+                                    "type": "array",
+                                    "items": {"type": "integer"},
+                                },
+                                "acceptance": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                                "evidence": _text_schema(
+                                    "Concrete evidence that verifies the "
+                                    "requirement."
+                                ),
+                            },
+                            "required": ["requirement"],
+                        },
+                    },
+                },
+                ["sufficient"],
+                decision=True,
+            ),
+        ]
     )
 
 
@@ -581,6 +679,32 @@ Return exactly one JSON object:
 
 Use sufficient=true only when no finding above exists. Return JSON only.
 """
+
+
+RELEASE_REVIEW_NATIVE_PROMPT = (
+    RELEASE_REVIEW_PROMPT.replace(
+        'The context is paged. To read any page, answer only with\n'
+        '{"action": "context_page", "key": "<item key>", "page": <number>}; '
+        "the runtime\nreturns that page and asks again.",
+        "The context is paged. The allowed actions are declared natively: "
+        "call the context_page tool to read any page; the runtime returns "
+        "that page and asks again. Never write an action as text and never "
+        "emit tool-call markup.",
+    )
+    .replace(
+        "Return exactly one JSON object:\n",
+        "State the final review by calling the "
+        + RELEASE_REVIEW_CAPABILITY
+        + " tool with sufficient, findings and coverage. The review carries "
+        "these fields:\n",
+    )
+    .replace(
+        "Use sufficient=true only when no finding above exists. Return JSON "
+        "only.\n",
+        "Use sufficient=true only when no finding above exists. Never write "
+        "the review as JSON text and never emit tool-call markup.\n",
+    )
+)
 
 
 def _strings(value: Any) -> list[str]:
@@ -1749,6 +1873,108 @@ def spec_text(spec: Mapping[str, Any]) -> str:
     )
 
 
+class _GateClient:
+    """Wrap a model client to report each gate call as live activity."""
+
+    def __init__(self, inner: Any, open_action: Callable[[], Any]) -> None:
+        self.inner = inner
+        self._open_action = open_action
+        self.supports_tools = bool(
+            getattr(inner, "supports_tools", False)
+        ) and callable(getattr(inner, "complete_with_tools", None))
+        self.calls = 0
+
+    def complete(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ) -> str:
+        self.calls += 1
+        with self._open_action():
+            return self.inner.complete(messages, model=model)
+
+    def complete_with_tools(
+        self,
+        messages: Sequence[ModelMessage],
+        tools: Sequence[Mapping[str, Any]],
+        model: str | None = None,
+    ) -> Any:
+        self.calls += 1
+        with self._open_action():
+            return self.inner.complete_with_tools(
+                messages, tools, model=model
+            )
+
+
+def _release_review_decision(
+    data: Mapping[str, Any]
+) -> tuple[dict[str, Any] | None, str]:
+    if not isinstance(data, Mapping):
+        return None, "the release review must be an object"
+    if not isinstance(data.get("sufficient"), bool):
+        return None, "the release review must state sufficient as a boolean"
+    return dict(data), ""
+
+
+def _release_review_from_text(
+    raw: str,
+) -> tuple[dict[str, Any] | None, str]:
+    objects = json_objects(raw)
+    parsed = objects[-1] if objects else None
+    if isinstance(parsed, Mapping) and "action" in parsed:
+        return None, "the release review action must be called as a tool"
+    if not isinstance(parsed, Mapping):
+        return None, "the release review did not return a verdict"
+    return _release_review_decision(parsed)
+
+
+def _release_review_from_data(data: Mapping[str, Any]) -> ReleaseReview:
+    findings = []
+    for item in data.get("findings") or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            task = int(item.get("task", -1))
+        except (TypeError, ValueError):
+            task = -1
+        issue = str(item.get("issue") or "").strip()
+        if not issue:
+            continue
+        findings.append(
+            {
+                "task": task,
+                "kind": str(item.get("kind") or "defect").strip()
+                or "defect",
+                "issue": issue,
+            }
+        )
+    coverage: list[dict[str, Any]] = []
+    for item in data.get("coverage") or []:
+        if not isinstance(item, dict):
+            continue
+        requirement = str(item.get("requirement") or "").strip()
+        if not requirement:
+            continue
+        tasks: list[int] = []
+        for value in item.get("tasks") or []:
+            try:
+                tasks.append(int(value))
+            except (TypeError, ValueError):
+                continue
+        acceptance = [
+            str(value).strip()
+            for value in (item.get("acceptance") or [])
+            if str(value).strip()
+        ]
+        coverage.append(
+            {
+                "requirement": requirement,
+                "tasks": tasks,
+                "acceptance": acceptance,
+                "evidence": str(item.get("evidence") or "").strip(),
+            }
+        )
+    return ReleaseReview(bool(data["sufficient"]), findings, coverage)
+
+
 def review_release(
     layout: ProjectLayout,
     goal: str,
@@ -1841,130 +2067,85 @@ def review_release(
             )
         )
     window = ContextWindow(items)
+    native = question_store.native_supported(client)
+    rendered = window.render()
+    if native:
+        rendered = re.sub(
+            r'\{"action": "context_page", "key": "[^"]*", '
+            r'"page": <number>\}',
+            "the context_page tool with that key",
+            rendered,
+        )
+        ending = (
+            "The actions are declared natively. Call the "
+            + RELEASE_REVIEW_CAPABILITY
+            + " tool with the final review when the context is enough, or "
+            "call the context_page tool to read a page; never write an "
+            "action or the review as JSON text."
+        )
+    else:
+        ending = (
+            "Return the release review JSON now, or request a context page "
+            "with " + CONTEXT_ACTION + "."
+        )
     messages = [
-        ModelMessage("system", RELEASE_REVIEW_PROMPT),
+        ModelMessage(
+            "system",
+            RELEASE_REVIEW_NATIVE_PROMPT if native else RELEASE_REVIEW_PROMPT,
+        ),
         ModelMessage(
             "user",
             f"Product request:\n{goal or '—'}\n\n"
             f"Plan notes:\n{notes or '—'}\n\n"
             "Runtime process and requirement rules:\n"
             f"{process_model(layout, {}, role='release requirements gate')}\n\n"
-            + window.render()
-            + "\n\nReturn the release review JSON now, or request a "
-            "context page with " + CONTEXT_ACTION + ".",
+            + rendered
+            + "\n\n"
+            + ending,
         ),
     ]
-    data: Any = None
-    while True:
+
+    def dispatch(name: str, arguments: Mapping[str, Any]) -> Any:
+        key = str(arguments.get("key") or "").strip()
         try:
-            with activity.action(
-                layout,
-                actor="release requirements gate",
-                stage="planning",
-                action="review the release requirements",
-                target=goal,
-            ):
-                raw = client.complete(
-                    messages, model=project_model_name(layout.control)
-                )
-        except ModelError as exc:
-            raise SpecError(f"the release review failed: {exc}") from exc
-        if looks_like_tool_markup(raw):
-            messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    "Return exactly one JSON object. To page the context "
-                    'answer only with {"action": "context_page", "key": ..., '
-                    '"page": ...}; do not use tool-call markup, XML or '
-                    "provider-specific function calls.",
-                )
-            )
-            continue
-        objects = json_objects(raw)
-        parsed = objects[-1] if objects else None
-        if (
-            isinstance(parsed, dict)
-            and str(parsed.get("action") or "") == "context_page"
-        ):
-            key = str(parsed.get("key") or "").strip()
-            try:
-                page = int(parsed.get("page") or 1)
-            except (TypeError, ValueError):
-                page = 0
-            try:
-                text = window.read(key, page)
-            except (KeyError, ValueError) as exc:
-                text = f"cannot read that context: {exc}"
-            messages.append(ModelMessage("assistant", raw))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    text + "\n\nReturn the release review JSON now.",
-                )
-            )
-            log(f"[review] context {key} page {page}")
-            continue
-        data = parsed
-        break
-    if not isinstance(data, dict) or not isinstance(
-        data.get("sufficient"), bool
-    ):
-        keys = (
-            [sorted(item.keys()) for item in objects if isinstance(item, dict)]
-            if "objects" in locals()
-            else []
-        )
-        raise SpecError(
-            "the release review did not return a verdict; "
-            f"model objects: {keys}; output: {str(raw)[:600]}"
-        )
-    findings = []
-    for item in data.get("findings") or []:
-        if not isinstance(item, dict):
-            continue
-        try:
-            task = int(item.get("task", -1))
+            page = int(arguments.get("page") or 1)
         except (TypeError, ValueError):
-            task = -1
-        issue = str(item.get("issue") or "").strip()
-        if not issue:
-            continue
-        findings.append(
-            {
-                "task": task,
-                "kind": str(item.get("kind") or "defect").strip()
-                or "defect",
-                "issue": issue,
-            }
+            page = 0
+        try:
+            text = window.read(key, page)
+        except (KeyError, ValueError) as exc:
+            text = f"cannot read that context: {exc}"
+        log(f"[review] context {key} page {page}")
+        return text
+
+    rule = DecisionRule(
+        from_call=lambda _name, arguments: _release_review_decision(
+            arguments
+        ),
+        from_text=_release_review_from_text,
+    )
+    wrapped = _GateClient(
+        client,
+        lambda: activity.action(
+            layout,
+            actor="release requirements gate",
+            stage="planning",
+            action="review the release requirements",
+            target=goal,
+        ),
+    )
+    try:
+        data = run_decision(
+            wrapped,
+            messages,
+            release_review_declaration(),
+            rule,
+            dispatch,
+            model=project_model_name(layout.control),
         )
-    coverage: list[dict[str, Any]] = []
-    for item in data.get("coverage") or []:
-        if not isinstance(item, dict):
-            continue
-        requirement = str(item.get("requirement") or "").strip()
-        if not requirement:
-            continue
-        tasks: list[int] = []
-        for value in item.get("tasks") or []:
-            try:
-                tasks.append(int(value))
-            except (TypeError, ValueError):
-                continue
-        acceptance = [
-            str(value).strip()
-            for value in (item.get("acceptance") or [])
-            if str(value).strip()
-        ]
-        coverage.append(
-            {
-                "requirement": requirement,
-                "tasks": tasks,
-                "acceptance": acceptance,
-                "evidence": str(item.get("evidence") or "").strip(),
-            }
-        )
-    return ReleaseReview(bool(data["sufficient"]), findings, coverage)
+    except ModelError as exc:
+        raise SpecError(f"the release review failed: {exc}") from exc
+    return _release_review_from_data(data)
 
 
 def render_spec(

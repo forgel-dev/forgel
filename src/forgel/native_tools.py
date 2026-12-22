@@ -27,6 +27,13 @@ NATIVE_TOOL_INSTRUCTION = (
     "plain text."
 )
 
+NATIVE_DECISION_INSTRUCTION = (
+    "Act only through the provided tools. Each tool call is one action; a "
+    "turn may carry several calls. Tool results arrive in the next turn. "
+    "Repeat while actions are needed, then state the final decision by "
+    "calling one of the declared decision actions."
+)
+
 TOOL_MARKUP_INSTRUCTION = (
     "That reply carried tool-call markup instead of a structured call. Use "
     "the provided tools directly, or state your final answer as plain text."
@@ -349,7 +356,12 @@ def _run_native_decision(
     dispatch: Callable[[str, Mapping[str, Any]], Any],
     model: str | None,
 ) -> Any:
-    conversation.append(ModelMessage("user", NATIVE_TOOL_INSTRUCTION))
+    instruction = (
+        NATIVE_DECISION_INSTRUCTION
+        if decision_names
+        else NATIVE_TOOL_INSTRUCTION
+    )
+    conversation.append(ModelMessage("user", instruction))
     while True:
         reply = client.complete_with_tools(
             conversation, declaration.tool_specs(), model=model
@@ -361,6 +373,18 @@ def _run_native_decision(
                 conversation.append(ModelMessage("assistant", text))
                 conversation.append(
                     ModelMessage("user", TOOL_MARKUP_INSTRUCTION)
+                )
+                continue
+            if decision_names:
+                conversation.append(ModelMessage("assistant", text))
+                conversation.append(
+                    ModelMessage(
+                        "user",
+                        _decision_instruction(
+                            "the decision must be called as a declared tool",
+                            True,
+                        ),
+                    )
                 )
                 continue
             decision, error = rule.from_text(text)

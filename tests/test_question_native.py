@@ -111,6 +111,21 @@ def _plan_call(call_id: str) -> ModelReply:
     )
 
 
+def _review_call(call_id: str) -> ModelReply:
+    return ModelReply(
+        "",
+        tool_calls=(
+            ToolCall(
+                call_id,
+                specs.RELEASE_REVIEW_CAPABILITY,
+                json.dumps(
+                    {"sufficient": True, "findings": [], "coverage": []}
+                ),
+            ),
+        ),
+    )
+
+
 def _product_data() -> dict[str, Any]:
     return {
         "goal": "A product with one goal.",
@@ -737,8 +752,8 @@ class PlannerQuestionNativeTest(QuestionCase):
                 _call("call-2", question),
                 _plan_call("call-3"),
                 ModelReply(json.dumps(SPEC)),
-            ],
-            text_replies=[json.dumps({"sufficient": True, "findings": []})],
+                _review_call("call-4"),
+            ]
         )
         resumed = plan_project(
             self.settings,

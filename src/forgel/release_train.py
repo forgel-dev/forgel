@@ -524,6 +524,7 @@ AUDIT_VERDICT_GATE_DECLARATION = ActionDeclaration(
                 }
             },
             ["reason"],
+            decision=True,
         ),
         Action(
             "return",
@@ -543,6 +544,7 @@ AUDIT_VERDICT_GATE_DECLARATION = ActionDeclaration(
                 },
             },
             ["reason", "errors"],
+            decision=True,
         ),
         Action(
             "context_page",
@@ -3470,13 +3472,15 @@ def _gate_decision_from_text(
     for item in reversed(json_objects(raw)):
         if not isinstance(item, Mapping):
             continue
-        name = str(item.get("decision") or item.get("action") or "").strip()
+        if "action" in item:
+            continue
+        name = str(item.get("decision") or "").strip()
         if name.lower() not in {"agree", "return"}:
             continue
         decision, error = _gate_decision_from_object(item)
         if decision is not None:
             return decision, ""
-    return None, error
+    return None, error or "no gate decision"
 
 
 def _native_action_call(
@@ -3659,10 +3663,7 @@ def _audit_verdict_gate(
             reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
             reply_text = str(getattr(reply, "text", "") or "")
             if not reply_calls:
-                decision, error = _gate_decision_from_text(reply_text)
-                if decision is not None:
-                    decision["calls"] = calls
-                    return decision
+                error = "no gate decision" if reply_text else ""
                 log(
                     f"[release] {release['id']}: the audit verdict gate "
                     f"returned no usable decision; asking again"
@@ -3738,6 +3739,7 @@ def _audit_verdict_gate(
                 decision["calls"] = calls
                 return decision
             continue
+    declaration = AUDIT_VERDICT_GATE_DECLARATION
     while True:
         with activity.action(
             layout,
@@ -3751,6 +3753,62 @@ def _audit_verdict_gate(
         ):
             raw = client.complete(messages, model=model_name)
             calls += 1
+        actions = declaration.parse_text(raw)
+        if actions:
+            messages.append(ModelMessage("assistant", raw.strip()))
+            decisions: list[dict[str, Any]] = []
+            page_requested = False
+            for action in actions:
+                label = action.name or "action"
+                if action.error:
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            f"Result of {label}:\ncall failed: "
+                            f"{action.error}",
+                        )
+                    )
+                    continue
+                if action.name == "context_page":
+                    page_requested = True
+                    key = str(action.arguments.get("key") or "").strip()
+                    text = _context_page_text(
+                        window, key, action.arguments.get("page")
+                    )
+                    messages.append(
+                        ModelMessage(
+                            "user", f"Result of context_page:\n{text}"
+                        )
+                    )
+                    continue
+                decision, error = _gate_normalize_decision(
+                    action.name,
+                    action.arguments.get("reason"),
+                    action.arguments.get("errors"),
+                )
+                if decision is None:
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            f"Result of {action.name}:\ncall failed: {error}",
+                        )
+                    )
+                    continue
+                decisions.append(decision)
+            if decisions and page_requested:
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "decision not recorded: read the requested context "
+                        "page first, then call agree or return.",
+                    )
+                )
+                continue
+            if decisions:
+                decision = decisions[-1]
+                decision["calls"] = calls
+                return decision
+            continue
         request = _page_request(raw)
         if request is not None:
             key, page = request
