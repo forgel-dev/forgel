@@ -4612,6 +4612,214 @@ class ReleaseTrainTest(unittest.TestCase):
             stored["audit"]["verdict_gate"]["decision"], "agree"
         )
 
+    def test_the_audit_verdict_gate_routes_only_supported_findings(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_gatefilter",
+            title="Gate finding filter",
+        )
+        mixed = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Two findings.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "major",
+                        "repo_id": "web",
+                        "issue": "The widget has no test",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Prove the widget renders",
+                            "request": "The widget renders the saved value.",
+                            "acceptance": [
+                                "The rendered widget shows the value."
+                            ],
+                            "repo_id": "web",
+                        },
+                    },
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "major",
+                        "repo_id": "web",
+                        "issue": "The widget has a colour defect",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Recolour the widget",
+                            "request": "The widget uses the palette.",
+                            "acceptance": ["The widget uses the palette."],
+                            "repo_id": "web",
+                        },
+                    },
+                ],
+            }
+        )
+        judgements = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The missing test is recorded.",
+                "evidence": "recorded release checks and task acceptance evidence",
+            },
+            {
+                "index": 2,
+                "supported": False,
+                "reason": "The recorded evidence names no colour defect.",
+                "evidence": "the recorded acceptance evidence covers the widget",
+            },
+        ]
+        client = _GateToolClient(
+            [_submit_reply("audit-1", mixed)],
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "gate-1",
+                            "agree",
+                            json.dumps(
+                                {
+                                    "reason": "One finding is supported.",
+                                    "findings": judgements,
+                                }
+                            ),
+                        ),
+                    ),
+                )
+            ],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertFalse(passed)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored["audit"]
+        self.assertEqual(len(audit["findings"]), 2)
+        gate = audit["verdict_gate"]
+        self.assertEqual(gate["decision"], "agree")
+        self.assertEqual(
+            [entry["text"] for entry in gate["retained_findings"]],
+            ["The widget has no test"],
+        )
+        self.assertEqual(
+            [entry["text"] for entry in gate["rejected_findings"]],
+            ["The widget has a colour defect"],
+        )
+        rejected = gate["rejected_findings"][0]
+        self.assertEqual(
+            rejected["reason"],
+            "The recorded evidence names no colour defect.",
+        )
+        self.assertEqual(
+            rejected["evidence"],
+            "the recorded acceptance evidence covers the widget",
+        )
+        titles = [
+            str(item.get("title") or "")
+            for item in release_tasks(self.layout, str(release["id"]))
+        ]
+        self.assertIn("Prove the widget renders", titles)
+        self.assertNotIn("Recolour the widget", titles)
+        report = self.layout.artifact(str(audit.get("report") or ""))
+        text = report.read_text(encoding="utf-8")
+        self.assertIn("Rejected findings", text)
+        self.assertIn(
+            "The recorded evidence names no colour defect.", text
+        )
+
+    def test_a_rejected_blocking_finding_does_not_hold_publication(
+        self,
+    ) -> None:
+        release, task = self._release(
+            release_id="20261120120000_gatereject",
+            title="Gate rejected blocker",
+        )
+        audit_result = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "One supported minor finding.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "major",
+                        "repo_id": "web",
+                        "issue": "The widget has a colour defect",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Recolour the widget",
+                            "request": "The widget uses the palette.",
+                            "acceptance": ["The widget uses the palette."],
+                            "repo_id": "web",
+                        },
+                    },
+                    {
+                        "kind": "code_defect",
+                        "severity": "minor",
+                        "repo_id": "web",
+                        "issue": "The widget import is unused",
+                        "action": "none",
+                    },
+                ],
+            }
+        )
+        judgements = [
+            {
+                "index": 1,
+                "supported": False,
+                "reason": "The recorded evidence names no colour defect.",
+                "evidence": "the recorded acceptance evidence covers the widget",
+            },
+            {
+                "index": 2,
+                "supported": True,
+                "reason": "The unused import is recorded.",
+                "evidence": "recorded release checks and task acceptance evidence",
+            },
+        ]
+        client = _GateToolClient(
+            [_submit_reply("audit-1", audit_result)],
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "gate-1",
+                            "agree",
+                            json.dumps(
+                                {
+                                    "reason": "Only the minor finding stands.",
+                                    "findings": judgements,
+                                }
+                            ),
+                        ),
+                    ),
+                )
+            ],
+        )
+        passed = self._audit_with_results(release, task, client)
+
+        self.assertTrue(passed)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "ready")
+        audit = stored["audit"]
+        self.assertEqual(len(audit["findings"]), 2)
+        gate = audit["verdict_gate"]
+        self.assertEqual(
+            [entry["text"] for entry in gate["rejected_findings"]],
+            ["The widget has a colour defect"],
+        )
+        self.assertEqual(
+            [entry["text"] for entry in gate["retained_findings"]],
+            ["The widget import is unused"],
+        )
+        titles = [
+            str(item.get("title") or "")
+            for item in release_tasks(self.layout, str(release["id"]))
+        ]
+        self.assertNotIn("Recolour the widget", titles)
+
     def test_the_auditor_uses_native_tools(self) -> None:
         release, task = self._release()
         client = _GateToolClient(

@@ -551,7 +551,16 @@ to judge. An incorrect result is never accepted for publication: nothing is
 published on its basis and the auditor is asked again with the concrete errors
 named. An answer that carries no valid verdict is asked again and does not end
 the release on its own, without a repeat counter or hard limit. Judging a
-result adds no findings of its own and never replaces the auditor.
+result adds no findings of its own and never replaces the auditor. The gate
+declares its allowed decisions to the model service through native tool
+calling and acts on the structured choice, keeping the text path for services
+without that capability; an answer that carries no usable structured decision
+is never taken as one and the gate asks again without a repeat counter or hard
+limit. A finding the recorded evidence does not support is not enforced as
+blocking, while a supported finding stays available for routing and reporting;
+the gate records its decision, the evidence relied on and the retained and
+rejected findings, and the returned verdict stays unchanged and
+distinguishable.
 
 A correct result proceeds by the release policy: a pass publishes after the
 internal alpha versions have been replaced by the final version; a fail
@@ -633,6 +642,10 @@ confirm each of the following from the text above:
   criterion failed or lacks evidence, or contradicts the recorded check
   outcomes is never accepted and is returned to the reviewer with the concrete
   errors named;
+- findings the recorded evidence does not support do not block while supported
+  findings stay available for routing and reporting, and the gate records its
+  decision, the evidence relied on and the retained and rejected findings
+  without altering the returned verdict;
 - one audit pass and helper reviewers receive the same decision with helper
   output treated as evidence and never the verdict, and declared actions and
   text answers receive the same decision;

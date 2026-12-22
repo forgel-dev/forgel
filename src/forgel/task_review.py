@@ -78,6 +78,11 @@ class ReviewResult:
     requirements: list[dict[str, Any]] = field(default_factory=list)
     blocking: list[str] = field(default_factory=list)
     output: str = ""
+    verdict_gate: dict[str, Any] = field(default_factory=dict)
+    verdict_gate_history: list[dict[str, Any]] = field(
+        default_factory=list
+    )
+    returned: dict[str, Any] = field(default_factory=dict)
 
 
 def _now() -> str:
@@ -816,6 +821,41 @@ def _record_review(
         "\n".join(f"- `{item}`" for item in change.files)
         or "This task has no change of its own: its reviewed change is empty."
     )
+    gate_lines: list[str] = []
+    if result.verdict_gate:
+        gate = result.verdict_gate
+        gate_lines.append(
+            "- Decision: " + str(gate.get("decision") or "—")
+        )
+        if gate.get("reason"):
+            gate_lines.append("- Reason: " + str(gate.get("reason")))
+        if gate.get("evidence"):
+            gate_lines.append(
+                "- Evidence relied on: "
+                + json.dumps(
+                    gate.get("evidence"), ensure_ascii=False, sort_keys=True
+                )
+            )
+        for label, key in (
+            ("Retained findings", "retained_findings"),
+            ("Rejected findings", "rejected_findings"),
+        ):
+            entries = [
+                entry
+                for entry in (gate.get(key) or [])
+                if isinstance(entry, Mapping)
+            ]
+            if not entries:
+                continue
+            gate_lines.append("- " + label + ":")
+            for entry in entries:
+                gate_lines.append(
+                    f"  - [{entry.get('index')}] "
+                    f"{entry.get('text') or '—'} — "
+                    f"{entry.get('reason') or '—'} "
+                    f"(evidence: {entry.get('evidence') or '—'})"
+                )
+    gate_section = "\n".join(gate_lines) or "- none"
     write_text(
         path,
         f"""# Task Review: {task.get('title', task_id)}
@@ -844,6 +884,10 @@ other tasks recorded before it or between its commits is not part of it.
 
 {chr(10).join(f'- {item}' for item in result.blocking) or '- none'}
 
+## Verdict Gate
+
+{gate_section}
+
 ## Test Removals
 
 {chr(10).join(f'- {item}' for item in detected_test_removals(layout, task)) or '- none'}
@@ -853,13 +897,19 @@ other tasks recorded before it or between its commits is not part of it.
     )
     stored = get_task(layout, task_id) or task
     data = dict(stored.get("result") or {})
-    data["review"] = {
+    review_record: dict[str, Any] = {
         "status": result.status,
         "summary": result.summary,
         "requirements": result.requirements,
         "blocking": result.blocking,
         "report": report_ref,
     }
+    if result.returned:
+        review_record["returned"] = result.returned
+    if result.verdict_gate:
+        review_record["verdict_gate"] = result.verdict_gate
+        review_record["verdict_gate_history"] = result.verdict_gate_history
+    data["review"] = review_record
     status = str(stored.get("status") or "done")
     if result.status == "fail":
         status = "failed"
@@ -933,6 +983,9 @@ other tasks recorded before it or between its commits is not part of it.
         requirements=result.requirements,
         blocking=result.blocking,
         output=result.output,
+        verdict_gate=result.verdict_gate,
+        verdict_gate_history=result.verdict_gate_history,
+        returned=result.returned,
     )
 
 
@@ -981,12 +1034,52 @@ def _expected_criteria(
     ]
 
 
-def _review_errors(
-    layout: ProjectLayout, task: Mapping[str, Any], parsed: Mapping[str, Any]
-) -> list[str]:
+REVIEW_VERDICT_GATE_PROMPT = """You review one returned task review verdict
+before the runtime acts on it, whether the reviewer returned pass or fail. You
+do not review the task change again, edit code, write requirements, add
+findings of your own or route findings. Your only task is to judge whether the
+returned review verdict is valid against the same recorded evidence the review
+was performed on: the task's acceptance criteria, the recorded QA outcome and
+acceptance checks, the attributed change, and the returned review's own
+requirements and blocking findings.
+
+Confirm the returned verdict as correct when it is consistent with that
+evidence: a pass with every acceptance criterion met and every recorded check
+passed, or a fail with at least one blocking finding the evidence supports.
+For each finding the returned verdict carries, state whether the recorded
+evidence supports it, with the reason and the evidence relied on; a finding
+the evidence does not support is rejected and is not enforced as blocking.
+Return the verdict to the reviewer as incorrect when it contradicts the
+evidence: a pass while an acceptance criterion failed, a blocking finding is
+stated or a recorded check failed; a fail that states no finding the evidence
+supports; or a verdict missing or contradicting the review's own content. Name
+the concrete errors so the reviewer can correct them. Never add a new finding
+and never replace or rewrite the returned verdict.
+
+Use the declared native tools when the model service supports them: call
+agree or return with your reason and, for agree, the finding-level judgements;
+for return, the concrete errors. Never write an action as JSON text,
+tool-call markup or provider-specific function calls. When native tools are
+not available, reply with exactly one JSON object:
+{"decision": "agree" | "return",
+ "reason": "one short sentence",
+ "findings": [
+   {"index": 1, "supported": true, "reason": "why it stands or falls",
+    "evidence": "the recorded evidence relied on"}],
+ "errors": ["concrete error for the reviewer"]}
+"""
+
+REVIEW_VERDICT_GATE_DECLARATION = verdict_gate.verdict_gate_declaration(
+    "review"
+)
+
+
+def _review_evidence(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> dict[str, Any]:
     result = dict(task.get("result") or {})
     qa = result.get("qa") if isinstance(result.get("qa"), Mapping) else {}
-    evidence = {
+    return {
         "criteria": _expected_criteria(layout, task),
         "qa_status": str(qa.get("status") or ""),
         "checks": [
@@ -995,7 +1088,111 @@ def _review_errors(
             if isinstance(item, Mapping)
         ],
     }
-    return verdict_gate.review_result_errors(parsed, evidence)
+
+
+def _review_errors(
+    layout: ProjectLayout, task: Mapping[str, Any], parsed: Mapping[str, Any]
+) -> list[str]:
+    return verdict_gate.review_result_errors(
+        parsed, _review_evidence(layout, task)
+    )
+
+
+def _review_verdict_gate(
+    layout: ProjectLayout,
+    task: Mapping[str, Any],
+    parsed: Mapping[str, Any],
+    evidence: Mapping[str, Any],
+    client: ModelClient,
+    model: str | None,
+    log: Callable[[str], None],
+) -> dict[str, Any]:
+    """Judge one returned review verdict against its recorded evidence."""
+
+    errors = verdict_gate.review_result_errors(parsed, evidence)
+    if errors:
+        return verdict_gate.evidence_return_decision(
+            "review",
+            parsed,
+            evidence,
+            errors,
+            "The review result contradicts the recorded evidence.",
+        )
+    if not verdict_gate.supports_native_tools(client):
+        return verdict_gate.deterministic_decision(
+            "review", parsed, evidence
+        )
+    returned = {
+        "verdict": parsed.get("verdict"),
+        "summary": parsed.get("summary"),
+        "requirements": list(parsed.get("requirements") or []),
+        "blocking": list(parsed.get("blocking") or []),
+    }
+    context = (
+        f"Task: {task.get('title') or task.get('id') or ''}\n\n"
+        "Returned task review verdict:\n"
+        + json.dumps(returned, ensure_ascii=False, indent=2)
+        + "\n\nRecorded evidence used to judge this verdict:\n"
+        + json.dumps(
+            verdict_gate.evidence_record("review", evidence),
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n\nThe task change the verdict concerns:\n"
+        + _cap(own_change(layout, task).diff, MAX_DIFF_CHARS)
+    )
+    ending = (
+        "\n\nThe tools are declared natively: decide by calling agree or "
+        "return with your reason; for agree on a verdict that carries "
+        "blocking findings, state for each finding whether the recorded "
+        "evidence supports it with the reason and the evidence relied on; "
+        "for return, name the concrete errors. Never write a JSON action "
+        "as text, tool-call markup or provider-specific function calls."
+    )
+    messages = [
+        ModelMessage("system", REVIEW_VERDICT_GATE_PROMPT),
+        ModelMessage("user", context + ending),
+    ]
+    action_meta = {
+        "actor": "review verdict gate",
+        "stage": "review",
+        "action": "judge the review verdict",
+        "target": str(task.get("title") or task.get("id") or ""),
+        "work": "task",
+        "work_id": str(task.get("id") or ""),
+        "title": str(task.get("title") or ""),
+    }
+
+    def call_with_tools(
+        conversation: list[ModelMessage],
+        tools: list[dict[str, Any]],
+        model_name: str | None,
+    ) -> Any:
+        with activity.action(layout, **action_meta):
+            return client.complete_with_tools(
+                conversation, tools, model=model_name
+            )
+
+    def call_text(
+        conversation: list[ModelMessage], model_name: str | None
+    ) -> str:
+        with activity.action(layout, **action_meta):
+            return client.complete(conversation, model=model_name)
+
+    return verdict_gate.judge_verdict(
+        "review",
+        parsed,
+        evidence,
+        messages,
+        REVIEW_VERDICT_GATE_DECLARATION,
+        client,
+        model,
+        call_with_tools=call_with_tools,
+        call_text=call_text,
+        log=log,
+        gate_label="the review verdict gate",
+        native_hint="Call the agree or return tool now.",
+    )
 
 
 def _review_correction_message(errors: list[str]) -> str:
@@ -1102,6 +1299,9 @@ def _run_task_review(
     ]
     raw = ""
     parsed: dict[str, Any] | None = None
+    final_gate: dict[str, Any] = {}
+    gate_history: list[dict[str, Any]] = []
+    returned_verdict: dict[str, Any] = {}
     model = project_model_name(layout.control)
     budget = budget_for(_review_window(settings, layout))
     while True:
@@ -1204,12 +1404,59 @@ def _run_task_review(
                     )
                 )
                 continue
-            errors = _review_errors(layout, task, parsed)
-            if errors:
+            evidence = _review_evidence(layout, task)
+            try:
+                gate = _review_verdict_gate(
+                    layout, task, parsed, evidence, client, model, log
+                )
+            except ModelError as exc:
+                return _record_review(
+                    ledger,
+                    layout,
+                    project,
+                    task,
+                    ReviewResult(
+                        status="error",
+                        summary=(
+                            "Review verdict gate model call failed: "
+                            f"{exc}"
+                        ),
+                    ),
+                    log,
+                )
+            gate_entry = {
+                "decision": gate["decision"],
+                "reason": gate.get("reason", ""),
+                "errors": list(gate.get("errors") or []),
+                "at": _now(),
+                "verdict": str(parsed.get("verdict") or ""),
+                "findings": len(
+                    verdict_gate.gate_findings("review", parsed)
+                ),
+                "retained_findings": list(
+                    gate.get("retained_findings") or []
+                ),
+                "rejected_findings": list(
+                    gate.get("rejected_findings") or []
+                ),
+                "evidence": gate.get("evidence") or {},
+            }
+            gate_history.append(gate_entry)
+            if gate["decision"] == "return":
                 if not observations:
                     messages.append(
                         ModelMessage("assistant", raw.strip())
                     )
+                errors = [
+                    str(entry).strip()
+                    for entry in (gate.get("errors") or [])
+                    if str(entry).strip()
+                ] or [
+                    str(
+                        gate.get("reason")
+                        or "the review result is not accepted"
+                    )
+                ]
                 messages.append(
                     ModelMessage(
                         "user", _review_correction_message(errors)
@@ -1217,6 +1464,13 @@ def _run_task_review(
                 )
                 parsed = None
                 continue
+            final_gate = gate
+            returned_verdict = {
+                "status": parsed["verdict"],
+                "summary": parsed["summary"],
+                "requirements": parsed["requirements"],
+                "blocking": parsed["blocking"],
+            }
             break
         if not actions:
             messages.append(ModelMessage("assistant", raw.strip()))
@@ -1242,6 +1496,9 @@ def _run_task_review(
             ),
             log,
         )
+    effective_blocking = verdict_gate.effective_review_blocking(
+        final_gate, parsed
+    )
     return _record_review(
         ledger,
         layout,
@@ -1251,7 +1508,10 @@ def _run_task_review(
             status=parsed["verdict"],
             summary=parsed["summary"],
             requirements=parsed["requirements"],
-            blocking=parsed["blocking"],
+            blocking=effective_blocking,
+            verdict_gate=final_gate,
+            verdict_gate_history=gate_history,
+            returned=returned_verdict,
         ),
         log,
     )

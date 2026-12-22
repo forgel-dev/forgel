@@ -12,7 +12,12 @@ from forgel.daemon import run_once
 from forgel.environment import Environment, render_environment
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import (
+    ModelMessage,
+    ModelReply,
+    ScriptedModelClient,
+    ToolCall,
+)
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.task_review import (
@@ -61,6 +66,68 @@ PASS_PARTIAL = json.dumps(
         "blocking": [],
     }
 )
+
+
+class _ReviewVerdictGateClient:
+    """A tool-capable client for the reviewer and the review verdict gate."""
+
+    supports_tools = True
+    answers_local = True
+
+    def __init__(
+        self,
+        reviewer_responses: list[str],
+        gate_replies: list[ModelReply],
+    ) -> None:
+        self.reviewer_responses = list(reviewer_responses)
+        self.gate_replies = list(gate_replies)
+        self.reviewer_requests: list[list[ModelMessage]] = []
+        self.gate_requests: list[tuple[list[ModelMessage], list[dict]]] = []
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        self.reviewer_requests.append(list(messages))
+        if not self.reviewer_responses:
+            raise AssertionError("no reviewer response left")
+        return self.reviewer_responses.pop(0)
+
+    def complete_with_tools(self, messages, tools, model=None):  # noqa: ANN001
+        self.gate_requests.append((list(messages), list(tools)))
+        if not self.gate_replies:
+            raise AssertionError("no gate reply left")
+        return self.gate_replies.pop(0)
+
+
+def _review_gate_agree(
+    reason: str = "The review verdict is correct.",
+    findings: list[dict] | None = None,
+    call_id: str = "gate-agree",
+) -> ModelReply:
+    arguments: dict = {"reason": reason}
+    if findings is not None:
+        arguments["findings"] = findings
+    return ModelReply(
+        "",
+        tool_calls=(
+            ToolCall(call_id, "agree", json.dumps(arguments)),
+        ),
+    )
+
+
+def _review_gate_return(
+    errors: list[str],
+    reason: str = "The review verdict is incorrect.",
+    call_id: str = "gate-return",
+) -> ModelReply:
+    return ModelReply(
+        "",
+        tool_calls=(
+            ToolCall(
+                call_id,
+                "return",
+                json.dumps({"reason": reason, "errors": errors}),
+            ),
+        ),
+    )
 
 
 class ReviewerPromptTest(unittest.TestCase):
@@ -1755,6 +1822,295 @@ class TaskReviewTest(unittest.TestCase):
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         self.assertEqual(stored["status"], "done")
+
+    def test_a_native_review_verdict_gate_confirms_a_passing_verdict(
+        self,
+    ) -> None:
+        task = self._task()
+        client = _ReviewVerdictGateClient(
+            [PASS], [_review_gate_agree()]
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.reviewer_requests), 1)
+        self.assertEqual(len(client.gate_requests), 1)
+        _messages, tools = client.gate_requests[0]
+        self.assertEqual(
+            [tool["function"]["name"] for tool in tools],
+            ["agree", "return"],
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        review = stored["result"]["review"]
+        gate = review["verdict_gate"]
+        self.assertEqual(gate["decision"], "agree")
+        self.assertEqual(gate["calls"], 1)
+        self.assertEqual(gate["evidence"]["criteria"], ["It is done"])
+        self.assertEqual(review["returned"]["status"], "pass")
+        self.assertEqual(review["blocking"], [])
+
+    def test_a_native_review_verdict_gate_returns_and_obtains_a_new_verdict(
+        self,
+    ) -> None:
+        task = self._task()
+        wrong_fail = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Rejected.",
+                "requirements": [
+                    {
+                        "requirement": "It is done",
+                        "verdict": "fail",
+                        "note": "not done",
+                    }
+                ],
+                "blocking": ["The change does nothing"],
+            }
+        )
+        errors = ["The blocking finding contradicts the recorded checks."]
+        client = _ReviewVerdictGateClient(
+            [wrong_fail, PASS],
+            [_review_gate_return(errors), _review_gate_agree()],
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.reviewer_requests), 2)
+        correction = client.reviewer_requests[1][-1].content
+        self.assertIn(errors[0], correction)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        review = stored["result"]["review"]
+        history = review["verdict_gate_history"]
+        self.assertEqual(
+            [entry["decision"] for entry in history],
+            ["return", "agree"],
+        )
+        self.assertEqual(history[0]["errors"], errors)
+        self.assertEqual(review["verdict_gate"]["decision"], "agree")
+        self.assertEqual(stored["status"], "done")
+
+    def test_a_native_review_verdict_gate_filters_findings(self) -> None:
+        task = self._task()
+        wrong = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Rejected.",
+                "requirements": [
+                    {
+                        "requirement": "It is done",
+                        "verdict": "fail",
+                        "note": "not done",
+                    }
+                ],
+                "blocking": [
+                    "The change breaks the widget",
+                    "The import is unused",
+                ],
+            }
+        )
+        judgements = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded change breaks the widget.",
+                "evidence": "recorded QA outcome 'pass' and acceptance checks",
+            },
+            {
+                "index": 2,
+                "supported": False,
+                "reason": "The unused import is not a defect in the record.",
+                "evidence": "the recorded acceptance checks passed",
+            },
+        ]
+        client = _ReviewVerdictGateClient(
+            [wrong],
+            [_review_gate_agree(findings=judgements)],
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "fail")
+        self.assertEqual(result.blocking, ["The change breaks the widget"])
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+        review = stored["result"]["review"]
+        self.assertEqual(review["blocking"], ["The change breaks the widget"])
+        self.assertEqual(
+            review["returned"]["blocking"],
+            ["The change breaks the widget", "The import is unused"],
+        )
+        gate = review["verdict_gate"]
+        self.assertEqual(
+            [entry["text"] for entry in gate["retained_findings"]],
+            ["The change breaks the widget"],
+        )
+        self.assertEqual(
+            [entry["text"] for entry in gate["rejected_findings"]],
+            ["The import is unused"],
+        )
+        rejected = gate["rejected_findings"][0]
+        self.assertEqual(
+            rejected["reason"],
+            "The unused import is not a defect in the record.",
+        )
+        self.assertEqual(
+            rejected["evidence"],
+            "the recorded acceptance checks passed",
+        )
+        self.assertEqual(gate["evidence"]["criteria"], ["It is done"])
+        self.assertEqual(
+            stored["result"]["feedback"], ["The change breaks the widget"]
+        )
+        report = self.layout.root / result.report
+        self.assertIn("## Verdict Gate", report.read_text(encoding="utf-8"))
+        self.assertIn(
+            "The unused import is not a defect in the record.",
+            report.read_text(encoding="utf-8"),
+        )
+
+    def test_a_contradicted_review_verdict_is_recorded_and_returned(
+        self,
+    ) -> None:
+        task = self._task()
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "pass",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c \"print('task')\"",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        client = _ReviewVerdictGateClient(
+            [PASS, FAIL], [_review_gate_agree()]
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "fail")
+        self.assertEqual(len(client.gate_requests), 1)
+        correction = client.reviewer_requests[1][-1].content
+        self.assertIn(
+            "recorded check for 'task test command' did not pass (exit 1)",
+            correction,
+        )
+        final = get_task(self.layout, task["id"])
+        assert final is not None
+        review = final["result"]["review"]
+        history = review["verdict_gate_history"]
+        self.assertEqual(history[0]["decision"], "return")
+        self.assertIn(
+            "recorded check for 'task test command' did not pass (exit 1)",
+            history[0]["errors"][0],
+        )
+        self.assertEqual(review["verdict_gate"]["decision"], "agree")
+        self.assertEqual(final["status"], "failed")
+
+    def test_native_and_text_review_gate_paths_reach_the_same_record(
+        self,
+    ) -> None:
+        native_task = self._task()
+        native_client = _ReviewVerdictGateClient(
+            [FAIL],
+            [
+                _review_gate_agree(
+                    reason=(
+                        "The returned verdict is consistent with the "
+                        "recorded evidence."
+                    )
+                )
+            ],
+        )
+        native = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            native_task,
+            native_client,
+            log=lambda _m: None,
+        )
+        fallback_task = self._task()
+        fallback = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            fallback_task,
+            ScriptedModelClient([FAIL]),
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(native.status, fallback.status)
+        native_stored = get_task(self.layout, native_task["id"])
+        fallback_stored = get_task(self.layout, fallback_task["id"])
+        assert native_stored is not None and fallback_stored is not None
+        native_review = native_stored["result"]["review"]
+        fallback_review = fallback_stored["result"]["review"]
+        self.assertEqual(
+            native_review["blocking"], fallback_review["blocking"]
+        )
+        self.assertEqual(
+            native_review["returned"], fallback_review["returned"]
+        )
+        for key in (
+            "decision",
+            "reason",
+            "errors",
+            "retained_findings",
+            "rejected_findings",
+            "evidence",
+        ):
+            self.assertEqual(
+                native_review["verdict_gate"][key],
+                fallback_review["verdict_gate"][key],
+                key,
+            )
+        self.assertEqual(
+            [entry["decision"] for entry in native_review[
+                "verdict_gate_history"
+            ]],
+            [entry["decision"] for entry in fallback_review[
+                "verdict_gate_history"
+            ]],
+        )
+        self.assertEqual(
+            native_stored["status"], fallback_stored["status"]
+        )
 
 
 if __name__ == "__main__":
