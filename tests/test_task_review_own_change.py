@@ -60,6 +60,22 @@ STRAY_FAIL = json.dumps(
     }
 )
 
+GATE_AGREE = json.dumps(
+    {
+        "decision": "agree",
+        "reason": "The review verdict is correct.",
+        "findings": [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded change supports the finding.",
+                "evidence": "the reviewed task change and recorded checks",
+            }
+        ],
+        "errors": [],
+    }
+)
+
 
 class OwnChangeTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -209,7 +225,7 @@ class OwnChangeTest(unittest.TestCase):
             self.ledger,
             self.project,
             stored,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         final = get_task(self.layout, stored["id"])
@@ -241,7 +257,7 @@ class OwnChangeTest(unittest.TestCase):
             self.ledger,
             self.project,
             stored,
-            ScriptedModelClient([STRAY_FAIL]),
+            ScriptedModelClient([STRAY_FAIL, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "fail")
@@ -272,7 +288,7 @@ class OwnChangeTest(unittest.TestCase):
             self.ledger,
             self.project,
             stored,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.summary)

@@ -68,6 +68,35 @@ PASS_PARTIAL = json.dumps(
 )
 
 
+def _text_gate(
+    decision: str = "agree",
+    reason: str = "The review verdict is correct.",
+    findings: list[dict] | None = None,
+    errors: list[str] | None = None,
+) -> str:
+    return json.dumps(
+        {
+            "decision": decision,
+            "reason": reason,
+            "findings": list(findings or []),
+            "errors": list(errors or []),
+        }
+    )
+
+
+GATE_AGREE = _text_gate()
+GATE_AGREE_BLOCKING = _text_gate(
+    findings=[
+        {
+            "index": 1,
+            "supported": True,
+            "reason": "The recorded evidence supports the finding.",
+            "evidence": "recorded QA outcome and acceptance checks",
+        }
+    ]
+)
+
+
 class _ReviewVerdictGateClient:
     """A tool-capable client for the reviewer and the review verdict gate."""
 
@@ -512,7 +541,7 @@ class TaskReviewTest(unittest.TestCase):
             "<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name=\"verdict\">"
             "</｜｜DSML｜｜ invoke></｜｜DSML｜｜ calls>"
         )
-        client = ScriptedModelClient([markup, PASS])
+        client = ScriptedModelClient([markup, PASS, GATE_AGREE])
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -534,6 +563,7 @@ class TaskReviewTest(unittest.TestCase):
                     {"action": "read_file", "path": "app.py"}
                 ),
                 PASS,
+                GATE_AGREE,
             ]
         )
         result = run_task_review(
@@ -556,7 +586,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.summary)
@@ -579,7 +609,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([FAIL]),
+            ScriptedModelClient([FAIL, GATE_AGREE_BLOCKING]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "fail")
@@ -609,7 +639,7 @@ class TaskReviewTest(unittest.TestCase):
                 self.ledger,
                 self.project,
                 current,
-                ScriptedModelClient([FAIL]),
+                ScriptedModelClient([FAIL, GATE_AGREE_BLOCKING]),
                 log=lambda _m: None,
             )
         events = [
@@ -654,7 +684,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task["id"],
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(updated["status"], "done")
@@ -751,7 +781,7 @@ class TaskReviewTest(unittest.TestCase):
                 self.ledger,
                 self.project,
                 task["id"],
-                ScriptedModelClient([PASS]),
+                ScriptedModelClient([PASS, GATE_AGREE]),
                 log=lambda _m: None,
             )
             self.assertEqual(updated["status"], "done")
@@ -762,7 +792,7 @@ class TaskReviewTest(unittest.TestCase):
 
     def test_a_verdict_must_cover_every_criterion(self) -> None:
         task = self._task()
-        client = ScriptedModelClient([PASS_PARTIAL, PASS])
+        client = ScriptedModelClient([PASS_PARTIAL, PASS, GATE_AGREE])
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -772,7 +802,7 @@ class TaskReviewTest(unittest.TestCase):
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.summary)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         self.assertIn(
             "cover every acceptance criterion",
             client.requests[1][-1].content,
@@ -830,7 +860,7 @@ class TaskReviewTest(unittest.TestCase):
                 "blocking": [],
             }
         )
-        client = ScriptedModelClient([partial, complete])
+        client = ScriptedModelClient([partial, complete, GATE_AGREE])
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -841,7 +871,7 @@ class TaskReviewTest(unittest.TestCase):
         )
 
         self.assertEqual(result.status, "pass", result.summary)
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         correction = client.requests[1][-1].content
         self.assertIn("does not cover every acceptance criterion", correction)
         self.assertIn("Two is done", correction)
@@ -969,7 +999,9 @@ class TaskReviewTest(unittest.TestCase):
         update_task(self.layout, task["id"], result=data)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        client = ScriptedModelClient([PASS, FAIL])
+        client = ScriptedModelClient(
+            [PASS, FAIL, GATE_AGREE_BLOCKING]
+        )
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -980,7 +1012,7 @@ class TaskReviewTest(unittest.TestCase):
         )
 
         self.assertEqual(result.status, "fail")
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         correction = client.requests[1][-1].content
         self.assertIn(
             "recorded check for 'task test command' did not pass (exit 1)",
@@ -1002,7 +1034,9 @@ class TaskReviewTest(unittest.TestCase):
                 "blocking": [],
             }
         )
-        client = ScriptedModelClient([empty_fail, FAIL])
+        client = ScriptedModelClient(
+            [empty_fail, FAIL, GATE_AGREE_BLOCKING]
+        )
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -1013,7 +1047,7 @@ class TaskReviewTest(unittest.TestCase):
         )
 
         self.assertEqual(result.status, "fail")
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         correction = client.requests[1][-1].content
         self.assertIn(
             "the verdict is fail but the review states no blocking finding "
@@ -1023,7 +1057,9 @@ class TaskReviewTest(unittest.TestCase):
 
     def test_a_review_without_a_valid_verdict_is_asked_again(self) -> None:
         task = self._task()
-        client = ScriptedModelClient(["not json"] * 6 + [PASS])
+        client = ScriptedModelClient(
+            ["not json"] * 6 + [PASS, GATE_AGREE]
+        )
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -1034,7 +1070,7 @@ class TaskReviewTest(unittest.TestCase):
         )
 
         self.assertEqual(result.status, "pass", result.summary)
-        self.assertEqual(len(client.requests), 7)
+        self.assertEqual(len(client.requests), 8)
 
     def test_unusable_review_is_an_error_not_a_pass(self) -> None:
         task = self._task()
@@ -1068,7 +1104,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1136,7 +1172,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1165,7 +1201,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1267,6 +1303,7 @@ class TaskReviewTest(unittest.TestCase):
                 {"commit": ["note.md", ".gitignore"], "revert": [], "ignore": [], "escalate": []}
             ),
             PASS,
+            GATE_AGREE,
         ]
         processed = run_once(
             self.settings,
@@ -1342,6 +1379,7 @@ class TaskReviewTest(unittest.TestCase):
                 }
             ),
             FAIL,
+            GATE_AGREE_BLOCKING,
             json.dumps(
                 {"operation": "stop", "reason": "the run failed"}
             ),
@@ -1438,7 +1476,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             stored,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.summary)
@@ -1485,7 +1523,8 @@ class TaskReviewTest(unittest.TestCase):
                         {"action": "list_files", "path": "."},
                         json.loads(PASS),
                     ]
-                )
+                ),
+                GATE_AGREE,
             ]
         )
         result = run_task_review(
@@ -1672,7 +1711,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1768,7 +1807,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS]),
+            ScriptedModelClient([PASS, GATE_AGREE]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1783,7 +1822,7 @@ class TaskReviewTest(unittest.TestCase):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([FAIL]),
+            ScriptedModelClient([FAIL, GATE_AGREE_BLOCKING]),
             log=lambda _m: None,
         )
         stored = get_task(self.layout, task["id"])
@@ -1817,7 +1856,7 @@ class TaskReviewTest(unittest.TestCase):
             self.settings,
             self.ledger,
             log=lambda _m: None,
-            client=ScriptedModelClient([PASS]),
+            client=ScriptedModelClient([PASS, GATE_AGREE]),
         )
         stored = get_task(self.layout, task["id"])
         assert stored is not None
@@ -1892,6 +1931,66 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(result.status, "pass", result.summary)
         self.assertEqual(len(client.reviewer_requests), 2)
         correction = client.reviewer_requests[1][-1].content
+        self.assertIn(errors[0], correction)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        review = stored["result"]["review"]
+        history = review["verdict_gate_history"]
+        self.assertEqual(
+            [entry["decision"] for entry in history],
+            ["return", "agree"],
+        )
+        self.assertEqual(history[0]["errors"], errors)
+        self.assertEqual(review["verdict_gate"]["decision"], "agree")
+        self.assertEqual(stored["status"], "done")
+
+    def test_a_text_review_verdict_gate_returns_and_obtains_a_new_verdict(
+        self,
+    ) -> None:
+        task = self._task()
+        wrong_fail = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Rejected.",
+                "requirements": [
+                    {
+                        "requirement": "It is done",
+                        "verdict": "fail",
+                        "note": "not done",
+                    }
+                ],
+                "blocking": ["The change does nothing"],
+            }
+        )
+        errors = ["The blocking finding contradicts the recorded checks."]
+        client = ScriptedModelClient(
+            [
+                wrong_fail,
+                _text_gate(
+                    decision="return",
+                    reason="The review verdict is incorrect.",
+                    errors=errors,
+                ),
+                PASS,
+                GATE_AGREE,
+            ]
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.requests), 4)
+        self.assertIn(
+            "Return the gate JSON now",
+            client.requests[1][-1].content,
+        )
+        correction = client.requests[2][-1].content
         self.assertIn(errors[0], correction)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
@@ -2045,17 +2144,42 @@ class TaskReviewTest(unittest.TestCase):
     def test_native_and_text_review_gate_paths_reach_the_same_record(
         self,
     ) -> None:
+        mixed = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Rejected.",
+                "requirements": [
+                    {
+                        "requirement": "It is done",
+                        "verdict": "fail",
+                        "note": "not done",
+                    }
+                ],
+                "blocking": [
+                    "The change breaks the widget",
+                    "The import is unused",
+                ],
+            }
+        )
+        judgements = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded change breaks the widget.",
+                "evidence": "recorded QA outcome 'pass' and acceptance checks",
+            },
+            {
+                "index": 2,
+                "supported": False,
+                "reason": "The unused import is not a defect in the record.",
+                "evidence": "the recorded acceptance checks passed",
+            },
+        ]
+        reason = "The failing verdict is supported."
         native_task = self._task()
         native_client = _ReviewVerdictGateClient(
-            [FAIL],
-            [
-                _review_gate_agree(
-                    reason=(
-                        "The returned verdict is consistent with the "
-                        "recorded evidence."
-                    )
-                )
-            ],
+            [mixed],
+            [_review_gate_agree(reason=reason, findings=judgements)],
         )
         native = run_task_review(
             self.settings,
@@ -2066,15 +2190,27 @@ class TaskReviewTest(unittest.TestCase):
             log=lambda _m: None,
         )
         fallback_task = self._task()
+        fallback_client = ScriptedModelClient(
+            [
+                mixed,
+                _text_gate(reason=reason, findings=judgements),
+            ]
+        )
         fallback = run_task_review(
             self.settings,
             self.ledger,
             self.project,
             fallback_task,
-            ScriptedModelClient([FAIL]),
+            fallback_client,
             log=lambda _m: None,
         )
 
+        self.assertEqual(len(native_client.gate_requests), 1)
+        self.assertEqual(len(fallback_client.requests), 2)
+        self.assertIn(
+            "Return the gate JSON now",
+            fallback_client.requests[1][-1].content,
+        )
         self.assertEqual(native.status, fallback.status)
         native_stored = get_task(self.layout, native_task["id"])
         fallback_stored = get_task(self.layout, fallback_task["id"])
@@ -2082,10 +2218,17 @@ class TaskReviewTest(unittest.TestCase):
         native_review = native_stored["result"]["review"]
         fallback_review = fallback_stored["result"]["review"]
         self.assertEqual(
+            native_review["blocking"], ["The change breaks the widget"]
+        )
+        self.assertEqual(
             native_review["blocking"], fallback_review["blocking"]
         )
         self.assertEqual(
             native_review["returned"], fallback_review["returned"]
+        )
+        self.assertEqual(
+            native_review["returned"]["blocking"],
+            ["The change breaks the widget", "The import is unused"],
         )
         for key in (
             "decision",
@@ -2100,6 +2243,12 @@ class TaskReviewTest(unittest.TestCase):
                 fallback_review["verdict_gate"][key],
                 key,
             )
+        retained = fallback_review["verdict_gate"]["retained_findings"][0]
+        self.assertEqual(retained["reason"], judgements[0]["reason"])
+        self.assertEqual(retained["evidence"], judgements[0]["evidence"])
+        rejected = fallback_review["verdict_gate"]["rejected_findings"][0]
+        self.assertEqual(rejected["reason"], judgements[1]["reason"])
+        self.assertEqual(rejected["evidence"], judgements[1]["evidence"])
         self.assertEqual(
             [entry["decision"] for entry in native_review[
                 "verdict_gate_history"

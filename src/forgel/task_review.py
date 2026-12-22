@@ -1118,10 +1118,7 @@ def _review_verdict_gate(
             errors,
             "The review result contradicts the recorded evidence.",
         )
-    if not verdict_gate.supports_native_tools(client):
-        return verdict_gate.deterministic_decision(
-            "review", parsed, evidence
-        )
+    native = verdict_gate.supports_native_tools(client)
     returned = {
         "verdict": parsed.get("verdict"),
         "summary": parsed.get("summary"),
@@ -1141,14 +1138,22 @@ def _review_verdict_gate(
         + "\n\nThe task change the verdict concerns:\n"
         + _cap(own_change(layout, task).diff, MAX_DIFF_CHARS)
     )
-    ending = (
-        "\n\nThe tools are declared natively: decide by calling agree or "
-        "return with your reason; for agree on a verdict that carries "
-        "blocking findings, state for each finding whether the recorded "
-        "evidence supports it with the reason and the evidence relied on; "
-        "for return, name the concrete errors. Never write a JSON action "
-        "as text, tool-call markup or provider-specific function calls."
-    )
+    if native:
+        ending = (
+            "\n\nThe tools are declared natively: decide by calling agree or "
+            "return with your reason; for agree on a verdict that carries "
+            "blocking findings, state for each finding whether the recorded "
+            "evidence supports it with the reason and the evidence relied on; "
+            "for return, name the concrete errors. Never write a JSON action "
+            "as text, tool-call markup or provider-specific function calls."
+        )
+    else:
+        ending = (
+            "\n\nReturn the gate JSON now: one JSON object with \"decision\" "
+            "set to \"agree\" or \"return\", \"reason\", \"findings\" with "
+            "one judgement for each blocking finding when agreeing, and "
+            "\"errors\" with concrete errors when returning."
+        )
     messages = [
         ModelMessage("system", REVIEW_VERDICT_GATE_PROMPT),
         ModelMessage("user", context + ending),

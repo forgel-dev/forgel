@@ -1209,7 +1209,10 @@ class VerdictGateFallbackEquivalenceTest(unittest.TestCase):
     def test_review_fallback_matches_the_native_judgement(self) -> None:
         reason = "The returned verdict is consistent with the recorded evidence."
         native_stub = ToolCallingModelStub(
-            selected_tool=("agree", {"reason": reason})
+            selected_tool=(
+                "agree",
+                {"reason": reason, "findings": REVIEW_JUDGEMENTS},
+            )
         )
         native = verdict_gate.judge_verdict(
             "review",
@@ -1220,22 +1223,27 @@ class VerdictGateFallbackEquivalenceTest(unittest.TestCase):
             _StubModelClient([native_stub], forbid_complete=True),
             "model",
         )
+        text_stub = ToolCallingModelStub(
+            supports_tools=False,
+            text_response=json.dumps(
+                {
+                    "decision": "agree",
+                    "reason": reason,
+                    "findings": REVIEW_JUDGEMENTS,
+                }
+            ),
+        )
         fallback = verdict_gate.judge_verdict(
             "review",
             REVIEW_FAIL_MIXED,
             REVIEW_EVIDENCE,
             _messages(REVIEW_VERDICT_GATE_PROMPT),
             REVIEW_VERDICT_GATE_DECLARATION,
-            _StubModelClient(
-                [ToolCallingModelStub(supports_tools=False)],
-                forbid_complete=True,
-            ),
+            _StubModelClient([text_stub]),
             "model",
-            text_fallback=lambda: verdict_gate.deterministic_decision(
-                "review", REVIEW_FAIL_MIXED, REVIEW_EVIDENCE
-            ),
         )
 
+        self.assertEqual(native, fallback)
         self.assertEqual(native["decision"], fallback["decision"])
         self.assertEqual(native["reason"], fallback["reason"])
         self.assertEqual(
@@ -1243,6 +1251,21 @@ class VerdictGateFallbackEquivalenceTest(unittest.TestCase):
         )
         self.assertEqual(
             native["rejected_findings"], fallback["rejected_findings"]
+        )
+        retained = fallback["retained_findings"][0]
+        self.assertEqual(retained["reason"], "The broken widget is recorded.")
+        self.assertEqual(
+            retained["evidence"],
+            "recorded QA outcome 'pass' and acceptance checks",
+        )
+        rejected = fallback["rejected_findings"][0]
+        self.assertEqual(
+            rejected["reason"],
+            "The unused import is not recorded as a defect.",
+        )
+        self.assertEqual(
+            rejected["evidence"],
+            "the recorded acceptance checks all passed",
         )
         self.assertEqual(native["evidence"], fallback["evidence"])
         self.assertEqual(
@@ -1254,26 +1277,62 @@ class VerdictGateFallbackEquivalenceTest(unittest.TestCase):
             ),
         )
 
-    def test_a_service_without_tool_support_does_not_fail(self) -> None:
+    def test_review_text_fallback_returns_with_the_concrete_errors(self) -> None:
+        errors = ["The fail verdict states no supported finding."]
+        stub = ToolCallingModelStub(
+            supports_tools=False,
+            text_response=json.dumps(
+                {
+                    "decision": "return",
+                    "reason": "The verdict is incorrect.",
+                    "errors": errors,
+                }
+            ),
+        )
         decision = verdict_gate.judge_verdict(
             "review",
             REVIEW_FAIL_MIXED,
             REVIEW_EVIDENCE,
             _messages(REVIEW_VERDICT_GATE_PROMPT),
             REVIEW_VERDICT_GATE_DECLARATION,
-            _StubModelClient(
-                [ToolCallingModelStub(supports_tools=False)],
-                forbid_complete=True,
-            ),
+            _StubModelClient([stub]),
             "model",
-            text_fallback=lambda: verdict_gate.deterministic_decision(
-                "review", REVIEW_FAIL_MIXED, REVIEW_EVIDENCE
+        )
+
+        self.assertEqual(decision["decision"], "return")
+        self.assertEqual(decision["errors"], errors)
+        self.assertEqual(decision["retained_findings"], [])
+        self.assertEqual(decision["rejected_findings"], [])
+
+    def test_a_service_without_tool_support_does_not_fail(self) -> None:
+        stub = ToolCallingModelStub(
+            supports_tools=False,
+            text_response=json.dumps(
+                {
+                    "decision": "agree",
+                    "reason": "The returned verdict is consistent.",
+                    "findings": REVIEW_JUDGEMENTS,
+                }
             ),
         )
+        decision = verdict_gate.judge_verdict(
+            "review",
+            REVIEW_FAIL_MIXED,
+            REVIEW_EVIDENCE,
+            _messages(REVIEW_VERDICT_GATE_PROMPT),
+            REVIEW_VERDICT_GATE_DECLARATION,
+            _StubModelClient([stub]),
+            "model",
+        )
         self.assertEqual(decision["decision"], "agree")
+        self.assertEqual(decision["calls"], 1)
         self.assertEqual(
             [entry["text"] for entry in decision["retained_findings"]],
-            ["The widget is broken", "The import is unused"],
+            ["The widget is broken"],
+        )
+        self.assertEqual(
+            [entry["text"] for entry in decision["rejected_findings"]],
+            ["The import is unused"],
         )
 
     def test_a_tool_capable_service_uses_the_native_path(self) -> None:
@@ -1292,9 +1351,6 @@ class VerdictGateFallbackEquivalenceTest(unittest.TestCase):
             REVIEW_VERDICT_GATE_DECLARATION,
             client,
             "model",
-            text_fallback=lambda: verdict_gate.deterministic_decision(
-                "review", REVIEW_FAIL_MIXED, REVIEW_EVIDENCE
-            ),
         )
         self.assertEqual(decision["decision"], "agree")
         self.assertEqual(decision["calls"], 1)

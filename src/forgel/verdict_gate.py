@@ -786,29 +786,6 @@ def evidence_return_decision(
     }
 
 
-def deterministic_decision(
-    kind: str,
-    result: Mapping[str, Any],
-    evidence: Mapping[str, Any],
-) -> dict[str, Any]:
-    """The decision the recorded evidence alone gives for a valid verdict."""
-
-    retained, rejected, problem = resolve_findings(kind, result, evidence)
-    if problem:
-        return evidence_return_decision(
-            kind, result, evidence, [problem]
-        )
-    return {
-        "decision": GATE_AGREE,
-        "reason": "The returned verdict is consistent with the recorded evidence.",
-        "errors": [],
-        "retained_findings": retained,
-        "rejected_findings": rejected,
-        "evidence": evidence_record(kind, evidence),
-        "calls": 0,
-    }
-
-
 def _finalize_decision(
     decision: Mapping[str, Any],
     kind: str,
@@ -892,15 +869,14 @@ def judge_verdict(
     log: Callable[[str], None] | None = None,
     gate_label: str = "the verdict gate",
     native_hint: str = "Call the agree or return tool now.",
-    text_fallback: Callable[[], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Judge one returned verdict against its recorded evidence.
 
     A tool-capable service receives the stage-allowed decision declaration as
     native tools; the returned structured selection is the gate's decision.
-    A text-only service reaches the same decision through the text path (or
-    the recorded-evidence decision when the caller supplies one). An answer
-    without a usable decision is asked again; the loop has no turn limit.
+    A text-only service reaches the same decision through the text path. An
+    answer without a usable decision is asked again; the loop has no turn
+    limit.
     """
 
     conversation = list(messages)
@@ -1011,8 +987,6 @@ def judge_verdict(
                 decision["calls"] = calls
                 return decision
             continue
-    if text_fallback is not None:
-        return text_fallback()
     complete_text = call_text or (
         lambda conversation, model: str(
             client.complete(conversation, model=model) or ""

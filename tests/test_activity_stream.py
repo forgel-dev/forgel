@@ -1098,7 +1098,7 @@ class DeliveryTest(_Base):
             self.ledger,
             self.project,
             followed,
-            ScriptedModelClient([PASS_REVIEW]),
+            ScriptedModelClient([PASS_REVIEW, GATE_AGREE]),
             log=lambda _m: None,
         )
         review_unfollowed = run_task_review(
@@ -1106,7 +1106,7 @@ class DeliveryTest(_Base):
             self.ledger,
             self.project,
             unfollowed,
-            ScriptedModelClient([PASS_REVIEW]),
+            ScriptedModelClient([PASS_REVIEW, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(review_followed.status, "pass")
@@ -1254,7 +1254,7 @@ class StageActionsTest(_Base):
             self.ledger,
             self.project,
             task,
-            ScriptedModelClient([PASS_REVIEW]),
+            ScriptedModelClient([PASS_REVIEW, GATE_AGREE]),
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass")
