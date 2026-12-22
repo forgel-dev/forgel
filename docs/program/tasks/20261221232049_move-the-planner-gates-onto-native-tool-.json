@@ -97,7 +97,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -130,11 +130,15 @@
     {
       "status": "running",
       "at": "2026-12-22T00:26:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T00:28:27+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T00:19:44+00:00",
-  "finished_at": "2026-12-22T00:26:51+00:00",
+  "finished_at": "2026-12-22T00:28:27+00:00",
   "result": {
     "summary": "Addressed the missing real end-to-end deliverable for the planner gates on native tool calling. The source changes from the earlier attempt remain in place; this change registers and implements the declared real-engine e2e verification for the three gate roles.\n\n- Added `tests/e2e/run_planner_gates_native_e2e.py`, a real-engine e2e driver that runs the real release requirements gate, the real planner correction decision through `plan_project`, and the real release audit verdict gate through `audit_release`. The external model service is a deterministic local HTTP stand-in reached through the real `build_model_client` and `OpenAICompatibleClient` path (including the counting and watched wrappers). Each scenario proves the role declares only its stage-allowed actions natively, executes returned calls in order with results fed back, rejects action syntax in prose and fixed JSON action text while native calls are available, continues after an unknown/disallowed call, preserves recorded owner questions and answers, and reaches the expected judgment. The driver fails if a role stops declaring or using native tools; a simulated loss of native tool support was confirmed to turn the run red.\n- Added the three named scenarios (`release_requirements_gate`, `planner_correction_decision`, `audit_verdict_gate`) to `environment.yaml` under `e2e` and `e2e_scenarios`. Each scenario uses a fresh engine home, project and stand-in service, and the selection is replayed in reverse order with matching outcomes.\n- Updated `tests/e2e/README.md` to document the new gate and `tests/test_e2e.py` to require its declaration.\n\nValidation: the new registered e2e command exited 0 through `forgel.test_wrapper` (all three scenarios in both orders, 6 scenario events passed); the single-scenario selection also passed. The previous native gate unit coverage (`tests.test_specs_native`, `tests.test_planner_native`, `tests.test_question_native`, `tests.test_native_tools`, and the six verdict-gate tests) passed, as did `tests.test_e2e.DeclaredE2ETest`, the repository environment contract tests, and `make lint`.",
     "plan_note": "the release review correction returned no respec changes",
@@ -805,6 +809,15 @@
         "tag": "v0.16.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
