@@ -1,0 +1,138 @@
+{
+  "id": "20261222184152_move-the-adoption-repository-init-and-de",
+  "title": "Move the adoption, repository-init and dependency roles onto native tool calling",
+  "spec": "docs/program/specs/20261222184152_move-the-adoption-repository-init-and-de.md",
+  "summary": "The adoption, repository-initialisation and dependency roles declare their stage-allowed actions through the provider's native tool-calling surface and execute structured calls, keeping the JSON/text path as fallback and leaving the existing native paths untouched.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Stage-bounded action offers for the three roles",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Structured call execution and validation",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Text-answer path limited to a service without the capability, and preserved existing roles",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Rejection of unusable native answers and role-level coverage",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Model service used by the engine",
+      "interface": "Replace the external model service at the engine's model-provider boundary with an in-process double. Each request supplies the message list and, when the stage uses native tool calling, the offered tool schemas. The double records the request and deterministically returns either a configured structured tool-call reply or a free-text/JSON reply. It can be configured as a provider without native tool calling so the existing JSON/text fallback path is exercised. It performs no network I/O and asserts that every emitted tool name is among the tools offered by the engine.",
+      "docs": "AGENTS.md — Guardrails; FORGEL.md — Native Rules (D-113)",
+      "mode": "stub",
+      "evidence": "AGENTS.md, Guardrails: \"Do not start external services or cloud resources in tests.\" FORGEL.md, Native Rules (D-113): \"a DSML, XML or tool-markup answer is asked again; a transport error is retried a few times and only then reported as model unavailability.\" These establish that the external model service is not available as a test service and must be replaced at the provider boundary by a deterministic in-process double.",
+      "stub": "from __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Any, Iterable, Mapping, Sequence\n\n\n@dataclass(frozen=True)\nclass ToolCall:\n    name: str\n    arguments: Mapping[str, Any]\n\n\n@dataclass(frozen=True)\nclass Reply:\n    text: str = \"\"\n    tool_call: ToolCall | None = None\n\n\nclass DeterministicModelDouble:\n    \"\"\"Deterministic in-process replacement for the engine's model service.\n\n    - complete(messages, tools) never performs network I/O.\n    - Replies are replayed in order from the configured iterable.\n    - supports_native_tools=False models a provider without native tool\n      calling; configure text/JSON replies to exercise the fallback path.\n    - Any structured tool call must name a tool offered by the engine.\n    \"\"\"\n\n    def __init__(\n        self,\n        replies: Iterable[Reply],\n        *,\n        supports_native_tools: bool = True,\n    ) -> None:\n        self._replies = list(replies)\n        self._index = 0\n        self.supports_native_tools = supports_native_tools\n        self.requests: list[dict[str, Any]] = []\n\n    def complete(\n        self,\n        messages: Sequence[Mapping[str, Any]],\n        tools: Sequence[Mapping[str, Any]] | None = None,\n    ) -> Reply:\n        offered = {tool[\"name\"] for tool in (tools or [])}\n        self.requests.append(\n            {\n                \"messages\": list(messages),\n                \"tools\": list(tools or []),\n            }\n        )\n\n        if self._index >= len(self._replies):\n            raise AssertionError(\"DeterministicModelDouble has no reply left\")\n\n        reply = self._replies[self._index]\n        self._index += 1\n\n        if reply.tool_call is not None:\n            if not self.supports_native_tools:\n                raise AssertionError(\n                    \"tool call emitted by a provider without native tool calling\"\n                )\n            if reply.tool_call.name not in offered:\n                raise AssertionError(\n                    f\"tool {reply.tool_call.name!r} was not offered\"\n                )\n\n        return reply\n\n\ndef tool_call(name: str, arguments: Mapping[str, Any] | None = None) -> Reply:\n    return Reply(tool_call=ToolCall(name=name, arguments=arguments or {}))\n\n\ndef text(content: str) -> Reply:\n    return Reply(text=content)"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:43:02+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T18:43:07+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "2026-12-22T18:43:02+00:00",
+  "finished_at": "2026-12-22T18:43:07+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 28722,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 28722,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "161ecd0525d5d2b171d5bd1a7e27a540ef28e428",
+      "head": "161ecd0525d5d2b171d5bd1a7e27a540ef28e428",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
+    },
+    "report": "docs/program/agent/20261222184152_move-the-adoption-repository-init-and-de.md"
+  }
+}
