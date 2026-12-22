@@ -1,0 +1,67 @@
+{
+  "id": "20261222041644_make-the-engine-unit-suite-pass-as-one-r",
+  "title": "Make the engine unit suite pass as one run",
+  "spec": "docs/program/specs/20261222041644_make-the-engine-unit-suite-pass-as-one-r.md",
+  "summary": "With this release's changes in place, the engine's complete unit test suite passes when it is run as a whole, and no unit test is weakened or removed to get there.",
+  "requirements": [
+    "With this release's changes in place, the engine's complete unit test suite passes when the whole suite is run together as a single run.",
+    "No existing unit test is removed, skipped, deselected, weakened, or has its expected outcome relaxed in order to obtain the whole-suite pass.",
+    "The whole-suite pass is produced by the engine's normal unit gate and covers every existing and release-added unit test in that one run rather than a partial or selected subset."
+  ],
+  "acceptance": [
+    "The engine's unit gate passes when the complete unit test suite is run together with this release's changes present.",
+    "Review of the change confirms that no existing unit test expectation was weakened, removed, skipped, deselected or relaxed to obtain the pass.",
+    "The passing result comes from one whole-suite unit run in which no unit test is excluded or deselected."
+  ],
+  "work_packages": [
+    {
+      "title": "Whole-suite unit gate passes as one run",
+      "requirements": [
+        0,
+        2
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Existing test expectations stay intact",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        1
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Native tool calling for the roles that turn an owner request into work",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T04:16:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T12:42:13+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T04:16:44+00:00",
+  "started_at": "2026-12-22T12:42:13+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
