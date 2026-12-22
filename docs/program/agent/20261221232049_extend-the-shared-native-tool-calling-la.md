@@ -3,8 +3,8 @@
 - Task: `20261221232049_extend-the-shared-native-tool-calling-la`
 - Status: `done`
 - Repository: `main`
-- Steps: 52
-- Finished: 2026-12-21T23:27:58+00:00
+- Steps: 65
+- Finished: 2026-12-22T04:17:35+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- Market decision actions in the role's single ActionDeclaration via an optional flag, and provide run_decision/DecisionRule as the shared single-decision entry point; no request-shaping role or gate was converted, per the specification's non-goals.
-- The representative single-decision role used in tests stands in for the roles converted by later tasks, matching the specification's assumption that this task proves the layer with at least one such role.
+- none
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 52
-- Estimated input tokens (all calls): 9080960
-- Provider input/output tokens: 10779285 / 61086
-- Provider cache hit/miss tokens: 10516736 / 262549
-- Estimated prompt at the end: 264691 tokens
+- Model calls: 65
+- Estimated input tokens (all calls): 9666319
+- Provider input/output tokens: 11438623 / 69412
+- Provider cache hit/miss tokens: 11138176 / 300447
+- Estimated prompt at the end: 54070 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261221232049_extend-the-shared-native-tool-calling-la.md`)
@@ -275,7 +274,7 @@ The owner does not operate this layer directly. While work is shaped, planned or
 
 ## Summary
 
-Extended the shared native tool-calling layer for single-decision roles. `Action` now marks which declared stage actions state a decision, and `run_decision` uses the same single `ActionDeclaration` to offer tools natively or accept action objects from free text, executing calls in order with results fed back and returning the role's decision unchanged through a `DecisionRule`. Both native and text paths re-ask without any counter when an answer has no usable decision or a call is invalid, propagate model unavailability unchanged, and keep a preemption checkpoint around every executed action. A tool-capable service that answers with action markup in plain text is re-asked instead of parsed on both `run_role` and `run_decision`. Added unit coverage for exact offered tool details, markup re-asking, single-decision path selection, stage-bounded declared actions, native/text decision equivalence across multiple action turns, unbounded action and re-ask turns, complete absence of answer on both paths, and owner-message preemption between actions. Existing tests for the shared layer, coding agent, controlling agent and chat agent still pass.
+Addressed the reviewer feedback on the single-decision native path in the shared tool-calling layer. In _run_native_decision, a role with no declared decision actions now receives re-ask wording that asks it to state its decision in the required form instead of calling a non-existent decision action, both after an unusable plain answer and after tool markup. A role with declared decision actions that replies with tool-call markup is now re-asked to use the declared decision tool call, without offering plain text as an accepted answer. Added and tightened tests covering a decision-only role answering with markup and plain text, and a role with no decision actions answering with markup and plain text. The task test module passes (26 tests).
 
 ## Files Changed
 
@@ -301,207 +300,142 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_native_tools", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_native_tools"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_native_tools"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_native_tools"]` → exit 0
+- `["python3", "-m", "ruff", "check", "src/forgel/native_tools.py", "tests/test_native_tools.py"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_native_tools"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000141, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000157, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions", "type": "test_start"}
 passed tests.test_native_tools.NativeToolFoundationTest.test_a_declaration_rejects_duplicate_or_empty_names (0.000s)
 running tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions
 passed tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions (0.001s)
-running tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively
-FORGEL_TEST_EVENT {"duration": 0.001082, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001204, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_client_without_tool_support_is_offered_no_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 9.4e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path", "type": "test_start"}
+running tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively
 passed tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000169, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_declared_actions_are_offered_exactly_natively", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.4e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path", "type": "test_finish"}
 running tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path
 passed tests.test_native_tools.NativeToolFoundationTest.test_empty_declaration_uses_the_text_path (0.000s)
 running tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path
 passed tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000102, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000103, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_external_answer_source_uses_the_text_path", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues", "type": "test_start"}
 running tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues
 passed tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00022, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome", "type": "test_start"}
 running tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome
+FORGEL_TEST_EVENT {"duration": 0.000238, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_failed_calls_are_reported_and_the_work_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome", "type": "test_start"}
 passed tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000145, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome", "type": "test_finish"}
 running tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition
-FORGEL_TEST_EVENT {"duration": 0.000137, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_native_and_text_paths_reach_the_same_outcome", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition", "type": "test_start"}
 passed tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000693, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned", "type": "test_start"}
 running tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details
+FORGEL_TEST_EVENT {"duration": 0.0007, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_no_counter_or_hard_limit_ends_the_repetition", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000106, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned", "type": "test_start"}
 passed tests.test_native_tools.NativeToolFoundationTest.test_offered_tools_carry_exact_declared_details (0.000s)
 running tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned
 passed tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0001, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned", "type": "test_finish"}
-running tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each
+FORGEL_TEST_EVENT {"duration": 0.000171, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_one_native_call_is_carried_out_and_its_result_returned", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each", "type": "test_start"}
+running tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each
 passed tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000108, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000129, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_several_native_calls_run_in_order_with_a_result_each", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set", "type": "test_start"}
 running tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set
 passed tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000157, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set", "type": "test_finish"}
 running tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed
+FORGEL_TEST_EVENT {"duration": 0.000165, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_text_path_accepts_the_same_declared_action_set", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision", "type": "test_start"}
 passed tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.8e-05, "status": "passed", "test": "tests.test_native_tools.NativeToolFoundationTest.test_tool_capable_markup_text_is_asked_again_not_parsed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision", "type": "test_start"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision
 passed tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000462, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000458, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_action_rounds_without_a_limit_reach_the_decision", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text", "type": "test_start"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text
 passed tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000101, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text", "type": "test_finish"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths
+FORGEL_TEST_EVENT {"duration": 0.000103, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_actions_without_a_decision_action_parse_the_text", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000165, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths", "type": "test_finish"}
-running tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions
+FORGEL_TEST_EVENT {"duration": 0.000164, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_complete_absence_of_answer_is_identical_on_both_paths", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_only_role_reasks_markup_and_plain_answers", "type": "test_start"}
+running tests.test_native_tools.SingleDecisionRoleTest.test_decision_only_role_reasks_markup_and_plain_answers
+passed tests.test_native_tools.SingleDecisionRoleTest.test_decision_only_role_reasks_markup_and_plain_answers (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000115, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_only_role_reasks_markup_and_plain_answers", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions", "type": "test_start"}
+running tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions
 passed tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000188, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions", "type": "test_finish"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit
+FORGEL_TEST_EVENT {"duration": 0.000199, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_accepts_only_declared_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000776, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000815, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_decision_role_asks_again_without_a_limit", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions", "type": "test_start"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions
 passed tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions", "type": "test_start"}
+running tests.test_native_tools.SingleDecisionRoleTest.test_no_decision_action_role_asks_for_the_required_form
+FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_declaration_marks_only_its_decision_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_no_decision_action_role_asks_for_the_required_form", "type": "test_start"}
+passed tests.test_native_tools.SingleDecisionRoleTest.test_no_decision_action_role_asks_for_the_required_form (0.000s)
 running tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions
+FORGEL_TEST_EVENT {"duration": 9.3e-05, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_no_decision_action_role_asks_for_the_required_form", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000256, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000252, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_owner_message_takes_control_between_executed_actions", "type": "test_finish"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00018, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000178, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_path_selection_follows_support_and_declaration", "type": "test_finish"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000243, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000237, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_same_decision_and_action_results_on_both_paths", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again", "type": "test_start"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again
 passed tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00011, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000108, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_tool_capable_markup_decision_text_is_asked_again", "type": "test_finish"}
 running tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again", "type": "test_start"}
 passed tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000169, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000161, "status": "passed", "test": "tests.test_native_tools.SingleDecisionRoleTest.test_unusable_decision_calls_are_reported_and_asked_again", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 24 tests in 0.007s
+Ran 26 tests in 0.008s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 24, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 26, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: supports_tools|complete_with_tools @ src/forgel — Locate the shared native tool-calling layer
-- list_files — See engine modules
-- read_file: src/forgel/native_tools.py
-- list_files — See test layout
-- search_files: native_tools|run_role|ActionDeclaration @ . — Find usages of the shared layer
-- search_files: single-decision|single_decision|verdict|judge @ src/forgel — Locate single-shot decision roles
-- search_files: 20261221232049 @ docs/program — Find task artifacts and plan references
-- read_file: tests/test_native_tools.py
-- bash: ls docs/program/specs/ | tail -30; ls docs/program/plans/ | tail -20 — List recent specs and plans
-- search_files: single-shot|single decision|decision role @ docs/program — Find task context in program docs
-- run: ['ls', 'docs/program/specs'] — List specs
-- run: ['ls', 'docs/program/plans'] — List plans
-- read_file: docs/program/plans/20261221230511_product-agent-planner-requirements-write.md
-- run: ['ls', 'docs/program'] — List control artifacts
-- run: ['ls', 'docs/program/tasks'] — List task records
-- run: ['ls', 'docs/program/agent'] — List agent artifacts
-- read_file: docs/program/tasks/20261221232049_extend-the-shared-native-tool-calling-la.json
-- search_files: "action": "(done|fail)"|"type": "(error|result|done|fail|stop) @ docs/program/agent/20261221232049_extend-the-shared-native-tool-calling-la.transcript.jsonl — See how previous attempt ended
-- run: ['tail', '-n', '30', 'docs/program/agent/20261221232049_extend-the-shared-native-tool-calling-la.transcript.jsonl'] — Inspect end of previous attempt transcript
-- search_files: native_tools|run_role|ActionDeclaration|single @ docs/program/specs/20261221232049_extend-the-shared-native-tool-calling-la.md — Check spec for details
-- read_file: docs/program/specs/20261215193637_add-a-shared-native-tool-calling-foundat.md
-- search_files: markup|DSML|<tool|tool_call|action markup @ src/forgel — Find how action markup is detected and re-asked
-- read_file: src/forgel/model_output.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/preemption.py
-- search_files: def .*(verdict|decision|judge|gate|check|select) @ src/forgel — Find single-decision role functions
-- read_file: src/forgel/release_train.py
-- search_files: def .*gate|def .*finding|def .*deviation|client\.complete\( @ src/forgel/planner.py — Inspect planner single-decision gates
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/planner.py
-- search_files: ModelUnavailable|five|unanswered|no answer at all @ tests — Find existing no-answer unavailability tests
-- search_files: preemption|checkpoint|owner_message @ tests — Find preemption tests
-- search_files: single-shot|single-shot decision|single decision|run_role @ docs — Find design notes on single-shot decisions
-- search_files: native_tools|run_role @ tests — See all tests using shared layer
-- read_file: docs/program/agent/20261215193637_add-a-shared-native-tool-calling-foundat.review.md
-- read_file: docs/program/agent/20261215193637_add-a-shared-native-tool-calling-foundat.qa.md
-- read_file: docs/program/specs/20261221232049_move-the-audit-and-review-verdict-gate-o.md
-- read_file: docs/program/specs/20261221232049_move-the-planner-gates-onto-native-tool-.md
-- search_files: class .*Decision|decision_action|single_decision|run_decision|DecisionRole @ src/forgel — Check for existing decision-oriented shared API
-- search_files: no usable decision|no valid decision|no decision|usable decision|no gate decision @ src/forgel — Find re-ask wording patterns for unusable decisions
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/controller.py
-- read_file: src/forgel/watchdog.py
-- read_file: src/forgel/watchdog.py
-- read_file: src/forgel/watchdog.py
-- read_file: tests/test_controller.py
-- read_file: tests/test_controller_native.py
-- read_file: src/forgel/controller.py
-- search_files: foundation|layer|decision @ docs/program/specs/20261221232049_move-the-planner-onto-native-tool-callin.md — Check how planner task expects shared layer
-- search_files: foundation|layer|shared @ docs/program/specs/20261221232049_move-the-product-agent-onto-native-tool-.md — Check product agent expectations of shared layer
-- read_file: tests/test_watchdog.py
-- read_file: tests/test_model.py
-- search_files: NO_VERDICT|no answer|unanswered|unavailable @ src/forgel/watchdog.py — Inspect no-answer rule implementation
-- search_files: ModelUnavailable @ src/forgel — Find all unavailability producers
-- read_file: src/forgel/preemption.py
-- read_file: tests/test_command_forwarding.py
-- read_file: Makefile
-- search_files: line-length|flake8|ruff|black @ . — Check lint configuration
-- read_file: pyproject.toml
-- run: ['ls', 'tests'] — List test modules to locate native role tests
-- edit_file: src/forgel/native_tools.py — Import markup detection and add a generic re-ask instruction
-- edit_file: src/forgel/native_tools.py — Add decision rule and validation helpers to the shared layer
-- edit_file: src/forgel/native_tools.py — Re-ask when a tool-capable service answers with action markup instead of calls
-- edit_file: src/forgel/native_tools.py — Add the single-decision entry point on the shared layer
-- edit_file: tests/test_native_tools.py — Import decision helpers and test stubs
-- edit_file: src/forgel/native_tools.py — Fix docstring grammar
-- read_file: src/forgel/native_tools.py
-- read_file: src/forgel/native_tools.py
-- edit_file: src/forgel/native_tools.py — Fix docstring grammar
-- edit_file: tests/test_native_tools.py — Add a representative single-decision role fixture for the shared-layer tests
-- edit_file: tests/test_native_tools.py — Cover single-decision native/text paths, re-asking, absence and preemption
-- run: ['python3', '-m', 'unittest', 'tests.test_native_tools', '-v'] — Run the new shared-layer and decision-role tests
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/native_tools.py', 'tests/test_native_tools.py'] — Check syntax of changed files
-- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent', 'tests.test_controller_native', 'tests.test_agent_native'] — Verify existing native paths of the coding, controlling and chat agents remain intact
-- run: ['python3', '-m', 'unittest', 'tests.test_agent'] — Verify the existing chat/agent behaviour coverage still passes
-- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/native_tools.py', 'tests/test_native_tools.py'] — Lint the files changed by this task
-- run: ['python3', '-c', "import pathlib; bad=[(p,i,len(l)) for p in ['src/forgel/native_tools.py','tests/test_native_tools.py'] for i,l in enumerate(pathlib.Path(p).read_text().splitlines(),1) if len(l)>100]; print(bad)"] — Check changed files respect the 100-column limit
-- edit_file: src/forgel/native_tools.py — Let one action declaration mark which stage actions state a decision
-- edit_file: src/forgel/native_tools.py — Expose the declared decision actions from the single declaration
-- edit_file: src/forgel/native_tools.py — Remove the duplicated decision-action list from the rule
-- edit_file: src/forgel/native_tools.py — Use the decision actions marked in the role declaration
-- edit_file: tests/test_native_tools.py — Mark the representative decision actions in the single declaration
-- edit_file: tests/test_native_tools.py — Match the reduced DecisionRule shape
-- edit_file: tests/test_native_tools.py — Match the reduced DecisionRule shape
-- edit_file: tests/test_native_tools.py — Cover declaration-marked decision actions and text-parsed decisions
-- run: ['python3', '-m', 'unittest', 'tests.test_native_tools', '-v'] — Re-run all shared-layer and decision-role tests after the declaration change
-- search_files: \bAction\( @ tests — Check whether adding a defaulted field affects existing tests
-- search_files: DecisionRule|run_decision|decision_names @ src — Confirm no naming conflicts with existing engine symbols
-- read_file: src/forgel/native_tools.py
-- edit_file: src/forgel/native_tools.py — Reflect the single-decision and markup behaviour in the module summary
-- run: ['python3', '-m', 'unittest', 'tests.test_native_tools'] — Final run of the shared-layer and decision-role tests
+- read_file: src/forgel/native_tools.py — Inspect the native tool layer to address reviewer feedback on _run_native_decision.
+- search_files: _run_native_decision|decision_action|run_decision|tool markup|restate @ tests/test_native_tools.py — Locate existing decision tests.
+- read_file: tests/test_native_tools.py — Read decision and markup tests to extend coverage for reviewer feedback.
+- search_files: markup|declared decision|restate|required form|plain text @ tests/test_native_tools.py — Find existing markup and decision-wording test assertions before changing instruction text.
+- read_file: tests/test_native_tools.py — Read the existing markup decision test to tighten it per feedback.
+- search_files: _decision_instruction|TOOL_MARKUP_INSTRUCTION|NATIVE_DECISION_INSTRUCTION|NATIVE_TOOL_INSTRUCTION @ . — Check references to instruction helpers before renaming or adding one.
+- edit_file: src/forgel/native_tools.py — Add a markup re-ask that asks for a declared decision tool call.
+- edit_file: src/forgel/native_tools.py — Use decision-only wording and non-native restatement when no decision actions are declared.
+- read_file: tests/test_native_tools.py — Read decision tests to see existing plain-text re-ask coverage.
+- read_file: tests/test_native_tools.py — Read test helpers and imports to write the new coverage.
+- edit_file: src/forgel/native_tools.py — Provide a decision-role markup re-ask that asks for the required decision form when no decision actions exist.
+- edit_file: src/forgel/native_tools.py — Use the decision-appropriate markup re-ask in _run_native_decision.
+- edit_file: tests/test_native_tools.py — Assert the markup re-ask for a decision role asks for a declared tool call.
+- edit_file: tests/test_native_tools.py — Add coverage for decision-only and no-decision-action roles answering with markup and plain text.
+- run: ['python3', '-m', 'unittest', 'tests.test_native_tools'] — Run the task test module after addressing reviewer feedback.
+- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/native_tools.py', 'tests/test_native_tools.py'] — Verify lint on the changed files.
+- run: ['python3', '-c', "import pathlib; bad=[(p,i,len(l)) for p in ['src/forgel/native_tools.py','tests/test_native_tools.py'] for i,l in enumerate(pathlib.Path(p).read_text().splitlines(),1) if len(l)>100]; print(bad)"] — Check the repository line-length limit on changed lines.
