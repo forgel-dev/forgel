@@ -1,0 +1,150 @@
+{
+  "id": "20261222184152_move-the-quality-check-and-completeness-",
+  "title": "Move the quality check and completeness decision onto native tool calling",
+  "spec": "docs/program/specs/20261222184152_move-the-quality-check-and-completeness-.md",
+  "summary": "Both gates that judge a task's checks and whether a release is complete declare their stage-allowed actions as native tools and execute structured calls, keeping the JSON/text fallback and the existing native paths, so neither gate relies on markup or fixed JSON produced as prose.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Quality check judgement through native tool declarations",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Completeness decision through native tool declarations",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Stage-bounded declarations and preserved behaviour",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Deterministic proof and end-to-end regression check",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Model provider native tool-calling interface",
+      "interface": "Use the repository's existing in-process structured model-response path: declare the quality-check and completeness gate actions as native tools on the model request and consume structured tool calls from the response, matching the existing coding-agent, controller and chat-agent paths. Unit checks use this in-process path without an external provider call; retain the JSON/text fallback and existing native paths.",
+      "docs": "Existing native tool-calling implementations and consumers in the coding-agent, controller and chat-agent paths under src/forgel/; the dependency contract states that no additional external interface is required. AGENTS.md states that the orchestrator is deterministic and the LLM works only inside a step, and its guardrails prohibit starting external services or cloud resources in tests.",
+      "mode": "direct",
+      "evidence": "AGENTS.md: \"The orchestrator is deterministic; the LLM works only inside a step\" and \"Do not start external services or cloud resources in tests.\" The dependency contract explicitly identifies the repository's existing native tool-calling path and in-process structured model-response path, so no external provider or stub is needed.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+      "scenarios": [
+        "quality_check_verdict",
+        "completeness_decision"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:42:26+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T18:42:32+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "2026-12-22T18:42:26+00:00",
+  "finished_at": "2026-12-22T18:42:32+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 29361,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 29361,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9a7c2526c4ae7dbf9ca54b6695ade2d3f5d2bc80",
+      "head": "9a7c2526c4ae7dbf9ca54b6695ade2d3f5d2bc80",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
+    },
+    "report": "docs/program/agent/20261222184152_move-the-quality-check-and-completeness-.md"
+  }
+}
