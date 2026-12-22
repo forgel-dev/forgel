@@ -15,9 +15,9 @@ Eight end-to-end drivers live here:
 - `run_daemon_api_e2e.py` — the documented daemon API contract and test
   progress reporting against a real local daemon, declared in
   `environment.yaml`.
-- `run_planner_gates_native_e2e.py` — the planner-facing gates, the quality
-  check verdict and the completeness decision on native tool calling in the
-  real engine, declared in `environment.yaml`.
+- `run_planner_gates_native_e2e.py` — the planner-facing gates, the converted
+  roles, the quality check verdict and the completeness decision on native tool
+  calling in the real engine, declared in `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
 
 ## Self-hosting gate
@@ -482,8 +482,37 @@ available. Each role's scenario starts from a fresh engine home and project
 state, and the selection is repeated in another order to show that the reset
 is complete. Its named scenarios are
 `release_requirements_gate`, `planner_correction_decision`, `audit_verdict_gate`,
-`quality_check_verdict`, `completeness_decision` and
-`selection_declared_action`.
+`quality_check_verdict`, `completeness_decision`,
+`selection_declared_action` and `converted_roles_native_tools`.
+
+The `converted_roles_native_tools` scenario drives all eleven converted
+roles — the release auditor, task reviewer, release train, prerelease,
+adoption, repository-initialisation and dependency roles, the watchdog judge,
+the selection agent, the quality check and the completeness decision —
+through their real engine paths with native tools offered by a local
+deterministic stand-in for the external model service. For every role it
+checks that only the stage actions are declared natively, that returned
+structured calls run in order with their results fed back, that tool markup or
+a fixed JSON answer is refused and asked again without a limit, that a call
+outside the stage receives a failed result while the role still reaches its
+result, and that the textual path reaches the same result without native
+tools. The selection agent is also checked against the recorded ranking
+information: dependency-free first, then direct continuation, then
+importance, and the existing queue order when none of the recorded
+information decides; a criterion the recorded information cannot decide is
+passed over. Each role starts from fresh state and the run repeats the
+scenario in another order, so the outcome does not depend on the order. A
+regression that removes a role's native declaration or accepts markup or fixed
+JSON as its result turns the scenario red even while the textual path still
+works. The scenario reports its progress while it runs through the project's
+single test-progress wrapper, and is named in `e2e_scenarios` in
+`environment.yaml`.
+
+A live run of the same roles against the configured model service is
+`tests/e2e/run_converted_roles_live.py`, which records the structured calls
+observed per role and whether any reply carried tool markup or fixed JSON. It
+spends provider budget and runs only on explicit request; the observations of
+its recorded run are kept in `docs/native-tools-real-run.md`.
 
 ## Where the e2e lives
 
