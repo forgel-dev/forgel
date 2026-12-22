@@ -95,7 +95,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -124,11 +124,15 @@
     {
       "status": "running",
       "at": "2026-12-22T21:21:37+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T21:23:45+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
   "started_at": "2026-12-22T21:06:55+00:00",
-  "finished_at": "2026-12-22T21:21:36+00:00",
+  "finished_at": "2026-12-22T21:23:45+00:00",
   "result": {
     "summary": "Implemented the proving end-to-end scenario and the recorded real run for the eleven converted roles.\n\n- Added the declared `converted_roles_native_tools` scenario to `tests/e2e/run_planner_gates_native_e2e.py`. It drives the release auditor, task reviewer, release train, prerelease, adoption, repository-initialisation, dependency, watchdog judge, selection agent, quality check and completeness decision through their real engine entries over HTTP against the deterministic stand-in for the external model service. For every role it asserts the native declaration only offers the stage actions, structured calls run in order with fed-back results, tool markup and fixed JSON are refused with re-asking without a counter (twelve repeated unusable replies), a disallowed call receives a failed result while the role still reaches its result, and the textual path reaches the same result without native tools. The selection agent additionally ranks by recorded dependency-free, direct continuation, importance and queue-order information, passing over criteria the recorded data cannot decide. Each role starts from fresh state and the scenario is repeated in another order; a removed native declaration or accepting markup/fixed JSON turns it red.\n- Declared the scenario in `environment.yaml` and documented it in `tests/e2e/README.md`.\n- Added `tests/e2e/run_converted_roles_live.py`, the explicit live-run harness for all eleven roles with per-role recording of structured calls, markup, fixed-JSON replies and text-path use. Ran it against the configured live model service: every role reached a result through structured calls, with zero markup or fixed-JSON replies and no text-path use. The observations are recorded in `docs/native-tools-real-run.md`.\n- Added `tests/test_converted_roles_native.py` covering the contract declaration, a green adoption check, and red outcomes when the native declaration is removed or markup/fixed JSON is accepted while native tools are available.\n- The scenario ran green (both orders); the new unit tests passed; the affected existing contract and scenario tests were re-run and passed.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
@@ -508,6 +512,15 @@
         "tag": "v0.17.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
