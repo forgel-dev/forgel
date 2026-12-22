@@ -1,0 +1,132 @@
+{
+  "id": "20261222184152_move-the-task-reviewer-onto-native-tool-",
+  "title": "Move the task reviewer onto native tool calling",
+  "spec": "docs/program/specs/20261222184152_move-the-task-reviewer-onto-native-tool-.md",
+  "summary": "The independent task reviewer declares its stage-allowed review actions as native tools and executes structured tool calls, with the JSON/text path preserved as fallback and the existing native paths left in force, so task review verdicts no longer depend on guessed JSON or tool markup in text.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Reviewer declares and executes review actions natively",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Text fallback and native-mode discipline",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Preserved behaviour and existing native paths",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Proof of the reviewer path",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Model provider completion service with native tool calling",
+      "interface": "Use the repository's existing completion-client abstraction and scripted test provider already used by the coding agent: include the reviewer's stage-allowed review actions as native tool declarations on the completion request, and receive a deterministic completion object carrying structured tool calls. Tests inject the existing fake/scripted completion path with no live network or model call, while a provider answer without structured tool calls keeps the existing JSON/text fallback.",
+      "docs": "Repository source and unittest coverage for the existing coding-agent native tool-calling completion path under `src/forgel/` and `tests/`; `AGENTS.md` Guardrails: tests use `unittest` and must not start external services or cloud resources.",
+      "mode": "direct",
+      "evidence": "The specification itself requires using \"the same provider capability the coding agent already consumes,\" and the repository's coding-agent native tool-calling implementation and tests provide the local/test completion interface and scripted-completion fixture. `AGENTS.md` Guardrails confirms tests cannot rely on an external live service: \"Do not start external services or cloud resources in tests.\"",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:42:04+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T18:42:07+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "2026-12-22T18:42:04+00:00",
+  "finished_at": "2026-12-22T18:42:07+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 27648,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 27648,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7968e601beb243fec60ade7a6a19b26f919ecda3",
+      "head": "7968e601beb243fec60ade7a6a19b26f919ecda3",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
+    },
+    "report": "docs/program/agent/20261222184152_move-the-task-reviewer-onto-native-tool-.md"
+  }
+}
