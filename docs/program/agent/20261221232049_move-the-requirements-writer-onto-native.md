@@ -3,8 +3,8 @@
 - Task: `20261221232049_move-the-requirements-writer-onto-native`
 - Status: `done`
 - Repository: `main`
-- Steps: 51
-- Finished: 2026-12-22T00:01:35+00:00
+- Steps: 78
+- Finished: 2026-12-22T04:20:47+00:00
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Assumptions
 
-- As recorded in the specification, the final specification remains the model's plain final answer (a JSON specification object parsed by the existing normalizer), not a declared action; only the research and owner-question actions are declared natively.
+- none
 
 ## Test Removals
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 51
-- Estimated input tokens (all calls): 5202441
-- Provider input/output tokens: 6357949 / 46021
-- Provider cache hit/miss tokens: 6197760 / 160189
-- Estimated prompt at the end: 167602 tokens
+- Model calls: 78
+- Estimated input tokens (all calls): 6582564
+- Provider input/output tokens: 7990418 / 60274
+- Provider cache hit/miss tokens: 7765632 / 224786
+- Estimated prompt at the end: 73836 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261221232049_move-the-requirements-writer-onto-native.md`)
@@ -228,7 +228,7 @@ While planning produces a task specification, the requirements writer inspects t
 
 ## Summary
 
-Moved the requirements writer onto native tool calling. The role now declares exactly its planning-stage actions (repository inspection, repository search, public-web research and owner-question handling) through one shared declaration that drives both routes. On tool-capable services the model is offered those tools and every returned call is executed in order with each result fed back until the final specification is stated as plain text; undeclared actions, malformed arguments and missing required inputs yield tool failure results and the loop continues without any interrupting counter. Services without structured action support keep the existing free-text route, including research actions and owner questions written in the answer, with the native route never executing free-text action objects. Existing specification rules and sections are preserved in the native prompt, and the existing native-question assertion was re-aimed at the full declared set. Added the writer's own tests for the declaration boundary, native prompt/tools, ordered multi-call execution, failure results, unlimited continuation, fallback parity and rejection of text actions on native services. Verified with: python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs (40 tests passed).
+Addressed the reviewer feedback on write_task_spec: the declined owner-question lookup is now scoped to the current planning session (session == goal, or a legacy question without a session), matching the answered-question lookup, so a declined requirements-writer question from an earlier release or session no longer raises SpecQuestion or pauses planning of the current release, while a declined question of the current session still suspends the specification. Added behaviour tests for both cases (earlier-session declined question produces the specification; current-session declined question still suspends). The native tool-calling implementation of the requirements writer from the previous attempt is retained, and the task test set passes: python3 -m unittest tests.test_specs_native tests.test_question_native tests.test_specs (49 tests).
 
 ## Files Changed
 
@@ -253,280 +253,262 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs", "tests.test_planner_native"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs"]` → exit 0
+- `["git", "log", "--oneline", "-8", "--", "src/forgel/specs.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "show", "--stat", "2f3b296c"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_specs_native", "tests.test_question_native", "tests.test_specs"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_declares_only_its_stage_actions
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_declares_only_its_stage_actions", "type": "test_start"}
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_declares_only_its_stage_actions (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012651, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_declares_only_its_stage_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_invalid_disallowed_and_repeated_calls_continue_to_judgment", "type": "test_start"}
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_invalid_disallowed_and_repeated_calls_continue_to_judgment
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_invalid_disallowed_and_repeated_calls_continue_to_judgment (0.029s)
+FORGEL_TEST_EVENT {"duration": 0.029247, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_invalid_disallowed_and_repeated_calls_continue_to_judgment", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_calls_run_in_order_and_match_the_text_path", "type": "test_start"}
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_calls_run_in_order_and_match_the_text_path
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_calls_run_in_order_and_match_the_text_path (0.020s)
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_action_syntax_in_text
+FORGEL_TEST_EVENT {"duration": 0.019734, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_calls_run_in_order_and_match_the_text_path", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_action_syntax_in_text", "type": "test_start"}
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_action_syntax_in_text (0.019s)
+FORGEL_TEST_EVENT {"duration": 0.019072, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_action_syntax_in_text", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_fixed_json_review_text", "type": "test_start"}
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_fixed_json_review_text
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_fixed_json_review_text (0.020s)
+FORGEL_TEST_EVENT {"duration": 0.020088, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_does_not_accept_fixed_json_review_text", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_rejects_an_ambiguity_closed_by_assumption", "type": "test_start"}
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_rejects_an_ambiguity_closed_by_assumption
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_rejects_an_ambiguity_closed_by_assumption (0.016s)
+FORGEL_TEST_EVENT {"duration": 0.016315, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_rejects_an_ambiguity_closed_by_assumption", "type": "test_finish"}
+running tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_sees_all_recorded_owner_questions_and_answers
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_sees_all_recorded_owner_questions_and_answers", "type": "test_start"}
+passed tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_sees_all_recorded_owner_questions_and_answers (0.022s)
+FORGEL_TEST_EVENT {"duration": 0.022041, "status": "passed", "test": "tests.test_specs_native.ReleaseRequirementsGateNativeTest.test_native_gate_sees_all_recorded_owner_questions_and_answers", "type": "test_finish"}
 running tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.060646, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions", "type": "test_finish"}
-running tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions (0.010s)
+FORGEL_TEST_EVENT {"duration": 0.009759, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_declares_only_its_stage_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt (0.021s)
-FORGEL_TEST_EVENT {"duration": 0.021024, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt", "type": "test_finish"}
+running tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt (0.018s)
 running tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls
+FORGEL_TEST_EVENT {"duration": 0.017864, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_native_request_offers_the_declared_actions_and_prompt", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls (0.032s)
-FORGEL_TEST_EVENT {"duration": 0.032084, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls", "type": "test_finish"}
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls (0.027s)
+FORGEL_TEST_EVENT {"duration": 0.027202, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_no_counter_interrupts_repeated_unusable_calls", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations", "type": "test_start"}
 running tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations (0.012s)
-running tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back
-FORGEL_TEST_EVENT {"duration": 0.011661, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations", "type": "test_finish"}
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations (0.011s)
+FORGEL_TEST_EVENT {"duration": 0.011287, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_other_roles_keep_their_stage_declarations", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back (0.021s)
-FORGEL_TEST_EVENT {"duration": 0.021389, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back", "type": "test_finish"}
+running tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back (0.020s)
 running tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist
+FORGEL_TEST_EVENT {"duration": 0.020094, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_structured_calls_run_in_order_with_results_fed_back", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019075, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist", "type": "test_finish"}
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist (0.018s)
 running tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification
+FORGEL_TEST_EVENT {"duration": 0.018165, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_actions_are_not_executed_when_native_tools_exist", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification", "type": "test_start"}
-passed tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification (0.024s)
-FORGEL_TEST_EVENT {"duration": 0.02449, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification", "type": "test_finish"}
+passed tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification (0.023s)
+FORGEL_TEST_EVENT {"duration": 0.023159, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_text_fallback_produces_the_same_specification", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_unknown_action_and_unusable_inputs_become_failure_results", "type": "test_start"}
 running tests.test_specs_native.RequirementsWriterNativeTest.test_unknown_action_and_unusable_inputs_become_failure_results
 passed tests.test_specs_native.RequirementsWriterNativeTest.test_unknown_action_and_unusable_inputs_become_failure_results (0.020s)
-FORGEL_TEST_EVENT {"duration": 0.019824, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_unknown_action_and_unusable_inputs_become_failure_results", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.019921, "status": "passed", "test": "tests.test_specs_native.RequirementsWriterNativeTest.test_unknown_action_and_unusable_inputs_become_failure_results", "type": "test_finish"}
 running tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending", "type": "test_start"}
-passed tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.018995, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit", "type": "test_start"}
+passed tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending (0.015s)
 running tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit
-passed tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit (0.033s)
-FORGEL_TEST_EVENT {"duration": 0.032764, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.015078, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_an_invalid_single_answer_for_several_options_stays_pending", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit", "type": "test_start"}
+passed tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit (0.021s)
 running tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action
-FORGEL_TEST_EVENT {"duration": 0.010776, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan", "type": "test_start"}
-passed tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action (0.011s)
+FORGEL_TEST_EVENT {"duration": 0.020995, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_invalid_answers_leave_the_question_pending_without_a_limit", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action", "type": "test_start"}
+passed tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action (0.010s)
 running tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan
-passed tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan (0.094s)
-FORGEL_TEST_EVENT {"duration": 0.094333, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan", "type": "test_finish"}
-running tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes
+FORGEL_TEST_EVENT {"duration": 0.010381, "status": "passed", "test": "tests.test_question_native.NativeQuestionMechanismTest.test_only_entitled_roles_are_offered_the_owner_question_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan", "type": "test_start"}
+passed tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan (0.035s)
+FORGEL_TEST_EVENT {"duration": 0.035049, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_a_requirements_writer_question_pauses_the_plan", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes", "type": "test_start"}
-passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.108092, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes", "type": "test_finish"}
-running tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native
+running tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes
+passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes (0.067s)
+FORGEL_TEST_EVENT {"duration": 0.067424, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_asks_by_a_declared_action_and_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.050257, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native", "type": "test_finish"}
+running tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native
+passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.03039, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions", "type": "test_start"}
-passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_does_not_interpret_a_text_question_when_native (0.050s)
 running tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions
-passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions (0.039s)
-FORGEL_TEST_EVENT {"duration": 0.039283, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions", "type": "test_finish"}
+passed tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions (0.036s)
+FORGEL_TEST_EVENT {"duration": 0.036014, "status": "passed", "test": "tests.test_question_native.PlannerQuestionNativeTest.test_the_planner_plain_text_fallback_records_several_questions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically", "type": "test_start"}
 running tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically
-passed tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically (0.122s)
-running tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question
-FORGEL_TEST_EVENT {"duration": 0.122165, "status": "passed", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically", "type": "test_finish"}
+passed tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically (0.047s)
+FORGEL_TEST_EVENT {"duration": 0.047404, "status": "passed", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_native_and_plain_text_paths_record_and_resume_identically", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question", "type": "test_start"}
+running tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question
 passed tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question (0.016s)
-FORGEL_TEST_EVENT {"duration": 0.016049, "status": "passed", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.015854, "status": "passed", "test": "tests.test_question_native.ProductQuestionFallbackTest.test_plain_text_fallback_records_a_single_question", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action", "type": "test_start"}
 running tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action
 passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019198, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action", "type": "test_finish"}
 running tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice
+FORGEL_TEST_EVENT {"duration": 0.018909, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_asks_by_a_declared_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice", "type": "test_start"}
-passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice (0.025s)
-FORGEL_TEST_EVENT {"duration": 0.024793, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice", "type": "test_finish"}
-running tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native
+passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice (0.022s)
+FORGEL_TEST_EVENT {"duration": 0.021724, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_ask_a_question_twice", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native", "type": "test_start"}
-passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native (0.040s)
-FORGEL_TEST_EVENT {"duration": 0.040271, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer", "type": "test_start"}
+running tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native
+passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native (0.019s)
+FORGEL_TEST_EVENT {"duration": 0.018991, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_does_not_use_a_text_question_when_native", "type": "test_finish"}
 running tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer
-passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023208, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer", "type": "test_start"}
+passed tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer (0.025s)
+FORGEL_TEST_EVENT {"duration": 0.0245, "status": "passed", "test": "tests.test_question_native.ProductQuestionNativeTest.test_the_product_agent_resumes_from_the_recorded_answer", "type": "test_finish"}
+running tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_from_an_earlier_session_does_not_block
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_from_an_earlier_session_does_not_block", "type": "test_start"}
+passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_from_an_earlier_session_does_not_block (0.019s)
+running tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_of_the_current_session_suspends
+FORGEL_TEST_EVENT {"duration": 0.018731, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_from_an_earlier_session_does_not_block", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_of_the_current_session_suspends", "type": "test_start"}
+passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_of_the_current_session_suspends (0.013s)
 running tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes
+FORGEL_TEST_EVENT {"duration": 0.012696, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_a_declined_question_of_the_current_session_suspends", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes", "type": "test_start"}
-passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.059078, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes", "type": "test_finish"}
-running tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes
+passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes (0.028s)
+FORGEL_TEST_EVENT {"duration": 0.02787, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_asks_by_a_declared_action_and_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes", "type": "test_start"}
-passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes (0.026s)
-FORGEL_TEST_EVENT {"duration": 0.026196, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes", "type": "test_finish"}
-running tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean
+running tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes
+passed tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes (0.027s)
+FORGEL_TEST_EVENT {"duration": 0.027358, "status": "passed", "test": "tests.test_question_native.RequirementsWriterQuestionNativeTest.test_the_requirements_writer_plain_text_fallback_records_and_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.8e-05, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean", "type": "test_start"}
+running tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean
 passed tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000143, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_code_task_is_clean", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test", "type": "test_start"}
 running tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test
 passed tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test (0.000s)
+FORGEL_TEST_EVENT {"duration": 9.8e-05, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_rejects_a_documentation_test", "type": "test_finish"}
 running tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean
-FORGEL_TEST_EVENT {"duration": 5.1e-05, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e", "type": "test_start"}
 passed tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.8e-05, "status": "passed", "test": "tests.test_specs.DocumentationRuleTest.test_a_documentation_task_without_tests_is_clean", "type": "test_finish"}
 running tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e", "type": "test_start"}
 passed tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000651, "status": "passed", "test": "tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000505, "status": "passed", "test": "tests.test_specs.EndToEndPromptTest.test_the_writer_and_gate_define_real_e2e", "type": "test_finish"}
 running tests.test_specs.ImplementationDetailTest.test_behavior_text_is_accepted
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_behavior_text_is_accepted", "type": "test_start"}
 passed tests.test_specs.ImplementationDetailTest.test_behavior_text_is_accepted (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000268, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_behavior_text_is_accepted", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000114, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_behavior_text_is_accepted", "type": "test_finish"}
 running tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted
-FORGEL_TEST_EVENT {"duration": 0.000221, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted", "type": "test_start"}
 passed tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted (0.000s)
+FORGEL_TEST_EVENT {"duration": 8.9e-05, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_behaviour_only_requirements_are_accepted", "type": "test_finish"}
 running tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected", "type": "test_start"}
 passed tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000135, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected", "type": "test_finish"}
-running tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected
+FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_commands_files_and_runtime_steps_are_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000133, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked", "type": "test_start"}
+running tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected
 passed tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_specs.ImplementationDetailTest.test_process_incompatible_requirements_are_rejected", "type": "test_finish"}
 running tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked", "type": "test_start"}
 passed tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00022, "status": "passed", "test": "tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000178, "status": "passed", "test": "tests.test_specs.LanguageRuleTest.test_the_artifact_language_is_explicit_and_checked", "type": "test_finish"}
 running tests.test_specs.WorkPackageTest.test_a_large_spec_without_a_partition_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_a_large_spec_without_a_partition_is_rejected", "type": "test_start"}
 passed tests.test_specs.WorkPackageTest.test_a_large_spec_without_a_partition_is_rejected (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.1e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_large_spec_without_a_partition_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_large_spec_without_a_partition_is_rejected", "type": "test_finish"}
 running tests.test_specs.WorkPackageTest.test_a_missing_partition_defaults_to_one_package
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_a_missing_partition_defaults_to_one_package", "type": "test_start"}
 passed tests.test_specs.WorkPackageTest.test_a_missing_partition_defaults_to_one_package (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.7e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_missing_partition_defaults_to_one_package", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_missing_partition_defaults_to_one_package", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_a_package_over_four_acceptance_is_rejected", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_package_over_four_acceptance_is_rejected", "type": "test_finish"}
 running tests.test_specs.WorkPackageTest.test_a_package_over_four_acceptance_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized", "type": "test_start"}
 passed tests.test_specs.WorkPackageTest.test_a_package_over_four_acceptance_is_rejected (0.000s)
+FORGEL_TEST_EVENT {"duration": 5.6e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_a_package_over_four_acceptance_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized", "type": "test_start"}
 running tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized
 passed tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000222, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.6e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000243, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_integer_like_package_indices_are_normalized", "type": "test_finish"}
 running tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected", "type": "test_start"}
 passed tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000117, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_non_integral_package_indices_are_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages", "type": "test_start"}
 running tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages
 passed tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000267, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000292, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_rendered_spec_carries_the_work_packages", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_work_packages_must_cover_every_item_once", "type": "test_start"}
 running tests.test_specs.WorkPackageTest.test_work_packages_must_cover_every_item_once
 passed tests.test_specs.WorkPackageTest.test_work_packages_must_cover_every_item_once (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.4e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_work_packages_must_cover_every_item_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 9.3e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_work_packages_must_cover_every_item_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_specs.WorkPackageTest.test_work_packages_partition_requirements_and_acceptance", "type": "test_start"}
 running tests.test_specs.WorkPackageTest.test_work_packages_partition_requirements_and_acceptance
 passed tests.test_specs.WorkPackageTest.test_work_packages_partition_requirements_and_acceptance (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_work_packages_partition_requirements_and_acceptance", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_specs.WorkPackageTest.test_work_packages_partition_requirements_and_acceptance", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 40 tests in 0.902s
+Ran 49 tests in 0.742s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 40, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 49, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: ls src/forgel/ && wc -l docs/program/specs/20261221232049_move-the-requirements-writer-onto-native.md — See the module layout and confirm the spec file exists
-- search_files: requirements_writer|requirements writer|RequirementWriter @ src/forgel — Locate the requirements writer implementation
-- search_files: complete_with_tools|supports_tools|native_tool|tool_definitions @ src/forgel — Find the shared native tool-calling mechanism
-- run: ['ls', 'src/forgel'] — List source modules
-- run: ['tail', '-n', '50', 'docs/program/agent/20261221232049_move-the-requirements-writer-onto-native.transcript.jsonl'] — See latest state of previous attempt
-- run: ['git', 'status', '--short'] — See working tree state inherited from the previous attempt
-- read_file: src/forgel/specs.py — Read the requirements writer header and imports
-- read_file: src/forgel/specs.py — Read the requirements writer model interaction
-- search_files: native|declaration|REQUIREMENTS_WRITER_ACTIONS|read_call|action_result @ src/forgel/specs.py — Inspect what structured support already exists in specs.py
-- search_files: def read_call|def action_result|def repeated_request|def record\(|def deliver\(|def requests_from_answer @ src/forgel/questions.py — Check question-store structured call helpers
-- run: ['git', 'log', '-3', '--oneline'] — Check whether earlier work was committed
-- read_file: src/forgel/specs.py — Read the start of the requirements-writer model loop
-- read_file: src/forgel/questions.py — Read the question-store native declaration helpers
-- read_file: src/forgel/native_tools.py — Read shared native tool declarations and loop helpers
-- run: ['git', 'log', '-5', '--oneline', '--', 'src/forgel/specs.py'] — Check recent history of specs.py
-- read_file: src/forgel/native_tools.py — Read the shared action-loop and validation helpers
-- search_files: def granted|QUESTION_ACTION|QUESTION_CAPABILITY|CAPABILITIES @ src/forgel/questions.py — Understand capability grants and the question action
-- read_file: src/forgel/questions.py — Read the question action declaration
-- run: ['ls', 'tests'] — Find the relevant test modules
-- search_files: write_task_spec|SPEC_SYSTEM_PROMPT|requirements writer @ tests — Find existing tests for the requirements writer
-- read_file: src/forgel/specs.py — Read the rest of the requirements-writer loop
-- read_file: tests/test_question_native.py — Read existing requirements-writer native question tests
-- read_file: tests/test_specs.py — Read existing specification tests
-- search_files: ActionDeclaration|declaration|RESEARCH_ACTIONS|research_actions|run_role|RESEARCH_ACTION @ src/forgel/planner.py — See how the planner declared its native actions
-- search_files: RESEARCH_ACTIONS|RESEARCH_ACTION|class RepoActionError|def execute_repo_action @ src/forgel/repo_tools.py — Read the repository and external research actions
-- read_file: tests/test_question_native.py — Read test helpers for tool-calling clients
-- read_file: src/forgel/planner.py — Read planner declaration pattern
-- read_file: src/forgel/planner.py — Read the planner native call loop and free-text fallback
-- read_file: src/forgel/repo_tools.py — Read research action definitions
-- read_file: tests/test_planner_native.py — Read planner native tests as a model for the writer tests
-- search_files: def _tool_arguments|def _cap @ src/forgel/planner.py — Read argument parsing helper used by planner native calls
-- read_file: tests/test_free_text_spec.py — Read free-text specification tests
-- read_file: tests/test_planner_native.py — Read remaining planner native tests
-- read_file: src/forgel/planner.py — Read planner native argument parsing helper
-- read_file: src/forgel/specs.py — Read the full requirements-writer system prompt
-- search_files: Return exactly one JSON|list_files.*read_file|You may inspect the repository|tool-call markup|tool markup|markup_retries|write_task_spec @ tests — Find tests asserting the requirements writer's prompt and free-text route
-- search_files: def _normalize_spec|def render_spec|def _latest_request @ src/forgel/specs.py — Locate spec parsing helpers
-- run: ['python3', '-m', 'unittest', 'tests.test_question_native', 'tests.test_specs', '-v'] — Run current writer and spec tests as a baseline
-- read_file: tests/test_controller_native.py — See how a native role's prompt stops demanding free-text JSON
-- read_file: tests/test_agent_native.py — See native prompt expectations for the chat agent
-- search_files: def controller_declaration|Return exactly one JSON object|NATIVE_TOOL_INSTRUCTION|system_prompt|native @ src/forgel/controller.py — Inspect how controller builds native tools and prompt
-- read_file: src/forgel/controller.py — Read controller prompt and native variant construction
-- read_file: src/forgel/controller.py — Read controller native prompt addition
-- search_files: Return JSON only|Return exactly one JSON object|provided tools|def _system_prompt|def _prompt|native @ src/forgel/agent.py — See chat agent native prompt construction
-- search_files: Return exactly one JSON object|def .*prompt|NATIVE|declared natively|plain final|final answer @ src/forgel/product.py — See how the product agent builds its native prompt and text answer
-- read_file: tests/test_product.py — Read product native prompt test
-- read_file: src/forgel/product.py — Read product text/native instruction patterns
-- read_file: src/forgel/product.py — Read product native loop and final answer handling
-- search_files: SPEC_MARKER @ tests/e2e — Check how e2e scripts identify the requirements writer prompt
-- search_files: SPEC_SYSTEM_PROMPT @ . — Find all users of the writer system prompt
-- read_file: tests/e2e/run_release_session_e2e.py — See how the e2e fake model answers the requirements writer
-- search_files: supports_tools|tool_calls|"tools"|complete_with_tools @ tests/e2e — Check whether e2e fake model advertises structured tool support
-- search_files: supports_tools = True|class ScriptedModelClient @ src/forgel/model.py — Check ScriptedModelClient tool support flag
-- search_files: write_task_spec|write the task specification|list_files.*write_task|action_args @ tests — Find free-text writer research tests
-- search_files: def _native_action|def _text_action|def product_declaration|_RESEARCH_ACTION_SPECS|RESEARCH_ACTION @ src/forgel/product.py — See product's research action declaration source
-- read_file: tests/test_question_native.py — Read planner/requirements writer native question integration tests
-- read_file: tests/test_planner.py — Read existing write_task_spec test usage
-- read_file: src/forgel/product.py — Read product research action specs and declaration
-- read_file: src/forgel/repo_tools.py — Read execute_repo_action validation
-- search_files: def _native_action|def _text_action|def _research @ src/forgel/product.py — Read product action dispatch for research and question handling
-- search_files: def read_text_page @ src/forgel/repo_tools.py — Check read_file argument handling for invalid offset/limit
-- read_file: src/forgel/product.py — Read product native action dispatch as a reference
-- read_file: src/forgel/repo_tools.py — Read read_text_page input handling
-- read_file: tests/test_specs.py — Read remaining spec tests for prompt assumptions
-- edit_file: src/forgel/specs.py — Import the shared native action declaration types
-- edit_file: src/forgel/specs.py — Split the writer prompt into shared fields/rules and text vs native headers
-- edit_file: src/forgel/specs.py — Assemble the free-text and native writer system prompts from the shared rules
-- edit_file: src/forgel/specs.py — Declare the requirements writer's stage actions once for both routes
-- search_files: native = question_store.native_supported|declaration = question_store.declaration|messages = \[|if reply_calls:|if looks_like_tool_markup|objects = json_objects\(raw\)|actions = \[|for data in actions @ src/forgel/specs.py — Locate exact loop points to edit
-- read_file: src/forgel/specs.py — Read the updated writer setup and first loop half
-- edit_file: src/forgel/specs.py — Use the role's full stage declaration and a native instruction that does not demand text actions
-- edit_file: src/forgel/specs.py — Send the native prompt on tool-capable services and the text prompt as fallback
-- edit_file: src/forgel/specs.py — Tell the model to act through the provided tools on the native route
-- edit_file: src/forgel/specs.py — Parse and validate native call arguments with failure results
-- edit_file: src/forgel/specs.py — Carry out all declared native calls in order with results fed back
-- read_file: src/forgel/specs.py — Read the post-call flow to add the native text-action guard
-- edit_file: src/forgel/specs.py — Never execute free-text actions on a tool-capable service
-- edit_file: src/forgel/specs.py — Report the declared research actions in the free-text fallback correction
-- read_file: src/forgel/specs.py — Read final spec handling to adjust native wording and guard
-- edit_file: src/forgel/specs.py — Keep the invalid-spec correction aligned with the active route
-- edit_file: src/forgel/specs.py — Ask for the plain final specification on the native route
-- run: ['python3', '-m', 'unittest', 'tests.test_question_native', 'tests.test_specs', 'tests.test_planner_native'] — Check the change against existing writer, spec and planner tests
-- read_file: tests/test_question_native.py — Read question-native test project setup to reuse in writer tests
-- edit_file: tests/test_question_native.py — Re-aim the existing native assertion at the writer's full stage declaration
-- search_files: def provider_for @ src/forgel/web_tools.py — Check provider_for side effects in tests
-- read_file: src/forgel/web_tools.py — Read provider_for
-- read_file: src/forgel/specs.py — Read normalization defaults and validation for test fixtures
-- write_file: tests/test_specs_native.py — Add the requirements writer's own tests for native calls, fallback and stage boundary
-- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', '-v'] — Run the new writer tests and updated question tests
-- edit_file: tests/test_specs_native.py — Match the rule text in the writer prompt
-- edit_file: tests/test_specs_native.py — Check the foreign action did not change the product goal
-- edit_file: tests/test_specs_native.py — Check the fallback fed the research result back to the model
-- edit_file: tests/test_specs_native.py — Assert the other roles keep their own stage declarations
-- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', 'tests.test_specs', 'tests.test_planner_native'] — Verify the new and affected tests pass
-- edit_file: tests/test_specs_native.py — Match the exact respec rule phrase in the prompt
-- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', 'tests.test_specs', 'tests.test_planner_native'] — Confirm all new and affected tests pass
-- edit_file: src/forgel/specs.py — Use the single declaration as the source for fallback action validation
-- edit_file: src/forgel/specs.py — Recognize fallback research actions from the declaration
-- edit_file: src/forgel/specs.py — Reject fallback actions outside the declaration
-- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', 'tests.test_specs'] — Re-run the writer tests after the fallback declaration alignment
-- search_files: ^lint:|^test: @ Makefile — Check the repository lint target
-- read_file: Makefile — Read the lint target command
+- search_files: DECLINED|declined|SpecQuestion|session == goal|def write_task_spec @ src/forgel/specs.py — Find the declined-question lookup in write_task_spec
+- search_files: session|delivered|def questions_from|def list\( @ src/forgel/questions.py — Understand question store scoping by session and delivery
+- read_file: src/forgel/specs.py — Read write_task_spec question lookups
+- read_file: src/forgel/questions.py — Read question store lookup helpers
+- search_files: DECLINED|declined @ tests — Find tests covering declined question handling
+- read_file: src/forgel/specs.py — Read SpecQuestion class
+- read_file: tests/test_specs_native.py — Read existing declined question test for specs
+- read_file: tests/test_planner.py — Read planner declined question test setup
+- read_file: src/forgel/specs.py — Read the question-asking flow in write_task_spec
+- search_files: session=goal|session=|write_task_spec\( @ src/forgel *.py — Find where question session is set and write_task_spec callers
+- search_files: SpecQuestion|declined|no decision was given @ tests/test_specs.py — Read specs tests for declined questions
+- run: ['git', 'log', '--oneline', '-8', '--', 'src/forgel/specs.py'] — Check recent history of specs changes
+- run: ['git', 'status', '--short'] — Check working tree state before editing
+- run: ['git', 'show', '--stat', '2f3b296c'] — See what the previous attempt committed
+- run: ["git", "show", "9d324af5", "--", "src/forgel/specs.py"] — See the latest specs.py change for session-related conventions
+- search_files: session.*goal|DECLINED|declined @ src/forgel/planner.py — See how planner scopes declined questions by session
+- read_file: src/forgel/planner.py — Read planner session-scoped question lookup as reference
+- read_file: tests/test_specs_native.py — Review test helpers for writing new spec tests
+- read_file: tests/test_specs_native.py — Read spec test helpers for adding declined session coverage
+- search_files: declined|DECLINED|session @ tests/test_specs_native.py — Find existing session or declined tests in spec native tests
+- read_file: src/forgel/questions.py — Read question ask/record signatures and session handling
+- read_file: src/forgel/questions.py — Read Question dataclass status properties
+- search_files: def test_ @ tests/test_specs_native.py — List existing spec native tests to place new ones
+- search_files: SpecQuestion|QUESTION_CAPABILITY|questions\.ask @ tests/test_specs_native.py — Find existing question-related tests to mirror assertions
+- search_files: write_task_spec|SpecQuestion|REQUIREMENTS_WRITER @ tests — Locate tests calling write_task_spec and covering SpecQuestion
+- read_file: tests/test_question_native.py — Read writer question tests for session/declined coverage
+- read_file: tests/test_question_native.py — Read end of question native test file
+- read_file: tests/test_question_native.py — Read imports and QuestionCase setup
+- edit_file: src/forgel/specs.py — Scope the declined-question lookup to the current session or delivered questions
+- read_file: tests/test_questions.py — Understand declined question delivery flow in planner
+- search_files: def record|session=goal @ src/forgel/planner.py — Check planner question recording and delivery path
+- edit_file: src/forgel/specs.py — Use one session-scoped declined lookup like the answered lookup
+- edit_file: tests/test_question_native.py — Add behaviour coverage for session-scoped declined questions
+- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', 'tests.test_specs'] — Run the task tests after the fix
+- search_files: def decline|def answer\(|def _save|Question\( @ src/forgel/questions.py — Inspect whether decline preserves the question session
+- search_files: session @ tests/test_question_native.py — Check how other tests create session-scoped questions
+- read_file: src/forgel/questions.py — Read question loading including session field
+- read_file: src/forgel/questions.py — Read answer and decline implementations
+- edit_file: src/forgel/specs.py — Only suspend on a declined question of the current planning session
+- run: ['python3', '-m', 'unittest', 'tests.test_specs_native', 'tests.test_question_native', 'tests.test_specs'] — Verify the task tests pass after the session-scoped declined lookup
+- search_files: ^lint:|ruff|flake8 @ Makefile — Check the repository lint command
+- read_file: Makefile — Read lint target
