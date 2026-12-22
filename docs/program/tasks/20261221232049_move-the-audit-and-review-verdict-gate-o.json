@@ -83,7 +83,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -100,11 +100,15 @@
     {
       "status": "running",
       "at": "2026-12-22T00:48:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T00:52:44+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T00:28:32+00:00",
-  "finished_at": "2026-12-22T00:48:38+00:00",
+  "finished_at": "2026-12-22T00:52:44+00:00",
   "result": {
     "summary": "Completed the audit and review verdict gate on native tool calling.\n\n- Added a shared verdict gate in `verdict_gate.py`: one stage-bounded declaration for audit and review verdicts (confirm or return, with per-finding judgements on confirm), native execution of structured selections, JSON/text fallback, finding-level support filtering with recorded reasons and evidence, and helpers for the original verdict remaining distinct and unmodified.\n- Routed the audit verdict gate through the shared implementation, recording its decision, evidence relied on, retained and rejected findings, and using only supported findings for routing, conclusion and publication checks. The original audit findings stay unchanged.\n- Added the review verdict gate for returned task review verdicts with the same native/fallback judgement, finding filtering, history and evidence record; the task result keeps the original returned verdict under `returned` and the supported blocking findings drive the task outcome and feedback. Reports now show the gate decision, evidence and finding judgements.\n- Added the role's own tests using the recorded model-service stub (kept in `tests/verdict_gate_model_stub.py`), covering declarations, native confirm/return for both verdict kinds, text-only replies never treated as decisions, disallowed calls, no fixed limit, finding filtering, original-verdict preservation, native/fallback equivalence and native-path selection; added integration tests for audit routing/publication and review confirmation, return, filtering and recording; updated `docs/engine-behaviour.md` to describe the gate's behaviour.\n\nValidation: `tests.test_verdict_gate`, `tests.test_task_review`, `tests.test_release_train`, `tests.test_activity_stream`, `tests.test_task_review_own_change`, `tests.test_runtime_model`, `tests.test_e2e` and `make lint` all passed.",
     "plan_note": "the release review correction returned no respec changes",
@@ -598,6 +602,15 @@
         "tag": "v0.16.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
