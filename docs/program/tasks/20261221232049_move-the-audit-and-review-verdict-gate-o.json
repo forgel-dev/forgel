@@ -83,7 +83,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -120,11 +120,15 @@
     {
       "status": "running",
       "at": "2026-12-22T10:04:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T10:09:48+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T04:23:25+00:00",
-  "finished_at": "2026-12-22T10:04:43+00:00",
+  "finished_at": "2026-12-22T10:09:48+00:00",
   "result": {
     "summary": "Completed the retry for the audit and review verdict gate on native tool calling. Removed the non-native short-circuit in `_review_verdict_gate` so a text-only client now reaches the same `verdict_gate.judge_verdict` text path as `_audit_verdict_gate`, added the text-path gate JSON instruction, and removed the unused deterministic-decision and `text_fallback` bypass hook from `verdict_gate.py`. Updated the review tests so the text path returns a real gate JSON object, added text-only review gate return/retry coverage, and strengthened native/text parity coverage with mixed supported and unsupported findings, retained/rejected reasons and evidence, and unmodified original verdict. Updated dependent review tests in `test_activity_stream.py` and `test_task_review_own_change.py` to supply the gate response on the text path. The task test command passed, along with the focused verdict-gate/task-review suites, `make lint`, and `git diff --check`.",
     "plan_note": "the release review correction returned no respec changes",
@@ -672,7 +676,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
