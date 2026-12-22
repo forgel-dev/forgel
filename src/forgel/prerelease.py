@@ -20,6 +20,7 @@ from typing import Any, Callable, Mapping
 from . import activity, git_ops
 from .model import ModelClient, ModelMessage, project_model_name
 from .model_output import json_objects
+from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
 from .presets import PresetError, load_presets, write_version
 from .program_manifest import entries as manifest_entries
 
@@ -246,7 +247,7 @@ def assign(
     return result
 
 
-FINALIZER_PROMPT = """You are Forgel's release finalizer. The release audit
+_FINALIZER_ROLE = """You are Forgel's release finalizer. The release audit
 passed and the release is about to be published. The repositories currently
 carry internal pre-release versions of semver form ``X.Y.Z-alpha.N`` (or
 the PEP 440 equivalent ``X.Y.ZaN``), and a dependency may name the internal
@@ -259,13 +260,146 @@ or reword any other content. Change only the files listed in the request; never
 a test, a document, a control artifact or an ignored file. Return the
 replacements; the runtime applies them and owns the commit, tag and
 publication.
+"""
 
+FINALIZER_PROMPT = (
+    _FINALIZER_ROLE
+    + """
 Return exactly one JSON object:
 {"replacements": [{"repo": "main", "path": "pyproject.toml",
                    "from": "X.Y.Z-alpha.N", "to": "X.Y.Z"}]}
 
 Every internal version listed in the request must appear exactly once.
 """
+)
+
+FINALIZER_NATIVE_PROMPT = (
+    _FINALIZER_ROLE
+    + """
+The replacements are declared natively: call propose_replacements with the
+replacements array, one entry per internal version naming repo, path, from
+and to. Every internal version listed in the request must appear exactly once.
+Never write an action as JSON text or tool-call markup.
+"""
+)
+
+PRERELEASE_DECISION = "propose_replacements"
+
+PRERELEASE_DECLARATION = ActionDeclaration(
+    [
+        Action(
+            PRERELEASE_DECISION,
+            "Propose the final release version that replaces every internal "
+            "pre-release version in the listed files.",
+            {
+                "replacements": {
+                    "type": "array",
+                    "description": (
+                        "One replacement per internal pre-release version."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "repo": {
+                                "type": "string",
+                                "description": "The repository identifier.",
+                            },
+                            "path": {
+                                "type": "string",
+                                "description": (
+                                    "The file path relative to the "
+                                    "repository root."
+                                ),
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": (
+                                    "The internal pre-release version."
+                                ),
+                            },
+                            "to": {
+                                "type": "string",
+                                "description": "The final release version.",
+                            },
+                        },
+                        "required": ["repo", "path", "from", "to"],
+                    },
+                }
+            },
+            ["replacements"],
+            decision=True,
+        )
+    ]
+)
+
+
+def _native_supported(client: Any) -> bool:
+    return bool(getattr(client, "supports_tools", False)) and callable(
+        getattr(client, "complete_with_tools", None)
+    )
+
+
+def _replacement_items(raw: Any) -> list[Mapping[str, Any]] | None:
+    if not isinstance(raw, list):
+        return None
+    items = [item for item in raw if isinstance(item, Mapping)]
+    return items or None
+
+
+def _native_replacements(
+    context: str,
+    client: ModelClient,
+    model_name: str | None,
+) -> list[Mapping[str, Any]]:
+    """Ask a tool-capable model for the replacements through its tools."""
+
+    messages = [
+        ModelMessage("system", FINALIZER_NATIVE_PROMPT),
+        ModelMessage(
+            "user",
+            context
+            + "\n\nCall propose_replacements with the replacements list now.",
+        ),
+    ]
+
+    def from_call(
+        name: str, arguments: Mapping[str, Any]
+    ) -> tuple[list[Mapping[str, Any]] | None, str]:
+        if name != PRERELEASE_DECISION:
+            return None, f"unknown action {name!r}"
+        items = _replacement_items(arguments.get("replacements"))
+        if items is None:
+            return None, (
+                "propose_replacements needs a replacements list with at "
+                "least one entry"
+            )
+        return items, ""
+
+    def from_text(
+        raw: str,
+    ) -> tuple[list[Mapping[str, Any]] | None, str]:
+        objects = json_objects(raw)
+        data = objects[-1] if objects else None
+        items = (
+            _replacement_items(data.get("replacements"))
+            if isinstance(data, dict)
+            else None
+        )
+        if items is None:
+            return None, "the release finalizer returned no replacements"
+        return items, ""
+
+    def dispatch(name: str, arguments: Mapping[str, Any]) -> str:
+        return f"call failed: unknown action {name!r}"
+
+    return run_decision(
+        client,
+        messages,
+        PRERELEASE_DECLARATION,
+        DecisionRule(from_call=from_call, from_text=from_text),
+        dispatch,
+        model=model_name,
+    )
 
 
 def _is_version_file(relative: Path) -> bool:
@@ -463,23 +597,33 @@ def finalize_versions(
             work_id=str(release.get("id") or ""),
             title=str(release.get("title") or ""),
         ):
-            raw = client.complete(
-                [
-                    ModelMessage("system", FINALIZER_PROMPT),
-                    ModelMessage(
-                        "user",
-                        context + "\n\nReturn the replacement JSON now.",
-                    ),
-                ],
-                model=project_model_name(layout.control),
-            )
-        objects = json_objects(raw)
-        data = objects[-1] if objects else None
-        items = data.get("replacements") if isinstance(data, dict) else None
-        if not isinstance(items, list) or not items:
-            raise RuntimeError(
-                "the release finalizer returned no replacements"
-            )
+            model_name = project_model_name(layout.control)
+            if _native_supported(client):
+                items: Any = _native_replacements(
+                    context, client, model_name
+                )
+            else:
+                raw = client.complete(
+                    [
+                        ModelMessage("system", FINALIZER_PROMPT),
+                        ModelMessage(
+                            "user",
+                            context + "\n\nReturn the replacement JSON now.",
+                        ),
+                    ],
+                    model=model_name,
+                )
+                objects = json_objects(raw)
+                data = objects[-1] if objects else None
+                items = (
+                    data.get("replacements")
+                    if isinstance(data, dict)
+                    else None
+                )
+                if not isinstance(items, list) or not items:
+                    raise RuntimeError(
+                        "the release finalizer returned no replacements"
+                    )
         confirmed: dict[tuple[str, str], dict[str, str]] = {}
         for item in items:
             if not isinstance(item, dict):

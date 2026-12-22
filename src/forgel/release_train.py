@@ -2361,7 +2361,22 @@ def _complete_review_subagent(
             reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
             reply_text = str(getattr(reply, "text", "") or "")
             if not reply_calls:
-                return reply_text
+                conversation.append(ModelMessage("assistant", reply_text))
+                if looks_like_tool_markup(reply_text):
+                    reminder = (
+                        "That reply carried tool-call markup instead of a "
+                        "structured call. Use the declared tool "
+                        "report_findings with the findings array."
+                    )
+                else:
+                    reminder = (
+                        "That reply carried no usable structured selection. "
+                        "An answer written as text is not accepted while "
+                        "native tools are available. Call the declared tool "
+                        "report_findings with the findings array."
+                    )
+                conversation.append(ModelMessage("user", reminder))
+                continue
             conversation.append(
                 ModelMessage(
                     "assistant", reply_text, tool_calls=reply_calls

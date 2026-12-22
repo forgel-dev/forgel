@@ -548,6 +548,29 @@ without a repeat counter or hard limit. A model service without native tool
 calling, and answers supplied from outside the product, reach the same audit
 result through the plain text path.
 
+**The release train and the prerelease finalizer act through declared
+actions.** A reviewer subagent the release train delegates a change chunk to
+declares its findings action to the model service through native tool calling
+and reports its findings from the structured call it returns; a call naming an
+unknown or malformed action receives a failed result and the review continues.
+An answer that carries no structured selection — written as text, fixed
+structured text or action markup — is not taken as findings while native tool
+calling is available, and the subagent is asked again without a repeat counter
+or hard limit. A model service without native tool calling reaches the same
+review result through the plain text path.
+
+The release finalizer that replaces internal pre-release versions with the
+final release version declares its replacement action to the model service
+through native tool calling and applies the replacements from the structured
+selection; an action outside its stage or a malformed call receives a failed
+result, performs no version change and the model is asked again. A reply with
+no structured selection, written as text, fixed structured text or action
+markup, is not taken as the replacements while native tool calling is
+available, and the finalizer is asked again without a repeat counter or hard
+limit. For the same versions and files the native path and the plain text path
+reach the same replacements and recorded state, and a model service without
+native tool calling keeps the plain text path.
+
 **Every verdict is judged before anything is published.** Every release audit
 result, whether it reports a pass or a fail, is judged before any publication
 step against the same recorded evidence the audit was performed on: the
@@ -649,6 +672,13 @@ confirm each of the following from the text above:
   available and asks again without a repeat counter or hard limit, and reaches
   the same audit result through the plain text path when the service lacks that
   capability or the answers come from outside the product;
+- the release train's delegated reviewer subagent and the release finalizer
+  declare their stage actions through native tool calling, act on the
+  structured selections they return, refuse text, fixed structured text and
+  action markup while native calls are available and ask again without a
+  repeat counter or hard limit, and reach the same review findings and version
+  replacements through the plain text path when the model service lacks that
+  capability;
 - every audit result, pass or fail, is judged before publication on its
   recorded evidence, an incorrect result publishes nothing and is returned to
   the auditor with the concrete errors named, an answer without a valid verdict
