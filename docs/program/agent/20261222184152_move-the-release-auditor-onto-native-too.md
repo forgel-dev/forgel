@@ -1,10 +1,10 @@
 # Agent Run: Move the release auditor onto native tool calling
 
 - Task: `20261222184152_move-the-release-auditor-onto-native-too`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 1
-- Finished: 2026-12-22T18:41:56+00:00
+- Steps: 56
+- Finished: 2026-12-22T20:23:56+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- The auditor's stage action set remains the already declared context_page, review_chunk and submit_audit actions; no new action was added.
+- A text-only answer is refused whenever the client advertises native tool support, including the renewal after the audit verdict gate returns a result; locally supplied answers and clients without native support keep the plain-text path unchanged.
+- The documentation update describes behaviour only and is not read by any test.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 0
-- Estimated input tokens (all calls): 27574
-- Provider input/output tokens: 0 / 0
-- Provider cache hit/miss tokens: 0 / 0
-- Estimated prompt at the end: 27574 tokens
+- Model calls: 56
+- Estimated input tokens (all calls): 7708056
+- Provider input/output tokens: 8976285 / 45686
+- Provider cache hit/miss tokens: 8800896 / 175389
+- Estimated prompt at the end: 183919 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md`)
@@ -219,24 +221,229 @@ The owner sees a release audit whose verdict comes from declared, executed actio
 
 ## Summary
 
-model call failed: model request failed after 1 attempt(s): HTTP 402
+Completed the release auditor's native tool-calling behaviour and regression proof on top of the existing conversion:
+
+- `src/forgel/release_train.py`: `_native_audit_turn` now refuses a text-only answer while native structured calls are available (a fixed structured audit answer or action syntax in prose is no longer accepted as a verdict or executed; the auditor is asked again through the declared tools, without any hard limit or retry counter). A reply mixing an unknown/failed call with `submit_audit` now returns the failed result and rejects the submission until the model reads the results and calls `submit_audit` alone. The declaration (`context_page`, `review_chunk`, `submit_audit`) and plain-text fallback for clients without native tool support remain unchanged.
+- `tests/test_release_train.py`: added regression tests covering exact stage-action declaration, refusal of fixed JSON text and prose action syntax while native calls are available, failed results for unknown and malformed calls while continuing to a verdict, rejection of a submission beside a failed call, repeated re-asks without a limit, and identical verdict/summary/findings/coverage between native and plain-text paths.
+- `tests/e2e/run_planner_gates_native_e2e.py`: extended the declared `audit_verdict_gate` real-engine scenario so the release auditor is proven to declare only its stage actions natively, re-ask after prose action syntax/fixed text, execute structured calls in order with an unknown call's failed result and a context-page result fed back, and reach its verdict through `submit_audit`.
+- `docs/engine-behaviour.md`: documented the release auditor's native declaration/execution, free-text refusal, failed-call handling, no repeat counter, and plain-text fallback behaviour.
+
+Verification: the 12 relevant auditor unit tests passed, and the declared `audit_verdict_gate` end-to-end scenario passed (including its repeat-in-another-order reset check) with all new auditor checks green.
 
 ## Files Changed
 
 This task's own work only; work another task recorded is not part of it.
 
-No change of this task's own work: this task has no change of its own.
+- `docs/engine-behaviour.md`
+- `src/forgel/release_train.py`
+- `tests/e2e/run_planner_gates_native_e2e.py`
+- `tests/test_release_train.py`
 
 ## Commands
 
-- none
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "src/forgel/release_train.py"]` → exit 0
+- `["git", "show", "HEAD:src/forgel/release_train.py"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "d1c63a19"]` → exit 0
+- `["git", "log", "--oneline", "-30"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "7968e601"]` → exit 0
+- `["git", "log", "-1", "--format=%ci %s", "d1c63a19"]` → exit 0
+- `["git", "log", "-S", "AUDIT_DECLARATION", "--oneline", "--", "src/forgel/release_train.py"]` → exit 0
+- `["git", "log", "--oneline", "--all", "--", "docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md"]` → exit 0
+- `["git", "log", "--oneline", "-1", "--format=%ci %h %s", "08850063"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "08850063"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "b3251fa1"]` → exit 0
+- `["grep", "-n", "audit", "tests/e2e/run_release_session_e2e.py"]` → exit 2
+- `["grep", "-n", "audit_verdict_gate\\|run_audit\\|SCENARIOS\\|def run_", "tests/e2e/run_planner_gates_native_e2e.py"]` → exit 0
+- `["grep", "-n", "release_lifecycle\\|def run\\|SCENARIOS\\|scenario", "tests/e2e/run_release_session_e2e.py"]` → exit 2
+- `["grep", "-rn", "answers_local", "src/forgel", "tests"]` → exit 0
+- `["grep", "-n", "supports_tools\\|complete_with_tools\\|class .*Client", "tests/e2e/run_release_session_e2e.py"]` → exit 1
+- `["grep", "-rn", "supports_tools", "src/forgel/model.py", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-rn", "class .*Client\\|supports_tools\\|answers_local", "src/forgel/e2e_support.py", "tests/e2e/bridge.py"]` → exit 2
+- `["grep", "-n", "ModelClient\\|complete_with_tools\\|complete(", "tests/e2e/run_release_session_e2e.py"]` → exit 1
+- `["grep", "-rn", "supports_tools = True", "src/forgel"]` → exit 0
+- `["ls", "tests/e2e"]` → exit 0
+- `["grep", "-rn", "class .*Bridge\\|bridge", "src/forgel/model.py", "src/forgel/forwarding.py"]` → exit 0
+- `["grep", "-n", "bridge\\|FORGEL_MODEL\\|model_client\\|answers", "tests/e2e/run_release_session_e2e.py"]` → exit 2
+- `["grep", "-n", "supports_tools\\|complete_with_tools", "src/forgel/watchdog.py"]` → exit 0
+- `["grep", "-n", "def parse_action_call\\|def native_\\|def _native_action_call", "src/forgel/verdict_gate.py"]` → exit 0
+- `["grep", "-n", "_GateToolClient(", "tests/test_release_train.py"]` → exit 0
+- `["grep", "-n", "native", "docs/engine-behaviour.md"]` → exit 0
+- `["grep", "-n", "declared action\\|structured call\\|tool call", "docs/engine-behaviour.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result", "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision"]` → exit 0
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=audit_verdict_gate", "python3", "tests/e2e/run_planner_gates_native_e2e.py"]` → exit 0
+- `["git", "diff", "--", "src/forgel/release_train.py", "docs/engine-behaviour.md"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit", "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result", "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools (0.871s)
+FORGEL_TEST_EVENT {"duration": 0.870652, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk (0.758s)
+FORGEL_TEST_EVENT {"duration": 0.758077, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission (0.767s)
+FORGEL_TEST_EVENT {"duration": 0.767133, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text (0.779s)
+FORGEL_TEST_EVENT {"duration": 0.778524, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions (0.830s)
+FORGEL_TEST_EVENT {"duration": 0.830042, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text (0.800s)
+FORGEL_TEST_EVENT {"duration": 0.80012, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose (0.855s)
+FORGEL_TEST_EVENT {"duration": 0.855322, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues (0.704s)
+FORGEL_TEST_EVENT {"duration": 0.70382, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call (0.700s)
+FORGEL_TEST_EVENT {"duration": 0.699692, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit (0.722s)
+FORGEL_TEST_EVENT {"duration": 0.722359, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result (0.855s)
+FORGEL_TEST_EVENT {"duration": 0.85487, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result", "type": "test_finish"}
+running tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision", "type": "test_start"}
+passed tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision (0.843s)
+FORGEL_TEST_EVENT {"duration": 0.843117, "status": "passed", "test": "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision", "type": "test_finish"}
+
+----------------------------------------------------------------------
+Ran 12 tests in 9.487s
+
+OK
+FORGEL_TEST_EVENT {"failed": 0, "passed": 12, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+
 ```
 
 ## Actions
 
-- none
+- run: ['git', 'status', '--short'] — Check working tree state from previous attempt
+- search_files: native @ src/forgel — Locate native tool-calling infrastructure
+- read_file: src/forgel/native_tools.py — Read shared native tool-calling foundation
+- search_files: class .*Audit|def .*audit|AUDIT_.*PROMPT|audit_prompt @ src/forgel — Locate release auditor implementation
+- read_file: src/forgel/release_train.py — Read audit conversation and native audit turn
+- read_file: src/forgel/release_train.py — Read audit prompt and imports
+- search_files: AUDIT_DECLARATION|_native_tool_supported|AUDIT_REVIEW_DECLARATION|_native_audit_turn|_native_audit_action|submit_audit @ src/forgel — Find audit native declaration and references
+- read_file: src/forgel/release_train.py — Continue reading native audit turn
+- run: ['git', 'log', '--oneline', '-8'] — Check recent commits to see whether audit native code is already committed
+- read_file: src/forgel/release_train.py — Read audit action declaration and prompts
+- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/release_train.py'] — Check history of release_train.py
+- run: ['git', 'show', 'HEAD:src/forgel/release_train.py'] — Inspect HEAD version
+- run: ['git', 'diff', '--stat'] — Check worktree changes vs HEAD
+- run: ['git', 'show', '--stat', '--oneline', 'd1c63a19'] — See which task added native audit code
+- read_file: docs/program/tasks/20261222184152_move-the-release-auditor-onto-native-too.json — Read task record and status
+- search_files: Move the audit and review verdict gate @ docs/program — Find prior task report on native audit
+- read_file: docs/program/plans/20261222181437_release-auditor-task-reviewer-release-tr.md — Read the release plan task list
+- run: ['git', 'log', '--oneline', '-30'] — Understand which tasks have been completed in this release
+- search_files: def test_.*audit.*native|native.*audit|AUDIT_DECLARATION|submit_audit @ tests — Find existing audit native tests
+- run: ['git', 'show', '--stat', '--oneline', '7968e601'] — Check the prior release auditor report commit
+- run: ['git', 'log', '-1', '--format=%ci %s', 'd1c63a19'] — Check date of the audit native code commit
+- read_file: docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md — Confirm spec file matches prompt
+- run: ['git', 'log', '-S', 'AUDIT_DECLARATION', '--oneline', '--', 'src/forgel/release_train.py'] — Find when AUDIT_DECLARATION was introduced
+- run: ['git', 'log', '--oneline', '--all', '--', 'docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md'] — Check spec history
+- read_file: tests/test_release_train.py — Read existing auditor native tests
+- run: ['git', 'log', '--oneline', '-1', '--format=%ci %h %s', '08850063'] — Date and subject of the auditor native commit
+- run: ['git', 'show', '--stat', '--oneline', '08850063'] — Files of the auditor native commit
+- run: ['git', 'show', '--stat', '--oneline', 'b3251fa1'] — See what the resume commit did
+- run: ['grep', '-n', 'audit', 'tests/e2e/run_release_session_e2e.py'] — Check release session e2e for audit coverage
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read audit_verdict_gate e2e scenario
+- read_file: tests/test_release_train.py — Read native test client helpers
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Continue reading audit_verdict_gate scenario
+- read_file: tests/test_release_train.py — Read verdict gate rejection test for comparison
+- run: ['grep', '-n', 'audit_verdict_gate\\|run_audit\\|SCENARIOS\\|def run_', 'tests/e2e/run_planner_gates_native_e2e.py'] — Find audit scenario entry and dispatch
+- run: ['grep', '-n', 'release_lifecycle\\|def run\\|SCENARIOS\\|scenario', 'tests/e2e/run_release_session_e2e.py'] — Find release session scenario entry
+- read_file: tests/test_release_train.py — Read native vs text audit comparison test
+- read_file: docs/program/agent/20261222184152_move-the-release-auditor-onto-native-too.md — Read the previous auditor conversion report
+- run: ['grep', '-rn', 'answers_local', 'src/forgel', 'tests'] — Find how externally supplied answers are signalled
+- run: ['grep', '-n', 'supports_tools\\|complete_with_tools\\|class .*Client', 'tests/e2e/run_release_session_e2e.py'] — Inspect release session e2e model client
+- run: ['grep', '-rn', 'supports_tools', 'src/forgel/model.py', 'src/forgel/agent.py'] — See how supports_tools is defined on clients
+- read_file: src/forgel/model.py — Read model client protocols and scripted client
+- read_file: src/forgel/model.py — Read wrapped client capability propagation
+- run: ['grep', '-rn', 'class .*Client\\|supports_tools\\|answers_local', 'src/forgel/e2e_support.py', 'tests/e2e/bridge.py'] — Inspect e2e bridge model client if present
+- run: ['grep', '-n', 'ModelClient\\|complete_with_tools\\|complete(', 'tests/e2e/run_release_session_e2e.py'] — Find model bridge in release session e2e
+- run: ['grep', '-rn', 'supports_tools = True', 'src/forgel'] — Find all clients advertising native tool support
+- read_file: tests/e2e/run_release_session_e2e.py — Read release session e2e imports and model setup
+- run: ['ls', 'tests/e2e'] — List e2e helpers
+- run: ['grep', '-rn', 'class .*Bridge\\|bridge', 'src/forgel/model.py', 'src/forgel/forwarding.py'] — Find bridge client implementation
+- run: ['grep', '-n', 'bridge\\|FORGEL_MODEL\\|model_client\\|answers', 'tests/e2e/run_release_session_e2e.py'] — Find bridge setup in release session e2e
+- read_file: src/forgel/model.py — Read local answer modes and bridge notes
+- read_file: src/forgel/model.py — Read client construction and native support
+- read_file: src/forgel/model.py — Read BridgeModelClient declaration
+- run: ['grep', '-n', 'supports_tools\\|complete_with_tools', 'src/forgel/watchdog.py'] — Check WatchedModelClient propagates native tool support
+- run: ["grep", "-rn", "native_tool_supported\\|supports_tools", "src/forgel/release_train.py"] — List all native support checks in release_train
+- run: ['grep', '-n', 'def parse_action_call\\|def native_\\|def _native_action_call', 'src/forgel/verdict_gate.py'] — Locate parse_action_call
+- run: ["grep", "-n", "cannot read that context\\|context_page\\|write_file\\|unknown action", "tests/test_release_train.py"] — Check existing native auditor tests for failure cases
+- run: ["grep", "-n", "context_page\\|review_chunk\\|submit_audit\\|AUDIT_DECLARATION", "tests/test_planner_native.py"] — Check related cross-role native tests for auditor
+- search_files: cannot read that context|context_page|write_file|unknown action @ tests/test_release_train.py — Check existing native auditor tests for failure cases
+- read_file: src/forgel/verdict_gate.py — Read parse_action_call
+- search_files: context_page|review_chunk|submit_audit|AUDIT_DECLARATION @ tests/test_planner_native.py — Check related native tests for auditor
+- read_file: tests/test_release_train.py — Read the declaration test around 4256
+- read_file: tests/test_planner_native.py — Read cross-role native test for auditor tools
+- search_files: def test_.*audit|_native_audit_turn|submit_audit @ tests/test_release_train.py — List all auditor tests in test_release_train
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read start of audit_verdict_gate scenario
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read e2e helper definitions
+- search_files: ^def |^class |    def  @ tests/e2e/run_planner_gates_native_e2e.py — List helper functions in the e2e script
+- search_files: request_role|def verify_declaration|def tool_results|def text_reply|def tool_reply @ tests/e2e/run_planner_gates_native_e2e.py — Locate service helpers
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read e2e request/response helpers
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read stub service and model client setup
+- search_files: def _audit_with_results|def _release|class .*Test|AUDIT_PROMPT|ScriptedModelClient @ tests/test_release_train.py — Locate audit test helpers and class
+- read_file: tests/test_release_train.py — Read existing text-path audit tests
+- read_file: tests/test_release_train.py — Read audit test helpers
+- read_file: tests/test_release_train.py — Read PASS_AUDIT etc fixtures
+- run: ['grep', '-n', '_GateToolClient(', 'tests/test_release_train.py'] — Find all uses of the native tool client double
+- run: ["grep", "-n", "ModelReply(PASS_AUDIT\\|ModelReply(MINOR\\|ModelReply(FAIL\\|ModelReply(fixed\\|ModelReply(action", "tests/test_release_train.py"] — Look for plain-text native audit replies in existing tests
+- search_files: failing_evidence|reinvok|_failing_results_message @ src/forgel/release_train.py — Find the renewal audit call path
+- read_file: src/forgel/release_train.py — Check if renewal message goes through same audit_release loop
+- search_files: failing_evidence|reinvoke|failing_results @ src/forgel — Find where failed checks re-invoke the auditor
+- read_file: tests/test_release_train.py — Understand renewal after failed check under pass verdict
+- search_files: def audit_release|_audit_verdict_gate|reinv @ src/forgel/orchestrator.py — Check if renewal is in orchestrator
+- search_files: release auditor|native tool|structured call|audit verdict @ docs/engine-behaviour.md — Check whether engine behaviour doc already describes native audit
+- search_files: release auditor|native tool|structured call @ docs — Check docs mentions across docs
+- read_file: docs/engine-behaviour.md — Read audit behaviour documentation
+- read_file: docs/engine-behaviour.md — Read rest of release advance behaviour docs
+- run: ['grep', '-n', 'native', 'docs/engine-behaviour.md'] — See all native tool documentation in engine behaviour
+- run: ['grep', '-n', 'declared action\\|structured call\\|tool call', 'docs/engine-behaviour.md'] — Find related wording in docs
+- search_files: reply had no verdict|no usable audit verdict|asking again @ tests — Check tests asserting audit re-ask log text
+- search_files: context_page|review_chunk|submit_audit @ tests/test_release_train.py — Check all auditor action assumptions in tests
+- edit_file: src/forgel/release_train.py — Refuse free-text verdicts and action syntax in native auditor path
+- edit_file: src/forgel/release_train.py — Treat failed or unknown calls in a reply with a submission as mixed calls
+- read_file: tests/test_release_train.py — Check test imports and model fixtures
+- read_file: src/forgel/verdict_gate.py — Review audit result validity rules for test payload
+- read_file: tests/test_release_train.py — Get exact anchor for new auditor tests
+- edit_file: tests/test_release_train.py — Import the auditor action declaration for the stage-action test
+- edit_file: tests/test_release_train.py — Add regression tests for auditor native declaration, execution, failures, free-text refusal and text parity
+- search_files: FAIL_AUDIT|PASS_AUDIT|GATE_REASON|GATE_ERROR @ tests/e2e/run_planner_gates_native_e2e.py — Check audit payload fixtures in e2e script
+- edit_file: tests/e2e/run_planner_gates_native_e2e.py — Exercise the release auditor natively in the declared e2e scenario
+- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read the current checks block of the audit scenario
+- edit_file: tests/e2e/run_planner_gates_native_e2e.py — Add end-to-end checks proving auditor native declaration, refusal, execution and failed calls
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit', 'tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result', 'tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision'] — Verify the auditor native changes and new regression tests
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=audit_verdict_gate', 'python3', 'tests/e2e/run_planner_gates_native_e2e.py'] — Run the declared audit_verdict_gate end-to-end scenario
+- edit_file: docs/engine-behaviour.md — Document the release auditor's native tool-calling behaviour and plain-text fallback
+- edit_file: docs/engine-behaviour.md — Document the auditor native behaviour in the acceptance reading list
+- run: ['git', 'diff', '--', 'src/forgel/release_train.py', 'docs/engine-behaviour.md'] — Review implementation and documentation diff
+- run: ['git', 'diff', '--stat'] — List changed files of this task
+- run: ['git', 'status', '--short'] — Confirm the files changed by this task

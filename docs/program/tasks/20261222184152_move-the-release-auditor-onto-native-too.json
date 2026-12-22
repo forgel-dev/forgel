@@ -53,7 +53,23 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit",
+    "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result",
+    "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision"
+  ],
   "assumptions": [],
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
@@ -86,7 +102,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,45 +115,448 @@
     {
       "status": "failed",
       "at": "2026-12-22T18:41:56+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-22T20:18:17+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T20:18:18+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T20:23:56+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
-  "started_at": "2026-12-22T18:41:53+00:00",
-  "finished_at": "2026-12-22T18:41:56+00:00",
+  "started_at": "2026-12-22T20:18:18+00:00",
+  "finished_at": "2026-12-22T20:23:56+00:00",
   "result": {
-    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "summary": "Completed the release auditor's native tool-calling behaviour and regression proof on top of the existing conversion:\n\n- `src/forgel/release_train.py`: `_native_audit_turn` now refuses a text-only answer while native structured calls are available (a fixed structured audit answer or action syntax in prose is no longer accepted as a verdict or executed; the auditor is asked again through the declared tools, without any hard limit or retry counter). A reply mixing an unknown/failed call with `submit_audit` now returns the failed result and rejects the submission until the model reads the results and calls `submit_audit` alone. The declaration (`context_page`, `review_chunk`, `submit_audit`) and plain-text fallback for clients without native tool support remain unchanged.\n- `tests/test_release_train.py`: added regression tests covering exact stage-action declaration, refusal of fixed JSON text and prose action syntax while native calls are available, failed results for unknown and malformed calls while continuing to a verdict, rejection of a submission beside a failed call, repeated re-asks without a limit, and identical verdict/summary/findings/coverage between native and plain-text paths.\n- `tests/e2e/run_planner_gates_native_e2e.py`: extended the declared `audit_verdict_gate` real-engine scenario so the release auditor is proven to declare only its stage actions natively, re-ask after prose action syntax/fixed text, execute structured calls in order with an unknown call's failed result and a context-page result fed back, and reach its verdict through `submit_audit`.\n- `docs/engine-behaviour.md`: documented the release auditor's native declaration/execution, free-text refusal, failed-call handling, no repeat counter, and plain-text fallback behaviour.\n\nVerification: the 12 relevant auditor unit tests passed, and the declared `audit_verdict_gate` end-to-end scenario passed (including its repeat-in-another-order reset check) with all new auditor checks green.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
-    "files_changed": [],
-    "commands": [],
-    "test_output": "",
-    "assumptions": [],
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/release_train.py",
+      "tests/e2e/run_planner_gates_native_e2e.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "HEAD:src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "d1c63a19"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "7968e601"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-1",
+          "--format=%ci %s",
+          "d1c63a19"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "AUDIT_DECLARATION",
+          "--oneline",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--",
+          "docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-1",
+          "--format=%ci %h %s",
+          "08850063"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "08850063"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "b3251fa1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "audit",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "audit_verdict_gate\\|run_audit\\|SCENARIOS\\|def run_",
+          "tests/e2e/run_planner_gates_native_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release_lifecycle\\|def run\\|SCENARIOS\\|scenario",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "answers_local",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "supports_tools\\|complete_with_tools\\|class .*Client",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "supports_tools",
+          "src/forgel/model.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class .*Client\\|supports_tools\\|answers_local",
+          "src/forgel/e2e_support.py",
+          "tests/e2e/bridge.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelClient\\|complete_with_tools\\|complete(",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "supports_tools = True",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class .*Bridge\\|bridge",
+          "src/forgel/model.py",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "bridge\\|FORGEL_MODEL\\|model_client\\|answers",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "supports_tools\\|complete_with_tools",
+          "src/forgel/watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def parse_action_call\\|def native_\\|def _native_action_call",
+          "src/forgel/verdict_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_GateToolClient(",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "native",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "declared action\\|structured call\\|tool call",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result",
+          "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=audit_verdict_gate",
+          "python3",
+          "tests/e2e/run_planner_gates_native_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/release_train.py",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit",
+          "tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result",
+          "tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools (0.871s)\nFORGEL_TEST_EVENT {\"duration\": 0.870652, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_uses_native_tools\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk (0.758s)\nFORGEL_TEST_EVENT {\"duration\": 0.758077, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reads_a_page_and_reviews_a_chunk\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission (0.767s)\nFORGEL_TEST_EVENT {\"duration\": 0.767133, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_reasks_an_invalid_submission\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text (0.779s)\nFORGEL_TEST_EVENT {\"duration\": 0.778524, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_tool_markup_text\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions (0.830s)\nFORGEL_TEST_EVENT {\"duration\": 0.830042, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_declares_exactly_its_stage_actions\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text (0.800s)\nFORGEL_TEST_EVENT {\"duration\": 0.80012, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_fixed_json_text\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose (0.855s)\nFORGEL_TEST_EVENT {\"duration\": 0.855322, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_action_syntax_in_prose\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues (0.704s)\nFORGEL_TEST_EVENT {\"duration\": 0.70382, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_returns_failed_results_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call (0.700s)\nFORGEL_TEST_EVENT {\"duration\": 0.699692, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_rejects_a_submit_beside_a_failed_call\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit (0.722s)\nFORGEL_TEST_EVENT {\"duration\": 0.722359, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_asks_again_without_a_limit\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result (0.855s)\nFORGEL_TEST_EVENT {\"duration\": 0.85487, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_the_auditor_native_and_text_paths_record_the_same_result\", \"type\": \"test_finish\"}\nrunning tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision\", \"type\": \"test_start\"}\npassed tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision (0.843s)\nFORGEL_TEST_EVENT {\"duration\": 0.843117, \"status\": \"passed\", \"test\": \"tests.test_release_train.ReleaseTrainTest.test_actions_and_text_deliver_the_same_gate_decision\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 12 tests in 9.487s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 12, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The auditor's stage action set remains the already declared context_page, review_chunk and submit_audit actions; no new action was added.",
+      "A text-only answer is refused whenever the client advertises native tool support, including the renewal after the audit verdict gate returns a result; locally supplied answers and clients without native support keep the plain-text path unchanged.",
+      "The documentation update describes behaviour only and is not read by any test."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 0,
-      "estimated_input_tokens": 27574,
-      "provider_input_tokens": 0,
-      "provider_output_tokens": 0,
-      "cache_hit_tokens": 0,
-      "cache_miss_tokens": 0,
-      "estimated_tokens": 27574,
+      "model_calls": 56,
+      "estimated_input_tokens": 7708056,
+      "provider_input_tokens": 8976285,
+      "provider_output_tokens": 45686,
+      "cache_hit_tokens": 8800896,
+      "cache_miss_tokens": 175389,
+      "estimated_tokens": 183919,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "513e95957f9b7182db057892e31be7941fa2b7ba",
-      "head": "513e95957f9b7182db057892e31be7941fa2b7ba",
-      "commit": "",
-      "commits": []
+      "base": "5743469ba94b31240fa2bb48e46d3361ed6e3f13",
+      "head": "ea91308dcf38b1198a9ce88b9b07b5826205fcb5",
+      "commit": "ea91308dcf38b1198a9ce88b9b07b5826205fcb5",
+      "commits": [
+        "ea91308dcf38b1198a9ce88b9b07b5826205fcb5"
+      ]
     },
-    "failure": {
+    "report": "docs/program/agent/20261222184152_move-the-release-auditor-onto-native-too.md",
+    "last_failure": {
       "kind": "infrastructure",
       "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
     },
-    "report": "docs/program/agent/20261222184152_move-the-release-auditor-onto-native-too.md"
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1,
+    "failure": {}
   }
 }
