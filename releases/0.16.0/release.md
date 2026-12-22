@@ -6,7 +6,7 @@
 - Release train: `20261221230435498366_product-agent-planner-requirements-writer-the-pl`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.16.0
 
 ## Tasks
 
