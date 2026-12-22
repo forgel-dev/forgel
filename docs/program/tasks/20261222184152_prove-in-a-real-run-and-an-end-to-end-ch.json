@@ -1,0 +1,107 @@
+{
+  "id": "20261222184152_prove-in-a-real-run-and-an-end-to-end-ch",
+  "title": "Prove in a real run and an end-to-end check that no converted role falls back to markup or fixed JSON",
+  "spec": "docs/program/specs/20261222184152_prove-in-a-real-run-and-an-end-to-end-ch.md",
+  "summary": "A real run of the converted roles together with a declared end-to-end scenario, deterministic and state-isolated per the binding e2e rules, drives the release auditor, task reviewer, release train, prerelease, adoption, repository-init, dependency, watchdog judge, selection agent, quality check and completeness decision with native tools offered and fails when any of them answers with tool markup or text-encoded JSON instead of structured calls; the real-model run is recorded as evidence in the task report.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Converted roles declare only their stage actions and execute structured calls",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Real run against the live model service recorded as evidence",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Textual fallback, uninterrupted re-asking and the recorded selection ranking",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Declared end-to-end check over the converted roles and its regression guard",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Model service with native structured tool-call support",
+      "interface": "Run the repository's token-free scripted suite with `make scenario-test` using the in-process model stand-in that takes the offered native tool list and returns structured tool calls. Live use is through the configured real model only on explicit request and spends tokens.",
+      "docs": "AGENTS.md Guardrails; FORGEL.md D-113; environment.yaml; provider native tool-calling protocol",
+      "mode": "direct",
+      "evidence": "AGENTS.md Guardrails states that `make scenario-test` is the scripted, token-free sandbox suite, while scenario replays use the configured real model and run only on explicit request. FORGEL.md D-113 requires a DSML, XML or tool-markup answer to be asked again. The product environment contract declares the environment and test fixtures, including the in-process stand-in for the model service.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+      "scenarios": [
+        "converted_roles_native_tools"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402"
+  }
+}
