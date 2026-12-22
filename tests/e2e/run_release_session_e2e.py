@@ -4509,6 +4509,7 @@ class OwnerMessageBridge(threading.Thread):
             (SELECTION_MARKER, "selection"),
             (CODING_MARKER, "coding"),
             (REVIEW_MARKER, "review"),
+            (VERDICT_GATE_MARKER, "verdict_gate"),
             (COMPLETION_MARKER, "completion"),
             (REQUEST_MARKER, "request"),
             (AGENT_MARKER, "agent"),
@@ -4560,6 +4561,8 @@ class OwnerMessageBridge(threading.Thread):
             return self._coding_answer()
         if REVIEW_MARKER in system:
             return _json(_review_verdict(prompt))
+        if VERDICT_GATE_MARKER in system:
+            return _json(_review_gate_decision())
         if COMPLETION_MARKER in system:
             return _json(self._completion_answer(prompt))
         if REQUEST_MARKER in system:

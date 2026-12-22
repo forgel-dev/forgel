@@ -699,6 +699,25 @@ class ReleaseSessionPlanTest(unittest.TestCase):
         self.assertEqual(parsed["decision"], verdict_gate.GATE_AGREE)
         self.assertTrue(decision["reason"].strip())
 
+    def test_the_owner_message_bridge_answers_the_review_verdict_gate(
+        self,
+    ) -> None:
+        from forgel import verdict_gate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = self.driver.OwnerMessageBridge(Path(tmp), lambda: None)
+            system = self.driver.VERDICT_GATE_MARKER + "\njudge the verdict"
+            self.assertEqual(bridge._role(system), "verdict_gate")
+            raw = bridge._answer(system, "Return the gate JSON now.")
+        self.assertIsNotNone(raw)
+        parsed, error = verdict_gate.decision_from_text(
+            str(raw), finding_count=0
+        )
+        self.assertEqual(error, "")
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["decision"], verdict_gate.GATE_AGREE)
+
 
 class ReleaseSessionScopeTest(unittest.TestCase):
     """The plan and the audit of a split release work from its own scope.
