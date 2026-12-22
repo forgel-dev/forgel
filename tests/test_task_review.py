@@ -105,21 +105,26 @@ class _ReviewVerdictGateClient:
 
     def __init__(
         self,
-        reviewer_responses: list[str],
+        reviewer_replies: list[ModelReply],
         gate_replies: list[ModelReply],
     ) -> None:
-        self.reviewer_responses = list(reviewer_responses)
+        self.reviewer_replies = list(reviewer_replies)
         self.gate_replies = list(gate_replies)
         self.reviewer_requests: list[list[ModelMessage]] = []
+        self.reviewer_tools: list[list[dict]] = []
         self.gate_requests: list[tuple[list[ModelMessage], list[dict]]] = []
 
     def complete(self, messages, model=None):  # noqa: ANN001
-        self.reviewer_requests.append(list(messages))
-        if not self.reviewer_responses:
-            raise AssertionError("no reviewer response left")
-        return self.reviewer_responses.pop(0)
+        raise AssertionError("a tool-capable client must not take the text path")
 
     def complete_with_tools(self, messages, tools, model=None):  # noqa: ANN001
+        system = messages[0].content if messages else ""
+        if system == SYSTEM_PROMPT:
+            self.reviewer_requests.append(list(messages))
+            self.reviewer_tools.append(list(tools))
+            if not self.reviewer_replies:
+                raise AssertionError("no reviewer reply left")
+            return self.reviewer_replies.pop(0)
         self.gate_requests.append((list(messages), list(tools)))
         if not self.gate_replies:
             raise AssertionError("no gate reply left")
@@ -156,6 +161,61 @@ def _review_gate_return(
                 json.dumps({"reason": reason, "errors": errors}),
             ),
         ),
+    )
+
+
+def _reviewer_pass(
+    summary: str = "The change implements the requirements.",
+    requirements: list[dict] | None = None,
+    call_id: str = "review-pass",
+) -> ModelReply:
+    arguments = {
+        "summary": summary,
+        "requirements": list(
+            [
+                {
+                    "requirement": "It is done",
+                    "verdict": "pass",
+                    "note": "",
+                }
+            ]
+            if requirements is None
+            else requirements
+        ),
+        "blocking": [],
+    }
+    return ModelReply(
+        "",
+        tool_calls=(ToolCall(call_id, "pass", json.dumps(arguments)),),
+    )
+
+
+def _reviewer_fail(
+    summary: str = "The requirement is not met.",
+    requirements: list[dict] | None = None,
+    blocking: list[str] | None = None,
+    call_id: str = "review-fail",
+) -> ModelReply:
+    arguments = {
+        "summary": summary,
+        "requirements": list(
+            [
+                {
+                    "requirement": "It is done",
+                    "verdict": "fail",
+                    "note": "missing",
+                }
+            ]
+            if requirements is None
+            else requirements
+        ),
+        "blocking": list(
+            ["The change does nothing"] if blocking is None else blocking
+        ),
+    }
+    return ModelReply(
+        "",
+        tool_calls=(ToolCall(call_id, "fail", json.dumps(arguments)),),
     )
 
 
@@ -1867,7 +1927,7 @@ class TaskReviewTest(unittest.TestCase):
     ) -> None:
         task = self._task()
         client = _ReviewVerdictGateClient(
-            [PASS], [_review_gate_agree()]
+            [_reviewer_pass()], [_review_gate_agree()]
         )
         result = run_task_review(
             self.settings,
@@ -1900,23 +1960,9 @@ class TaskReviewTest(unittest.TestCase):
         self,
     ) -> None:
         task = self._task()
-        wrong_fail = json.dumps(
-            {
-                "verdict": "fail",
-                "summary": "Rejected.",
-                "requirements": [
-                    {
-                        "requirement": "It is done",
-                        "verdict": "fail",
-                        "note": "not done",
-                    }
-                ],
-                "blocking": ["The change does nothing"],
-            }
-        )
         errors = ["The blocking finding contradicts the recorded checks."]
         client = _ReviewVerdictGateClient(
-            [wrong_fail, PASS],
+            [_reviewer_fail(), _reviewer_pass()],
             [_review_gate_return(errors), _review_gate_agree()],
         )
         result = run_task_review(
@@ -2006,23 +2052,6 @@ class TaskReviewTest(unittest.TestCase):
 
     def test_a_native_review_verdict_gate_filters_findings(self) -> None:
         task = self._task()
-        wrong = json.dumps(
-            {
-                "verdict": "fail",
-                "summary": "Rejected.",
-                "requirements": [
-                    {
-                        "requirement": "It is done",
-                        "verdict": "fail",
-                        "note": "not done",
-                    }
-                ],
-                "blocking": [
-                    "The change breaks the widget",
-                    "The import is unused",
-                ],
-            }
-        )
         judgements = [
             {
                 "index": 1,
@@ -2038,7 +2067,22 @@ class TaskReviewTest(unittest.TestCase):
             },
         ]
         client = _ReviewVerdictGateClient(
-            [wrong],
+            [
+                _reviewer_fail(
+                    summary="Rejected.",
+                    requirements=[
+                        {
+                            "requirement": "It is done",
+                            "verdict": "fail",
+                            "note": "not done",
+                        }
+                    ],
+                    blocking=[
+                        "The change breaks the widget",
+                        "The import is unused",
+                    ],
+                )
+            ],
             [_review_gate_agree(findings=judgements)],
         )
         result = run_task_review(
@@ -2111,7 +2155,7 @@ class TaskReviewTest(unittest.TestCase):
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         client = _ReviewVerdictGateClient(
-            [PASS, FAIL], [_review_gate_agree()]
+            [_reviewer_pass(), _reviewer_fail()], [_review_gate_agree()]
         )
         result = run_task_review(
             self.settings,
@@ -2178,7 +2222,22 @@ class TaskReviewTest(unittest.TestCase):
         reason = "The failing verdict is supported."
         native_task = self._task()
         native_client = _ReviewVerdictGateClient(
-            [mixed],
+            [
+                _reviewer_fail(
+                    summary="Rejected.",
+                    requirements=[
+                        {
+                            "requirement": "It is done",
+                            "verdict": "fail",
+                            "note": "not done",
+                        }
+                    ],
+                    blocking=[
+                        "The change breaks the widget",
+                        "The import is unused",
+                    ],
+                )
+            ],
             [_review_gate_agree(reason=reason, findings=judgements)],
         )
         native = run_task_review(

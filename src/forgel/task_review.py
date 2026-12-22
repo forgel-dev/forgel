@@ -25,12 +25,17 @@ from .config import Settings
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
 from .model import (
     ModelClient,
     ModelError,
     ModelMessage,
     project_model_name,
+)
+from .native_tools import (
+    DECISION_TOOL_MARKUP_INSTRUCTION,
+    Action,
+    ActionDeclaration,
 )
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
@@ -671,8 +676,12 @@ its own: review it as an empty change against the current repository state. A
 previous signed commit is valid; no new commit is required for an
 already-satisfied task.
 
-You may inspect the repository before deciding. Reply with exactly one
-action per turn:
+You may inspect the repository before deciding. Use the declared native
+tools when the model service supports them: call the declared read tools to
+inspect the repository, then record the verdict by calling pass or fail with
+the summary, requirements and blocking findings. Never write an action as
+JSON text, tool-call markup or provider-specific function calls. When native
+tools are not available, reply with exactly one action per turn:
 {"action": "list_files", "path": ".", "repo_id": "main"}
 {"action": "read_file", "path": "README.md", "repo_id": "main"}
 When you have enough context, return the verdict object.
@@ -735,9 +744,12 @@ Report:
 
 Every review-only criterion must appear in "requirements" with a verdict.
 
-Do not rewrite the code and do not report stylistic preferences. Return
-JSON only; do not emit tool-call markup, XML or provider-specific function
-calls. Return exactly one JSON object:
+Do not rewrite the code and do not report stylistic preferences. Use the
+declared native tools when the model service supports them: call pass or
+fail with the summary, requirements and blocking findings, and never write
+an action or verdict as JSON text, tool-call markup, XML or
+provider-specific function calls. When native tools are not available,
+return exactly one JSON object:
 {
   "verdict": "pass" | "fail",
   "summary": "one paragraph",
@@ -750,6 +762,181 @@ calls. Return exactly one JSON object:
 A pass with a non-empty "blocking" list is incorrect and is returned to you
 with the concrete errors to correct.
 """
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _integer_schema(description: str) -> dict[str, Any]:
+    return {"type": "integer", "description": description}
+
+
+_REVIEW_RESEARCH_ACTIONS: tuple[Action, ...] = (
+    Action(
+        "list_files",
+        "List the files of a project repository or of one directory in it; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The directory to list, relative to the repository root; the "
+                "repository root when omitted."
+            ),
+        },
+    ),
+    Action(
+        "read_file",
+        "Read the numbered text of one file in a project repository; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The file to read, relative to the repository root."
+            ),
+            "offset": _integer_schema(
+                "The first line to read, starting at 1."
+            ),
+            "limit": _integer_schema("How many lines to read."),
+        },
+        ("path",),
+    ),
+    Action(
+        "search_files",
+        "Search text or a regular expression in project repository files and "
+        "return the matching lines; read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "pattern": _text_schema(
+                "The text or regular expression to search for."
+            ),
+            "path": _text_schema(
+                "The directory or file to search, relative to the repository "
+                "root; the repository root when omitted."
+            ),
+            "glob": _text_schema("A file-name pattern to limit the search."),
+        },
+        ("pattern",),
+    ),
+    Action(
+        "web_search",
+        "Search the web and return matching results with their links.",
+        {
+            "query": _text_schema("The search query."),
+            "limit": _integer_schema("The maximum number of results."),
+        },
+        ("query",),
+    ),
+    Action(
+        "web_fetch",
+        "Fetch the readable text of one web page.",
+        {"url": _text_schema("The page address.")},
+        ("url",),
+    ),
+)
+
+_REVIEW_VERDICT_SCHEMA: dict[str, Any] = {
+    "summary": _text_schema("One paragraph summarising the review verdict."),
+    "requirements": {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "requirement": _text_schema(
+                    "The acceptance criterion reviewed."
+                ),
+                "verdict": {
+                    "type": "string",
+                    "enum": ["pass", "fail"],
+                    "description": "Whether the criterion is met.",
+                },
+                "note": _text_schema("Why the criterion passes or fails."),
+            },
+            "required": ["requirement", "verdict"],
+        },
+        "description": "One verdict for every acceptance criterion.",
+    },
+    "blocking": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Blocking defects that fail the task; empty for a "
+        "pass.",
+    },
+}
+
+REVIEW_PASS = "pass"
+REVIEW_FAIL = "fail"
+REVIEW_DECISION_ACTIONS = (REVIEW_PASS, REVIEW_FAIL)
+
+
+def review_declaration() -> ActionDeclaration:
+    """The actions the task reviewer may take at the review stage."""
+
+    return ActionDeclaration(
+        [
+            *_REVIEW_RESEARCH_ACTIONS,
+            Action(
+                REVIEW_PASS,
+                "Record a passing review verdict: every acceptance criterion "
+                "is met and no blocking defect was found.",
+                dict(_REVIEW_VERDICT_SCHEMA),
+                ["summary", "requirements"],
+                decision=True,
+            ),
+            Action(
+                REVIEW_FAIL,
+                "Record a failing review verdict and return the task for "
+                "rework with the blocking findings.",
+                dict(_REVIEW_VERDICT_SCHEMA),
+                ["summary", "requirements", "blocking"],
+                decision=True,
+            ),
+        ]
+    )
+
+
+REVIEW_DECLARATION = review_declaration()
+
+
+def _review_result_from_data(
+    data: Mapping[str, Any], verdict: str | None = None
+) -> dict[str, Any]:
+    resolved = (
+        str(verdict).strip().lower()
+        if verdict is not None
+        else str(data.get("verdict", "")).strip().lower()
+    )
+    if resolved not in {"pass", "fail"}:
+        raise ValueError("the review verdict must be pass or fail")
+    raw_blocking = data.get("blocking")
+    if raw_blocking is None:
+        raw_blocking = []
+    if not isinstance(raw_blocking, (list, tuple)):
+        raise ValueError("the review blocking findings must be a list")
+    blocking = [
+        str(item).strip() for item in raw_blocking if str(item).strip()
+    ]
+    raw_requirements = data.get("requirements")
+    if raw_requirements is None:
+        raw_requirements = []
+    if not isinstance(raw_requirements, (list, tuple)):
+        raise ValueError("the review requirements must be a list")
+    parsed_requirements = [
+        {
+            "requirement": str(item.get("requirement", "")).strip(),
+            "verdict": str(item.get("verdict", "")).strip().lower(),
+            "note": str(item.get("note", "")).strip(),
+        }
+        for item in raw_requirements
+        if isinstance(item, Mapping)
+        and str(item.get("requirement", "")).strip()
+    ]
+    return {
+        "verdict": resolved,
+        "summary": str(data.get("summary", "")).strip(),
+        "requirements": parsed_requirements,
+        "blocking": blocking,
+    }
 
 
 def _parse_review(raw: str) -> dict[str, Any]:
@@ -766,33 +953,7 @@ def _parse_review(raw: str) -> dict[str, Any]:
     data = json.loads(text[start : end + 1])
     if not isinstance(data, dict):
         raise ValueError("the review must be a JSON object")
-    verdict = str(data.get("verdict", "")).strip().lower()
-    if verdict not in {"pass", "fail"}:
-        raise ValueError("the review verdict must be pass or fail")
-    blocking = [
-        str(item).strip()
-        for item in data.get("blocking", [])
-        if str(item).strip()
-    ]
-    requirements = data.get("requirements", [])
-    if not isinstance(requirements, list):
-        requirements = []
-    parsed_requirements = [
-        {
-            "requirement": str(item.get("requirement", "")).strip(),
-            "verdict": str(item.get("verdict", "")).strip().lower(),
-            "note": str(item.get("note", "")).strip(),
-        }
-        for item in requirements
-        if isinstance(item, dict)
-        and str(item.get("requirement", "")).strip()
-    ]
-    return {
-        "verdict": verdict,
-        "summary": str(data.get("summary", "")).strip(),
-        "requirements": parsed_requirements,
-        "blocking": blocking,
-    }
+    return _review_result_from_data(data)
 
 
 def _record_review(
@@ -1200,15 +1361,77 @@ def _review_verdict_gate(
     )
 
 
-def _review_correction_message(errors: list[str]) -> str:
+def _native_review_instruction() -> str:
+    return (
+        "\n\nUse the declared native tools: call the declared read tools to "
+        "inspect the repository, then record the verdict by calling pass or "
+        "fail with the summary, requirements and blocking findings. Never "
+        "write an action or verdict as JSON text, tool-call markup or "
+        "provider-specific function calls."
+    )
+
+
+def _native_review_reask(text: str) -> str:
+    if looks_like_tool_markup(text):
+        return DECISION_TOOL_MARKUP_INSTRUCTION
+    return (
+        "That reply carried no review verdict. Call one of the declared "
+        "review actions: pass or fail with the summary, requirements and "
+        "blocking findings. Never write an action or verdict as JSON text, "
+        "tool-call markup or provider-specific function calls."
+    )
+
+
+def _review_decision_from_action(
+    name: str, arguments: Mapping[str, Any]
+) -> tuple[dict[str, Any] | None, str]:
+    try:
+        return _review_result_from_data(arguments, verdict=name), ""
+    except ValueError as exc:
+        return None, str(exc)
+
+
+def _review_observation(
+    layout: ProjectLayout,
+    task: Mapping[str, Any],
+    name: str,
+    arguments: Mapping[str, Any],
+) -> str:
+    try:
+        return execute_repo_action(
+            layout,
+            manifest_entries(layout),
+            {"action": name, **dict(arguments)},
+            actor="reviewer",
+            stage="review",
+            work="task",
+            work_id=str(task.get("id") or ""),
+            title=str(task.get("title") or ""),
+        )
+    except RepoActionError as exc:
+        return f"error: {exc}"
+
+
+def _review_correction_message(
+    errors: list[str], native: bool = False
+) -> str:
+    ending = (
+        "Correct the verdict and requirements to match the evidence. "
+        "Call the declared pass or fail action with summary, requirements "
+        "and blocking. Do not write an action as JSON text, tool-call "
+        "markup, provider-specific function calls or prose."
+        if native
+        else "Correct the verdict and requirements to match the evidence. "
+        "Return exactly one JSON verdict object with verdict, summary, "
+        "requirements and blocking. Do not use tool-call markup, XML, "
+        "provider-specific function calls or prose."
+    )
     return (
         "The review result is incorrect and cannot be accepted. Concrete "
         "errors:\n"
         + "\n".join("- " + item for item in errors)
-        + "\nCorrect the verdict and requirements to match the evidence. "
-        "Return exactly one JSON verdict object with verdict, summary, "
-        "requirements and blocking. Do not use tool-call markup, XML, "
-        "provider-specific function calls or prose."
+        + "\n"
+        + ending
     )
 
 
@@ -1298,11 +1521,16 @@ def _run_task_review(
             ),
             log,
         )
+    native = verdict_gate.supports_native_tools(client)
+    tools = REVIEW_DECLARATION.tool_specs() if native else []
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
-        ModelMessage("user", _review_prompt(layout, task, note=note)),
+        ModelMessage(
+            "user",
+            _review_prompt(layout, task, note=note)
+            + (_native_review_instruction() if native else ""),
+        ),
     ]
-    raw = ""
     parsed: dict[str, Any] | None = None
     final_gate: dict[str, Any] = {}
     gate_history: list[dict[str, Any]] = []
@@ -1322,98 +1550,24 @@ def _run_task_review(
                 ),
                 log,
             )
-        try:
-            with activity.action(
-                layout,
-                actor="reviewer",
-                stage="review",
-                action="review the task change",
-                target=str(task.get("title") or task.get("id") or ""),
-                work="task",
-                work_id=str(task.get("id") or ""),
-                title=str(task.get("title") or ""),
-            ):
-                raw = client.complete(messages, model=model)
-        except ModelError as exc:
-            return _record_review(
-                ledger,
-                layout,
-                project,
-                task,
-                ReviewResult(
-                    status="error",
-                    summary=f"Reviewer model call failed: {exc}",
-                ),
-                log,
-            )
-        objects = json_objects(raw)
-        actions = [
-            item
-            for item in objects
-            if str(item.get("action", "")) in RESEARCH_ACTIONS
-        ]
-        finals = [
-            item
-            for item in objects
-            if str(item.get("action", "")) not in RESEARCH_ACTIONS
-        ]
-        observations: list[str] = []
-        for data in actions:
-            args = dict(data.get("action_args") or {})
-            for key in ("path", "repo_id"):
-                if key in data and key not in args:
-                    args[key] = data[key]
+        raw = ""
+        parsed = None
+        text_turn_appended = False
+        if native:
             try:
-                observation = execute_repo_action(
+                with activity.action(
                     layout,
-                    manifest_entries(layout),
-                    {"action": str(data["action"]), **args},
                     actor="reviewer",
                     stage="review",
+                    action="review the task change",
+                    target=str(task.get("title") or task.get("id") or ""),
                     work="task",
                     work_id=str(task.get("id") or ""),
                     title=str(task.get("title") or ""),
-                )
-            except RepoActionError as exc:
-                observation = f"error: {exc}"
-            observations.append(observation)
-        if observations:
-            messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    "Observations:\n"
-                    + "\n\n".join(
-                        _cap(item, 6_000) for item in observations
+                ):
+                    reply = client.complete_with_tools(
+                        messages, tools, model=model
                     )
-                    + "\n\nReturn another action or the final verdict "
-                    "JSON.",
-                )
-            )
-        if finals:
-            try:
-                parsed = _parse_review(json.dumps(finals[-1]))
-            except (ValueError, json.JSONDecodeError) as exc:
-                if not observations:
-                    messages.append(
-                        ModelMessage("assistant", raw.strip())
-                    )
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Return exactly one JSON verdict object with "
-                        "verdict, summary, requirements and blocking. "
-                        "Do not use tool-call markup, XML, "
-                        "provider-specific function calls or prose. "
-                        f"The previous answer was unusable: {exc}",
-                    )
-                )
-                continue
-            evidence = _review_evidence(layout, task)
-            try:
-                gate = _review_verdict_gate(
-                    layout, task, parsed, evidence, client, model, log
-                )
             except ModelError as exc:
                 return _record_review(
                     ledger,
@@ -1422,73 +1576,232 @@ def _run_task_review(
                     task,
                     ReviewResult(
                         status="error",
-                        summary=(
-                            "Review verdict gate model call failed: "
-                            f"{exc}"
-                        ),
+                        summary=f"Reviewer model call failed: {exc}",
                     ),
                     log,
                 )
-            gate_entry = {
-                "decision": gate["decision"],
-                "reason": gate.get("reason", ""),
-                "errors": list(gate.get("errors") or []),
-                "at": _now(),
-                "verdict": str(parsed.get("verdict") or ""),
-                "findings": len(
-                    verdict_gate.gate_findings("review", parsed)
-                ),
-                "retained_findings": list(
-                    gate.get("retained_findings") or []
-                ),
-                "rejected_findings": list(
-                    gate.get("rejected_findings") or []
-                ),
-                "evidence": gate.get("evidence") or {},
-            }
-            gate_history.append(gate_entry)
-            if gate["decision"] == "return":
-                if not observations:
+            reply_calls = tuple(getattr(reply, "tool_calls", ()) or ())
+            reply_text = str(getattr(reply, "text", "") or "")
+            if not reply_calls:
+                messages.append(ModelMessage("assistant", reply_text))
+                messages.append(
+                    ModelMessage("user", _native_review_reask(reply_text))
+                )
+                continue
+            messages.append(
+                ModelMessage(
+                    "assistant", reply_text, tool_calls=reply_calls
+                )
+            )
+            for call in reply_calls:
+                call_id = str(getattr(call, "id", "") or "")
+                action, failure = verdict_gate.parse_action_call(
+                    call, REVIEW_DECLARATION
+                )
+                if action is None:
                     messages.append(
-                        ModelMessage("assistant", raw.strip())
+                        ModelMessage(
+                            "tool", failure, tool_call_id=call_id
+                        )
                     )
-                errors = [
-                    str(entry).strip()
-                    for entry in (gate.get("errors") or [])
-                    if str(entry).strip()
-                ] or [
-                    str(
-                        gate.get("reason")
-                        or "the review result is not accepted"
+                    continue
+                if action.name in REVIEW_DECISION_ACTIONS:
+                    decision, error = _review_decision_from_action(
+                        action.name, action.arguments
                     )
-                ]
+                    if decision is None:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                f"call failed: {error}",
+                                tool_call_id=call_id,
+                            )
+                        )
+                    else:
+                        parsed = decision
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                f"review verdict recorded: {action.name}",
+                                tool_call_id=call_id,
+                            )
+                        )
+                    continue
+                observation = _review_observation(
+                    layout, task, action.name, action.arguments
+                )
                 messages.append(
                     ModelMessage(
-                        "user", _review_correction_message(errors)
+                        "tool",
+                        _cap(observation, 6_000),
+                        tool_call_id=call_id,
                     )
                 )
-                parsed = None
+            if parsed is None:
                 continue
-            final_gate = gate
-            returned_verdict = {
-                "status": parsed["verdict"],
-                "summary": parsed["summary"],
-                "requirements": parsed["requirements"],
-                "blocking": parsed["blocking"],
-            }
-            break
-        if not actions:
-            messages.append(ModelMessage("assistant", raw.strip()))
+        else:
+            try:
+                with activity.action(
+                    layout,
+                    actor="reviewer",
+                    stage="review",
+                    action="review the task change",
+                    target=str(task.get("title") or task.get("id") or ""),
+                    work="task",
+                    work_id=str(task.get("id") or ""),
+                    title=str(task.get("title") or ""),
+                ):
+                    raw = client.complete(messages, model=model)
+            except ModelError as exc:
+                return _record_review(
+                    ledger,
+                    layout,
+                    project,
+                    task,
+                    ReviewResult(
+                        status="error",
+                        summary=f"Reviewer model call failed: {exc}",
+                    ),
+                    log,
+                )
+            objects = json_objects(raw)
+            actions = [
+                item
+                for item in objects
+                if str(item.get("action", "")) in RESEARCH_ACTIONS
+            ]
+            finals = [
+                item
+                for item in objects
+                if str(item.get("action", "")) not in RESEARCH_ACTIONS
+            ]
+            observations: list[str] = []
+            for data in actions:
+                args = dict(data.get("action_args") or {})
+                for key in ("path", "repo_id"):
+                    if key in data and key not in args:
+                        args[key] = data[key]
+                try:
+                    observation = execute_repo_action(
+                        layout,
+                        manifest_entries(layout),
+                        {"action": str(data["action"]), **args},
+                        actor="reviewer",
+                        stage="review",
+                        work="task",
+                        work_id=str(task.get("id") or ""),
+                        title=str(task.get("title") or ""),
+                    )
+                except RepoActionError as exc:
+                    observation = f"error: {exc}"
+                observations.append(observation)
+            if observations:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "Observations:\n"
+                        + "\n\n".join(
+                            _cap(item, 6_000) for item in observations
+                        )
+                        + "\n\nReturn another action or the final verdict "
+                        "JSON.",
+                    )
+                )
+            if finals:
+                try:
+                    parsed = _parse_review(json.dumps(finals[-1]))
+                except (ValueError, json.JSONDecodeError) as exc:
+                    if not observations:
+                        messages.append(
+                            ModelMessage("assistant", raw.strip())
+                        )
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "Return exactly one JSON verdict object with "
+                            "verdict, summary, requirements and blocking. "
+                            "Do not use tool-call markup, XML, "
+                            "provider-specific function calls or prose. "
+                            f"The previous answer was unusable: {exc}",
+                        )
+                    )
+                    continue
+                text_turn_appended = bool(observations)
+            elif not actions:
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "Return exactly one JSON verdict object with "
+                        "verdict, summary, requirements and blocking. "
+                        "Do not use tool-call markup, XML, "
+                        "provider-specific function calls or prose.",
+                    )
+                )
+                continue
+            else:
+                continue
+        evidence = _review_evidence(layout, task)
+        try:
+            gate = _review_verdict_gate(
+                layout, task, parsed, evidence, client, model, log
+            )
+        except ModelError as exc:
+            return _record_review(
+                ledger,
+                layout,
+                project,
+                task,
+                ReviewResult(
+                    status="error",
+                    summary=(
+                        "Review verdict gate model call failed: "
+                        f"{exc}"
+                    ),
+                ),
+                log,
+            )
+        gate_entry = {
+            "decision": gate["decision"],
+            "reason": gate.get("reason", ""),
+            "errors": list(gate.get("errors") or []),
+            "at": _now(),
+            "verdict": str(parsed.get("verdict") or ""),
+            "findings": len(verdict_gate.gate_findings("review", parsed)),
+            "retained_findings": list(gate.get("retained_findings") or []),
+            "rejected_findings": list(gate.get("rejected_findings") or []),
+            "evidence": gate.get("evidence") or {},
+        }
+        gate_history.append(gate_entry)
+        if gate["decision"] == "return":
+            if not native and not text_turn_appended:
+                messages.append(ModelMessage("assistant", raw.strip()))
+            errors = [
+                str(entry).strip()
+                for entry in (gate.get("errors") or [])
+                if str(entry).strip()
+            ] or [
+                str(
+                    gate.get("reason") or "the review result is not accepted"
+                )
+            ]
             messages.append(
                 ModelMessage(
                     "user",
-                    "Return exactly one JSON verdict object with "
-                    "verdict, summary, requirements and blocking. "
-                    "Do not use tool-call markup, XML, "
-                    "provider-specific function calls or prose.",
+                    _review_correction_message(errors, native=native),
                 )
             )
+            parsed = None
             continue
+        final_gate = gate
+        returned_verdict = {
+            "status": parsed["verdict"],
+            "summary": parsed["summary"],
+            "requirements": parsed["requirements"],
+            "blocking": parsed["blocking"],
+        }
+        break
     if parsed is None:
         return _record_review(
             ledger,

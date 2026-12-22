@@ -571,6 +571,21 @@ limit. For the same versions and files the native path and the plain text path
 reach the same replacements and recorded state, and a model service without
 native tool calling keeps the plain text path.
 
+**The task reviewer acts through declared actions.** The task reviewer
+declares the actions valid at its review stage to the model service through
+native tool calling: the read-only inspection actions and the two review
+decisions, recording a pass or returning the task for rework with its
+summary, requirements and blocking findings. A call outside the review stage
+or a malformed decision call receives a failed result and is not taken as a
+verdict, and the review continues; the verdict and blocking findings come
+from the structured call rather than from the text of the answer. An answer
+that carries no structured call — written as text, action syntax or action
+markup — is not taken as the review verdict while native tool calling is
+available, and the reviewer is asked again without a repeat counter or hard
+limit. For the same review input the native path and the plain text path
+record the same verdict, blocking findings and review result, and a model
+service without native tool calling keeps the plain text path.
+
 **Every verdict is judged before anything is published.** Every release audit
 result, whether it reports a pass or a fail, is judged before any publication
 step against the same recorded evidence the audit was performed on: the
@@ -678,6 +693,14 @@ confirm each of the following from the text above:
   action markup while native calls are available and ask again without a
   repeat counter or hard limit, and reach the same review findings and version
   replacements through the plain text path when the model service lacks that
+  capability;
+- the task reviewer declares its review-stage actions through native tool
+  calling, records the verdict and blocking findings from the structured call
+  and not from the answer text, refuses other-stage actions and malformed
+  calls, refuses an answer with no structured call, action syntax or action
+  markup while native calls are available and asks again without a repeat
+  counter or hard limit, and reaches the same verdict, blocking findings and
+  review record through the plain text path when the model service lacks that
   capability;
 - every audit result, pass or fail, is judged before publication on its
   recorded evidence, an incorrect result publishes nothing and is returned to
