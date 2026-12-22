@@ -113,7 +113,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -150,11 +150,15 @@
     {
       "status": "running",
       "at": "2026-12-22T04:17:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T04:19:07+00:00"
     }
   ],
   "created_at": "2026-12-21T23:20:49+00:00",
   "started_at": "2026-12-22T04:16:45+00:00",
-  "finished_at": "2026-12-22T04:17:35+00:00",
+  "finished_at": "2026-12-22T04:19:07+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on the single-decision native path in the shared tool-calling layer. In _run_native_decision, a role with no declared decision actions now receives re-ask wording that asks it to state its decision in the required form instead of calling a non-existent decision action, both after an unusable plain answer and after tool markup. A role with declared decision actions that replies with tool-call markup is now re-asked to use the declared decision tool call, without offering plain text as an accepted answer. Added and tightened tests covering a decision-only role answering with markup and plain text, and a role with no decision actions answering with markup and plain text. The task test module passes (26 tests).",
     "plan_note": "the release review correction returned no respec changes",
@@ -526,7 +530,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
