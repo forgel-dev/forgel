@@ -1,0 +1,143 @@
+{
+  "id": "20261222184152_move-the-release-auditor-onto-native-too",
+  "title": "Move the release auditor onto native tool calling",
+  "spec": "docs/program/specs/20261222184152_move-the-release-auditor-onto-native-too.md",
+  "summary": "The release auditor declares the actions valid at its stage through the provider's native tool-calling surface and executes the structured calls it returns, keeping the JSON/text answer path as fallback for models and services without tool support, so a release audit no longer depends on the model emitting a fixed JSON shape in free text; the existing native paths of the coding agent, controller and chat agent stay unchanged and no retry counter is added.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The auditor declares its stage actions and reaches the verdict from structured execution",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Free-text imitations are refused and the fallback path still reaches the same audit",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The audit result and the already converted roles stay as they are",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Regression-failing checks and the real release-audit run prove the conversion",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
+  "plan_goal": "Release auditor, task reviewer, release train, prerelease, adoption, repository-init and dependency roles, watchdog judge, selection agent, quality check and completeness decision get the same native tool declarations and structured execution with JSON/text fallback; each role declares only actions valid at its stage, existing native paths of coding agent, controller and chat agent stay in force, and a real run plus an end-to-end check proves no role falls back to tool markup or fixed JSON when native tools are available and fails on regression.",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "Model provider's native structured-call interface",
+      "interface": "Reuse the existing model-provider client path already used by the coding agent, controller and chat agent: declare the release auditor's valid actions in the chat-completions request's native tools surface, read structured tool_calls from the assistant response, and return each result as a later tool message. Unit tests exercise this through the repository's existing scripted/fake provider test double rather than a real external model service.",
+      "docs": "OpenAI-compatible chat-completions native tool calling: tool declarations on the request, structured tool_calls in the assistant answer, and tool results returned in subsequent messages.",
+      "mode": "direct",
+      "evidence": "Repository source for the existing native tool-calling paths of the coding agent, controller and chat agent, together with their provider client and test doubles; the engine already uses this contract and the test suite can drive it locally without an external provider.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+      "scenarios": [
+        "audit_verdict_gate"
+      ]
+    },
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "release_lifecycle"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T18:41:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T18:41:53+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-22T18:41:56+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T18:41:52+00:00",
+  "started_at": "2026-12-22T18:41:53+00:00",
+  "finished_at": "2026-12-22T18:41:56+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 402",
+    "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
+    "files_changed": [],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 0,
+      "estimated_input_tokens": 27574,
+      "provider_input_tokens": 0,
+      "provider_output_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "estimated_tokens": 27574,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "513e95957f9b7182db057892e31be7941fa2b7ba",
+      "head": "513e95957f9b7182db057892e31be7941fa2b7ba",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 402"
+    },
+    "report": "docs/program/agent/20261222184152_move-the-release-auditor-onto-native-too.md"
+  }
+}
