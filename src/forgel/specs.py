@@ -31,6 +31,12 @@ from .model import (
     ModelMessage,
     project_model_name,
 )
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    NATIVE_TOOL_INSTRUCTION,
+    TOOL_MARKUP_INSTRUCTION,
+)
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
 from .web_tools import provider_for
@@ -62,6 +68,96 @@ CANCEL_NOTE = (
     "> **Cancelled.** This task was cancelled. The runtime does not accept "
     "this requirements document for work.\n"
 )
+
+
+def _text_schema(description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+def _integer_schema(description: str) -> dict[str, Any]:
+    return {"type": "integer", "description": description}
+
+
+_RESEARCH_ACTION_SPECS: dict[
+    str, tuple[str, dict[str, Any], tuple[str, ...]]
+] = {
+    "list_files": (
+        "List the files of a project repository or of one directory in it; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The directory to list, relative to the repository root; the "
+                "repository root when omitted."
+            ),
+        },
+        (),
+    ),
+    "read_file": (
+        "Read the numbered text of one file in a project repository; "
+        "read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "path": _text_schema(
+                "The file to read, relative to the repository root."
+            ),
+            "offset": _integer_schema(
+                "The first line to read, starting at 1."
+            ),
+            "limit": _integer_schema("How many lines to read."),
+        },
+        ("path",),
+    ),
+    "search_files": (
+        "Search text or a regular expression in project repository files and "
+        "return the matching lines; read-only.",
+        {
+            "repo_id": _text_schema("The repository identifier."),
+            "pattern": _text_schema(
+                "The text or regular expression to search for."
+            ),
+            "path": _text_schema(
+                "The directory or file to search, relative to the repository "
+                "root; the repository root when omitted."
+            ),
+            "glob": _text_schema("A file-name pattern to limit the search."),
+        },
+        ("pattern",),
+    ),
+    "web_search": (
+        "Search the web and return matching results with their links.",
+        {
+            "query": _text_schema("The search query."),
+            "limit": _integer_schema("The maximum number of results."),
+        },
+        ("query",),
+    ),
+    "web_fetch": (
+        "Fetch the readable text of one web page.",
+        {"url": _text_schema("The page address.")},
+        ("url",),
+    ),
+}
+
+
+def requirements_writer_declaration() -> ActionDeclaration:
+    """The actions the requirements writer may take in its stage.
+
+    Inspecting the project repositories, researching the public web and
+    asking the owner a decision question; the final specification is the
+    model's plain final answer and no action of another role's stage is
+    offered.
+    """
+
+    actions = [
+        Action(name, description, properties, required)
+        for name, (description, properties, required) in (
+            _RESEARCH_ACTION_SPECS.items()
+        )
+    ]
+    return question_store.declaration(
+        question_store.REQUIREMENTS_WRITER, actions
+    )
 
 
 class SpecError(RuntimeError):
@@ -101,7 +197,7 @@ class ReleaseReview:
         return "\n".join(lines)
 
 
-SPEC_SYSTEM_PROMPT = """You are Forgel's requirements writer for exactly one
+_SPEC_TEXT_HEADER = """You are Forgel's requirements writer for exactly one
 task. The planner has split a milestone into tasks; your job is the formal
 specification for one of them.
 
@@ -117,7 +213,26 @@ answered by reading it with list_files/read_file/search_files; it is never
 an open question.
 
 Return exactly one JSON object:
-{
+"""
+
+_SPEC_NATIVE_HEADER = """You are Forgel's requirements writer for exactly one
+task. The planner has split a milestone into tasks; your job is the formal
+specification for one of them.
+
+The actions allowed at this stage are declared natively: inspecting the
+repository, researching the public web and asking the owner a decision
+question are done only by calling the provided tools; never write an action
+or a question as text and never emit tool-call markup. Paths are relative to
+the repository and may not leave it. Read the code you depend on instead of
+assuming it exists; stop once you know enough. A fact about this repository,
+the recorded interface or the engine contract is answered by reading it with
+the declared research actions; it is never an open question.
+
+When the research is done, state the final specification as your plain final
+answer. The specification carries these fields:
+"""
+
+_SPEC_FIELDS_AND_RULES = """{
   "problem": "what problem this task solves",
   "outcome": "what is true when the task is done",
   "product_intent": "the product intent this task serves, when stated",
@@ -293,8 +408,21 @@ Rules:
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the
   specification in English, the project artifact language.
-- Return JSON only; no tool-call markup, XML or prose.
 """
+
+SPEC_SYSTEM_PROMPT = (
+    _SPEC_TEXT_HEADER
+    + _SPEC_FIELDS_AND_RULES
+    + "- Return JSON only; no tool-call markup, XML or prose.\n"
+)
+
+SPEC_NATIVE_SYSTEM_PROMPT = (
+    _SPEC_NATIVE_HEADER
+    + _SPEC_FIELDS_AND_RULES
+    + "State the final specification as your plain final answer once no "
+    "action is needed; never write an action or a question object as text "
+    "and never emit tool-call markup.\n"
+)
 
 
 RELEASE_REVIEW_PROMPT = """You are Forgel's release requirements gate. The
@@ -798,6 +926,39 @@ def _looks_like_spec(data: Mapping[str, Any]) -> bool:
     return bool(SPEC_KEYS & set(data))
 
 
+def _native_tool_arguments(
+    call: Any, declaration: ActionDeclaration
+) -> tuple[dict[str, Any] | None, str]:
+    """The arguments of one native call, or a failure result reason."""
+
+    name = str(getattr(call, "name", "") or "").strip()
+    raw_arguments = getattr(call, "arguments", "{}")
+    if isinstance(raw_arguments, Mapping):
+        arguments: Any = dict(raw_arguments)
+    elif isinstance(raw_arguments, str) or raw_arguments is None:
+        try:
+            arguments = json.loads(raw_arguments or "{}")
+        except (json.JSONDecodeError, TypeError) as exc:
+            return None, f"arguments for {name!r} are not valid JSON: {exc}"
+    else:
+        return None, f"arguments for {name!r} cannot be interpreted"
+    if not isinstance(arguments, dict):
+        return None, f"arguments for {name!r} must be a JSON object"
+    action = next(
+        (item for item in declaration.actions if item.name == name), None
+    )
+    if action is not None:
+        for required in action.required:
+            value = arguments.get(required)
+            if value is None or (
+                isinstance(value, str) and not value.strip()
+            ):
+                return None, (
+                    f"missing required input {required!r} for {name!r}"
+                )
+    return arguments, ""
+
+
 def _diagnostics(
     intent: Mapping[str, Any],
     attempts: int,
@@ -887,17 +1048,17 @@ def write_task_spec(
             + "\n\n"
         )
     native = question_store.native_supported(client)
-    declaration = question_store.declaration(
-        question_store.REQUIREMENTS_WRITER
-    )
+    declaration = requirements_writer_declaration()
     if native:
         question_instruction = (
-            "The owner-question action is declared natively: when a product "
-            "decision only the owner can make blocks this specification, "
-            "call that action with the question, its ordered options and "
-            "multi_select; ask one question or several at once. Never write "
-            "a question object as text. Return the specification JSON when "
-            "no owner decision is needed.\n\n"
+            "The allowed actions are declared natively: inspect the "
+            "repository and research the public web by calling the declared "
+            "research actions; when a product decision only the owner can "
+            "make blocks this specification, call the owner-question action "
+            "with the question, its ordered options and multi_select and ask "
+            "one question or several at once. Never write an action or a "
+            "question object as text. When no owner decision is needed, "
+            "state the final specification as your plain final answer.\n\n"
         )
     else:
         question_instruction = (
@@ -928,7 +1089,10 @@ def write_task_spec(
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)
     messages = [
-        ModelMessage("system", SPEC_SYSTEM_PROMPT),
+        ModelMessage(
+            "system",
+            SPEC_NATIVE_SYSTEM_PROMPT if native else SPEC_SYSTEM_PROMPT,
+        ),
         ModelMessage(
             "user",
             "Product request:\n"
@@ -1014,6 +1178,8 @@ def write_task_spec(
             + "Write the formal specification now.",
         ),
     ]
+    if native:
+        messages.append(ModelMessage("user", NATIVE_TOOL_INSTRUCTION))
     model = project_model_name(layout.control)
     parsed: dict[str, Any] | None = None
     retries = 0
@@ -1056,49 +1222,101 @@ def write_task_spec(
                 ModelMessage("assistant", raw, tool_calls=reply_calls)
             )
             asked_records: list[question_store.Question] = []
+            research = provider_for(settings, model, client)
             for call in reply_calls:
                 call_id = str(getattr(call, "id", "") or "")
-                requests, error = question_store.read_call(call)
-                if error:
-                    messages.append(
-                        ModelMessage("tool", error, tool_call_id=call_id)
-                    )
-                    continue
-                repeated = question_store.repeated_request(
-                    requests, asked_before
-                )
-                if repeated is not None:
+                name = str(getattr(call, "name", "") or "").strip()
+                if name not in declaration:
                     messages.append(
                         ModelMessage(
                             "tool",
-                            "call failed: that question is already answered "
-                            "by the owner; the recorded answer is binding. "
-                            "Do not ask it again.\n"
-                            + question_store.decision_json(repeated),
+                            "call failed: unknown action "
+                            f"{name!r}; available actions: "
+                            + ", ".join(declaration.names),
                             tool_call_id=call_id,
                         )
                     )
                     continue
-                try:
-                    recorded = question_store.record(
-                        layout,
-                        question_store.REQUIREMENTS_WRITER,
-                        requests,
-                        session=goal,
+                if name == question_store.QUESTION_CAPABILITY:
+                    requests, error = question_store.read_call(call)
+                    if error:
+                        messages.append(
+                            ModelMessage(
+                                "tool", error, tool_call_id=call_id
+                            )
+                        )
+                        continue
+                    repeated = question_store.repeated_request(
+                        requests, asked_before
                     )
-                except question_store.QuestionError as exc:
+                    if repeated is not None:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                "call failed: that question is already "
+                                "answered by the owner; the recorded answer "
+                                "is binding. Do not ask it again.\n"
+                                + question_store.decision_json(repeated),
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    try:
+                        recorded = question_store.record(
+                            layout,
+                            question_store.REQUIREMENTS_WRITER,
+                            requests,
+                            session=goal,
+                        )
+                    except question_store.QuestionError as exc:
+                        messages.append(
+                            ModelMessage(
+                                "tool", f"call failed: {exc}",
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    asked_records.extend(recorded)
                     messages.append(
                         ModelMessage(
-                            "tool", f"call failed: {exc}",
+                            "tool",
+                            question_store.action_result(recorded),
                             tool_call_id=call_id,
                         )
                     )
                     continue
-                asked_records.extend(recorded)
+                arguments, error = _native_tool_arguments(
+                    call, declaration
+                )
+                if error:
+                    messages.append(
+                        ModelMessage(
+                            "tool", f"call failed: {error}",
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
+                assert arguments is not None
+                try:
+                    observation = execute_repo_action(
+                        layout,
+                        manifest_entries(layout),
+                        {"action": name, **arguments},
+                        research,
+                        actor="requirements writer",
+                        stage="planning",
+                        title=str(intent.get("title") or ""),
+                    )
+                except RepoActionError as exc:
+                    observation = f"error: {exc}"
+                research_paths.append(
+                    f"{name}:{arguments.get('path') or ''}"
+                )
+                last_observation = observation
                 messages.append(
                     ModelMessage(
                         "tool",
-                        question_store.action_result(recorded),
+                        observation[:MAX_SPEC_CHARS],
                         tool_call_id=call_id,
                     )
                 )
@@ -1115,8 +1333,13 @@ def write_task_spec(
             messages.append(
                 ModelMessage(
                     "user",
-                    "Return exactly one JSON object; do not use tool-call "
-                    "markup, XML or provider-specific function calls.",
+                    TOOL_MARKUP_INSTRUCTION
+                    if native
+                    else (
+                        "Return exactly one JSON object; do not use "
+                        "tool-call markup, XML or provider-specific "
+                        "function calls."
+                    ),
                 )
             )
             continue
@@ -1189,15 +1412,51 @@ def write_task_spec(
             )
             question_store.deliver(layout, delivered)
             raise SpecQuestion(records)
-        actions = [
-            item
-            for item in objects
-            if str(item.get("action", "")) in RESEARCH_ACTIONS
+        research_names = [
+            name for name in declaration.names if name in RESEARCH_ACTIONS
         ]
+        declared_research = set(research_names)
+        if native:
+            text_actions = [
+                item
+                for item in objects
+                if "action" in item and not _looks_like_spec(item)
+            ]
+            if text_actions:
+                names = ", ".join(
+                    sorted(
+                        {
+                            str(item.get("action") or "")
+                            for item in text_actions
+                        }
+                    )
+                )
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "That reply carried an action as text"
+                        + (f" ({names})" if names else "")
+                        + ", but the allowed actions are declared natively. "
+                        "Call the declared tools instead of writing an "
+                        "action as text; otherwise state the final "
+                        "specification as your plain final answer.",
+                    )
+                )
+                continue
+        actions = (
+            []
+            if native
+            else [
+                item
+                for item in objects
+                if str(item.get("action", "")) in declared_research
+            ]
+        )
         finals = [
             item
             for item in objects
-            if str(item.get("action", "")) not in RESEARCH_ACTIONS
+            if str(item.get("action", "")) not in declared_research
             and _looks_like_spec(item)
         ]
         observations: list[str] = []
@@ -1240,7 +1499,7 @@ def write_task_spec(
             item
             for item in objects
             if str(item.get("action") or "").strip()
-            and str(item.get("action")) not in RESEARCH_ACTIONS
+            and str(item.get("action")) not in declared_research
             and not _looks_like_spec(item)
         ]
         if unknown and not finals:
@@ -1256,9 +1515,9 @@ def write_task_spec(
             messages.append(
                 ModelMessage(
                     "user",
-                    f"Unknown action(s): {names}. The only research "
-                    "actions are list_files and read_file. Return one "
-                    "of them or the final specification JSON.",
+                    f"Unknown action(s): {names}. The available research "
+                    "actions are " + ", ".join(research_names) + ". Return "
+                    "one of them or the final specification JSON.",
                 )
             )
             markup_retries += 1
@@ -1322,9 +1581,14 @@ def write_task_spec(
                         "must be JSON integers, for example [0, 1]; never "
                         "strings, decimals or booleans. A respec issue is "
                         "binding: remove the option it rejected and keep "
-                        "requirements and acceptance consistent. Return "
-                        "a complete JSON specification without a test "
-                        "command or an automated check.",
+                        "requirements and acceptance consistent. "
+                        + (
+                            "State a complete final specification without a "
+                            "test command or an automated check."
+                            if native
+                            else "Return a complete JSON specification "
+                            "without a test command or an automated check."
+                        ),
                     )
                 )
                 retries += 1
@@ -1342,25 +1606,21 @@ def write_task_spec(
             )
             markup_retries += 1
             continue
+        answer_request = (
+            "State the final specification as your plain final answer with "
+            "explicit requirements and acceptance criteria, or call a "
+            "declared action when you need more context."
+            if native
+            else "Return a complete JSON specification with explicit "
+            "requirements and acceptance criteria."
+        )
         if not actions:
             messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    "Return a complete JSON specification with explicit "
-                    "requirements and acceptance criteria.",
-                )
-            )
+            messages.append(ModelMessage("user", answer_request))
             retries += 1
             continue
         messages.append(ModelMessage("assistant", raw.strip()))
-        messages.append(
-            ModelMessage(
-                "user",
-                "Return a complete JSON specification with explicit "
-                "requirements and acceptance criteria.",
-            )
-        )
+        messages.append(ModelMessage("user", answer_request))
         continue
     if parsed is None:
         raise SpecError(

@@ -941,10 +941,13 @@ class RequirementsWriterQuestionNativeTest(QuestionCase):
             [item.multi_select for item in pending], [False, True]
         )
         self.assertEqual(client.text_requests, [])
+        offered = [
+            tool["function"]["name"] for tool in client.requests[0][1]
+        ]
         self.assertEqual(
-            [tool["function"]["name"] for tool in client.requests[0][1]],
-            [questions.QUESTION_CAPABILITY],
+            offered, list(specs.requirements_writer_declaration().names)
         )
+        self.assertIn(questions.QUESTION_CAPABILITY, offered)
 
         waiting = _ToolClient([])
         with self.assertRaises(specs.SpecQuestion):
