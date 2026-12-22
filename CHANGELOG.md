@@ -269,6 +269,21 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.16.0] - 2026-12-22
+
+### Added
+
+- Extend the shared native tool-calling layer to single-shot decision roles — The shared tool-calling layer lets any model-using role declare its stage-allowed actions through the provider's native tool-calling API and execute the structured call it returns, falling back to the existing JSON/text path when the service does not support tools; no hard limit or retry counter interrupts the loop. This is the foundation the request-shaping roles and gates build on.
+- Give the shared owner-question mechanism native tool declarations — The shared question-and-answer mechanism used by the product agent, planner and requirements writer declares a question through the native tool API with its options and optional multi-select, executes the structured call, records the owner's answer and resumes the asking role from it, keeping the text/JSON fallback.
+- Move the audit and review verdict gate onto native tool calling — The gate that judges a returned audit or review verdict against the recorded evidence declares its allowed decisions through the native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, keeping the text fallback for services without tool support.
+- Move the planner gates onto native tool calling — The release requirements gate and the planner's correction decision declare their stage-allowed actions through the native tool-calling API and execute structured tool calls when judging the plan and its findings, instead of emitting markup or guessed JSON, with the text fallback kept.
+- Move the planner onto native tool calling — The planner declares its allowed stage actions through the native tool-calling API and executes the structured tool calls it returns, including asking the owner a clarifying question, instead of emitting markup or guessed JSON in text, with the text fallback kept when tools are unavailable.
+- Move the product agent onto native tool calling — The product agent declares its allowed actions — updating the product description, sizing a request by volume and raising an owner contradiction question — through the native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, with the text fallback kept when tools are unavailable.
+- Move the requirements writer onto native tool calling — The requirements writer declares its allowed stage actions through the native tool-calling API and executes structured tool calls instead of text markup or guessed JSON, keeping the text fallback for services without tool support.
+- Keep every planned task of a release running to completion in the release session — In the release session, every task of a planned release runs through its own checks and its independent review and completes; a release whose plan holds several tasks never ends a later task as failed while its checks and review have not run.
+- Make the engine unit suite pass as one run — With this release's changes in place, the engine's complete unit test suite passes when it is run as a whole, and no unit test is weakened or removed to get there.
+
+
 ## [0.15.0] - 2026-12-21
 
 ### Added
