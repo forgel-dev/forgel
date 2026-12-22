@@ -57,7 +57,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -86,11 +86,15 @@
     {
       "status": "running",
       "at": "2026-12-22T14:03:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-22T14:07:41+00:00"
     }
   ],
   "created_at": "2026-12-22T04:16:44+00:00",
   "started_at": "2026-12-22T13:43:40+00:00",
-  "finished_at": "2026-12-22T14:03:51+00:00",
+  "finished_at": "2026-12-22T14:07:41+00:00",
   "result": {
     "summary": "The engine unit suite now passes as one whole-suite run, including the watchdog re-ask tests that failed the QA run.\n\nThis session fixed the remaining watchdog defect reported by QA:\n- Check cadence: `watch_process` and `guard_call` scheduled the next judge check only after the verdict, so one cycle cost evidence time plus the configured interval and only 4 judge calls fit in the 1.0s re-ask scenario. The next check is now scheduled from the start of the current check cycle (`check_started + interval`), so the judge is asked on the configured cadence with freshly collected evidence on both the command and model paths.\n- Finished commands are no longer judged: before asking the judge the watcher checks whether the command has already ended and returns its own exit code instead. This also keeps the exact-count answer-sequence test deterministic now that checks run at the configured cadence.\n- Stack sampling runaway: on macOS `sample <pid> 1` takes ~1.5s, and `_bounded_stack` abandoned it after the remaining evidence budget while the sampler kept running and briefly paused the watched process (causing zero output growth under load). `stack_sample` now accepts a budget and its subprocess is terminated when the budget expires, so evidence collection cannot stall or skew the watched command.\n\nThe earlier-attempt work was kept intact: project e2e script registration in the test wrapper and the matching declared named-scenario count assertion, narrowing of the premature-release-failure rule in the task lifecycle, and the watchdog rule that an already-ended command is never stopped.\n\nVerification: the declared test command `python3 -m unittest tests.test_tasks tests.test_watchdog tests.test_project_test_environment tests.test_planner tests.test_daemon_api_e2e` exited 0 (181 tests, OK, none skipped); the real whole-suite command `python3 -m unittest discover -s tests` exited 0. No existing unit test was removed, skipped, deselected, weakened or relaxed.",
     "files_changed": [
@@ -652,6 +656,15 @@
         "tag": "v0.16.0-alpha.12"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
