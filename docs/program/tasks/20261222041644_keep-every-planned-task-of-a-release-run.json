@@ -1,0 +1,77 @@
+{
+  "id": "20261222041644_keep-every-planned-task-of-a-release-run",
+  "title": "Keep every planned task of a release running to completion in the release session",
+  "spec": "docs/program/specs/20261222041644_keep-every-planned-task-of-a-release-run.md",
+  "summary": "In the release session, every task of a planned release runs through its own checks and its independent review and completes; a release whose plan holds several tasks never ends a later task as failed while its checks and review have not run.",
+  "requirements": [
+    "Multi-task release session — plan order: in a release session, every task of the release plan is taken up in the plan's recorded order, and each task runs through its own work, its own checks and its independent review.",
+    "Multi-task release session — completion gate: a task of the release is recorded as complete only after its own checks have run on its change set and its independent review has returned a verdict on that change set.",
+    "Multi-task release session — no premature failure: a later task of a plan holding several tasks is never recorded as failed while its own checks have not run and its independent review has not returned a verdict; a task whose work has not yet reached its checks and review cannot be ended as failed.",
+    "Multi-task release session — the release keeps going: after a task completes, the release remains active and running and takes up the next planned task, and it continues that way until every planned task of the release is complete; the release reports which task it is on at every point.",
+    "Declared real-run evidence: the declared end-to-end exercise of the release session covers a release plan with several tasks and requires each of them to complete through its own checks and its independent review; its result is a failure when any planned task ends without them, and a step that could not be exercised is never counted as a pass.",
+    "Declared real-run evidence — determinism: the declared release-session scenarios keep deterministic, verifiable outcomes and start from fully reset state, so their result does not depend on the order in which they run."
+  ],
+  "acceptance": [
+    "Multi-task release session — in a release session with a plan of several tasks, each planned task is shown completed together with the recorded results of its own checks and the verdict of its independent review on its change set.",
+    "Multi-task release session — no task of such a release is recorded as failed at a moment when its own checks have not run and its independent review has not returned a verdict.",
+    "Multi-task release session — after the first task of the plan completes, the release is still running and takes up the next planned task, and the same holds after every earlier task until all planned tasks are complete.",
+    "Declared real-run evidence — the declared end-to-end exercise of the release session succeeds with a plan of several tasks, each task reaching completion through its own checks and its independent review, and it fails when any later task ends without them.",
+    "Declared real-run evidence — running the declared release-session scenarios in a different order yields the same outcome for every scenario."
+  ],
+  "work_packages": [
+    {
+      "title": "Every planned task of a release runs through its checks and its independent review and completes",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The declared end-to-end exercise of the release session proves the multi-task walk and fails on regression",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Native tool calling for the roles that turn an owner request into work",
+  "release_id": "20261221230435498366_product-agent-planner-requirements-writer-the-pl",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-22T04:16:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-22T10:09:56+00:00"
+    }
+  ],
+  "created_at": "2026-12-22T04:16:44+00:00",
+  "started_at": "2026-12-22T10:09:56+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
