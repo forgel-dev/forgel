@@ -1,0 +1,71 @@
+{
+  "id": "20261223000055_make-the-engine-unit-suite-green-for-thi",
+  "title": "Make the engine unit suite green for this release",
+  "spec": "docs/program/specs/20261223000055_make-the-engine-unit-suite-green-for-thi.md",
+  "summary": "The engine repository's unit tests must all pass with this release's change set: a failing unit test is diagnosed and its cause fixed, so the release's unit gate is green. No existing test may be deleted, skipped or weakened to obtain the result.",
+  "requirements": [
+    "The complete unit suite of the engine project passes with this release's change set: every existing unit check runs to completion and finishes with no failure and no error.",
+    "Each failing unit check is diagnosed to its cause and that cause is fixed so the failure no longer occurs; where the release deliberately changed the behaviour a check asserts, that check is updated to assert the new intended behaviour with at least the same strength rather than dropped or loosened.",
+    "No existing unit check is deleted, skipped, disabled or weakened to obtain a green run: no assertion is removed or relaxed, no check is bypassed, and no check is reduced to passing without exercising the behaviour it protected.",
+    "The green result is reached without undoing or contradicting the release's intended behaviour or the binding owner decisions, and without unrelated product changes; any genuine behaviour repair is backed by evidence that would fail if the defect returned."
+  ],
+  "acceptance": [
+    "The engine project's complete unit suite passes with no failure and no error after this release's changes, every existing check having run — judged by the project's unit gate.",
+    "Reviewing the change set shows that no existing unit check was removed, skipped, disabled or weakened: assertions and exercised behaviour are at least as strong as before, and no check was made to pass by bypassing what it protects — judged by review of the change set.",
+    "Reviewing the change set shows every repaired failure was traced to a fixed cause, or, where the release deliberately changed the behaviour, that the check asserts the new intended behaviour at least as strongly; the release's intended behaviour is not reverted and unrelated behaviour is untouched — judged by review of the change set.",
+    "Any behaviour repaired so the suite passes is backed by evidence that would fail if the defect returned — judged by review of the change set."
+  ],
+  "work_packages": [
+    {
+      "title": "Green unit gate reached by fixing causes",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Existing unit checks and intended behaviour left intact",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        1,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Native tool calling for the remaining model-using roles with a real-run regression check",
+  "release_id": "20261222181351284924_release-auditor-task-reviewer-release-train-prer",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T00:00:55+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T00:00:55+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T00:00:55+00:00",
+  "started_at": "2026-12-23T00:00:55+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
