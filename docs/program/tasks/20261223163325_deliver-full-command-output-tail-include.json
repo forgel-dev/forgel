@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -145,11 +145,15 @@
     {
       "status": "done",
       "at": "2026-12-23T18:09:10+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T19:46:16+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
-  "started_at": "2026-12-23T17:44:55+00:00",
-  "finished_at": "2026-12-23T18:09:10+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Removed the remaining fixed character cuts from command output and observations and made every reading role see the complete text or reachable pages including the tail. The reviewer now receives paged materials (diff, commit series, current files, commit evidence, QA report and agent transcript) with the tail page shown by default and a context_page action in both native and text paths; reviewer research observations are delivered whole. Planner observations, controller transcript/escalation evidence, session-handoff observations, repo list/search/read observations, web fetch content and coding-agent search/list/read_files observations are no longer truncated; long line reads and fetched pages deliver their complete text. ContextWindow rendering now includes each item's tail page, and the preserved failed-command output store plus failure-context and audit-evidence paths built earlier in this task remain in the change set. Unit tests were updated (the read_file test that asserted line truncation now asserts the whole line) and new tests prove the tail reaches the reviewer materials, the native context_page tool, the release audit evidence, the failure context, session handoff, repo tool observations, web fetch and the coding agent.",
     "files_changed": [
@@ -404,7 +408,6 @@
         "53c6f059046b1b3492cef104c62f07cdb1b2e513"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261223163325_deliver-full-command-output-tail-include.md",
     "qa": {
       "status": "pass",
