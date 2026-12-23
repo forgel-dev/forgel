@@ -11,7 +11,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-23T16:33:25+00:00 |
+| Created | 2026-12-23T19:46:16+00:00 |
 | Source | Plan `20261223162001_user-messages-handled-inside-the-daemon-` |
 | Author | Forgel requirements writer |
 
@@ -21,17 +21,17 @@
 
 ## Overview
 
-Long command output is cut at a fixed character limit. For example, a full unit-test run keeps only its leading characters, the tail holding the failure summary is lost, and the complete log is discarded. Independent QA and the release auditor therefore cannot see why a command failed, the coding agent is handed an incomplete failure context, and the reviewer judges on incomplete evidence. The same kind of fixed character cut exists in several other places where command output or an observation reaches a role, so the discarded part is unreachable even page by page.
+A single step of the working agent can return an observation far larger than the model's context — the complete output of a command, the whole content of a file, or the results of a search. That observation is placed into the model's context in one piece, so an observation larger than the context window overflows the context, the session hands over, the next session reads the same observation back whole and overflows again: the run falls into an endless handoff instead of working on the task. The agent's other contexts already solve this by paging (first and tail page plus a manifest, any page obtainable by a request); the step observation does not use it.
 
-**Outcome:** Every role that reads command output — independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context — receives that output in full or as pages through which any part, including the tail with the failure summary, can be reached. The complete output of a failed command is preserved and stays readable by those roles, and its closing failure summary reaches the failure context built for the coding agent. No fixed character limit removes any part of command output or of the observations a role receives. Tests demonstrate that the tail of a long command output reaches independent QA, the release audit evidence and the failure context, and no test asserts truncation as expected behaviour.
+**Outcome:** Any single observation of one step of the working agent that exceeds one page is delivered to the model page by page through the same standard pagination mechanism already used for the agent's other contexts: the prompt carries the first page, the tail page and a manifest with the full size, the page count and the way to request any page; every page is obtainable by a request without repeating the action that produced it; the complete text stays stored and reachable page by page; reading back an earlier step can return any character range of its observation instead of only whole steps bounded by a step count; the handoff state never carries an observation larger than the context budget, so an observation larger than the context window no longer causes repeated handoffs. Tests, including the oversized-observation case, prove the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.
 
 ## Product Intent
 
-Forgel must never hide from its own quality, audit and development roles why a command failed. The release keeps its whole existing scope and adds one owner requirement: command output is delivered completely, or paginated with every part reachable including the tail, and a failed command's full output is preserved.
+The working agent must be able to read any part of what a step returned, including the closing failure summary, without its context being flooded by one huge observation and without a task being trapped in a handoff loop. Paging — not whole-in-prompt delivery and not a hidden character cut — is how a long observation reaches the model.
 
 ## User Experience
 
-When a long test run fails inside a task, in independent QA or in the release audit, the owner and the engine's roles see the end of the output — the failure summary — rather than only its opening lines. Nothing has to be re-run to find out why a check failed: the complete output of the failed command is kept and can be read from start to end through pages, and the reader always knows how much more output exists.
+When a step produces an output far larger than the model can hold, the run keeps making progress instead of spinning from session to session. The agent sees where the output begins and how it ends, is told how large the observation is and how many pages it has, and can ask for any page, including the tail, without repeating the command or the read. Nothing is re-run to look at a later part of the same result.
 
 ## Roadmap
 
@@ -39,116 +39,100 @@ When a long test run fails inside a task, in independent QA or in the release au
 
 ## Goals
 
-- No fixed character-based truncation remains in command output or in observations delivered to any role.
-- The complete output of every command is reachable in full or by pages, including its tail, by independent QA, the release auditor, the reviewer, the coding agent and the failure-context builders.
-- The complete output of a failed command is preserved and stays readable by those roles.
-- The failure context built for the coding agent carries the closing failure summary of a failed command.
-- Tests prove the tail reaches independent QA, the release audit evidence and the failure context, and no test locks in truncation.
+- One step's observation that exceeds one page reaches the working agent page by page through the standard pagination mechanism its other contexts already use.
+- The prompt of that step carries the observation's first page, its tail page, and a manifest with the full size, the page count and the way to request any page.
+- Any page of a long observation is obtainable by a request from the model without repeating the action that produced it.
+- The complete text of every long observation stays stored and reachable page by page after its step has finished.
+- Reading back an earlier step can return any character range of its observation, not only whole steps limited by a step count.
+- The handoff state never carries an observation larger than the context budget.
+- An observation larger than the context window does not cause repeated handoffs; the prompt stays within budget and the tail stays reachable.
+- Tests prove all of the above, including the oversized-observation case, and no test keeps requiring a whole long observation inside the prompt.
 
 ## Non-Goals
 
-- Rewriting the daemon API, the client or any client surface: this task changes how command output is delivered inside the engine.
-- Changing release, planning, review or audit process rules beyond removing the hard cuts in command output and observations.
-- Correcting project documentation that describes character truncation of command output as normal behaviour: that correction is owned by a separate task of this release and is not part of this task's scope, requirements, acceptance or goals.
-- Carrying the declared real-run proof that the tail of a long command output reaches the QA report and the release audit evidence: that proof is owned by a separate task of this release.
-- Declaring any end-to-end command or scenario as this task's verification: this task is proven by the repository unit tests that cover its own change.
-- Replacing the removed cut by another, smaller hidden cut, a summarisation or a model-based budget.
-- Changing test-progress reporting, liveness supervision logic or other engine work belonging to other tasks of this release.
-- Adding new external services, storage back-ends or third-party runtime libraries for delivering, paging or preserving command output.
+- Changes to how command output or observations are delivered to roles other than the working agent — independent QA, the release auditor, the reviewer and the builders of failure context keep their own delivery and are covered by other work.
+- Correcting project documentation that describes any earlier limit as normal behaviour.
+- Declared real-run proof for other roles.
+- Declaring any end-to-end scenario as this task's verification; this task is proven by the tests that cover its own change.
+- Replacing the paged delivery by another hidden cut, by summarisation of the observation, or by a model-based budget.
+- Changing test-progress reporting, liveness supervision, the daemon API, or any client surface.
+- Adding new external services, storage back-ends or third-party runtime libraries.
+- Changing the pagination behaviour already used for the agent's other contexts beyond what delivering one step's observation through it requires.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | The current release is replanned in place keeping every existing requirement and task unchanged; exactly one new requirement is added — remove hard character-based truncation of command output. | D-154 in the user decision log; owner message «Перепланируй текущий релиз. Все существующие требования и задачи релиза оставь без изменений — только добавь новое требование…» |
-| — | Hard character-based cuts of command output are removed: the complete output reaches every reading role in full or paginated with the tail reachable, the full output of a failed command is preserved as an artifact, tests prove the tail reaches audit, QA and failure context while never locking in truncation, documentation does not describe truncation as normal behaviour, and every other place where command output or observations are cut so the tail is unreachable even page by page is inspected and fixed. | D-155 in the user decision log; owner message adding the requirement to the replanned release |
-| — | Tail truncation of failure contexts must be removed so full text reaches prompts, and long-context tests must verify the tail reaches the prompt. | D-080 in the user decision log |
+| — | The owner replaces this task's functional requirements with one shared requirement for long single-step observations: an observation of one step (command output, file content, search results) exceeding one page is delivered to the model page by page through the same standard pagination mechanism used for the other contexts; the prompt receives the first and the tail page plus a manifest (full size, page count, how to request any page); any page is requested by a request without re-running the command; the full output stays stored and reachable page by page; reading back earlier observations works page by page by character range, not only by step count; the handoff state never carries an observation that exceeds the context budget; an output larger than the context window never causes an endless handoff. Task-specific work: paged delivery of individual long observations to the working agent, including reading back earlier steps and handoff, with tests updated; a case with output larger than the context window must prove the prompt stays within budget, the tail is reachable through pages, and there is no endless handoff. | Owner's respec message recorded with this task |
+| — | Delivering a long single-step observation into the model's context in one piece is rejected; the paged mechanism is the accepted way, because a whole observation larger than the context window overflows the context and leads to an endless handoff, with reading back an earlier step returning the observation whole again. | Owner's respec message recorded with this task |
 | — | Automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | D-143 in the user decision log |
 | — | End-to-end rules are binding: every scenario has a deterministic verifiable outcome, and state is fully reset between scenarios or related groups with a reset cost proportionate to the goal. | D-142 in the user decision log |
 | — | Replanning an existing release is confined to that release: no sizing, and no change to the roadmap, the product description or other releases. | D-153 in the user decision log |
 
 ## Functional Requirements
 
-- **FR-1**: Command output produced by a role's own command, by independent QA, by the release audit or by an end-to-end run is delivered to the role that reads it in full; no fixed character limit removes any part of it.
-- **FR-2**: When output is too large to be placed in one prompt or report, it is delivered as pages, and any part of it, including its final characters, is reachable by reading those pages.
-- **FR-3**: Observations a role receives from its own actions are never cut by a fixed character limit; a long observation is delivered in full or as reachable pages.
-- **FR-4**: A reader that receives one page of a longer text is told that more exists and how much exists, so it always knows the complete text is reachable.
-- **FR-5**: Output of a command that succeeded is equally reachable in full or by pages for the roles that read it, not only the output of a failed command.
-- **FR-6**: When a command finishes with a non-zero exit code, its complete output is preserved after the run as a record independent of any prompt, report or display limit.
-- **FR-7**: The preserved output of a failed command stays readable by the roles that read that command's result — independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context — in full or as pages through which any part, including the tail, is reachable.
-- **FR-8**: The preserved output is reachable page by page for the whole time a task or a release audit that produced it still reads that evidence; it is not discarded once the command's immediate result has been consumed.
-- **FR-9**: The failure context built for the coding agent after a failed check contains the tail of the failed command's output, including the closing failure summary, and not only its opening characters.
-- **FR-10**: The release auditor's evidence for a failed recorded check contains that check's output including its tail, and the auditor can reach any other part of it.
-- **FR-11**: The reviewer's materials contain the command outputs and QA results it judges, including the tail of any failed command, in full or through pages.
-- **FR-12**: Every place where command output or an observation reaches a role is inspected; any limit that removes part of the text so that the removed part is unreachable even page by page is removed, and the text becomes fully deliverable or paged.
-- **FR-13**: A limit may remain only as a paging boundary that keeps every character reachable; no place removes characters from command output or observations.
-- **FR-14**: Tests demonstrate that the tail of a long command output reaches independent QA, the release audit evidence and the failure context built for the coding agent.
-- **FR-15**: No test asserts a truncated command output or observation as the expected result; tests that encoded a character cut as expected behaviour are updated to the new behaviour instead of being weakened or deleted.
-- **FR-16**: Tests demonstrate that the complete output of a failed command is preserved and that its tail stays reachable afterwards.
+- **FR-1**: R1 — An observation of one step of the working agent (command output, file content or search results) that fits within one page is delivered to the model as it is today; one that exceeds one page is delivered to the model page by page through the same standard pagination mechanism used for the agent's other contexts.
+- **FR-2**: R2 — For an observation longer than one page, the working agent's prompt receives its first page, its tail page and a manifest that states the observation's full size, its page count and how to request any page of it.
+- **FR-3**: R3 — Any page of a long observation is obtainable by a request from the model, and obtaining a page does not repeat the action that produced the observation.
+- **FR-4**: R4 — The complete text of every long observation stays stored and reachable page by page after its step has finished, so every page, including the last one carrying the observation's final characters, remains obtainable.
+- **FR-5**: R5 — Reading back an earlier step whose observation exceeds one page returns it page by page by character range rather than only as whole steps bounded by a step count; any character range of that observation, including its final characters, can be requested.
+- **FR-6**: R6 — A read-back request whose steps contain more text than one page reports how much text exists and how to obtain the rest.
+- **FR-7**: R7 — The handoff state written for the next session never carries an observation that exceeds the context budget; a long observation reaches the next session only through the paged mechanism.
+- **FR-8**: R8 — An observation larger than the context window does not cause repeated handoffs: the prompt of every model call stays within the context budget, the session continues towards its terminal action, and the tail of that observation stays reachable through pages.
+- **FR-9**: R9 — Tests demonstrate the paged delivery for command output, file content and search results, the manifest of size, page count and the way to request any page, page requests that do not repeat the producing action, reading back an earlier step by character range, a handoff state that stays within the context budget, and an observation larger than the context window proving the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.
+- **FR-10**: R10 — Tests that previously required a long observation inside the prompt in full are updated to the paged behaviour; no test is deleted or weakened to obtain that, and the project's test gate passes.
 
 ## User Stories
 
-- As the owner, I want the release audit and independent QA to see the closing failure summary of a long test run, so that the reason a check failed is visible instead of guessed from the opening lines.
-- As the coding agent, I want the failure context of a failed check to contain the tail of its output, so that I fix the real failure rather than the first error in the log.
-- As the reviewer, I want the command outputs behind a task to be complete or reachable by pages, so that my verdict rests on the whole evidence.
-- As the owner, I want the complete output of a failed command to be kept, so that nothing has to be re-run to find out why it failed.
+- As the working agent, I want a huge step result delivered as its first page, its tail page and a manifest, so that I see where it starts and how it ends without flooding my context.
+- As the working agent, I want to ask for any page of an earlier step's observation by character range, so that I can read the exact part I need without running the command again.
+- As the owner, I want an output larger than the context window not to trap the run in endless session handovers, so that the task keeps making progress.
+- As the owner, I want the handoff to carry only bounded durable state, never a copy of one huge observation, so that a single long output can never stall a release.
 
 ## Acceptance Criteria
 
-- **AC-1**: Output longer than each removed limit is delivered through the paths that feed independent QA, the release auditor, the reviewer, the coding agent and the failure-context builders, and the final characters are present in what the role receives.
-- **AC-2**: Every page of a paged output, including the last page, is readable, the tail characters appear in the last page, and the reader is told how much more exists.
-- **AC-3**: An observation longer than the former limits reaches the role with its closing characters intact.
-- **AC-4**: The output of a successful long-running command is equally reachable in full or by pages.
-- **AC-5**: A command whose output exceeds every removed limit and that finishes with a non-zero exit code has its complete output retrievable afterwards, including its final characters.
-- **AC-6**: The preserved output of a failed command can be read by independent QA, the release auditor, the reviewer and the coding agent, with the tail reachable through pages.
-- **AC-7**: The preserved output is still readable after the command's immediate result has been consumed.
-- **AC-8**: The failure context built from a failed command with a long output whose closing lines carry a distinct failure summary contains that closing summary.
-- **AC-9**: The release audit's evidence for a failed recorded check contains the failed command's tail, and other parts of that output are reachable.
-- **AC-10**: The reviewer's materials for a task with a long failed command output contain or give access to the tail through pages.
-- **AC-11**: Each formerly limited place keeps the text it previously discarded reachable to the role that reads it.
-- **AC-12**: No remaining place discards characters from command output or observations so that the discarded part cannot be reached page by page.
-- **AC-13**: No test asserts a truncated command output or observation as the expected result, and no existing test was deleted or weakened to obtain that.
-- **AC-14**: The repository unit test suite passes, including the new tests that show the tail of a long command output reaching independent QA, the release audit evidence and the failure context.
+- **AC-1**: A1 — An observation of one step longer than one page — as command output, as file content and as search results — appears in the working agent's prompt as its first page and its tail page together with a manifest naming the full size, the page count and the way to request any page; the pages between are not placed in the prompt.
+- **AC-2**: A2 — An observation within one page reaches the working agent's prompt whole, unchanged from today's behaviour.
+- **AC-3**: A3 — Requesting any page of a long observation returns exactly that portion of the text, every page from the first to the last is obtainable, the last page ends with the observation's final characters, and the producing action is not repeated for any of these requests.
+- **AC-4**: A4 — The complete text of a long observation is still retrievable page by page after its step has finished and after later steps have run.
+- **AC-5**: A5 — Reading back an earlier step whose observation exceeds one page returns it as its first page and tail page plus the manifest, page by page by character range, instead of only whole steps bounded by a step count.
+- **AC-6**: A6 — Reading back an earlier step can return any character range of that observation, including its final characters, and reports how much text exists and how to obtain the rest.
+- **AC-7**: A7 — The handoff state written when a session ends contains no observation larger than the context budget; a long observation appears there only as a bounded reference through which it stays reachable.
+- **AC-8**: A8 — With an observation larger than the context window, the run continues to a terminal action instead of looping handovers, and the prompt of every model call stays within the context budget.
+- **AC-9**: A9 — In that same run, the tail of the oversized observation is still reachable through page requests.
+- **AC-10**: A10 — Tests demonstrate each behaviour above, including a case with an observation larger than the context window that proves the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.
+- **AC-11**: A11 — No test requires a long observation inside the prompt in full any more, no test was deleted or weakened to reach that, and the project's test gate passes.
 
 ## Work Packages
 
-### 1. Command output delivered in full or by reachable pages
-- Command output produced by a role's own command, by independent QA, by the release audit or by an end-to-end run is delivered to the role that reads it in full; no fixed character limit removes any part of it.
-- When output is too large to be placed in one prompt or report, it is delivered as pages, and any part of it, including its final characters, is reachable by reading those pages.
-- Observations a role receives from its own actions are never cut by a fixed character limit; a long observation is delivered in full or as reachable pages.
-- A reader that receives one page of a longer text is told that more exists and how much exists, so it always knows the complete text is reachable.
-- Output of a command that succeeded is equally reachable in full or by pages for the roles that read it, not only the output of a failed command.
-- Output longer than each removed limit is delivered through the paths that feed independent QA, the release auditor, the reviewer, the coding agent and the failure-context builders, and the final characters are present in what the role receives.
-- Every page of a paged output, including the last page, is readable, the tail characters appear in the last page, and the reader is told how much more exists.
-- An observation longer than the former limits reaches the role with its closing characters intact.
-- The output of a successful long-running command is equally reachable in full or by pages.
+### 1. One step's long observation delivered page by page
+- R1 — An observation of one step of the working agent (command output, file content or search results) that fits within one page is delivered to the model as it is today; one that exceeds one page is delivered to the model page by page through the same standard pagination mechanism used for the agent's other contexts.
+- R2 — For an observation longer than one page, the working agent's prompt receives its first page, its tail page and a manifest that states the observation's full size, its page count and how to request any page of it.
+- R3 — Any page of a long observation is obtainable by a request from the model, and obtaining a page does not repeat the action that produced the observation.
+- R4 — The complete text of every long observation stays stored and reachable page by page after its step has finished, so every page, including the last one carrying the observation's final characters, remains obtainable.
+- A1 — An observation of one step longer than one page — as command output, as file content and as search results — appears in the working agent's prompt as its first page and its tail page together with a manifest naming the full size, the page count and the way to request any page; the pages between are not placed in the prompt.
+- A2 — An observation within one page reaches the working agent's prompt whole, unchanged from today's behaviour.
+- A3 — Requesting any page of a long observation returns exactly that portion of the text, every page from the first to the last is obtainable, the last page ends with the observation's final characters, and the producing action is not repeated for any of these requests.
+- A4 — The complete text of a long observation is still retrievable page by page after its step has finished and after later steps have run.
 
-### 2. Complete output of a failed command preserved and readable
-- When a command finishes with a non-zero exit code, its complete output is preserved after the run as a record independent of any prompt, report or display limit.
-- The preserved output of a failed command stays readable by the roles that read that command's result — independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context — in full or as pages through which any part, including the tail, is reachable.
-- The preserved output is reachable page by page for the whole time a task or a release audit that produced it still reads that evidence; it is not discarded once the command's immediate result has been consumed.
-- A command whose output exceeds every removed limit and that finishes with a non-zero exit code has its complete output retrievable afterwards, including its final characters.
-- The preserved output of a failed command can be read by independent QA, the release auditor, the reviewer and the coding agent, with the tail reachable through pages.
-- The preserved output is still readable after the command's immediate result has been consumed.
+### 2. Reading earlier steps back by character range
+- R5 — Reading back an earlier step whose observation exceeds one page returns it page by page by character range rather than only as whole steps bounded by a step count; any character range of that observation, including its final characters, can be requested.
+- R6 — A read-back request whose steps contain more text than one page reports how much text exists and how to obtain the rest.
+- A5 — Reading back an earlier step whose observation exceeds one page returns it as its first page and tail page plus the manifest, page by page by character range, instead of only whole steps bounded by a step count.
+- A6 — Reading back an earlier step can return any character range of that observation, including its final characters, and reports how much text exists and how to obtain the rest.
 
-### 3. Failure context and role materials carry the tail
-- The failure context built for the coding agent after a failed check contains the tail of the failed command's output, including the closing failure summary, and not only its opening characters.
-- The release auditor's evidence for a failed recorded check contains that check's output including its tail, and the auditor can reach any other part of it.
-- The reviewer's materials contain the command outputs and QA results it judges, including the tail of any failed command, in full or through pages.
-- The failure context built from a failed command with a long output whose closing lines carry a distinct failure summary contains that closing summary.
-- The release audit's evidence for a failed recorded check contains the failed command's tail, and other parts of that output are reachable.
-- The reviewer's materials for a task with a long failed command output contain or give access to the tail through pages.
+### 3. Bounded handoff state and no endless handoff
+- R7 — The handoff state written for the next session never carries an observation that exceeds the context budget; a long observation reaches the next session only through the paged mechanism.
+- R8 — An observation larger than the context window does not cause repeated handoffs: the prompt of every model call stays within the context budget, the session continues towards its terminal action, and the tail of that observation stays reachable through pages.
+- A7 — The handoff state written when a session ends contains no observation larger than the context budget; a long observation appears there only as a bounded reference through which it stays reachable.
+- A8 — With an observation larger than the context window, the run continues to a terminal action instead of looping handovers, and the prompt of every model call stays within the context budget.
+- A9 — In that same run, the tail of the oversized observation is still reachable through page requests.
 
-### 4. Sweep of remaining limits and tests that must not lock in truncation
-- Every place where command output or an observation reaches a role is inspected; any limit that removes part of the text so that the removed part is unreachable even page by page is removed, and the text becomes fully deliverable or paged.
-- A limit may remain only as a paging boundary that keeps every character reachable; no place removes characters from command output or observations.
-- Tests demonstrate that the tail of a long command output reaches independent QA, the release audit evidence and the failure context built for the coding agent.
-- No test asserts a truncated command output or observation as the expected result; tests that encoded a character cut as expected behaviour are updated to the new behaviour instead of being weakened or deleted.
-- Tests demonstrate that the complete output of a failed command is preserved and that its tail stays reachable afterwards.
-- Each formerly limited place keeps the text it previously discarded reachable to the role that reads it.
-- No remaining place discards characters from command output or observations so that the discarded part cannot be reached page by page.
-- No test asserts a truncated command output or observation as the expected result, and no existing test was deleted or weakened to obtain that.
-- The repository unit test suite passes, including the new tests that show the tail of a long command output reaching independent QA, the release audit evidence and the failure context.
+### 4. Tests proving the new behaviour
+- R9 — Tests demonstrate the paged delivery for command output, file content and search results, the manifest of size, page count and the way to request any page, page requests that do not repeat the producing action, reading back an earlier step by character range, a handoff state that stays within the context budget, and an observation larger than the context window proving the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.
+- R10 — Tests that previously required a long observation inside the prompt in full are updated to the paged behaviour; no test is deleted or weakened to obtain that, and the project's test gate passes.
+- A10 — Tests demonstrate each behaviour above, including a case with an observation larger than the context window that proves the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.
+- A11 — No test requires a long observation inside the prompt in full any more, no test was deleted or weakened to reach that, and the project's test gate passes.
 
 ## End-to-end Scope
 
@@ -156,29 +140,32 @@ When a long test run fails inside a task, in independent QA or in the release au
 
 ## Scope Boundaries
 
-- Removal of every fixed character-based cut of command output between the moment a command runs and the roles that read its output.
-- Delivery of command output in full, or as pages through which any part including the tail is reachable, to independent QA, the release auditor, the reviewer, the coding agent and the failure-context builders.
-- Preservation of the complete output of a failed command so it remains readable by the reading roles.
-- Sweep and repair of every other place where command output or an observation is cut by a limit so that the discarded part is unreachable even page by page.
-- Tests proving the tail reaches independent QA, the release audit evidence and the failure context, and proving no test locks in truncation.
-- Rewriting the daemon API, the client or any client surface: this task changes how command output is delivered inside the engine.
-- Changing release, planning, review or audit process rules beyond removing the hard cuts in command output and observations.
-- Correcting project documentation that describes character truncation of command output as normal behaviour: that correction is owned by a separate task of this release and is not part of this task's scope, requirements, acceptance or goals.
-- Carrying the declared real-run proof that the tail of a long command output reaches the QA report and the release audit evidence: that proof is owned by a separate task of this release.
-- Declaring any end-to-end command or scenario as this task's verification: this task is proven by the repository unit tests that cover its own change.
-- Replacing the removed cut by another, smaller hidden cut, a summarisation or a model-based budget.
-- Changing test-progress reporting, liveness supervision logic or other engine work belonging to other tasks of this release.
-- Adding new external services, storage back-ends or third-party runtime libraries for delivering, paging or preserving command output.
+- Paged delivery of a long single-step observation of the working agent — command output, file content and search results — through the same standard pagination mechanism used for the agent's other contexts.
+- The manifest (full size, page count, how to request any page) together with the first and tail page carried in that step's prompt.
+- Obtaining any page of a long observation by a request without repeating the action that produced it.
+- Keeping the complete text of long observations and its reachability page by page after the step has finished.
+- Reading back earlier steps by character range instead of only whole steps bounded by a step count.
+- The handoff state staying within the context budget and carrying long observations only through the paged mechanism.
+- No endless handoff when an observation is larger than the context window.
+- Tests for all of the above, with obsolete whole-in-prompt expectations updated rather than removed.
+- Changes to how command output or observations are delivered to roles other than the working agent — independent QA, the release auditor, the reviewer and the builders of failure context keep their own delivery and are covered by other work.
+- Correcting project documentation that describes any earlier limit as normal behaviour.
+- Declared real-run proof for other roles.
+- Declaring any end-to-end scenario as this task's verification; this task is proven by the tests that cover its own change.
+- Replacing the paged delivery by another hidden cut, by summarisation of the observation, or by a model-based budget.
+- Changing test-progress reporting, liveness supervision, the daemon API, or any client surface.
+- Adding new external services, storage back-ends or third-party runtime libraries.
+- Changing the pagination behaviour already used for the agent's other contexts beyond what delivering one step's observation through it requires.
 
 ## Risks
 
-- Removing the cut can overflow a model's context; the mitigation is paging plus a preserved record of the complete output, and returning to a hidden character cut would contradict the owner's requirement.
-- A role that reads output may have no way to request a further page; such a role must receive the output in full or gain access to the preserved record, otherwise its view still loses the tail.
-- Output is cut in several distinct layers — where a command is run, where its output is carried into observations, where role materials are assembled and where reports summarise it; fixing only one leaves the tail unreachable on another path.
-- Existing tests may encode the current cut as expected behaviour and will fail until updated, and updating them must not weaken coverage.
-- Preserved output of failed commands accumulates; without a bounded lifetime and clear ownership the project's artifact set grows without limit.
-- The release audit's recorded evidence grows with the full output; the paged audit view must keep the tail reachable without making the audit context unmanageable.
-- Because this task declares no end-to-end entry, a regression in the real pipeline's output delivery would only be caught by the unit tests this task adds and by the separate task that carries the declared real-run proof.
+- The paged prompt shows only the first and the tail page plus a manifest; a model that never asks for another page must still find the failure summary in the tail page, otherwise it loses the very information paging preserves.
+- Requests for further pages must survive a session handover: if the stored observation cannot be addressed by the next session, the tail becomes unreachable exactly in the case this task targets.
+- Three places carry an observation — the prompt of the step, the stored record of the step read back later, and the handoff state — and fixing only the prompt leaves the endless handoff reproducible through the other two.
+- A model repeatedly asking for pages of the same huge observation could still fill its context; repeated page responses must not re-create the overflow the change removes.
+- Existing tests assert a whole long observation inside the prompt and will fail until updated; updating them must not weaken coverage of the observation text being reachable.
+- Reading back by character range changes the shape of a response callers already rely on; a caller that reads the result by step boundaries may silently see only a page.
+- Keeping the full text of every long observation grows the record of a task run; its lifetime and ownership must stay clear so the record does not accumulate without bound.
 
 ## Open Questions
 
@@ -186,17 +173,16 @@ When a long test run fails inside a task, in independent QA or in the release au
 
 ## Assumptions
 
-- Command output means the standard output and standard error produced by tests and commands run for a task, in independent QA, in the release audit, in the end-to-end runs and by the coding agent's own actions.
-- The tail means the closing lines of the output, where a failure summary normally appears.
-- Paging is the accepted way to keep a prompt or report bounded: the removed character cut is replaced by page boundaries plus a preserved record holding the complete text, never by a smaller cut.
-- The preserved complete output lives in the project's own artifact storage, which is the state of record for the project.
-- The reading roles named by the owner are independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context; other roles that read command output are covered by the sweep.
-- The documentation correction and the declared real-run proof of the tail reaching QA and the release audit evidence are delivered by other tasks of this release, so nothing about them is claimed as this task's own outcome.
+- One page means the page size of the shared pagination mechanism already used for the working agent's other contexts, and the same first-and-tail-page plus manifest behaviour applies to a long observation.
+- The working agent is the agent running a task's steps; its observations are what its own actions return — command output, file content and search results.
+- The context budget compared against the handoff state is the state budget already applied when a session hands over.
+- An observation larger than the context window is the oversized case the tests must cover.
+- The complete text of a long observation is kept in the project's own record of the run, which is the state of record.
+- Delivery to the other roles and the documentation correction belong to other work and are not claimed as this task's outcome.
 
 ## Related Documents
 
 - docs/agent-context.md
-- docs/daemon-api.md
 - FORGEL.md
 - AGENTS.md
 - PLAN.md
@@ -206,5 +192,7 @@ When a long test run fails inside a task, in independent QA or in the release au
 - 1.0.0 — initial specification of the added requirement to remove hard character-based truncation of command output and deliver the complete output, including the tail, to every reading role.
 - 1.1.0 — requirements and acceptance regrouped into cohesive work packages, and implementation detail removed from the specification fields.
 - 1.2.0 — each work package given an explicit title.
-- 1.3.0 — the declared real-run proof removed from this task's scope, requirements, acceptance, goals and assumptions, and the end-to-end list left empty so the task is proven by its repository unit tests only.
-- 1.4.0 — the documentation correction is confirmed to be owned by the later documentation task alone: it appears in this task only as an explicit non-goal and as the standing rule that documentation is judged by review, and no scope item, requirement, acceptance criterion or goal of this task asks for documentation wording to change. Scope, requirements and acceptance otherwise unchanged.
+- 1.3.0 — the declared real-run proof removed from this task's scope, requirements, acceptance, goals and assumptions; the end-to-end list left empty.
+- 1.4.0 — the documentation correction confirmed to be owned by the later documentation task alone.
+- 1.5.0 — respec by the owner: the task is now governed only by the shared requirement for long single-step observations of the working agent — paged delivery through the standard pagination mechanism, first and tail page plus manifest, page requests without repeating the action, full output stored and reachable page by page, reading earlier steps back by character range, a handoff state that never exceeds the context budget, no endless handoff for an observation larger than the context window, and tests including that case. Previously stated requirements the owner did not restate were removed from this task's scope, requirements, acceptance and goals.
+- 1.6.0 — requirements and acceptance grouped into four cohesive work packages of at most four acceptance criteria each, every index assigned exactly once; implementation detail removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.

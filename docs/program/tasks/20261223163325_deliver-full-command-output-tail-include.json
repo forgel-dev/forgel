@@ -3,17 +3,39 @@
   "title": "Deliver full command output, tail included, to every role that reads it",
   "spec": "docs/program/specs/20261223163325_deliver-full-command-output-tail-include.md",
   "summary": "Every role that reads command output — independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context — receives that output in full or as pages through which any part, including the tail with the failure summary, is reachable, and no character-based cut remains in the material those roles are given or in the observations they receive. Failure context carries the tail of a failed command rather than only its opening. Tests verify that the tail of a long command output reaches QA, the release audit evidence and the failure context, and no test asserts truncation as expected behaviour.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "R1 — An observation of one step of the working agent (command output, file content or search results) that fits within one page is delivered to the model as it is today; one that exceeds one page is delivered to the model page by page through the same standard pagination mechanism used for the agent's other contexts.",
+    "R2 — For an observation longer than one page, the working agent's prompt receives its first page, its tail page and a manifest that states the observation's full size, its page count and how to request any page of it.",
+    "R3 — Any page of a long observation is obtainable by a request from the model, and obtaining a page does not repeat the action that produced the observation.",
+    "R4 — The complete text of every long observation stays stored and reachable page by page after its step has finished, so every page, including the last one carrying the observation's final characters, remains obtainable.",
+    "R5 — Reading back an earlier step whose observation exceeds one page returns it page by page by character range rather than only as whole steps bounded by a step count; any character range of that observation, including its final characters, can be requested.",
+    "R6 — A read-back request whose steps contain more text than one page reports how much text exists and how to obtain the rest.",
+    "R7 — The handoff state written for the next session never carries an observation that exceeds the context budget; a long observation reaches the next session only through the paged mechanism.",
+    "R8 — An observation larger than the context window does not cause repeated handoffs: the prompt of every model call stays within the context budget, the session continues towards its terminal action, and the tail of that observation stays reachable through pages.",
+    "R9 — Tests demonstrate the paged delivery for command output, file content and search results, the manifest of size, page count and the way to request any page, page requests that do not repeat the producing action, reading back an earlier step by character range, a handoff state that stays within the context budget, and an observation larger than the context window proving the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.",
+    "R10 — Tests that previously required a long observation inside the prompt in full are updated to the paged behaviour; no test is deleted or weakened to obtain that, and the project's test gate passes."
+  ],
+  "acceptance": [
+    "A1 — An observation of one step longer than one page — as command output, as file content and as search results — appears in the working agent's prompt as its first page and its tail page together with a manifest naming the full size, the page count and the way to request any page; the pages between are not placed in the prompt.",
+    "A2 — An observation within one page reaches the working agent's prompt whole, unchanged from today's behaviour.",
+    "A3 — Requesting any page of a long observation returns exactly that portion of the text, every page from the first to the last is obtainable, the last page ends with the observation's final characters, and the producing action is not repeated for any of these requests.",
+    "A4 — The complete text of a long observation is still retrievable page by page after its step has finished and after later steps have run.",
+    "A5 — Reading back an earlier step whose observation exceeds one page returns it as its first page and tail page plus the manifest, page by page by character range, instead of only whole steps bounded by a step count.",
+    "A6 — Reading back an earlier step can return any character range of that observation, including its final characters, and reports how much text exists and how to obtain the rest.",
+    "A7 — The handoff state written when a session ends contains no observation larger than the context budget; a long observation appears there only as a bounded reference through which it stays reachable.",
+    "A8 — With an observation larger than the context window, the run continues to a terminal action instead of looping handovers, and the prompt of every model call stays within the context budget.",
+    "A9 — In that same run, the tail of the oversized observation is still reachable through page requests.",
+    "A10 — Tests demonstrate each behaviour above, including a case with an observation larger than the context window that proves the prompt stays within budget, the tail is reachable through pages and no endless handoff occurs.",
+    "A11 — No test requires a long observation inside the prompt in full any more, no test was deleted or weakened to reach that, and the project's test gate passes."
+  ],
   "work_packages": [
     {
-      "title": "Command output delivered in full or by reachable pages",
+      "title": "One step's long observation delivered page by page",
       "requirements": [
         0,
         1,
         2,
-        3,
-        4
+        3
       ],
       "acceptance": [
         0,
@@ -23,49 +45,48 @@
       ]
     },
     {
-      "title": "Complete output of a failed command preserved and readable",
+      "title": "Reading earlier steps back by character range",
       "requirements": [
-        5,
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Bounded handoff state and no endless handoff",
+      "requirements": [
         6,
         7
       ],
       "acceptance": [
-        4,
-        5,
-        6
+        6,
+        7,
+        8
       ]
     },
     {
-      "title": "Failure context and role materials carry the tail",
+      "title": "Tests proving the new behaviour",
       "requirements": [
-        8,
-        9,
-        10
-      ],
-      "acceptance": [
-        7,
         8,
         9
-      ]
-    },
-    {
-      "title": "Sweep of remaining limits and tests that must not lock in truncation",
-      "requirements": [
-        11,
-        12,
-        13,
-        14,
-        15
       ],
       "acceptance": [
-        10,
-        11,
-        12,
-        13
+        9,
+        10
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    "The delivery uses the standard pagination mechanism already used for the agent's other contexts; no second paging scheme is introduced.",
+    "The removed whole-in-prompt delivery is never replaced by a hidden character cut, by summarisation of the observation, or by a model-based budget.",
+    "An observation larger than the context window must never produce repeated handoffs; the handoff state stays within the context budget.",
+    "Acceptance is judged by the project's test gate and by review; documentation is judged by review of its text and no automated check reads a documentation file.",
+    "Every end-to-end scenario that exists remains binding: a deterministic verifiable outcome, and full state reset between scenarios or related groups with a reset cost proportionate to the goal.",
+    "Replanning an existing release is confined to that release: no sizing, and no change to the roadmap, the product description or other releases."
+  ],
   "repo_id": "main",
   "test_command": [
     "python3",
