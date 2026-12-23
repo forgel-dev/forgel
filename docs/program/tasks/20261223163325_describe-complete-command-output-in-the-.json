@@ -59,7 +59,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -76,11 +76,15 @@
     {
       "status": "running",
       "at": "2026-12-23T18:29:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T18:32:43+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
   "started_at": "2026-12-23T18:26:56+00:00",
-  "finished_at": "2026-12-23T18:29:33+00:00",
+  "finished_at": "2026-12-23T18:32:43+00:00",
   "result": {
     "summary": "Corrected the product documentation so the account of command output matches the delivered behaviour (D-155). docs/agent-context.md now states that command output is never cut at a character count: a command delivers its complete output from the first character to the tail, or page by page with the first page, the tail and every remaining page reachable without rerunning the command; the exit code is always reported; the same command on the same repository state yields the same output on every run; and the complete output of a failed command (non-zero exit, a command the liveness judge stopped, or a command the sandbox refused) is retained as a project artifact readable complete or part by part including its end. Removed the obsolete statements about the 262,144- and 20,000-character cuts and the 240-character observation cut, and described that durable session state carries observations whole, that omitted entries stay complete in the run record reachable through the transcript and the `recall` action, and that compaction names the observations it leaves out. Widened the statement's scope declaration to cover command-output behaviour for every reading role — working agent, independent QA, reviewer, release auditor and failure-context builders — and updated the areas-at-a-glance row, status line and closing note consistently. Updated the README summary of that document so it no longer claims a bound on the command output the agent observes. Documentation text only; no product code changed and no tests were added (documentation correctness is established by reading, D-106).",
     "files_changed": [
@@ -325,6 +329,15 @@
         "tag": "v0.18.0-alpha.11"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
