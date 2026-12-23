@@ -77,7 +77,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,15 +110,23 @@
     {
       "status": "pending",
       "at": "2026-12-23T19:11:58+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T19:11:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T20:31:30+00:00"
     }
   ],
   "created_at": "2026-12-23T16:46:10+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-23T19:11:59+00:00",
+  "finished_at": "2026-12-23T20:31:30+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-23T17:38:38+00:00",
-    "summary": "The engine's complete unit gate is already green on the delivered tree, so no product or test change was needed. I ran the full declared unit discovery through the repository's test wrapper: 2397 checks passed, 0 failed, 0 errors, 0 skipped. To verify determinism (R9/A7), I then ran the same complete discovered set of 2397 checks in reverse order in one process: 2397 passed, 0 failed, 0 errors, 0 skipped. The release behaviours named in the specification are covered by passing checks in the suite (owner-message step-boundary preemption in test_owner_message_interruption, daemon-served operations with direct lifecycle in test_command_forwarding/test_daemon_api/test_daemon_lifecycle, complete/tail-reachable command output and preserved failed-command artifacts in test_command_output/test_watchdog/test_sandbox/test_task_qa/test_coding_agent/test_controller/test_release_train/test_task_review, and the removed legacy bot in test_cli_entry/test_chat_router/test_doctor). No check was deleted, skipped, excluded or relaxed, the unit gate form and live progress reporting were left unchanged, and no documentation-content check was introduced. No files are part of the change set; a temporary reverse-order diagnostic runner was created and removed during verification.; task review failed",
+    "summary": "Verified the engine's complete unit check run on the delivered tree and recorded the result in the repository.\n\nWhat was verified in this session:\n- Declared gate run: `env PYTHONPATH=src python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests` exited 0; `unittest` summary `Ran 2397 tests ... OK`; wrapper summary `passed: 2397, failed: 0, skipped: 0, terminated: 0, status: passed`; every check reported as passed.\n- Second complete run of the same 2397 discovered checks in reversed execution order in one process: discovered 2397, testsRun 2397, failures 0, errors 0, skipped 0.\n\nBecause every check already passes, no product behaviour, existing check, test or gate setting was changed and no new test was added. The only file added is a task record under `docs/program/agent/` that states both complete-run results, confirms the gate form is unchanged (no check deleted, skipped, tolerated, excluded or relaxed), and lists the passing checks that guard the four release-changed behaviours (complete tail-reachable command output; owner messages and client commands handled in the daemon's main loop with one-step boundary uptake for any agent; absence of the legacy built-in bot with its config, health reporting and deployment wiring; direct daemon start/stop/status with all other client operations served by the daemon). No automated documentation check was added.",
     "files_changed": [
       "order_runner_tmp.py"
     ],
@@ -280,34 +288,188 @@
           "-v"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/tasks/20261223164610_restore-the-engine-unit-suite-to-green-a.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "order_runner_tmp.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/command-output"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "de84e71a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "57d9e7f8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "HEAD:docs/program/tasks/20261223164610_restore-the-engine-unit-suite-to-green-a.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "4c24638c",
+          "57d9e7f8",
+          "--",
+          "docs/program/tasks/20261223164610_restore-the-engine-unit-suite-to-green-a.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def test_",
+          "tests/test_command_output.py",
+          "tests/test_owner_message_interruption.py",
+          "tests/test_pending_messages.py",
+          "tests/test_command_forwarding.py",
+          "tests/test_daemon_api.py",
+          "tests/test_daemon_lifecycle.py",
+          "tests/test_cli_entry.py",
+          "tests/test_chat_router.py",
+          "tests/test_doctor.py",
+          "tests/test_deploy.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys, os, unittest\nreal_out = sys.stdout\nsink = open(os.devnull, 'w')\nloader = unittest.defaultTestLoader\nsuite = loader.discover('tests')\ntests = []\ndef flat(s):\n    for x in s:\n        if isinstance(x, unittest.TestSuite):\n            flat(x)\n        else:\n            tests.append(x)\nflat(suite)\ntotal = len(tests)\ntests.reverse()\nsaved = sys.stdout, sys.stderr\nsys.stdout = sink\nsys.stderr = sink\nresult = unittest.TextTestRunner(stream=sink, verbosity=0).run(unittest.TestSuite(tests))\nsys.stdout, sys.stderr = saved\nprint('discovered', total)\nprint('testsRun', result.testsRun)\nprint('failures', len(result.failures))\nfor t, tb in result.failures:\n    print('FAIL', t.id())\nprint('errors', len(result.errors))\nfor t, tb in result.errors:\n    print('ERROR', t.id())\nprint('skipped', len(result.skipped))\nfor t, reason in result.skipped:\n    print('SKIP', t.id(), reason)\nsys.exit(0 if result.wasSuccessful() else 1)"
+        ],
+        "exit_code": 0
       }
     ],
     "test_output": "",
     "assumptions": [
-      "The unit gate is the declared discovery of the repository's unit checks; the separate end-to-end surface was not run or changed.",
-      "Two complete runs of the gate, the second with the checks in reverse order, are sufficient evidence for the determinism requirement; both passed with the same 2397 checks."
+      "The complete unit check set is the declared `unittest` discovery over `tests` (2397 checks); the separate end-to-end surface was neither run nor changed.",
+      "The second complete run used the same 2397 discovered checks executed in reverse order in one process through the standard unittest runner, since the declared gate itself cannot be reordered without changing it.",
+      "The recorded evidence for review is the task record file added by this task together with the recorded command results and summary."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 26,
-      "estimated_input_tokens": 10110039,
-      "provider_input_tokens": 11734202,
-      "provider_output_tokens": 24480,
-      "cache_hit_tokens": 11211776,
-      "cache_miss_tokens": 522426,
-      "estimated_tokens": 475092,
+      "model_calls": 48,
+      "estimated_input_tokens": 16107689,
+      "provider_input_tokens": 18671639,
+      "provider_output_tokens": 46788,
+      "cache_hit_tokens": 17640704,
+      "cache_miss_tokens": 1030935,
+      "estimated_tokens": 460227,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "4c24638cc1d0dfb9a8bc8869a1d30618fc486194",
-      "head": "4c24638cc1d0dfb9a8bc8869a1d30618fc486194",
-      "commit": "4c24638cc1d0dfb9a8bc8869a1d30618fc486194",
+      "base": "de84e71a97b3ab04c5d6944036cced0bed28f4b0",
+      "head": "3a388f4875490d7c0c085c27ab64465ca5890b25",
+      "commit": "",
       "commits": [
         "4c24638cc1d0dfb9a8bc8869a1d30618fc486194"
       ]
@@ -578,7 +740,8 @@
       "kind": "review",
       "message": "The specification is written on a premise that does not hold on the delivered tree: it states that the engine's unit gate is failing and that at least one unit check fails or errors, and it requires failing checks to be corrected and superseded checks to be rewritten. On the delivered tree the complete unit suite already passes: the complete gate run reports all 2397 checks passed with no failure and no error, and a second complete run with the checks executed in a different order reports the same all-passing result (2397 checks run, 0 failures, 0 errors, 0 skipped). No check fails, so there is no broken behaviour to correct and no legitimate product or test change can come out of this task; as written the task cannot satisfy its acceptance criteria, because it presupposes corrections that do not exist and judges itself by a complete gate run the task does not set up as its own verification. Rewrite the specification so the delivered tree can meet it: the outcome is that the engine's complete unit gate is established and recorded as passing on the delivered tree — every check passed, none deleted, skipped, tolerated as a known failure, excluded or relaxed, the same all-passing result across two complete runs with the second in a different order, and the behaviours this release changed (complete command output with its tail reachable, owner messages and commands handled inside the daemon's main loop, the removed legacy built-in bot, daemon start, stop and status staying direct while other operations are served by the daemon) guarded by passing checks — and, where a check does fail on the delivered tree, the behaviour it guards is corrected in the product and covered by a passing check. Acceptance must be judged by review of the recorded result of the complete unit gate on the delivered tree and of the current repository state; it must not require a product change, a rewritten check or a new test when every check already passes, and it must not depend on a task-level check of the repository's unit suite, since by the recorded owner decision the repository's unit suite is the repository gate run once by the release audit. Keep the prohibitions unchanged: no check deleted, skipped, weakened, excluded or relaxed; no automated verification of documentation content; the form of the unit gate unchanged.",
       "retryable": false
-    }
+    },
+    "failure": {}
   },
   "request": ""
 }
