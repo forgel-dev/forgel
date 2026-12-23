@@ -130,12 +130,20 @@ def _release(
 def _current_release(layout: ProjectLayout) -> dict[str, Any]:
     """The open release work is in progress on.
 
-    A finished or stopped release is not the current release. When the project
-    also holds a later queued release, the earlier open release in progress is
-    the current one.
+    A finished or stopped release is not the current release. The release
+    whose work has started is the one in progress, even when the project also
+    holds a queued release; with nothing started, the open release the owner
+    would change is the latest one.
     """
 
-    for release in list_releases(layout):
+    from . import selection as release_selection
+
+    for release in (
+        release_selection.active_release(layout),
+        release_selection.current_release(layout),
+    ):
+        if release is None:
+            continue
         status = str(release.get("status") or "")
         if status in TERMINAL_RELEASE_STATUSES:
             continue

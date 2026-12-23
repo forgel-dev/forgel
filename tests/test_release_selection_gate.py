@@ -65,6 +65,26 @@ class ScenarioDeclarationTest(unittest.TestCase):
             <= declared
         )
 
+    def test_the_declaration_names_the_owner_message_behaviours(self) -> None:
+        declared = set(self._declared())
+        self.assertTrue(
+            {
+                "owner_message_step_boundary",
+                "owner_message_other_agent",
+                "owner_message_task_respec",
+                "owner_message_confined_replan",
+                "owner_message_roadmap_request",
+                "owner_message_new_request",
+                "owner_message_planned_release_request",
+                "owner_message_paused_release_request",
+                "owner_message_between_tasks_request",
+                "owner_message_after_finished_release",
+                "owner_message_after_stopped_release",
+                "owner_message_work_actions",
+            }
+            <= declared
+        )
+
 
 class ScenarioSelectionTest(unittest.TestCase):
     """A selection keeps its order and an empty one is the whole set."""

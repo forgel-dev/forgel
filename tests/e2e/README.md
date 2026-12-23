@@ -170,9 +170,10 @@ one:
     with the task's requirements holding the change;
 14. the owner's request to stop the release, carried out and stated, with the
     release no longer running;
-15. a compact request, and a request bundling several unrelated compact
-    features, each sized as one release and planned with no later release
-    recorded.
+15. a compact request sized as one release and planned with no later release
+    recorded, then the owner stops that release and a request bundling several
+    unrelated compact features is sized as one release and planned with no
+    later release recorded.
 
 Every step names what was expected and what was observed. A step that cannot be
 exercised counts as a failure and never as a skip, and one failed step leaves
@@ -225,6 +226,19 @@ or the set in another order:
   release is recorded on the roadmap while the task resumes and completes;
 - `owner_message_new_request` — with no release active, a new request is handed
   immediately to sizing and planning instead of being recorded on the roadmap;
+- `owner_message_planned_release_request` — while the only current release is
+  planned and not started, a new unrelated request is recorded on the roadmap
+  as one entry with no sizing, planning, new release or new task, and the
+  planned release keeps its plan, tasks and state;
+- `owner_message_paused_release_request` — the same outcome while the current
+  release's work is paused;
+- `owner_message_between_tasks_request` — the same outcome while the current
+  release sits between its tasks with no task in progress;
+- `owner_message_after_finished_release` — after a finished release a new
+  request is sized and planned at once into a new release with its task, while
+  the roadmap and the finished release stay unchanged;
+- `owner_message_after_stopped_release` — the same outcome after a release the
+  owner stopped;
 - `owner_message_work_actions` — cancelling the running task and stopping the
   release while work runs are each carried out at the step boundary;
 - `daemon_command_surface` — the installed engine is driven from a real

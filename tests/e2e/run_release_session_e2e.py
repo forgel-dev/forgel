@@ -2314,8 +2314,12 @@ def prove(steps: Steps) -> None:
             compact_step,
         )
 
-        # 18. Several unrelated compact features are one release too.
+        # 18. Several unrelated compact features are one release too. The
+        # compact release planned before is the current release, so the owner
+        # stops it before starting the next piece of work.
         def multi_step() -> tuple[bool, str]:
+            _request, _said, stopped_outcome = ask(STOP_REQUEST)
+            stopped = _latest_release(recorded(layout)) or {}
             before = recorded(layout)
             _request, _said, outcome = ask(MULTI_REQUEST)
             after = recorded(layout)
@@ -2325,14 +2329,16 @@ def prove(steps: Steps) -> None:
                 if item["id"] not in {release["id"] for release in before["releases"]}
             ]
             return (
-                outcome["outcome"] == "completed"
+                stopped_outcome["outcome"] == "completed"
+                and str(stopped.get("status")) == "stopped"
+                and outcome["outcome"] == "completed"
                 and str(after["sizing"].get("kind")) == "one_release"
                 and len(plans) == 1
                 and bool(_release_tasks(after, str(plans[0]["id"])))
                 and after["roadmap"] == before["roadmap"],
-                "the request bundling three unrelated compact features was "
-                "sized as one release and planned, with no later release "
-                "recorded",
+                "the owner stopped the compact release and the request "
+                "bundling three unrelated compact features was sized as one "
+                "release and planned, with no later release recorded",
             )
 
         steps.run(
@@ -4372,6 +4378,7 @@ def _owner_release(
     task_items: list[dict[str, Any]],
     *,
     status: str = "running",
+    plan_id: str = "",
 ) -> dict[str, Any]:
     release = release_train.plan_release(
         run.layout,
@@ -4381,6 +4388,7 @@ def _owner_release(
         request=f"Deliver {title}.",
         release_class="minor",
         task_items=task_items,
+        plan_id=plan_id,
         ledger=run.ledger,
         settings=run.settings,
     )
@@ -5699,6 +5707,387 @@ def scenario_owner_message_new_request() -> dict[str, Any]:
     return _result(checks, signature, run.reset_seconds)
 
 
+OWNER_EXISTING_ROADMAP = (
+    "Existing later release",
+    "Existing later functionality.",
+)
+
+
+def _owner_boundary_release(
+    run: "OwnerMessageRun",
+    release_status: str,
+    task_statuses: tuple[str, ...],
+) -> None:
+    """Record one release whose tasks hold the given states."""
+
+    items: list[dict[str, Any]] = []
+    for index, status in enumerate(task_statuses, 1):
+        task = _owner_task(
+            run,
+            f"{OWNER_RELEASE_ID}_task_{index}",
+            f"Owner boundary task {index}",
+            OWNER_RELEASE_ID,
+            order=index,
+        )
+        if status != "pending":
+            tasks.update_task(run.layout, str(task["id"]), status=status)
+        items.append(task)
+    _owner_release(
+        run,
+        OWNER_RELEASE_ID,
+        "Owner boundary release",
+        items,
+        status=release_status,
+        plan_id=f"plan-{OWNER_RELEASE_ID}",
+    )
+
+
+def _owner_message_while_held(
+    run: "OwnerMessageRun", text: str
+) -> tuple[dict[str, Any], int]:
+    """Forward one owner message to a daemon whose cycles are held paused.
+
+    The daemon keeps serving the client path while no background cycle runs,
+    so the release and task states the scenario prepared stay exactly as
+    prepared until the message has been handled.
+    """
+
+    set_paused(run.home, True)
+    process = run.start_daemon(once=False)
+    _wait_for(
+        lambda: forwarding.socket_path(run.home).exists()
+        or process.poll() is not None,
+        30.0,
+        interval=0.02,
+    )
+    result = run.say(text, timeout=120.0)
+    code, _daemon_log = run.stop_daemon(process)
+    return result, code
+
+
+def _owner_recorded_request_facts(
+    run: "OwnerMessageRun",
+    result: dict[str, Any],
+    code: int,
+    *,
+    release_status: str,
+    task_count: int,
+    before_product: dict[str, Any],
+    before_roadmap: list[dict[str, Any]],
+    before_release: dict[str, Any],
+    before_tasks: dict[str, dict[str, Any]],
+) -> dict[str, bool]:
+    """The facts of an unrelated request recorded on the roadmap."""
+
+    data = dict(result.get("data") or {})
+    answer = str(data.get("text") or "")
+    report = recorded(run.layout)
+    after_product = product_layer.load(run.layout)
+    after_roadmap = list(
+        (after_product.get("roadmap") or {}).get("milestones") or []
+    )
+    added = [
+        item
+        for item in after_roadmap
+        if str(item.get("functionality") or "") == OWNER_ROADMAP_GOAL
+    ]
+    kept = [item for item in after_roadmap if item not in added]
+    after_release = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+    after_tasks = {
+        str(item["id"]): item
+        for item in tasks.listed_tasks(run.layout)
+    }
+    return {
+        "the owner message reached the running daemon": (
+            result["exit"] == 0
+            and result["json_ok"]
+            and data.get("ok") is True
+            and code == 0
+        ),
+        "the unrelated request is recorded on the roadmap": (
+            len(added) == 1
+            and str(added[0].get("title") or "") == OWNER_ROADMAP_TITLE
+            and "roadmap" in answer.lower()
+            and OWNER_RELEASE_ID in answer
+        ),
+        "the existing roadmap entry stays whole": (
+            kept == before_roadmap
+            and len(after_roadmap) == len(before_roadmap) + 1
+        ),
+        "no sizing or planning ran and no new release or task started": (
+            not run.bridge.sizing_prompts
+            and not run.bridge.planner_prompts
+            and len(report["releases"]) == 1
+            and len(report["tasks"]) == task_count
+        ),
+        "the current release keeps its plan, tasks and state": (
+            str(after_release.get("status") or "") == release_status
+            and after_release.get("plan_id")
+            == before_release.get("plan_id")
+            and list(after_release.get("tasks") or [])
+            == list(before_release.get("tasks") or [])
+            and after_tasks == before_tasks
+            and str(after_product.get("goal") or "")
+            == str(before_product.get("goal") or "")
+            and after_product.get("decisions")
+            == before_product.get("decisions")
+            and after_product.get("stacks")
+            == before_product.get("stacks")
+        ),
+    }
+
+
+def _scenario_owner_current_release_request(
+    name: str,
+    *,
+    release_status: str,
+    task_statuses: tuple[str, ...],
+) -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun(name, hold_role="")
+    try:
+        _owner_product_state(run.layout, [OWNER_EXISTING_ROADMAP])
+        _owner_boundary_release(run, release_status, task_statuses)
+        before_product = product_layer.load(run.layout)
+        before_roadmap = list(
+            (before_product.get("roadmap") or {}).get("milestones") or []
+        )
+        before_release = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+        before_tasks = {
+            str(item["id"]): item
+            for item in tasks.listed_tasks(run.layout)
+        }
+        result, code = _owner_message_while_held(
+            run, OWNER_ROADMAP_REQUEST
+        )
+        facts = _owner_recorded_request_facts(
+            run,
+            result,
+            code,
+            release_status=release_status,
+            task_count=len(task_statuses),
+            before_product=before_product,
+            before_roadmap=before_roadmap,
+            before_release=before_release,
+            before_tasks=before_tasks,
+        )
+        _fact(
+            checks,
+            f"with a current release that is {release_status} and its tasks "
+            f"{list(task_statuses)}, a new request unrelated to it is recorded "
+            "on the roadmap as one entry while the release, its tasks and the "
+            "existing roadmap entry stay as they were",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roles {run.bridge.roles}; release "
+            f"{_owner_release_after(run.layout, OWNER_RELEASE_ID).get('status')}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "release_status": release_status,
+            "task_statuses": list(task_statuses),
+            "roles": list(run.bridge.roles),
+            "sizing_prompts": len(run.bridge.sizing_prompts),
+            "planner_prompts": len(run.bridge.planner_prompts),
+            "roadmap_count": len(
+                (product_layer.load(run.layout).get("roadmap") or {}).get(
+                    "milestones"
+                )
+                or []
+            ),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_planned_release_request() -> dict[str, Any]:
+    return _scenario_owner_current_release_request(
+        "owner_message_planned_release_request",
+        release_status="planned",
+        task_statuses=("pending",),
+    )
+
+
+def scenario_owner_message_paused_release_request() -> dict[str, Any]:
+    return _scenario_owner_current_release_request(
+        "owner_message_paused_release_request",
+        release_status="running",
+        task_statuses=("paused",),
+    )
+
+
+def scenario_owner_message_between_tasks_request() -> dict[str, Any]:
+    return _scenario_owner_current_release_request(
+        "owner_message_between_tasks_request",
+        release_status="running",
+        task_statuses=("done", "pending"),
+    )
+
+
+def _owner_immediate_request_facts(
+    run: "OwnerMessageRun",
+    result: dict[str, Any],
+    code: int,
+    *,
+    release_status: str,
+    before_product: dict[str, Any],
+    before_roadmap: list[dict[str, Any]],
+    before_release: dict[str, Any],
+    before_tasks: dict[str, dict[str, Any]],
+) -> dict[str, bool]:
+    """The facts of an unrelated request started at once with no current release."""
+
+    data = dict(result.get("data") or {})
+    answer = str(data.get("text") or "")
+    report = recorded(run.layout)
+    after_product = product_layer.load(run.layout)
+    after_roadmap = list(
+        (after_product.get("roadmap") or {}).get("milestones") or []
+    )
+    roles = list(run.bridge.roles)
+    new_releases = [
+        release
+        for release in report["releases"]
+        if str(release.get("id") or "") != OWNER_RELEASE_ID
+    ]
+    old_release = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+    old_tasks = {
+        str(item["id"]): item
+        for item in tasks.listed_tasks(run.layout)
+        if str(item.get("release_id") or "") == OWNER_RELEASE_ID
+    }
+    return {
+        "the owner message reached the running daemon": (
+            result["exit"] == 0
+            and result["json_ok"]
+            and data.get("ok") is True
+            and code == 0
+        ),
+        "the request was sized and planned immediately": (
+            bool(run.bridge.sizing_prompts)
+            and any(
+                OWNER_NEW_REQUEST in prompt
+                for prompt in run.bridge.sizing_prompts
+            )
+            and str((after_product.get("sizing") or {}).get("kind") or "")
+            == "one_release"
+            and bool(run.bridge.planner_prompts)
+            and len(new_releases) == 1
+            and bool(
+                _release_tasks(
+                    report, str(new_releases[0].get("id") or "")
+                )
+            )
+            and bool(answer.strip())
+        ),
+        "nothing was recorded on the roadmap in its place": (
+            after_roadmap == before_roadmap
+            and not any(
+                str(item.get("functionality") or "") == OWNER_NEW_REQUEST
+                for item in after_roadmap
+            )
+        ),
+        "the earlier release keeps its own state": (
+            str(old_release.get("status") or "") == release_status
+            and old_release.get("plan_id")
+            == before_release.get("plan_id")
+            and list(old_release.get("tasks") or [])
+            == list(before_release.get("tasks") or [])
+            and old_tasks == before_tasks
+        ),
+        "no coding work ran before the observation": (
+            roles.count("coding") == 0
+        ),
+    }
+
+
+def _scenario_owner_no_release_request(
+    name: str,
+    *,
+    release_status: str,
+    task_statuses: tuple[str, ...],
+) -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun(name, hold_role="")
+    try:
+        _owner_product_state(run.layout, [OWNER_EXISTING_ROADMAP])
+        _owner_boundary_release(run, release_status, task_statuses)
+        before_product = product_layer.load(run.layout)
+        before_roadmap = list(
+            (before_product.get("roadmap") or {}).get("milestones") or []
+        )
+        before_release = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+        before_tasks = {
+            str(item["id"]): item
+            for item in tasks.listed_tasks(run.layout)
+        }
+        result, code = _owner_message_while_held(run, OWNER_NEW_REQUEST)
+        facts = _owner_immediate_request_facts(
+            run,
+            result,
+            code,
+            release_status=release_status,
+            before_product=before_product,
+            before_roadmap=before_roadmap,
+            before_release=before_release,
+            before_tasks=before_tasks,
+        )
+        report = recorded(run.layout)
+        _fact(
+            checks,
+            f"with no current release left after a {release_status} release, "
+            "a new owner request is handed straight to sizing and planning, "
+            "producing a new release with its task and leaving the roadmap and "
+            "the earlier release unchanged",
+            all(facts.values()),
+            (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+            )
+            + f"; roles {run.bridge.roles}; releases "
+            f"{len(report['releases'])}; tasks {len(report['tasks'])}; "
+            f"roadmap {report['roadmap']}",
+        )
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "release_status": release_status,
+            "task_statuses": list(task_statuses),
+            "roles": list(run.bridge.roles),
+            "sizing_prompts": len(run.bridge.sizing_prompts),
+            "planner_prompts": len(run.bridge.planner_prompts),
+            "release_count": len(report["releases"]),
+            "task_count": len(report["tasks"]),
+            "roadmap_count": len(report["roadmap"]),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_after_finished_release() -> dict[str, Any]:
+    return _scenario_owner_no_release_request(
+        "owner_message_after_finished_release",
+        release_status="released",
+        task_statuses=("done",),
+    )
+
+
+def scenario_owner_message_after_stopped_release() -> dict[str, Any]:
+    return _scenario_owner_no_release_request(
+        "owner_message_after_stopped_release",
+        release_status="stopped",
+        task_statuses=("pending",),
+    )
+
+
 def scenario_owner_message_work_actions() -> dict[str, Any]:
     checks: list[tuple[str, bool, str]] = []
     run = OwnerMessageRun("owner_message_work_actions")
@@ -6925,6 +7314,21 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "owner_message_confined_replan": scenario_owner_message_confined_replan,
     "owner_message_roadmap_request": scenario_owner_message_roadmap_request,
     "owner_message_new_request": scenario_owner_message_new_request,
+    "owner_message_planned_release_request": (
+        scenario_owner_message_planned_release_request
+    ),
+    "owner_message_paused_release_request": (
+        scenario_owner_message_paused_release_request
+    ),
+    "owner_message_between_tasks_request": (
+        scenario_owner_message_between_tasks_request
+    ),
+    "owner_message_after_finished_release": (
+        scenario_owner_message_after_finished_release
+    ),
+    "owner_message_after_stopped_release": (
+        scenario_owner_message_after_stopped_release
+    ),
     "owner_message_work_actions": scenario_owner_message_work_actions,
 }
 SCENARIOS: tuple[str, ...] = (

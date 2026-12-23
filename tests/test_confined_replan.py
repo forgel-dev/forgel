@@ -1197,6 +1197,82 @@ class ConfinedReplanTest(unittest.TestCase):
             surrounding_before, _surrounding_state(self.layout, target_id)
         )
 
+    def test_a_queued_release_is_not_replanned_over_the_running_one(
+        self,
+    ) -> None:
+        _, target_id = self._setup_releases()
+        other = load_release(self.layout, "20260101000000_other")
+        assert other is not None
+        other["status"] = "released"
+        save_release(self.layout, other)
+        queued_id = "20260101500000_queued"
+        save_release(
+            self.layout,
+            {
+                "id": queued_id,
+                "title": "Queued release",
+                "request": "Build the queued release.",
+                "release_class": "minor",
+                "status": "planned",
+                "repos": {},
+                "tasks": [],
+            },
+        )
+        queued_before = load_release(self.layout, queued_id)
+        running = create_task(
+            self.layout,
+            "Old target work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+        )
+        update_task(self.layout, running["id"], status="running")
+        release = load_release(self.layout, target_id)
+        assert release is not None
+        release["tasks"] = [running["id"]]
+        release["request"] = "Build the target feature."
+        release["release_class"] = "minor"
+        save_release(self.layout, release)
+        planned_tasks = [
+            {
+                "title": "Keep the original target scope",
+                "summary": "Deliver the original target behaviour.",
+                "repo_id": "main",
+            },
+            {
+                "title": "Add CSV export",
+                "summary": "Deliver the owner's added CSV export.",
+                "repo_id": "main",
+            },
+        ]
+        client = ScriptedModelClient(
+            [
+                _plan_response(planned_tasks),
+                json.dumps(_spec_for(planned_tasks[0])),
+                json.dumps(_spec_for(planned_tasks[1])),
+                _review_response(),
+                self._refresh_response(),
+            ]
+        )
+
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_replan",
+            {"changes": ADDED},
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertIn("replanned", text)
+        refreshed = load_release(self.layout, target_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertIn(ADDED, refreshed["request"])
+        self.assertEqual(load_release(self.layout, queued_id), queued_before)
+
     def test_a_new_request_still_refreshes_sizes_and_splits(self) -> None:
         stored = product.load(self.layout)
         product_response = json.dumps(
