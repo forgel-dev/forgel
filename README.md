@@ -314,8 +314,11 @@ in sessions: when the estimated prompt reaches the usable part of the window,
 Forgel writes durable state to `docs/program/agent/<task>.state.md` and starts a
 new session from it, telling the agent that the previous session ran out of
 context and which earlier actions, commands and observations the state leaves
-out. The model is told not to estimate tokens or ask to continue. The report
-shows the session count, handoffs and estimated usage. The window defaults to
+out. The handoff state never carries an observation that exceeds the context
+budget: a long observation is carried only as a bounded reference to pages kept
+in the run record, so an output larger than the context window never causes an
+endless handoff. The model is told not to estimate tokens or ask to continue.
+The report shows the session count, handoffs and estimated usage. The window defaults to
 1M tokens; tokens are counted with `tiktoken` when installed (`pip install
 'forgel[tokens]'`, included in the Docker image) and with a conservative
 fallback otherwise. A task left `running` by a crash is requeued at the next
@@ -920,9 +923,11 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
   release advance, each with the acceptance by which its delivery is judged.
 - [docs/agent-context.md](docs/agent-context.md) — what the agent that works a
   task is shown and may write: the bounds on its instructions, its conversation
-  history and a file it reads, the complete or paged command output every
-  reading role receives, the size a write may reach, and what the agent is told
-  at each boundary.
+  history and a file it reads, page-by-page delivery of any long single-step
+  observation (command output, file content, search results) with its first and
+  tail page and a manifest, paginated recall by character range, the handoff
+  state bounded by the context budget, the size a write may reach, and what the
+  agent is told at each boundary.
 
 ## Contributing
 
