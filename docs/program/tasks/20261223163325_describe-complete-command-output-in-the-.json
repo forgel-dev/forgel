@@ -1,0 +1,73 @@
+{
+  "id": "20261223163325_describe-complete-command-output-in-the-",
+  "title": "Describe complete command output in the project documentation",
+  "spec": "docs/program/specs/20261223163325_describe-complete-command-output-in-the-.md",
+  "summary": "The documentation that currently presents command output as bounded and states that it is truncated is corrected to describe the delivered behaviour: command output is delivered completely, or page by page with every part including the tail reachable, and the full output of a failed command is kept as an artifact for the roles that read it. No other behaviour is documented as truncated, and the correctness of the text is established by review.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The corrected account of command output",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Every role that reads command output and the recorded observation",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Accuracy of the statement and the limits of the change",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T16:33:25+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T16:33:25+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
