@@ -133,6 +133,46 @@ class WatchedCommandTest(unittest.TestCase):
         last = store.page(artifact, store.pages(artifact))
         self.assertIn("-TAIL-MARKER", last)
 
+    def test_a_successful_long_command_keeps_its_complete_output(self) -> None:
+        store = command_output.CommandOutputStore(self.cwd / "outputs")
+        argv = _python(
+            "import sys; sys.stdout.write("
+            "'BEGIN-MARKER-' + 'x' * 300000 + '-MIDDLE-MARKER-' "
+            "+ 'y' * 10000 + '-TAIL-MARKER')"
+        )
+        code, output = self.run_watched(
+            argv, judge=FakeJudge([]), preserve=store
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(output.endswith("-TAIL-MARKER"))
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertEqual(kept, output)
+        self.assertIn("BEGIN-MARKER-", kept)
+        self.assertIn("-MIDDLE-MARKER-", kept)
+        total = store.pages(artifact)
+        self.assertGreater(total, 1)
+        self.assertIn(
+            "-TAIL-MARKER", store.page(artifact, total)
+        )
+        self.assertEqual(
+            "".join(
+                store.page(artifact, number)
+                for number in range(1, total + 1)
+            ),
+            output,
+        )
+
+    def test_a_successful_short_command_leaves_no_artifact(self) -> None:
+        store = command_output.CommandOutputStore(self.cwd / "outputs")
+        code, _output = self.run_watched(
+            _python("print('ok')"), judge=FakeJudge([]), preserve=store
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(store.artifacts(), [])
+
     def test_a_hung_command_returns_the_output_captured_up_to_the_stop(
         self,
     ) -> None:

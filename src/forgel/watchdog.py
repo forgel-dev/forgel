@@ -1291,8 +1291,9 @@ def run_command(
     command's complete output: nothing is cut to a leading or trailing part.
     There is no deadline of the caller's own: a command that outlives the
     threshold is judged for liveness, and one the judge stops returns 137 with
-    its reason. When the command fails, its complete captured output is kept
-    in ``preserve`` so it outlives the run.
+    its reason. The complete captured output of a failed command, and of any
+    command whose output is longer than one page, is kept in ``preserve`` so it
+    outlives the run.
     """
 
     try:
@@ -1329,10 +1330,14 @@ def watch_process(
 
     capture = _Capture()
 
-    def keep_failed_output(code: int) -> None:
-        """Preserve the complete output of a failed command before returning."""
+    def keep_output(code: int) -> None:
+        """Preserve the complete output before returning.
 
-        if preserve is None or code == 0:
+        The store keeps every failed command's output and the complete output
+        of any command whose text is longer than one page, successful or not.
+        """
+
+        if preserve is None:
             return
         try:
             preserve.preserve(
@@ -1445,7 +1450,7 @@ def watch_process(
                         "process_tree": evidence.get("process_tree"),
                         "calls_without_answer": no_answer,
                     }
-                    keep_failed_output(137)
+                    keep_output(137)
                     return 137, (
                         "the watchdog stopped the command: "
                         + reason
@@ -1494,7 +1499,7 @@ def watch_process(
                     "busy_process": evidence.get("busy_process"),
                     "process_tree": evidence.get("process_tree"),
                 }
-                keep_failed_output(137)
+                keep_output(137)
                 return 137, (
                     "the watchdog stopped the command: "
                     + (verdict.reason or "no reason given")
@@ -1508,7 +1513,7 @@ def watch_process(
             next_check = check_started + interval
             evidence = None
         reader.join(timeout=5)
-        keep_failed_output(code)
+        keep_output(code)
         return code, capture.text()
     finally:
         observer.stop()

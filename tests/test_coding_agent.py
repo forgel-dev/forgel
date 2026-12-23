@@ -995,6 +995,38 @@ class CodingAgentTest(unittest.TestCase):
             "-TAIL-MARKER", store.page(artifact, store.pages(artifact))
         )
 
+    def test_a_successful_long_command_is_kept_in_the_project(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        action = {
+            "action": "run",
+            "command": [
+                sys.executable,
+                "-c",
+                "import sys; sys.stdout.write("
+                "'BEGIN-MARKER-' + 'z' * 300000 + '-MIDDLE-MARKER-' "
+                "+ 'w' * 5000 + '-TAIL-MARKER')",
+            ],
+        }
+        observation, command = agent._execute(
+            self.layout, self.repo, action, set()
+        )
+        self.assertEqual(command["exit_code"], 0)
+        self.assertIn("-MIDDLE-MARKER-", observation)
+        self.assertTrue(observation.endswith("-TAIL-MARKER"))
+        store = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertTrue(kept.startswith("BEGIN-MARKER-"))
+        self.assertIn("-MIDDLE-MARKER-", kept)
+        self.assertTrue(kept.endswith("-TAIL-MARKER"))
+        self.assertIn(
+            "-TAIL-MARKER", store.page(artifact, store.pages(artifact))
+        )
+
     def test_search_reads_a_nested_repository(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])

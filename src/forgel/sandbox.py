@@ -394,17 +394,18 @@ class DockerSession:
     def start(self) -> None:
         argv = self._run_argv()
         result = self.sandbox._run(argv, timeout=180)
+        output = (result.stdout or "") + (result.stderr or "")
+        if self.outputs is not None:
+            try:
+                self.outputs.preserve(
+                    command="docker " + " ".join(argv),
+                    exit_code=result.returncode,
+                    output=output,
+                )
+            except OSError:
+                pass
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "").strip()
-            if self.outputs is not None:
-                try:
-                    self.outputs.preserve(
-                        command="docker " + " ".join(argv),
-                        exit_code=result.returncode,
-                        output=(result.stdout or "") + (result.stderr or ""),
-                    )
-                except OSError:
-                    pass
             raise SandboxError(f"sandbox container failed to start: {detail}")
         self._running = True
         self.log(f"[sandbox] {self.project_id}: {self.name} ({self.image})")

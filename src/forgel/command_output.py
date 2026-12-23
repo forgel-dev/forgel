@@ -1,4 +1,4 @@
-"""Complete command output: pages and preserved artifacts of failed commands.
+"""Complete command output: pages and durable records of command output.
 
 A command the engine runs delivers its complete output; nothing is cut down to
 a leading or a trailing part. Output longer than one page stays obtainable in
@@ -7,8 +7,9 @@ page carries the tail, and all pages taken together are the complete text.
 
 The complete output of a failed command — a non-zero exit, a command the
 judge stopped, a command the sandbox refused — is preserved as an artifact of
-the project, independent of the run and of the process that ran it, and is
-read the same way.
+the project, independent of the run and of the process that ran it. The
+complete output of any command whose text is longer than one page is kept the
+same way whether the command succeeded or failed, and is read page by page.
 """
 
 from __future__ import annotations
@@ -73,7 +74,7 @@ def _slug(value: str) -> str:
 
 
 class CommandOutputStore:
-    """The preserved complete output of failed commands in one project."""
+    """The preserved complete output of long and failed commands in a project."""
 
     def __init__(self, directory: Path) -> None:
         self.directory = Path(directory)
@@ -88,9 +89,17 @@ class CommandOutputStore:
         command: str,
         exit_code: int,
         output: str,
-    ) -> Path:
-        """Keep the complete output of one failed command; returns its path."""
+    ) -> Path | None:
+        """Keep a command's complete output when it must outlive the run.
 
+        A failed command always keeps its complete output; a successful
+        command keeps it when the output is longer than one page. Returns the
+        record's path, or ``None`` when a successful command's output fits one
+        page and nothing is stored.
+        """
+
+        if exit_code == 0 and page_count(output) <= 1:
+            return None
         self.directory.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
         stem = f"{stamp}-{_slug(command)}-exit{exit_code}"
@@ -117,7 +126,7 @@ class CommandOutputStore:
         return path if path.is_absolute() else self.directory / path
 
     def read(self, artifact: Path | str) -> str:
-        """The complete preserved output of one failed command."""
+        """The complete preserved output of one command."""
 
         return self._resolve(artifact).read_text(encoding="utf-8")
 

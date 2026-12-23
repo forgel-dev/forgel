@@ -98,6 +98,46 @@ class PreservedArtifactTest(unittest.TestCase):
         assert artifact is not None
         self.assertEqual(later.read(artifact), self.body)
 
+    def test_a_successful_long_command_keeps_its_complete_output(self) -> None:
+        path = self.store.preserve(
+            command="python -m unittest", exit_code=0, output=self.body
+        )
+        self.assertIsNotNone(path)
+        assert path is not None
+        self.assertEqual(path.read_text(encoding="utf-8"), self.body)
+        last = self.store.page(path, self.store.pages(path))
+        self.assertIn("-TAIL-MARKER", last)
+
+    def test_a_successful_long_commands_record_outlives_the_run(self) -> None:
+        self.store.preserve(
+            command="python -m unittest", exit_code=0, output=self.body
+        )
+        later = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = later.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        self.assertEqual(later.read(artifact), self.body)
+        total = later.pages(artifact)
+        self.assertGreater(total, 1)
+        pages = [later.page(artifact, number) for number in range(1, total + 1)]
+        self.assertEqual("".join(pages), self.body)
+        self.assertIn("-TAIL-MARKER", pages[-1])
+
+    def test_a_successful_short_command_leaves_no_record(self) -> None:
+        path = self.store.preserve(
+            command="python -c pass", exit_code=0, output="ok\n"
+        )
+        self.assertIsNone(path)
+        self.assertEqual(self.store.artifacts(), [])
+
+    def test_a_failed_short_command_is_still_kept(self) -> None:
+        path = self.store.preserve(
+            command="false", exit_code=1, output="boom\n"
+        )
+        self.assertIsNotNone(path)
+        assert path is not None
+        self.assertEqual(self.store.read(path), "boom\n")
+
     def test_the_tail_is_reachable_page_by_page(self) -> None:
         artifact = self.store.preserve(
             command="python -m unittest", exit_code=1, output=self.body

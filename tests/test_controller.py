@@ -723,6 +723,60 @@ class ControllerTest(unittest.TestCase):
         self.assertGreater(total, 1)
         self.assertIn("TAIL-MARKER", store.page(artifact, total))
 
+    def test_a_successful_controller_run_keeps_its_complete_output(
+        self,
+    ) -> None:
+        from forgel import command_output
+        from forgel.controller import _tool_observation
+
+        repo = self.layout.repo_path("main")
+        write_text(
+            repo / "tests" / "test_long_pass.py",
+            "import sys\n"
+            "import unittest\n"
+            "\n"
+            "\n"
+            "class LongPassTest(unittest.TestCase):\n"
+            "    def test_passes(self):\n"
+            "        sys.stdout.write(\n"
+            "            'BEGIN-MARKER' + 'a' * 20000 + 'MIDDLE-MARKER'\n"
+            "            + 'b' * 20000 + 'TAIL-MARKER\\n'\n"
+            "        )\n"
+            "        sys.stdout.flush()\n"
+            "        self.assertTrue(True)\n",
+        )
+        observation = _tool_observation(
+            self.layout,
+            {
+                "action": "run",
+                "command": [
+                    "python3",
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    "tests",
+                    "-p",
+                    "test_long_pass.py",
+                ],
+            },
+            "main",
+            None,
+        )
+        self.assertIn("exit code 0", observation)
+        for marker in ("BEGIN-MARKER", "MIDDLE-MARKER", "TAIL-MARKER"):
+            self.assertIn(marker, observation)
+        store = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        body = store.read(artifact)
+        for marker in ("BEGIN-MARKER", "MIDDLE-MARKER", "TAIL-MARKER"):
+            self.assertIn(marker, body)
+        total = store.pages(artifact)
+        self.assertGreater(total, 1)
+        self.assertIn("TAIL-MARKER", store.page(artifact, total))
+
     def test_the_task_context_carries_the_agent_state_and_actions(
         self,
     ) -> None:

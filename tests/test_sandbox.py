@@ -119,6 +119,25 @@ class RecordingSandbox(DockerSandbox):
                     ),
                     preserve=preserve,
                 )
+            if target == "loud-ok":
+                return watchdog.run_command(
+                    [
+                        sys.executable,
+                        "-c",
+                        "import sys; sys.stdout.write("
+                        "'BEGIN-MARKER-' + 'y' * 300000 + "
+                        "'-MIDDLE-MARKER-' + 'z' * 1000 + '-TAIL-MARKER')",
+                    ],
+                    cwd=str(self.settings.home),
+                    env=None,
+                    context=CallContext(
+                        kind="sandbox command",
+                        caller="sandbox",
+                        detail="loud-ok",
+                        cwd=str(self.settings.home),
+                    ),
+                    preserve=preserve,
+                )
             return 0, "ok\n"
         return 0, ""
 
@@ -354,6 +373,29 @@ class SessionTest(unittest.TestCase):
             last = store.page(artifact, store.pages(artifact))
             self.assertIn("-TAIL-MARKER", last)
 
+    def test_a_successful_sandbox_command_keeps_its_complete_output(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sandbox, layout, _repo = self._sandbox(root)
+            with sandbox.session(
+                layout, Environment(image="python:3.12-slim"), "proj", "main"
+            ) as session:
+                code, output = session.run(["loud-ok"])
+            self.assertEqual(code, 0)
+            self.assertTrue(output.startswith("BEGIN-MARKER-"))
+            self.assertTrue(output.endswith("-TAIL-MARKER"))
+            store = command_output.CommandOutputStore.for_layout(layout)
+            artifact = store.latest()
+            self.assertIsNotNone(artifact)
+            assert artifact is not None
+            kept = store.read(artifact)
+            self.assertEqual(kept, output)
+            self.assertIn("-MIDDLE-MARKER-", kept)
+            last = store.page(artifact, store.pages(artifact))
+            self.assertIn("-TAIL-MARKER", last)
+
     def test_a_failing_setup_stops_the_container(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -410,6 +452,49 @@ class SessionTest(unittest.TestCase):
             self.assertIsNotNone(artifact)
             assert artifact is not None
             self.assertIn("-TAIL-MARKER", store.read(artifact))
+
+    def test_a_successful_start_with_long_output_keeps_it_whole(
+        self,
+    ) -> None:
+        class Loud(RecordingSandbox):
+            def _run(
+                self,
+                argv: list[str] | tuple[str, ...],
+                timeout: float,
+                input_text: str | None = None,
+            ) -> subprocess.CompletedProcess[str]:
+                command = list(argv)
+                self.calls.append(command)
+                if command and command[0] == "version":
+                    return _result(0, "27.5.1\n")
+                if command and command[0] == "run":
+                    return _result(
+                        0,
+                        "BEGIN-MARKER-"
+                        + "r" * 20_000
+                        + "-TAIL-MARKER",
+                    )
+                return _result(0, "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            layout = ProjectLayout(root=root, kind="legacy")
+            (root / "main").mkdir()
+            sandbox = Loud(_settings(root))
+            session = sandbox.session(
+                layout, Environment(image="python:3.12-slim"), "proj", "main"
+            )
+            session.start()
+            session.stop()
+            store = command_output.CommandOutputStore.for_layout(layout)
+            artifact = store.latest()
+            self.assertIsNotNone(artifact)
+            assert artifact is not None
+            kept = store.read(artifact)
+            self.assertIn("BEGIN-MARKER-", kept)
+            self.assertTrue(kept.endswith("-TAIL-MARKER"))
+            last = store.page(artifact, store.pages(artifact))
+            self.assertIn("-TAIL-MARKER", last)
 
     def test_a_command_the_judge_stops_ends_the_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from forgel import command_output
 from forgel.model import ScriptedModelClient
 from forgel.repo_init import RepoInitAgent
 
@@ -131,6 +132,40 @@ class RepoInitAgentTest(unittest.TestCase):
             ["python3 -m unittest discover -s tests"],
         )
         self.assertTrue((self.repo / "tests" / "__init__.py").exists())
+
+    def test_a_successful_long_command_keeps_its_complete_output(self) -> None:
+        store = command_output.CommandOutputStore(self.repo / "outputs")
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "run",
+                        "command": [
+                            "python3",
+                            "-c",
+                            "import sys; sys.stdout.write("
+                            "'BEGIN-MARKER-' + 'r' * 30000 "
+                            "+ '-TAIL-MARKER')",
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {"action": "done", "test": ["python3 -c pass"]}
+                ),
+            ]
+        )
+        agent = RepoInitAgent(
+            client, "model", log=lambda _m: None, outputs=store
+        )
+        agent.commands(self.repo, "main", allow_write=False)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertIn("BEGIN-MARKER-", kept)
+        self.assertTrue(kept.endswith("-TAIL-MARKER"))
+        last = store.page(artifact, store.pages(artifact))
+        self.assertIn("-TAIL-MARKER", last)
 
     def test_no_model_client_returns_an_empty_list(self) -> None:
         agent = RepoInitAgent(None, "model", log=lambda _m: None)

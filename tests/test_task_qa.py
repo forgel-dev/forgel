@@ -638,6 +638,40 @@ class TaskQATest(unittest.TestCase):
         last = store.page(artifact, store.pages(artifact))
         self.assertIn("-TAIL-MARKER", last)
 
+    def test_a_successful_test_command_keeps_its_complete_output(self) -> None:
+        body = (
+            "BEGIN-MARKER-"
+            + "S" * 300_000
+            + "-MIDDLE-MARKER-"
+            + "T" * 10_000
+            + "-TAIL-MARKER"
+        )
+        task = self._task(
+            [
+                "python",
+                "-c",
+                "import sys; sys.stdout.write('" + body + "')",
+            ]
+        )
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "pass", result.output)
+        store = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertIn("BEGIN-MARKER-", kept)
+        self.assertIn("-MIDDLE-MARKER-", kept)
+        self.assertIn("-TAIL-MARKER", kept)
+        last = store.page(artifact, store.pages(artifact))
+        self.assertIn("-TAIL-MARKER", last)
+
     def test_a_failing_task_test_fails_the_task(self) -> None:
         task = self._task(
             ["python", "-c", "import sys; sys.exit(5)"]
