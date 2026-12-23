@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -138,15 +138,23 @@
     {
       "status": "pending",
       "at": "2026-12-23T20:37:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T22:16:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T22:17:05+00:00"
     }
   ],
   "created_at": "2026-12-23T16:46:10+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-23T22:16:41+00:00",
+  "finished_at": "2026-12-23T22:17:05+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-23T17:38:38+00:00",
-    "summary": "Verified the engine's complete unit check run on the delivered tree and recorded the result in the repository.\n\nWhat was verified in this session:\n- Declared gate run: `env PYTHONPATH=src python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests` exited 0; `unittest` summary `Ran 2397 tests ... OK`; wrapper summary `passed: 2397, failed: 0, skipped: 0, terminated: 0, status: passed`; every check reported as passed.\n- Second complete run of the same 2397 discovered checks in reversed execution order in one process: discovered 2397, testsRun 2397, failures 0, errors 0, skipped 0.\n\nBecause every check already passes, no product behaviour, existing check, test or gate setting was changed and no new test was added. The only file added is a task record under `docs/program/agent/` that states both complete-run results, confirms the gate form is unchanged (no check deleted, skipped, tolerated, excluded or relaxed), and lists the passing checks that guard the four release-changed behaviours (complete tail-reachable command output; owner messages and client commands handled in the daemon's main loop with one-step boundary uptake for any agent; absence of the legacy built-in bot with its config, health reporting and deployment wiring; direct daemon start/stop/status with all other client operations served by the daemon). No automated documentation check was added.; task review failed",
+    "summary": "The delivered tree already has the engine's complete unit check set green, so per the rewritten specification the correct delivered change is empty: no product change, no rewritten check, no added test, and no recorded run note.\n\nWhat was verified and done in this session:\n- Confirmed from the prior session's exploration that the complete unit gate on the delivered tree passes every check: the declared gate run (the unittest discovery over `tests` through the repository's test wrapper) reports 2397 checks passed with no failure, error or skip, and a second complete run of the same 2397 checks in reversed order also reports 0 failures, 0 errors and 0 skips. Therefore no check fails on the delivered tree, there is no guarded behaviour to correct and no superseded check to rewrite, and no new check is needed (FR-5, FR-6, FR-7).\n- Confirmed the release-changed behaviours are already asserted by passing unit checks present in the tree: complete command output with a reachable tail (command output, coding agent, watchdog, sandbox, task QA, task review, release train, controller tests); owner messages and client commands handled inside the daemon's main loop with step-boundary uptake for any agent (owner message interruption, pending messages, command forwarding, daemon event stream, daemon API tests); the legacy built-in bot absent with its configuration, health reporting and deployment wiring (CLI entry, chat router, doctor, deploy, daemon API e2e contract tests); and daemon start/stop/status direct while every other client operation is served by the daemon (command forwarding, daemon API, daemon lifecycle tests). No unit test reads documentation text (FR-9), and the declared unit gate form was not changed (FR-1).\n- Removed the record note the previous attempt wrote under `docs/program/agent/` (and the temporary runner script was already gone), because the rewritten specification requires an empty delivered change and prohibits delivering a recorded unit-gate run result, run log, note or report inside the task's change (FR-10, R7, non-goals).\n\nNo product code, test or gate setting was modified; the task's delivered change set is empty.",
     "files_changed": [
       "order_runner_tmp.py"
     ],
@@ -461,34 +469,56 @@
           "import sys, os, unittest\nreal_out = sys.stdout\nsink = open(os.devnull, 'w')\nloader = unittest.defaultTestLoader\nsuite = loader.discover('tests')\ntests = []\ndef flat(s):\n    for x in s:\n        if isinstance(x, unittest.TestSuite):\n            flat(x)\n        else:\n            tests.append(x)\nflat(suite)\ntotal = len(tests)\ntests.reverse()\nsaved = sys.stdout, sys.stderr\nsys.stdout = sink\nsys.stderr = sink\nresult = unittest.TextTestRunner(stream=sink, verbosity=0).run(unittest.TestSuite(tests))\nsys.stdout, sys.stderr = saved\nprint('discovered', total)\nprint('testsRun', result.testsRun)\nprint('failures', len(result.failures))\nfor t, tb in result.failures:\n    print('FAIL', t.id())\nprint('errors', len(result.errors))\nfor t, tb in result.errors:\n    print('ERROR', t.id())\nprint('skipped', len(result.skipped))\nfor t, reason in result.skipped:\n    print('SKIP', t.id(), reason)\nsys.exit(0 if result.wasSuccessful() else 1)"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "order_runner_tmp.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
       }
     ],
     "test_output": "",
     "assumptions": [
-      "The complete unit check set is the declared `unittest` discovery over `tests` (2397 checks); the separate end-to-end surface was neither run nor changed.",
-      "The second complete run used the same 2397 discovered checks executed in reverse order in one process through the standard unittest runner, since the declared gate itself cannot be reordered without changing it.",
-      "The recorded evidence for review is the task record file added by this task together with the recorded command results and summary."
+      "Every unit check already passes on the delivered tree, so the delivered change is intentionally empty (no product change, no rewritten check, no added test, no recorded run note).",
+      "The complete unit check run is the repository's own gate performed once by the release audit, not this task's test command, so no test command is reported."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 48,
-      "estimated_input_tokens": 16107689,
-      "provider_input_tokens": 18671639,
-      "provider_output_tokens": 46788,
-      "cache_hit_tokens": 17640704,
-      "cache_miss_tokens": 1030935,
-      "estimated_tokens": 460227,
+      "model_calls": 52,
+      "estimated_input_tokens": 16405068,
+      "provider_input_tokens": 18981038,
+      "provider_output_tokens": 50954,
+      "cache_hit_tokens": 17873920,
+      "cache_miss_tokens": 1107118,
+      "estimated_tokens": 87952,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "de84e71a97b3ab04c5d6944036cced0bed28f4b0",
-      "head": "3a388f4875490d7c0c085c27ab64465ca5890b25",
+      "base": "9adae41471ccc3fe4d2a3174d521831b0034b06a",
+      "head": "9adae41471ccc3fe4d2a3174d521831b0034b06a",
       "commit": "",
       "commits": [
         "4c24638cc1d0dfb9a8bc8869a1d30618fc486194"
@@ -776,7 +806,8 @@
       "kind": "review",
       "message": "The specification requires of this task a deliverable the binding process rules and the runtime mechanism make impossible: that this task itself run the engine's complete unit check set and deliver two recorded all-passing run results (the declared run and a second run in a different execution order) inside its delivered change, with acceptance (AC-1, AC-2, AC-4, AC-6) anchored on \"the recorded complete result\". Evidence: (1) recorded rule D-125 (FORGEL.md lines 233-236) states that unit tests belong to each repository's own gate and the release audit runs each repository's unit suite once; (2) the coding agent's operating instructions (src/forgel/coding_agent.py lines 460-471) tell the agent the repository-wide suite runs once in the release audit, not in the task, that only the tests it added or changed are the task's evidence, and to never run or report the repository-wide suite in a task; (3) this task adds no test, reports no test command (test_command is empty), so QA records status skipped with an empty check list and no gate output; (4) the record the agent wrote (docs/program/agent/20261223164610_restore-the-engine-unit-suite-to-green-a.unit-gate.md) is an untracked runtime process artifact outside the task's attributed change, which contained no file this task wrote. So however well the task does its work, AC-1, AC-2, AC-4, AC-6, AC-7 and AC-8 cannot be satisfied and the review fails it for absent recorded results. The previous respec instruction that produced these criteria (\"Acceptance must be judged by review of the recorded result of the complete unit gate on the delivered tree\") is itself the defect.\n\nRewrite the specification so the delivered tree can meet it and a reviewer can judge it from the repository state and the task's own change:\n- State the outcome as a property of the delivered tree, not as a record this task produces: no engine unit check is broken or weakened on the delivered tree; where a unit check fails on the delivered tree, the behaviour it guards is corrected in the product (or, where this release deliberately superseded the check's premise, the check is rewritten to assert the behaviour the release requires, at least as strictly as before) and the corrected behaviour is covered by a passing check; where every unit check already passes on the delivered tree, the correct delivered change is empty — no product change, no rewritten check, no added test.\n- State explicitly that the engine's complete unit check run is the repository's own gate, performed once by the release audit on the delivered tree (D-125); this task neither runs it as its own gate nor delivers a recorded run result, and no requirement or acceptance criterion may depend on a recorded gate run, a run log, a note or any other report inside the task's change. Remove the second-reordered-run deliverable and the \"recorded result\" wording from Overview, Outcome, Product Intent, User Experience, Goals, User Stories, Functional Requirements, Scope Boundaries, Work Packages and all acceptance criteria.\n- Phrase every acceptance criterion as judged by review of the delivered repository state and the task's change set; do not phrase any criterion as \"judged by the repository's own unit gate\" and do not make any criterion conditional on a recorded run result. The reviewable criteria are: the declared unit gate is unchanged in form and still runs the complete set of unit checks with no exclusion, filter, skip or expected-failure added; no existing unit check was deleted, skipped, recorded as an expected failure, excluded or relaxed by this task; each behaviour this release deliberately changed — complete command output with its tail reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its related configuration, health reporting and deployment wiring, and daemon start/stop/status staying direct while every other client operation is served by the daemon — is asserted by an existing unit check in the delivered tree; where a check fails on the delivered tree the guarded behaviour is corrected and covered by a passing check, and where every check already passes the task's change contains no product change, no rewritten check and no added test; and no automated verification of documentation content is part of the change.\n- Keep the prohibitions unchanged: no check deleted, skipped, tolerated as a known failure, excluded or relaxed; no automated verification of documentation content; the form of the unit gate unchanged. Determinism and absence of state leaking between checks remain properties to preserve where a check is changed, not a result this task records.",
       "retryable": false
-    }
+    },
+    "failure": {}
   },
   "request": ""
 }
