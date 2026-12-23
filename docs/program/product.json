@@ -851,6 +851,126 @@
       "decision": "The watchdog behaviour is identical, fully the same, on the command path and on the model path.",
       "source": "Owner message, latest replan request item 3.",
       "supersedes": ""
+    },
+    {
+      "id": "D-136",
+      "decision": "Встроенный Telegram-бот в движке — легаси и подлежит удалению; его заменит новый бот в отдельном репозитории (в текущем релизе новый бот не создаётся).",
+      "source": "Сообщение владельца, пункт 1 запроса на рефакторинг взаимодействия клиентов с демоном (D-116).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-137",
+      "decision": "Создаётся отдельный документированный слой daemon API на основе текущего взаимодействия клиентов с движком: операции, результаты, ошибки, поток событий в реальном времени, вопросы и ответы, прерывание запроса и версионирование протокола.",
+      "source": "Сообщение владельца, пункт 2 запроса на рефакторинг (D-124).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-138",
+      "decision": "Жизненный цикл демона (start, stop, status) остаётся прямыми CLI-операциями; все клиентские операции идут через daemon API.",
+      "source": "Сообщение владельца, пункт 2 запроса на рефакторинг (D-112).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-139",
+      "decision": "Параметрические машиночитаемые CLI-команды перестают быть точкой входа клиента: клиентские операции идут через daemon API, а CLI сохраняет операции жизненного цикла демона.",
+      "source": "Сообщение владельца, пункты 2 и 4 запроса на рефакторинг (D-127).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-140",
+      "decision": "Все пользовательские сообщения и CLI-команды обрабатываются внутри основного цикла демона, CLI только перенаправляет вызов; пользовательское сообщение прерывает фоновую работу после одного завершённого шага для любого агента, а чат-агент решает маршрутизацию запроса.",
+      "source": "Ранее записанное сообщение владельца о переносе обработки пользовательских сообщений и CLI-команд в демон (D-120).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-141",
+      "decision": "Движок разрешено изменять, если это требуется для достижения цели.",
+      "source": "Ранее записанное сообщение владельца (D-121).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-142",
+      "decision": "Правила e2e обязательны для планов, спецификаций, критериев приёмки, реализации, QA, ревью и аудита релиза: детерминированный проверяемый исход каждого сценария и полный сброс состояния между сценариями или группами с соразмерной ценой сброса.",
+      "source": "Ранее записанное сообщение владельца (D-122).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-143",
+      "decision": "Автоматические тесты, читающие файлы документации, запрещены; корректность документации устанавливается ревью текста.",
+      "source": "Ранее записанные сообщения владельца (D-123).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-144",
+      "decision": "Любой тест на любом этапе (внутри задачи, QA, аудит, e2e) запускается только через одну внутреннюю обёртку, выдающую структурированные события прогресса в реальном времени для watchdog.",
+      "source": "Сообщение владельца, пункт 1 запроса на перепланирование с тестовой средой (D-129).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-145",
+      "decision": "Правило настройки тестовой среды: первым шагом адаптер под обёртку; тесты идут в том же потоке с выводом в stdout или файл в реальном времени, без накопленного буфера, и одновременно конвертируются во внутренний формат; пресетов нет, отсутствующая среда создаётся в требуемой форме.",
+      "source": "Сообщение владельца, пункт 2 запроса на перепланирование (D-130).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-146",
+      "decision": "Единая обёртка вызывает любые тесты на любом этапе (работа над задачей, QA, аудит, e2e), а тестовая среда проекта перенастраивается на адаптер этой обёртки.",
+      "source": "Сообщение владельца, пункты 3 и 4 запроса на перепланирование (D-131).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-147",
+      "decision": "Все существующие задачи текущего релиза сохраняются; исправление watchdog добавляется новой задачей, а не заменяет уже существующую работу.",
+      "source": "Сообщение владельца, запрос на перепланирование с исправлением watchdog (D-132).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-148",
+      "decision": "При некорректном ответе модели без валидного вердикта рантайм переспрашивает модель до получения корректного вердикта.",
+      "source": "Сообщение владельца, пункт 1 запроса на исправление watchdog (D-133).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-149",
+      "decision": "При полном отсутствии ответа модели (недоступность или зависание, например десять минут) действует существующий счётчик: после 5 вызовов без ответа (именно без ответа, а не без вердикта) рантайм останавливает процесс.",
+      "source": "Сообщение владельца, пункт 2 запроса на исправление watchdog (D-134).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-150",
+      "decision": "Поведение watchdog одинаково, полностью идентично, на командном и модельном пути.",
+      "source": "Сообщение владельца, пункт 3 запроса на исправление watchdog (D-135).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-151",
+      "decision": "Три задачи, созданные аудитом из находок по будущим релизам (SDK, Forgel Code на SDK, новый Telegram-бот), отменены как не входящие в скоуп текущего релиза; другие задачи и записи дорожной карты не тронуты.",
+      "source": "Сообщения владельца «Отмени в текущем релизе три задачи…» (дважды, для разных наборов идентификаторов).",
+      "supersedes": ""
+    },
+    {
+      "id": "D-152",
+      "decision": "Три записи дорожной карты («SDK for the daemon API in its own new repository», «Forgel Code rewritten on the SDK», «New Telegram bot in its own new repository over the SDK») временно убраны; владелец вернёт их позже; ничего не планировать и не создавать.",
+      "source": "Сообщение владельца «Убери из дорожной карты будущих релизов три записи…».",
+      "supersedes": ""
+    },
+    {
+      "id": "D-153",
+      "decision": "Перепланировка существующего релиза ограничена только этим релизом: sizing не запускается, описание продукта, дорожная карта и другие релизы не изменяются.",
+      "source": "Сообщение владельца «Перепланировка существующего релиза должна относиться только к этому одному релизу…».",
+      "supersedes": ""
+    },
+    {
+      "id": "D-154",
+      "decision": "Текущий релиз перепланируется с сохранением всех существующих требований и задач без изменений; добавляется только одно новое требование — убрать жёсткие обрезки вывода команд.",
+      "source": "Последнее сообщение владельца «Перепланируй текущий релиз. Все существующие требования и задачи релиза оставь без изменений — только добавь новое требование…».",
+      "supersedes": ""
+    },
+    {
+      "id": "D-155",
+      "decision": "Жёсткие обрезки вывода команд по символам убираются: полный вывод доходит до всех читающих ролей целиком или постранично с доступом к хвосту, при неуспешной команде сохраняется артефактом, тесты проверяют дохождение хвоста до аудита, QA и контекста, а документация не описывает обрезку как норму; другие места обрезки, скрывающие хвост, тоже проверяются и исправляются.",
+      "source": "Последнее сообщение владельца, новое требование к перепланируемому релизу.",
+      "supersedes": ""
     }
   ],
   "roadmap": {
@@ -860,6 +980,13 @@
         "status": "recorded later release",
         "release": "",
         "functionality": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
+        "request_digest": ""
+      },
+      {
+        "title": "Parallel work on several projects inside one daemon",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
         "request_digest": ""
       }
     ]
