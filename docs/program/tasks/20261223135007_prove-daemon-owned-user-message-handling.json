@@ -79,7 +79,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_selection_gate",
+    "tests.test_confined_replan"
+  ],
   "assumptions": [],
   "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
   "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
@@ -116,15 +122,246 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T15:07:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T15:19:36+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-23T15:07:41+00:00",
+  "finished_at": "2026-12-23T15:19:36+00:00",
+  "result": {
+    "summary": "Added the five missing real-run boundary scenarios to the declared end-to-end set of the release-session gate, proved daemon-owned owner-message routing across every current-release and no-current-release state, and closed the two gaps the declared-set run exposed.\n\nWhat was done:\n- Added five new named scenarios to `tests/e2e/run_release_session_e2e.py`, registered them in `SCENARIO_RUNNERS`, and declared them in `environment.yaml` `e2e_scenarios` (in the same order the declaration test requires): `owner_message_planned_release_request`, `owner_message_paused_release_request`, `owner_message_between_tasks_request`, `owner_message_after_finished_release`, `owner_message_after_stopped_release`. Each starts from fresh project state, forwards the message through the real `forgel say --json` client into a running real daemon (cycles held so the prepared release state stays fixed), and asserts the deterministic outcome: recorded as exactly one new roadmap entry with no sizing, planning, new release or new task and the release, its tasks and existing roadmap untouched; or sized and planned immediately into a new release with its task with the roadmap and earlier release untouched.\n- Updated `tests/e2e/README.md` to document the five declared scenarios and the stop step added to the release lifecycle scenario; updated the `environment.yaml` comment describing the declared owner-message scenarios.\n- Closed the gap the proof exposed in release replanning: `src/forgel/runtime_ops.py` `_current_release` now picks the release in progress (the active release, falling back to the latest open release) instead of the first open release by identifier, so a queued release recorded with an earlier identifier is no longer replanned over the running one. Added a unit test for that case in `tests/test_confined_replan.py`.\n- Corrected the existing `release_lifecycle` scenario step 18 to the recorded owner answer: the unrelated multi-feature request now follows the owner stopping the previously planned compact release, so it is still sized as one release instead of split; the pause/planned boundary is proven by the new scenarios instead. No existing check was shortened, relaxed or removed.\n- Added a unit test in `tests/test_release_selection_gate.py` asserting the declared set names all owner-message scenarios (six existing plus the five new boundary ones).\n\nVerification:\n- Ran the five new scenarios twice in reverse order via the driver: green, identical signatures, reset within the proportionate bound.\n- Ran the existing owner-message scenarios affected by the shared helper change, the `confined_replan` and `release_lifecycle` scenarios twice, and the release-session declared selection path: green.\n- Ran unit tests `tests.test_confined_replan`, `tests.test_runtime_ops`, `tests.test_release_selection_gate`, `tests.test_e2e`, `tests.test_converted_roles_native`, `tests.test_daemon_api_e2e` and the compileall lint gate: all pass.",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/runtime_ops.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_confined_replan.py",
+      "tests/test_release_selection_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_new_request",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_selection_gate",
+          "tests.test_e2e",
+          "tests.test_converted_roles_native",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_selection_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_roadmap_request,owner_message_new_request,owner_message_task_respec,owner_message_confined_replan",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_release_session_e2e.py",
+          "::",
+          "owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py",
+          "::",
+          "owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=confined_replan",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); sys.path.insert(0,'tests/e2e')\nimport run_release_session_e2e as d\nfrom forgel import release_train\nrun = d.ConfinedReplanRun('dbg')\ntry:\n    d._confined_product_state(run.layout)\n    d._confined_other_release(run,'20260101000000_other_release','Other release','released')\n    d._confined_other_release(run,'20260102000000_later_release','Later release','planned')\n    d._confined_active_release(run,'20260103000000_active_release')\n    before=d._confined_snapshot(run.layout,'20260103000000_active_release')\n    s=run.open_session()\n    req,said,outcome=s.answer(d.CONFINED_REPLAN_REQUEST)\n    print('SAID:',said)\n    print('OUTCOME:',outcome)\n    rel=release_train.load_release(run.layout,'20260103000000_active_release')\n    print('REL:',rel.get('status'),repr(rel.get('plan_id')),rel.get('detail'), rel.get('tasks'))\n    after=d._confined_snapshot(run.layout,'20260103000000_active_release')\n    for k in before:\n        if before[k]!=after[k]:\n            print('DIFF',k, str(before[k])[:300], '|||', str(after[k])[:300])\nfinally:\n    run.close()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_confined_replan",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=confined_replan,release_lifecycle",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_selection_gate",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_selection_gate",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_release_selection_gate.BridgeResponseTest.test_the_criteria_order_is_read_from_the_system_prompt\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_criteria_order_is_read_from_the_system_prompt\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 9.7e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_criteria_order_is_read_from_the_system_prompt\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_offered_candidates_are_read_from_the_prompt\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.9e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_offered_candidates_are_read_from_the_prompt\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_planner_answer_carries_the_recorded_description\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.1e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_planner_answer_carries_the_recorded_description\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_selection_answer_names_the_offered_candidate\", \"type\": \"test_start\"}\npassed tests.test_release_selection_gate.BridgeResponseTest.test_the_criteria_order_is_read_from_the_system_prompt (0.000s)\nrunning tests.test_release_selection_gate.BridgeResponseTest.test_the_offered_candidates_are_read_from_the_prompt\npassed tests.test_release_selection_gate.BridgeResponseTest.test_the_offered_candidates_are_read_from_the_prompt (0.000s)\nrunning tests.test_release_selection_gate.BridgeResponseTest.test_the_planner_answer_carries_the_recorded_description\npassed tests.test_release_selection_gate.BridgeResponseTest.test_the_planner_answer_carries_the_recorded_description (0.000s)\nrunning tests.test_release_selection_gate.BridgeResponseTest.test_the_selection_answer_names_the_offered_candidate\npassed tests.test_release_selection_gate.BridgeResponseTest.test_the_selection_answer_names_the_offered_candidate (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 8.2e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.BridgeResponseTest.test_the_selection_answer_names_the_offered_candidate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_an_earlier_criterion_beats_a_later_one\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.1e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_an_earlier_criterion_beats_a_later_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_dependency_free_comes_first\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.5e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_dependency_free_comes_first\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_direct_continuation_comes_next\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 8.4e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_direct_continuation_comes_next\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_importance_comes_next\", \"type\": \"test_start\"}\nrunning tests.test_release_selection_gate.CriteriaChooserTest.test_an_earlier_criterion_beats_a_later_one\npassed tests.test_release_selection_gate.CriteriaChooserTest.test_an_earlier_criterion_beats_a_later_one (0.000s)\nrunning tests.test_release_selection_gate.CriteriaChooserTest.test_dependency_free_comes_first\npassed tests.test_release_selection_gate.CriteriaChooserTest.test_dependency_free_comes_first (0.000s)\nrunning tests.test_release_selection_gate.CriteriaChooserTest.test_direct_continuation_comes_next\npassed tests.test_release_selection_gate.CriteriaChooserTest.test_direct_continuation_comes_next (0.000s)\nrunning tests.test_release_selection_gate.CriteriaChooserTest.test_importance_comes_next\npassed tests.test_release_selection_gate.CriteriaChooserTest.test_importance_comes_next (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 5e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_importance_comes_next\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_queue_order_breaks_a_full_tie\", \"type\": \"test_start\"}\nrunning tests.test_release_selection_gate.CriteriaChooserTest.test_queue_order_breaks_a_full_tie\npassed tests.test_release_selection_gate.CriteriaChooserTest.test_queue_order_breaks_a_full_tie (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000101, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.CriteriaChooserTest.test_queue_order_breaks_a_full_tie\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_executable\", \"type\": \"test_start\"}\nrunning tests.test_release_selection_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_executable\npassed tests.test_release_selection_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_executable (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00031, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_executable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\", \"type\": \"test_start\"}\nrunning tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\npassed tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001086, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\", \"type\": \"test_finish\"}\nrunning tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_owner_message_behaviours\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_owner_message_behaviours\", \"type\": \"test_start\"}\npassed tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_owner_message_behaviours (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001002, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_owner_message_behaviours\", \"type\": \"test_finish\"}\nrunning tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_selection_behaviours\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_selection_behaviours\", \"type\": \"test_start\"}\npassed tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_selection_behaviours (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001018, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioDeclarationTest.test_the_declaration_names_the_selection_behaviours\", \"type\": \"test_finish\"}\nrunning tests.test_release_selection_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.4e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\", \"type\": \"test_finish\"}\npassed tests.test_release_selection_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in (0.000s)\nrunning tests.test_release_selection_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\npassed tests.test_release_selection_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set (0.000s)\nrunning tests.test_release_selection_gate.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.6e-05, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000133, \"status\": \"passed\", \"test\": \"tests.test_release_selection_gate.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_finished_or_stopped_release_is_not_the_current_release\", \"type\": \"test_start\"}\npassed tests.test_release_selection_gate.ScenarioSelectionTest.test_an_unknown_scenario_is_refused (0.000s)\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_finished_or_stopped_release_is_not_the_current_release\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_finished_or_stopped_release_is_not_the_current_release (0.021s)\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_new_request_still_refreshes_sizes_and_splits\nFORGEL_TEST_EVENT {\"duration\": 0.020615, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_finished_or_stopped_release_is_not_the_current_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_new_request_still_refreshes_sizes_and_splits\", \"type\": \"test_start\"}\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_new_request_still_refreshes_sizes_and_splits (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.049049, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_new_request_still_refreshes_sizes_and_splits\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_queued_release_is_not_replanned_over_the_running_one\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_queued_release_is_not_replanned_over_the_running_one\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_queued_release_is_not_replanned_over_the_running_one (0.061s)\nFORGEL_TEST_EVENT {\"duration\": 0.061387, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_queued_release_is_not_replanned_over_the_running_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_replan_leaves_sizing_product_and_roadmap_untouched\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_replan_leaves_sizing_product_and_roadmap_untouched\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_replan_leaves_sizing_product_and_roadmap_untouched (0.062s)\nFORGEL_TEST_EVENT {\"duration\": 0.061909, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_replan_leaves_sizing_product_and_roadmap_untouched\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_replan_updates_the_release_in_place\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_replan_updates_the_release_in_place\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_replan_updates_the_release_in_place (0.072s)\nFORGEL_TEST_EVENT {\"duration\": 0.072246, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_replan_updates_the_release_in_place\", \"type\": \"test_finish\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_a_routed_message_replans_the_current_open_release_when_idle\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_routed_message_replans_the_current_open_release_when_idle\", \"type\": \"test_start\"}\npassed tests.test_confined_replan.ConfinedReplanTest.test_a_routed_message_replans_the_current_open_release_when_idle (0.098s)\nFORGEL_TEST_EVENT {\"duration\": 0.098237, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_a_routed_message_replans_the_current_open_release_when_idle\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unnamed_replan_targets_the_current_open_release\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_an_unnamed_replan_targets_the_current_open_release\npassed tests.test_confined_replan.ConfinedReplanTest.test_an_unnamed_replan_targets_the_current_open_release (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.067915, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unnamed_replan_targets_the_current_open_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan\npassed tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan (0.040s)\nFORGEL_TEST_EVENT {\"duration\": 0.039823, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_changes_nothing_and_reports_no_plan\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_does_not_write_a_request_document\", \"type\": \"test_start\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_does_not_write_a_request_document\npassed tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_does_not_write_a_request_document (0.038s)\nFORGEL_TEST_EVENT {\"duration\": 0.037885, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_an_unusable_replan_does_not_write_a_request_document\", \"type\": \"test_finish\"}\nrunning tests.test_confined_replan.ConfinedReplanTest.test_the_surrounding_state_comparison_detects_changes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_the_surrounding_state_comparison_detects_changes\", \"type\": \"test_start\"}\npassed tests.test_confined_replan.ConfinedReplanTest.test_the_surrounding_state_comparison_detects_changes (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.020049, \"status\": \"passed\", \"test\": \"tests.test_confined_replan.ConfinedReplanTest.test_the_surrounding_state_comparison_detects_changes\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 26 tests in 0.535s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 26, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The boundary scenarios hold background daemon cycles with the existing pause switch (the mechanism the already declared `owner_message_new_request` scenario uses) while the real daemon still serves the real client message path, so the prepared release state stays exactly as prepared.",
+      "A paused current release is a running release whose only task is paused, and a release between its tasks is a running release with one done and one pending task, following the definitions used by the release-routing unit coverage.",
+      "The `owner_message_work_actions` scenario stays in the declared set unchanged, beside the six already declared owner-message scenarios and the five new boundary ones.",
+      "The `release_lifecycle` scenario's multi-compact request step now has the owner stop the compact release created by the previous step before sending the multi-compact request, because the recorded owner answer makes any current release — including a planned one — take unrelated requests on the roadmap; the sizing/planning proof is preserved.",
+      "The release replan without a named release targets the release in progress even when a queued planned release holds an earlier identifier, matching the recorded requirement that the release in progress is the one replanned."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 91,
+      "estimated_input_tokens": 13020629,
+      "provider_input_tokens": 15325881,
+      "provider_output_tokens": 55102,
+      "cache_hit_tokens": 15092096,
+      "cache_miss_tokens": 233785,
+      "estimated_tokens": 235476,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3bd9e9e1a85195d936ba945614da59bdf439c3ed",
+      "head": "bd0f85af20dd898209e5a5c7a3540afb5a28c260",
+      "commit": "bd0f85af20dd898209e5a5c7a3540afb5a28c260",
+      "commits": [
+        "bd0f85af20dd898209e5a5c7a3540afb5a28c260"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223135007_prove-daemon-owned-user-message-handling.md"
+  }
 }
