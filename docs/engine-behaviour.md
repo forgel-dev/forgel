@@ -332,11 +332,15 @@ release is the open release work is in progress on — running, planned, paused
 or between its tasks; a finished or stopped release is not current, and when
 the owner names no release that current release is the one replanned.
 Replanning keeps completed tasks completed, records every task it replaced, and
-continues the release by the new order without a further owner instruction. A new request
-unrelated to the active release is recorded on the roadmap while a release has
-work in progress and is not started; when no release is active, a new request
-is handed immediately to sizing and planning instead of being recorded on the
-roadmap. Stopping a release lets the running work finish with its result kept
+continues the release by the new order without a further owner instruction. A
+new request unrelated to the current release is recorded on the roadmap whenever
+a release is current — planned and not started, running, between its tasks,
+paused or otherwise open — and is not started; a finished or owner-stopped
+release is not current, so with none current a new request is handed
+immediately to sizing and planning instead of being recorded on the roadmap.
+Recording such a request leaves the current release, its plan, its tasks and
+its stage untouched and places the entry after the last later release. Stopping
+a release lets the running work finish with its result kept
 and starts no further task of that release; it stays stopped until the owner
 resumes it. The answer to every such request states the action taken, the task
 or release it affected, whether the chat agent carried it out or handed it to
@@ -376,8 +380,9 @@ confirm each of the following from the text above:
   and the task then resumes from the step it reached, a current task continues
   after its requirements change while a queued task stays queued, a release
   change replans only that release, an unrelated request is recorded on the
-  roadmap while a release has work in progress and sized and planned at once
-  when no release is active, the answer states what was done and by whom,
+  roadmap whenever a release is current, including planned and not started, and
+  sized and planned at once when none is current, the answer states what was
+  done and by whom,
   cancelled work stays visible with what it produced, a replan keeps completed
   tasks and records every replaced one, and a stopped release stays stopped
   until the owner resumes it;

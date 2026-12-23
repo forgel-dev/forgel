@@ -31,6 +31,7 @@ from .native_tools import (
     run_decision,
 )
 from .release_train import (
+    STOPPED_RELEASE_STATUS,
     TERMINAL_RELEASE_STATUSES,
     fix_release_versions,
     list_releases,
@@ -193,6 +194,26 @@ def active_release(layout: ProjectLayout) -> dict[str, Any] | None:
         if status in TERMINAL_RELEASE_STATUSES:
             continue
         if status == "planned" and not _release_started(layout, release):
+            continue
+        return release
+    return None
+
+
+def current_release(layout: ProjectLayout) -> dict[str, Any] | None:
+    """The release new unrelated requests are recorded against.
+
+    A release is current whenever it is open and neither finished nor
+    stopped by the owner: planned and not started, running, between its
+    tasks, paused, blocked, failed or awaiting publication. Unlike
+    active_release, a planned release that has not started is current here
+    while it remains a candidate for the next-release selection stage.
+    """
+
+    for release in reversed(list_releases(layout)):
+        status = str(release.get("status") or "")
+        if status in TERMINAL_RELEASE_STATUSES:
+            continue
+        if status == STOPPED_RELEASE_STATUS:
             continue
         return release
     return None
