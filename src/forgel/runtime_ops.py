@@ -20,6 +20,8 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient
 from .release_train import (
+    STOPPED_RELEASE_STATUS,
+    TERMINAL_RELEASE_STATUSES,
     audit_release,
     cancel_empty_release,
     finalize_release,
@@ -123,6 +125,24 @@ def _release(
     if not releases:
         raise ValueError("there is no release")
     return releases[-1]
+
+
+def _current_release(layout: ProjectLayout) -> dict[str, Any]:
+    """The open release work is in progress on.
+
+    A finished or stopped release is not the current release. When the project
+    also holds a later queued release, the earlier open release in progress is
+    the current one.
+    """
+
+    for release in list_releases(layout):
+        status = str(release.get("status") or "")
+        if status in TERMINAL_RELEASE_STATUSES:
+            continue
+        if status == STOPPED_RELEASE_STATUS:
+            continue
+        return release
+    raise ValueError("there is no current release")
 
 
 def _rewrite_specification(
@@ -837,7 +857,12 @@ def _release_replan(
 
     from .planner import plan_project
 
-    release = _release(layout, str(args.get("release_id") or ""))
+    release_id = str(args.get("release_id") or "").strip()
+    release = (
+        _release(layout, release_id)
+        if release_id
+        else _current_release(layout)
+    )
     if str(release.get("status") or "") in {"released", "tagged"}:
         raise ValueError("the release is already published")
     # The tasks that carry this release id are the source of truth; a stale
@@ -911,15 +936,6 @@ def _release_replan(
         # Nothing is changed before the new plan exists: a replan that cannot
         # be produced leaves the running work exactly as it was.
         superseded_ids.append(str(task["id"]))
-    request_path = ""
-    try:
-        from .agent import ProjectAgent
-
-        request_path = ProjectAgent(
-            settings, ledger, client
-        ).refresh_request(layout, dict(project), "local", log)
-    except Exception as exc:  # noqa: BLE001 - the refresh is best effort
-        log(f"[release] request refresh failed: {exc}")
     added = _requested_changes(args)
     base_goal = str(
         release.get("request") or release.get("title") or ""
@@ -958,8 +974,8 @@ def _release_replan(
         )
     except PlanningError as exc:
         raise PlanningError(
-            f"Release {release['id']}: no plan was produced; nothing was "
-            f"changed around the replan: {exc}"
+            f"Release {release['id']}: no plan was produced and the release "
+            f"was not changed: {exc}"
         ) from exc
     if getattr(planned, "paused", False):
         question = ""
@@ -976,6 +992,15 @@ def _release_replan(
             + (f": {question}" if question else "")
             + ". No plan was produced and the release was not changed."
         )
+    request_path = ""
+    try:
+        from .agent import ProjectAgent
+
+        request_path = ProjectAgent(
+            settings, ledger, client
+        ).refresh_request(layout, dict(project), "local", log)
+    except Exception as exc:  # noqa: BLE001 - the refresh is best effort
+        log(f"[release] request refresh failed: {exc}")
     for task_id in superseded_ids:
         # Only a successful plan replaces the old work. The records of the
         # superseded tasks say by what they were replaced.

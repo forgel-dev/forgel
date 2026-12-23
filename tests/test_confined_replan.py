@@ -7,7 +7,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from forgel import product
-from forgel.agent import append_history
+from forgel.agent import ProjectAgent, append_history
+from forgel.chat import CommandRouter
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -16,6 +17,7 @@ from forgel.planner import PlanningError, plan_project
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.release_train import (
+    eligible_pending_task,
     list_releases,
     load_release,
     save_release,
@@ -105,6 +107,7 @@ def _surrounding_state(
 
     product_json = layout.artifact(product.PRODUCT_FILE)
     product_doc = layout.artifact(product.PRODUCT_DOC)
+    decisions_doc = layout.artifact(product.DECISIONS_FILE)
     product_state = product.load(layout)
     requests: dict[str, str] = {}
     request_dir = layout.artifact("docs/program/requests")
@@ -120,6 +123,11 @@ def _surrounding_state(
         "product_doc": (
             product_doc.read_text(encoding="utf-8")
             if product_doc.is_file()
+            else ""
+        ),
+        "decisions_doc": (
+            decisions_doc.read_text(encoding="utf-8")
+            if decisions_doc.is_file()
             else ""
         ),
         "roadmap": product_state["roadmap"]["milestones"],
@@ -296,6 +304,12 @@ class ConfinedReplanTest(unittest.TestCase):
                     ADDED,
                 ],
                 "acceptance": ["The outcome is observable"],
+                "user_decisions": [
+                    {
+                        "decision": "The added requirement is binding.",
+                        "source": "owner message",
+                    }
+                ],
             }
         )
 
@@ -307,6 +321,7 @@ class ConfinedReplanTest(unittest.TestCase):
         for key in (
             "product_json",
             "product_doc",
+            "decisions_doc",
             "roadmap",
             "sizing",
             "decisions",
@@ -372,11 +387,11 @@ class ConfinedReplanTest(unittest.TestCase):
         ]
         client = ScriptedModelClient(
             [
-                self._refresh_response(),
                 _plan_response(tasks),
                 json.dumps(_spec_for(tasks[0])),
                 json.dumps(_spec_for(tasks[1])),
                 _review_response(),
+                self._refresh_response(),
             ]
         )
 
@@ -642,11 +657,11 @@ class ConfinedReplanTest(unittest.TestCase):
         ]
         client = ScriptedModelClient(
             [
-                self._refresh_response(),
                 _plan_response(tasks),
                 json.dumps(_spec_for(tasks[0])),
                 json.dumps(_spec_for(tasks[1])),
                 _review_response(),
+                self._refresh_response(),
             ]
         )
 
@@ -830,9 +845,9 @@ class ConfinedReplanTest(unittest.TestCase):
         plans_before = set(
             self.layout.artifact("docs/program/plans").glob("*.md")
         )
+        surrounding_before = _surrounding_state(self.layout, target_id)
         client = ScriptedModelClient(
             [
-                self._refresh_response(),
                 json.dumps(
                     {
                         "question": "Which export format should be used?",
@@ -900,6 +915,286 @@ class ConfinedReplanTest(unittest.TestCase):
         self.assertEqual(
             set(self.layout.artifact("docs/program/plans").glob("*.md")),
             plans_before,
+        )
+        self._assert_surrounding_unchanged(
+            surrounding_before, _surrounding_state(self.layout, target_id)
+        )
+
+    def test_an_unusable_replan_does_not_write_a_request_document(
+        self,
+    ) -> None:
+        _, target_id = self._setup_releases()
+        running = create_task(
+            self.layout,
+            "Old target work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+        )
+        update_task(self.layout, running["id"], status="running")
+        release = load_release(self.layout, target_id)
+        assert release is not None
+        release["tasks"] = [running["id"]]
+        save_release(self.layout, release)
+        requests_before = sorted(
+            path.name
+            for path in self.layout.artifact(
+                "docs/program/requests"
+            ).glob("*.md")
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "question": "Which export format should be used?",
+                        "options": ["CSV", "JSON"],
+                    }
+                )
+            ]
+        )
+
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_replan",
+            {"release_id": target_id, "changes": ADDED},
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertEqual(
+            sorted(
+                path.name
+                for path in self.layout.artifact(
+                    "docs/program/requests"
+                ).glob("*.md")
+            ),
+            requests_before,
+        )
+
+    def test_an_unnamed_replan_targets_the_current_open_release(self) -> None:
+        _, target_id = self._setup_releases()
+        other = load_release(self.layout, "20260101000000_other")
+        assert other is not None
+        other["status"] = "released"
+        save_release(self.layout, other)
+        later_id = "20260105000000_later"
+        save_release(
+            self.layout,
+            {
+                "id": later_id,
+                "title": "Later queued release",
+                "request": "Build the later queued release.",
+                "release_class": "minor",
+                "status": "planned",
+                "repos": {},
+                "tasks": [],
+            },
+        )
+        later_before = load_release(self.layout, later_id)
+        running = create_task(
+            self.layout,
+            "Old target work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+        )
+        update_task(self.layout, running["id"], status="running")
+        release = load_release(self.layout, target_id)
+        assert release is not None
+        release["tasks"] = [running["id"]]
+        release["request"] = "Build the target feature."
+        release["release_class"] = "minor"
+        save_release(self.layout, release)
+        surrounding_before = _surrounding_state(self.layout, target_id)
+        tasks = [
+            {
+                "title": "Keep the original target scope",
+                "summary": "Deliver the original target behaviour.",
+                "repo_id": "main",
+            },
+            {
+                "title": "Add CSV export",
+                "summary": "Deliver the owner's added CSV export.",
+                "repo_id": "main",
+            },
+        ]
+        client = ScriptedModelClient(
+            [
+                _plan_response(tasks),
+                json.dumps(_spec_for(tasks[0])),
+                json.dumps(_spec_for(tasks[1])),
+                _review_response(),
+                self._refresh_response(),
+            ]
+        )
+
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_replan",
+            {"changes": ADDED},
+            client,
+            log=lambda _m: None,
+        )
+
+        self.assertIn("replanned", text)
+        refreshed = load_release(self.layout, target_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertIn(ADDED, refreshed["request"])
+        self.assertIn(
+            ADDED,
+            self.layout.artifact(
+                f"docs/program/releases/{target_id}/plan.md"
+            ).read_text(encoding="utf-8"),
+        )
+        self.assertEqual(load_release(self.layout, later_id), later_before)
+        self._assert_surrounding_unchanged(
+            surrounding_before, _surrounding_state(self.layout, target_id)
+        )
+        next_task = eligible_pending_task(self.layout)
+        assert next_task is not None
+        self.assertEqual(next_task["release_id"], target_id)
+        self.assertNotEqual(next_task["id"], running["id"])
+        self.assertEqual(
+            next_task["plan_id"], refreshed["plan_id"]
+        )
+
+    def test_a_finished_or_stopped_release_is_not_the_current_release(
+        self,
+    ) -> None:
+        for index, status in enumerate(
+            ("released", "tagged", "cancelled", "stopped")
+        ):
+            release_id = f"2026010100000{index}_{status}"
+            release = {
+                "id": release_id,
+                "title": f"{status} release",
+                "request": "Build the release.",
+                "release_class": "minor",
+                "status": status,
+                "repos": {},
+                "tasks": [],
+            }
+            save_release(self.layout, release)
+            before = self.layout.artifact(
+                f"docs/program/releases/{release_id}/release.json"
+            ).read_text(encoding="utf-8")
+            with self.subTest(status=status):
+                with self.assertRaises(ValueError):
+                    run_operation(
+                        self.settings,
+                        self.ledger,
+                        self.project,
+                        "release_replan",
+                        {"changes": ADDED},
+                        ScriptedModelClient([]),
+                        log=lambda _m: None,
+                    )
+                self.assertEqual(
+                    self.layout.artifact(
+                        f"docs/program/releases/{release_id}/release.json"
+                    ).read_text(encoding="utf-8"),
+                    before,
+                )
+
+    def test_a_routed_message_replans_the_current_open_release_when_idle(
+        self,
+    ) -> None:
+        _, target_id = self._setup_releases()
+        other = load_release(self.layout, "20260101000000_other")
+        assert other is not None
+        other["status"] = "released"
+        save_release(self.layout, other)
+        later_id = "20260105000000_later"
+        save_release(
+            self.layout,
+            {
+                "id": later_id,
+                "title": "Later queued release",
+                "request": "Build the later queued release.",
+                "release_class": "minor",
+                "status": "planned",
+                "repos": {},
+                "tasks": [],
+            },
+        )
+        running = create_task(
+            self.layout,
+            "Old target work",
+            ["Build the target feature."],
+            ["The outcome is observable"],
+            repo_id="main",
+            release_id=target_id,
+        )
+        update_task(self.layout, running["id"], status="running")
+        release = load_release(self.layout, target_id)
+        assert release is not None
+        release["tasks"] = [running["id"]]
+        release["request"] = "Build the target feature."
+        release["release_class"] = "minor"
+        save_release(self.layout, release)
+        surrounding_before = _surrounding_state(self.layout, target_id)
+        planned_tasks = [
+            {
+                "title": "Keep the original target scope",
+                "summary": "Deliver the original target behaviour.",
+                "repo_id": "main",
+            },
+            {
+                "title": "Add CSV export",
+                "summary": "Deliver the owner's added CSV export.",
+                "repo_id": "main",
+            },
+        ]
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "release_replan",
+                        "action_args": {"changes": ADDED},
+                    }
+                ),
+                _plan_response(planned_tasks),
+                json.dumps(_spec_for(planned_tasks[0])),
+                json.dumps(_spec_for(planned_tasks[1])),
+                _review_response(),
+                self._refresh_response(),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": f"Release {target_id} replanned.",
+                    }
+                ),
+            ],
+            classification="product_request",
+        )
+        router = CommandRouter(
+            self.settings,
+            self.ledger,
+            agent=ProjectAgent(self.settings, self.ledger, client),
+        )
+        self.ledger.set_session(7, self.project["id"])
+
+        reply = router.handle(7, "Change the release requirements.", "@owner")
+
+        self.assertIn("replanned", reply.text)
+        refreshed = load_release(self.layout, target_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertIn(ADDED, refreshed["request"])
+        old = get_task(self.layout, str(running["id"]))
+        assert old is not None
+        self.assertEqual(old["status"], "cancelled")
+        self.assertEqual(old["result"]["superseded_by"], "release_replan")
+        self._assert_surrounding_unchanged(
+            surrounding_before, _surrounding_state(self.layout, target_id)
         )
 
     def test_a_new_request_still_refreshes_sizes_and_splits(self) -> None:

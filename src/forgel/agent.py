@@ -333,9 +333,12 @@ the action cannot run without it):
 - release {version, repo?}: publish the project's repositories now as a manual
   release; version is the tag the user asked for without the leading `v`
   (for example "0.1.0").
-- release_replan {release_id?, changes?}: re-plan a release, carrying a
-  partially done task into the new plan; changes is the requirement the owner
-  added to the release.
+- release_replan {release_id?, changes?}: re-plan the release in progress in
+  place with the requirement the owner added, changed or dropped, carrying a
+  partially done task into the new plan; not for a request that changes only
+  one task's requirements; leave release_id empty unless the owner names
+  another release; changes is the requirement change the owner stated for the
+  release.
 - release_stop {release_id?}: stop the release on the owner's instruction so
   no further task of it starts work; the iteration already running finishes
   with its result kept and the release stays stopped until the owner resumes
@@ -388,8 +391,10 @@ the action cannot run without it):
   release_stop,
   release_resume,
   release_audit, release_finalize. When the
-  user asks only to change or rewrite the requirements, use task_respec with
-  changes and do not start or restart the task. When the user asks to restart
+  user asks only to change or rewrite one task's requirements, use task_respec
+  with changes and the task named by task_id; a change to the current release's
+  requirements or functionality is release_replan instead. Do not start or
+  restart the task. When the user asks to restart
   a task and states requirement changes, pass them in changes; without changes
   the task restarts from its current requirements.
 - control_extract {path?}: move the project state into a separate repository,
@@ -413,6 +418,14 @@ work, and what the work holds after the action. A request you cannot carry out
 is answered as not carried out, with the reason, and changes nothing. A
 message that asks for none of these changes nothing and its reply says that no
 action was taken.
+
+Routing a request that changes the work: a request that adds, changes or drops
+requirements or functionality of the release in progress is a release-change
+request. Route it to replanning of the current release with the stated changes
+and leave release_id empty unless the owner names another release. A request
+that changes or rewrites only one task's requirements is a task-level request.
+Route it to that task with task_respec and never to a release replan. A
+request unrelated to the current release is never a release replan.
 
 Never change configuration or secrets, grant production approval, or perform
 a destructive action; for those, answer that the user must do it explicitly.
@@ -669,6 +682,14 @@ work, and what the work holds after the action. A request you cannot carry out
 is answered as not carried out, with the reason, and changes nothing. A
 message that asks for none of these changes nothing and its reply says that no
 action was taken.
+
+Routing a request that changes the work: a request that adds, changes or drops
+requirements or functionality of the release in progress is a release-change
+request. Call release_replan for the current release with the stated changes
+and leave release_id empty unless the owner names another release. A request
+that changes or rewrites only one task's requirements is a task-level request.
+Route it to that task with task_respec and never to a release replan. A
+request unrelated to the current release is never a release replan.
 
 Never change configuration or secrets, grant production approval, or perform
 a destructive action; for those, answer that the user must do it explicitly.
@@ -1060,13 +1081,17 @@ CHAT_ACTION_SPECS: dict[
         (),
     ),
     "release_replan": (
-        "Re-plan a release, carrying a partially done task into the new plan.",
+        "Re-plan the release in progress in place with the requirement the "
+        "owner added, changed or dropped, carrying a partially done task into "
+        "the new plan; not for a request that changes only one task's "
+        "requirements.",
         {
             "release_id": _text_schema(
-                "The release to re-plan, when not the current one."
+                "The release to re-plan, only when the owner names one other "
+                "than the current release."
             ),
             "changes": _text_schema(
-                "The requirement the owner added to the release."
+                "The requirement change the owner stated for the release."
             ),
         },
         (),
@@ -1100,9 +1125,10 @@ CHAT_ACTION_SPECS: dict[
         "task_cancel, task_process, task_qa, task_review, task_finalize, "
         "task_pause, task_handover, release_resume, release_replan, "
         "release_stop, release_audit, release_finalize. When the user asks "
-        "only to change or rewrite requirements, use task_respec with changes "
-        "and the task named by id, title or content; do not start or restart "
-        "the task.",
+        "only to change or rewrite one task's requirements, use task_respec "
+        "with changes and the task named by id, title or content; a change to "
+        "the current release's requirements or functionality is release_replan "
+        "instead; do not start or restart the task.",
         _RUNTIME_SCHEMA,
         ("operation",),
     ),
@@ -3873,8 +3899,15 @@ class ProjectAgent:
             raise ValueError(
                 "the request refresh did not return a JSON object"
             )
+        # A release replan is confined to its release: the product decision
+        # log belongs to the product description and stays unchanged.
         path = self._record_request(
-            layout, project, "release replan", actor, data
+            layout,
+            project,
+            "release replan",
+            actor,
+            data,
+            record_decisions=False,
         )
         log(f"[release] recorded request refreshed: {path}")
         return path
@@ -3886,6 +3919,7 @@ class ProjectAgent:
         text: str,
         actor: str,
         answer: Mapping[str, Any],
+        record_decisions: bool = True,
     ) -> str:
         title = str(answer.get("title") or "Change request").strip()
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
@@ -3911,8 +3945,12 @@ class ProjectAgent:
         tests = items("tests")
         risks = items("risks")
         open_questions = items("open_questions")
-        decisions = self._record_decisions(
-            layout, answer.get("user_decisions"), actor, title
+        decisions = (
+            self._record_decisions(
+                layout, answer.get("user_decisions"), actor, title
+            )
+            if record_decisions
+            else []
         )
 
         created = datetime.now(timezone.utc).isoformat(timespec="seconds")

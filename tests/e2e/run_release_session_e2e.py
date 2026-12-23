@@ -4615,10 +4615,7 @@ class OwnerMessageBridge(threading.Thread):
                 {
                     "kind": "action",
                     "action": "release_replan",
-                    "action_args": {
-                        "release_id": self.targets.get("release", ""),
-                        "changes": OWNER_REPLAN_ADDED,
-                    },
+                    "action_args": {"changes": OWNER_REPLAN_ADDED},
                 }
             )
         if text == OWNER_ROADMAP_REQUEST:
@@ -5441,6 +5438,27 @@ def scenario_owner_message_confined_replan() -> dict[str, Any]:
         facts["the daemon took the message at its step boundary"] = (
             started and waiting and result["exit"] == 0
             and step_index >= 0 and resume_index > step_index
+        )
+        old_task_id = f"{target_id}_old"
+        old_task = _owner_task_after(run.layout, old_task_id)
+        new_tasks = [
+            task
+            for task in recorded(run.layout)["tasks"]
+            if str(task.get("release_id") or "") == target_id
+            and str(task.get("plan_id") or "")
+            == str(release.get("plan_id") or "")
+            and str(task.get("status") or "") == "pending"
+        ]
+        facts["the unfinished running task is recorded as replaced"] = (
+            str(old_task.get("status") or "") == "cancelled"
+            and str((old_task.get("result") or {}).get("superseded_by") or "")
+            == "release_replan"
+            and old_task_id
+            in [str(item) for item in release.get("superseded_tasks") or []]
+        )
+        facts["the release continues with the new plan's tasks"] = (
+            str(release.get("status") or "") == "planned"
+            and bool(new_tasks)
         )
         _fact(
             checks,

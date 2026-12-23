@@ -671,6 +671,89 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.assertEqual(reply.text, "Остановлен.")
         self.assertEqual(operation.call_args.args[3], "release_stop")
 
+    def test_a_release_change_is_routed_to_replanning_that_release(self) -> None:
+        project = self._project("Release change", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "release_replan",
+            "action_args": {"changes": "Add the status line."},
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Release r1 replanned with the added requirement.",
+                    }
+                ),
+            ]
+        )
+
+        with patch(
+            "forgel.chat.run_operation",
+            return_value="Release r1 replanned with the added requirement.",
+        ) as operation:
+            reply = router.handle(
+                7, "Add a status line to the current release.", "@tester"
+            )
+
+        operation.assert_called_once()
+        self.assertEqual(operation.call_count, 1)
+        self.assertEqual(operation.call_args.args[3], "release_replan")
+        self.assertNotIn("release_id", operation.call_args.args[4])
+        self.assertEqual(
+            operation.call_args.args[4]["changes"], "Add the status line."
+        )
+        self.assertIn("replanned", reply.text)
+        narration = self.client.requests[2][-1].content
+        self.assertIn("release_replan", narration)
+        self.assertIn("replanned", narration)
+
+    def test_a_single_task_change_is_not_routed_to_a_release_replan(self) -> None:
+        project = self._project("Task change", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "runtime",
+            "action_args": {
+                "operation": "task_respec",
+                "task_id": "t1",
+                "changes": "The task must show a status line.",
+            },
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Task t1: requirements replaced.",
+                    }
+                ),
+            ]
+        )
+
+        with patch(
+            "forgel.chat.run_operation",
+            return_value="Task t1: requirements replaced.",
+        ) as operation:
+            reply = router.handle(
+                7, "Change this task's requirements.", "@tester"
+            )
+
+        operation.assert_called_once()
+        self.assertEqual(operation.call_args.args[3], "task_respec")
+        self.assertEqual(
+            [call.args[3] for call in operation.call_args_list],
+            ["task_respec"],
+        )
+        self.assertNotIn("release_replan", reply.text)
+        self.assertIn("requirements replaced", reply.text)
+
     def test_one_message_carries_out_every_requested_action(self) -> None:
         project = self._project("Two actions", "A brief.")
         self.ledger.set_session(7, project)

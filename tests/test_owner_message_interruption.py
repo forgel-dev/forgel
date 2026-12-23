@@ -49,6 +49,7 @@ class StepClient:
         specs: list[str] | None = None,
         plans: list[str] | None = None,
         gates: list[str] | None = None,
+        requests: list[str] | None = None,
         hold_role: str = "coding",
         hold_first_agent: bool = False,
         hold_planner: bool = False,
@@ -59,6 +60,7 @@ class StepClient:
         self.specs = list(specs or [])
         self.plans = list(plans or [])
         self.gates = list(gates or [])
+        self.requests = list(requests or [])
         self.calls: list[str] = []
         self.prompts: list[tuple[str, str]] = []
         self.full_prompts: list[tuple[str, str]] = []
@@ -94,6 +96,9 @@ class StepClient:
         elif "You are Forgel's project agent" in system:
             role = "agent"
             answers = self.agent
+        elif "You maintain the recorded product request" in system:
+            role = "request"
+            answers = self.requests
         else:
             role = "coding"
             answers = self.coding
@@ -762,6 +767,206 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         self.assertEqual(
             [entry["action"] for entry in self._transcript(task)],
             ["read_file"],
+        )
+
+    def test_a_release_change_message_replans_the_running_release_at_the_boundary(
+        self,
+    ) -> None:
+        from forgel import product, release_train
+        from forgel.coding_agent import CodingAgent
+
+        release = release_train.plan_release(
+            self.layout,
+            self.project,
+            "20260101000000000000_replan-release",
+            "The replan release",
+            "Run the replan release",
+            "minor",
+            [],
+        )
+        release["status"] = "running"
+        release_train.save_release(self.layout, release)
+        task = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            order=1,
+            release_id=str(release["id"]),
+            task_id="20260101000020_running",
+        )
+        self._roadmap([("Later release", "Later functionality.")])
+        added = "add a status line to the output"
+        planned_tasks = [
+            {
+                "title": "Keep the release work",
+                "summary": "Deliver the release work.",
+                "repo_id": "main",
+            },
+            {
+                "title": "Add the status line",
+                "summary": f"Deliver: {added}.",
+                "repo_id": "main",
+            },
+        ]
+        client = StepClient(
+            coding=[
+                json.dumps(
+                    {
+                        "action": "write_file",
+                        "path": "produced.py",
+                        "content": "VALUE = 1\n",
+                    }
+                )
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "release_replan",
+                        "action_args": {"changes": added},
+                    }
+                ),
+                "The release was replanned with the added requirement.",
+            ],
+            specs=[
+                _spec_answer("Keep the release work"),
+                _spec_answer("Add the status line"),
+            ],
+            plans=[
+                json.dumps(
+                    {
+                        "notes": "Replan the release around the added requirement.",
+                        "repositories": [],
+                        "tasks": planned_tasks,
+                    }
+                )
+            ],
+            gates=[json.dumps({"sufficient": True, "findings": []})],
+            requests=[
+                json.dumps(
+                    {
+                        "title": "The replan release",
+                        "summary": "The release with the added requirement.",
+                        "requirements": [added],
+                        "acceptance": [added],
+                    }
+                )
+            ],
+            hold_role="",
+        )
+        order: list[str] = []
+        tool_started = threading.Event()
+        tool_release = threading.Event()
+        original = CodingAgent._execute
+
+        def held_execute(
+            agent_self,
+            layout,
+            repo,
+            action,
+            touched,
+            runner=None,
+            extra_env=None,
+            log=None,
+        ):
+            order.append("tool:start")
+            tool_started.set()
+            tool_release.wait(10)
+            result = original(
+                agent_self,
+                layout,
+                repo,
+                action,
+                touched,
+                runner,
+                extra_env,
+                log=log,
+            )
+            order.append("tool:end")
+            return result
+
+        logs: list[str] = []
+
+        def record_log(message: str) -> None:
+            logs.append(message)
+            order.append("log:" + message)
+
+        product_before = product.load(self.layout)
+        with mock.patch.object(CodingAgent, "_execute", held_execute):
+            thread, errors = self._start_daemon(
+                client, logs, log=record_log
+            )
+            self.assertTrue(
+                tool_started.wait(10), "the tool call did not start"
+            )
+            connection = self._open_say("change the current release")
+            tool_release.set()
+            reply = self._read_say(connection)
+            thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("ok"), True, reply)
+        self.assertIn("replanned", reply.get("text", ""))
+        self.assertEqual(client.calls.count("coding"), 1, client.calls)
+        old = get_task(self.layout, str(task["id"]))
+        assert old is not None
+        self.assertEqual(old["status"], "cancelled", old)
+        self.assertEqual(
+            (old.get("result") or {}).get("superseded_by"), "release_replan"
+        )
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(old)],
+            ["write_file"],
+        )
+        produced = self.repo / "produced.py"
+        self.assertTrue(produced.is_file())
+        refreshed = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        assert refreshed is not None
+        self.assertEqual(refreshed["id"], release["id"])
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertIn(str(task["id"]), refreshed["superseded_tasks"])
+        self.assertIn(added, refreshed["request"])
+        new_tasks = [
+            item
+            for item in listed_tasks(self.layout)
+            if str(item.get("release_id") or "") == str(release["id"])
+            and str(item["id"]) != str(task["id"])
+        ]
+        self.assertEqual(len(new_tasks), 2)
+        self.assertEqual(
+            {item["plan_id"] for item in new_tasks},
+            {refreshed["plan_id"]},
+        )
+        carried = next(
+            item for item in new_tasks if item.get("carry_over")
+        )
+        self.assertEqual(
+            carried["carry_over"]["from_tasks"], [str(task["id"])]
+        )
+        self.assertIn("produced.py", carried["carry_over"]["files"])
+        self.assertEqual(product.load(self.layout), product_before)
+        next_task = release_train.eligible_pending_task(self.layout)
+        assert next_task is not None
+        self.assertEqual(next_task["release_id"], release["id"])
+        self.assertIn(
+            next_task["id"], {item["id"] for item in new_tasks}
+        )
+        self.assertIn("step boundary", "".join(logs))
+        tool_end = order.index("tool:end")
+        boundary = next(
+            index
+            for index, item in enumerate(order)
+            if "step boundary" in item
+        )
+        self.assertLess(tool_end, boundary)
+        self.assertEqual(
+            [item["status"] for item in old["state_history"]].count(
+                "cancelled"
+            ),
+            1,
         )
 
     def test_a_message_sent_while_nothing_runs_is_handled_at_once(

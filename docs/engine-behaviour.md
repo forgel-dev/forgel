@@ -327,9 +327,12 @@ from the step it reached afterwards, and a queued task stays queued while the
 current task resumes; a paused task stays paused. A change to the current
 release replans that release confined to it: no sizing runs, the roadmap, the
 product description, the sizing of other requests and other releases stay
-untouched, and the added requirements enter that release's plan. Replanning
-keeps completed tasks completed, records every task it replaced, and continues
-the release by the new order without a further owner instruction. A new request
+untouched, and the added requirements enter that release's plan. The current
+release is the open release work is in progress on — running, planned, paused
+or between its tasks; a finished or stopped release is not current, and when
+the owner names no release that current release is the one replanned.
+Replanning keeps completed tasks completed, records every task it replaced, and
+continues the release by the new order without a further owner instruction. A new request
 unrelated to the active release is recorded on the roadmap while a release has
 work in progress and is not started; when no release is active, a new request
 is handed immediately to sizing and planning instead of being recorded on the

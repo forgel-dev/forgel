@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forgel.agent import (
+    CHAT_ACTION_SPECS,
+    NATIVE_AGENT_SYSTEM_PROMPT,
     ProjectAgent,
     SYSTEM_PROMPT,
     UNFORMATTED_REPLY,
@@ -1329,6 +1331,24 @@ class AgentTest(unittest.TestCase):
             "is answered as not carried out, with the reason",
         ):
             self.assertIn(marker, SYSTEM_PROMPT)
+
+    def test_the_agent_knows_the_release_change_routing_rule(self) -> None:
+        for prompt in (SYSTEM_PROMPT, NATIVE_AGENT_SYSTEM_PROMPT):
+            normalized = " ".join(prompt.split())
+            for marker in (
+                "release-change request",
+                "task-level request",
+                "never to a release replan",
+                "leave release_id empty unless the owner names another release",
+            ):
+                self.assertIn(marker, normalized)
+        description = CHAT_ACTION_SPECS["release_replan"][0]
+        self.assertIn(
+            "not for a request that changes only one task's requirements",
+            description,
+        )
+        self.assertIn("release_replan", SYSTEM_PROMPT)
+        self.assertIn("release_replan", NATIVE_AGENT_SYSTEM_PROMPT)
 
     def test_parse_answer_accepts_the_stop_release_action(self) -> None:
         parsed = parse_answer(

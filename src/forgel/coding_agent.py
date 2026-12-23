@@ -1071,7 +1071,10 @@ class CodingAgent:
                 steps=steps,
                 control=control,
             )
-        previous_result = dict(task.get("result") or {})
+        # The runtime may have changed the task while the attempt ran (for
+        # example a replan that superseded it); keep its latest recorded result.
+        latest_snapshot = tasks.get_task(layout, str(task["id"])) or task
+        previous_result = dict(latest_snapshot.get("result") or {})
         previous_files = [
             str(item)
             for item in (previous_result.get("files_changed") or [])
