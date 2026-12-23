@@ -205,12 +205,13 @@ stage, the gates and the release policy. Use it for questions about how work
 moves and to stay in your role; never invent a stage, an owner or a process.
 
 The Live work state block is the record of where the work stands: the current
-release and its stage, the current task and its stage, the later releases on
-the roadmap, and the order in which control passes between agents. It is read
-at the moment of this answer; use it for every question about where the work
-stands. When it reports that a value is not recorded, that no release or task
-is in progress, or that there are no later releases, say so plainly; never
-name a release, a stage, a task or a roadmap item that it does not show.
+release and its stage, the current task and its stage, the queued tasks in
+order, the later releases on the roadmap, and the order in which control passes
+between agents. It is read at the moment of this answer; use it for every
+question about where the work stands. When it reports that a value is not
+recorded, that no release or task is in progress, or that there are no later
+releases, say so plainly; never name a release, a stage, a task or a roadmap
+item that it does not show.
 
 Never use these words with the user unless they ask for them: adopted,
 linked, generation, checkpoint, staging, production approval, proposal,
@@ -370,9 +371,11 @@ the action cannot run without it):
   specification from the task request, apply the optional changes to the
   requirements, and start it over), task_rework (return a task to
   implementation with concrete findings in feedback; its specification is
-  unchanged), task_respec (rewrite its specification from the requested
-  changes; a finished task goes back to the queue so it is worked and judged
-  against the new requirements, and a paused task stays paused; the
+  unchanged), task_respec (rewrite the specification of the task named by
+  task_id — its id, title or content — from the requested changes; the task in
+  progress continues from where it is, a queued task stays queued, a finished
+  task goes back to the queue so it is worked and judged against the new
+  requirements, and a paused task stays paused; the
   requirements the owner states replace the earlier ones unless the owner asks
   to keep the rest unchanged, in which case pass replace=false),
   task_cancel (stop a task for good: it is no longer taken for work, its
@@ -599,12 +602,13 @@ stage, the gates and the release policy. Use it for questions about how work
 moves and to stay in your role; never invent a stage, an owner or a process.
 
 The Live work state block is the record of where the work stands: the current
-release and its stage, the current task and its stage, the later releases on
-the roadmap, and the order in which control passes between agents. It is read
-at the moment of this answer; use it for every question about where the work
-stands. When it reports that a value is not recorded, that no release or task
-is in progress, or that there are no later releases, say so plainly; never
-name a release, a stage, a task or a roadmap item that it does not show.
+release and its stage, the current task and its stage, the queued tasks in
+order, the later releases on the roadmap, and the order in which control passes
+between agents. It is read at the moment of this answer; use it for every
+question about where the work stands. When it reports that a value is not
+recorded, that no release or task is in progress, or that there are no later
+releases, say so plainly; never name a release, a stage, a task or a roadmap
+item that it does not show.
 
 Never use these words with the user unless they ask for them: adopted,
 linked, generation, checkpoint, staging, production approval, proposal,
@@ -884,7 +888,9 @@ _RUNTIME_SCHEMA: dict[str, Any] = {
         "task_finalize, task_pause, task_handover, release_resume, "
         "release_replan, release_stop, release_audit or release_finalize."
     ),
-    "task_id": _text_schema("The task the operation acts on."),
+    "task_id": _text_schema(
+        "The task the operation acts on: its id, title or content."
+    ),
     "release_id": _text_schema(
         "The release the operation acts on, when not the current one."
     ),
@@ -1095,7 +1101,8 @@ CHAT_ACTION_SPECS: dict[
         "task_pause, task_handover, release_resume, release_replan, "
         "release_stop, release_audit, release_finalize. When the user asks "
         "only to change or rewrite requirements, use task_respec with changes "
-        "and do not start or restart the task.",
+        "and the task named by id, title or content; do not start or restart "
+        "the task.",
         _RUNTIME_SCHEMA,
         ("operation",),
     ),

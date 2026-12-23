@@ -19,7 +19,13 @@ from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.tasks import create_task, get_task, update_task
+from forgel.tasks import (
+    create_task,
+    get_task,
+    listed_tasks,
+    next_pending_task,
+    update_task,
+)
 from tests import pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +61,7 @@ class StepClient:
         self.gates = list(gates or [])
         self.calls: list[str] = []
         self.prompts: list[tuple[str, str]] = []
+        self.full_prompts: list[tuple[str, str]] = []
         self.started = threading.Event()
         self.message_sent = threading.Event()
         self.agent_started = threading.Event()
@@ -91,10 +98,13 @@ class StepClient:
             role = "coding"
             answers = self.coding
         content = ""
+        user_contents: list[str] = []
         for message in messages or []:
             if getattr(message, "role", "") == "user":
                 content = str(getattr(message, "content", ""))
+                user_contents.append(content)
         self.prompts.append((role, content))
+        self.full_prompts.append((role, "\n\n".join(user_contents)))
         self.calls.append(role)
         if self.order is not None:
             self.order.append(f"model:{role}")
@@ -812,17 +822,33 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
     def test_current_task_requirements_change_continues_the_same_task(
         self,
     ) -> None:
+        from forgel import product, release_train, specs
+        from forgel.artifacts import write_text
+
+        release = self._running_release(
+            "20260101000000000000_current-release", "The current release"
+        )
         task = create_task(
             self.layout,
             "The running task",
             ["Old requirement"],
             ["Old acceptance"],
             repo_id="main",
+            order=1,
+            release_id=str(release["id"]),
             task_id="20260101000004_current",
         )
-        from forgel import specs
-        from forgel.artifacts import write_text
-
+        queued = create_task(
+            self.layout,
+            "The queued task",
+            ["Queued requirement"],
+            ["Queued acceptance"],
+            repo_id="main",
+            order=2,
+            release_id=str(release["id"]),
+            task_id="20260101000004_queued",
+        )
+        self._roadmap([("Later release", "Later functionality.")])
         write_text(
             self.layout.artifact(specs.spec_path(str(task["id"]))),
             "# Task\n\nOld requirement\n",
@@ -881,6 +907,19 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
+        started_before = str(
+            (get_task(self.layout, str(task["id"])) or {}).get(
+                "started_at", ""
+            )
+        )
+        queued_before = get_task(self.layout, str(queued["id"]))
+        product_before = product.load(self.layout)
+        release_before = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        ids_before = sorted(
+            str(item["id"]) for item in listed_tasks(self.layout)
+        )
         reply_box: dict = {}
 
         def ask() -> None:
@@ -892,18 +931,67 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         ask_thread.start()
         client.message_sent.set()
         ask_thread.join(20)
+        running_during = get_task(self.layout, str(task["id"]))
+        assert running_during is not None
+        self.assertEqual(running_during["status"], "running")
+        self.assertEqual(
+            running_during["started_at"], started_before
+        )
+        self.assertEqual(
+            [
+                item["status"]
+                for item in running_during.get("state_history") or []
+            ].count("running"),
+            1,
+        )
         thread.join(30)
         self.assertFalse(errors, errors)
         self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)
+        self.assertEqual(stored["started_at"], started_before)
         self.assertIn("The new requirement", stored["requirements"])
         self.assertEqual(stored["requirements"], ["The new requirement"])
+        self.assertEqual(stored["acceptance"], ["The new acceptance"])
+        self.assertNotIn("Old requirement", stored["requirements"])
         self.assertEqual(client.calls.count("coding"), 2)
         self.assertEqual(
             [entry["action"] for entry in self._transcript(task)],
             ["read_file"],
+        )
+        coding_prompts = [
+            content
+            for role, content in client.full_prompts
+            if role == "coding"
+        ]
+        self.assertEqual(len(coding_prompts), 2, client.full_prompts)
+        self.assertIn("The new requirement", coding_prompts[-1])
+        self.assertIn("The new acceptance", coding_prompts[-1])
+        self.assertIn("no longer govern", coding_prompts[-1])
+        self.assertIn("Continue from the step you reached", coding_prompts[-1])
+        narration_prompts = [
+            content
+            for role, content in client.prompts
+            if role == "agent" and "Runtime observation:" in content
+        ]
+        self.assertEqual(len(narration_prompts), 1, client.prompts)
+        report = narration_prompts[0]
+        self.assertIn(str(task["id"]), report)
+        self.assertIn("requirements replaced", report)
+        self.assertIn("continues from the step it reached", report)
+        self.assertIn("The new requirement", report)
+        self.assertEqual(
+            get_task(self.layout, str(queued["id"])), queued_before
+        )
+        self.assertEqual(product.load(self.layout), product_before)
+        self.assertEqual(
+            release_train.load_release(self.layout, str(release["id"])),
+            release_before,
+        )
+        self.assertEqual(
+            sorted(str(item["id"]) for item in listed_tasks(self.layout)),
+            ids_before,
         )
 
     def test_a_new_request_during_a_release_is_recorded_on_the_roadmap(
@@ -1618,12 +1706,21 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
     def test_queued_task_requirements_change_leaves_it_queued_and_resumes(
         self,
     ) -> None:
+        from forgel import product, release_train, specs
+        from forgel.artifacts import write_text
+
+        release = self._running_release(
+            "20260101000000000000_queued-release",
+            "The queued release",
+        )
         running = create_task(
             self.layout,
             "The running task",
             ["It runs"],
             ["It runs"],
             repo_id="main",
+            order=1,
+            release_id=str(release["id"]),
             task_id="20260101000001_running",
         )
         queued = create_task(
@@ -1632,11 +1729,21 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             ["Old requirement"],
             ["Old acceptance"],
             repo_id="main",
+            order=2,
+            release_id=str(release["id"]),
             task_id="20260101000002_queued",
         )
-        from forgel import specs
-        from forgel.artifacts import write_text
-
+        later = create_task(
+            self.layout,
+            "The later queued task",
+            ["Later requirement"],
+            ["Later acceptance"],
+            repo_id="main",
+            order=3,
+            release_id=str(release["id"]),
+            task_id="20260101000003_later",
+        )
+        self._roadmap([("Later release", "Later functionality.")])
         write_text(
             self.layout.artifact(specs.spec_path(str(queued["id"]))),
             "# Task\n\nOld requirement\n",
@@ -1693,6 +1800,214 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             ],
         )
         logs: list[str] = []
+        later_before = get_task(self.layout, str(later["id"]))
+        product_before = product.load(self.layout)
+        release_before = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        started_before = str(
+            (get_task(self.layout, str(running["id"])) or {}).get(
+                "started_at", ""
+            )
+        )
+        first_pending = next_pending_task(
+            self.layout, release_id=str(release["id"])
+        )
+        assert first_pending is not None
+        self.assertEqual(first_pending["id"], queued["id"])
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                f"change task {queued['id']} requirements"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        during_running = get_task(self.layout, str(running["id"]))
+        assert during_running is not None
+        self.assertEqual(during_running["status"], "running")
+        during_queued = get_task(self.layout, str(queued["id"]))
+        assert during_queued is not None
+        self.assertEqual(during_queued["status"], "pending")
+        self.assertEqual(during_queued["order"], 2)
+        self.assertEqual(
+            during_queued["requirements"], ["The new requirement"]
+        )
+        self.assertEqual(
+            during_queued["acceptance"], ["The new acceptance"]
+        )
+        self.assertNotIn("Old requirement", during_queued["requirements"])
+        self.assertEqual(during_queued["started_at"], "")
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        stored = get_task(self.layout, str(queued["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["order"], 2)
+        self.assertIn("The new requirement", stored["requirements"])
+        self.assertNotIn("Old requirement", stored["requirements"])
+        self.assertIn(
+            "The new requirement",
+            self.layout.artifact(
+                specs.spec_path(str(queued["id"]))
+            ).read_text(encoding="utf-8"),
+        )
+        after_pending = next_pending_task(
+            self.layout, release_id=str(release["id"])
+        )
+        assert after_pending is not None
+        self.assertEqual(after_pending["id"], queued["id"])
+        self.assertEqual(
+            (after_pending["order"], after_pending["created_at"]),
+            (first_pending["order"], first_pending["created_at"]),
+        )
+        running_stored = get_task(self.layout, str(running["id"]))
+        assert running_stored is not None
+        self.assertEqual(running_stored["status"], "done", running_stored)
+        self.assertEqual(
+            str(running_stored.get("started_at") or ""), started_before
+        )
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(running)],
+            ["read_file"],
+        )
+        self.assertEqual(client.calls.count("coding"), 2)
+        coding_prompts = [
+            content
+            for role, content in client.full_prompts
+            if role == "coding"
+        ]
+        self.assertEqual(len(coding_prompts), 2, client.full_prompts)
+        self.assertNotIn("The new requirement", coding_prompts[-1])
+        narration_prompts = [
+            content
+            for role, content in client.prompts
+            if role == "agent" and "Runtime observation:" in content
+        ]
+        self.assertEqual(len(narration_prompts), 1, client.prompts)
+        report = narration_prompts[0]
+        self.assertIn(str(queued["id"]), report)
+        self.assertIn("requirements replaced", report)
+        self.assertIn("stays queued", report)
+        self.assertIn("The new requirement", report)
+        self.assertEqual(get_task(self.layout, str(later["id"])), later_before)
+        self.assertEqual(product.load(self.layout), product_before)
+        release_after = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        assert release_after is not None and release_before is not None
+        self.assertEqual(
+            release_after.get("status"), release_before.get("status")
+        )
+        self.assertEqual(
+            release_after.get("title"), release_before.get("title")
+        )
+        self.assertEqual(
+            release_after.get("plan_id"), release_before.get("plan_id")
+        )
+        self.assertEqual(
+            sorted(str(item["id"]) for item in listed_tasks(self.layout)),
+            sorted(
+                [
+                    str(running["id"]),
+                    str(queued["id"]),
+                    str(later["id"]),
+                ]
+            ),
+        )
+
+    def test_a_respecified_queued_task_runs_under_its_new_requirements(
+        self,
+    ) -> None:
+        from forgel import specs
+        from forgel.artifacts import write_text
+
+        running = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It runs"],
+            repo_id="main",
+            order=1,
+            task_id="20260101000020_running",
+        )
+        queued = create_task(
+            self.layout,
+            "The queued task",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            order=2,
+            task_id="20260101000021_queued",
+        )
+        update_task(
+            self.layout,
+            running["id"],
+            status="running",
+            started_at="2026-12-01T00:00:00+00:00",
+        )
+        write_text(
+            self.layout.artifact(specs.spec_path(str(queued["id"]))),
+            "# Task\n\nOld requirement\n",
+        )
+        new_spec = json.dumps(
+            {
+                "title": "The queued task",
+                "summary": "Changed",
+                "problem": "Old",
+                "outcome": "New",
+                "scope": ["the feature"],
+                "non_goals": [],
+                "requirements": ["The new requirement"],
+                "acceptance": ["The new acceptance"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "open_questions": [],
+                "research": [],
+                "external_dependencies": [],
+                "goals": ["The new goal"],
+                "user_stories": [],
+                "tests": [],
+            }
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "resumed"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_respec",
+                            "task_id": str(queued["id"]),
+                            "changes": "The new requirement",
+                        },
+                    }
+                ),
+                "The queued task changed.",
+            ],
+            specs=[new_spec],
+            hold_role="coding",
+        )
+        logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
         reply_box: dict = {}
@@ -1709,13 +2024,204 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         thread.join(30)
         self.assertFalse(errors, errors)
         self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
-        stored = get_task(self.layout, str(queued["id"]))
-        assert stored is not None
-        self.assertEqual(stored["status"], "pending")
-        self.assertIn("The new requirement", stored["requirements"])
-        running_stored = get_task(self.layout, str(running["id"]))
-        assert running_stored is not None
-        self.assertEqual(running_stored["status"], "done", running_stored)
+        waiting = get_task(self.layout, str(queued["id"]))
+        assert waiting is not None
+        self.assertEqual(waiting["status"], "pending")
+        self.assertEqual(waiting["requirements"], ["The new requirement"])
+        running_done = get_task(self.layout, str(running["id"]))
+        assert running_done is not None
+        self.assertEqual(running_done["status"], "done", running_done)
+
+        next_client = StepClient(
+            coding=[
+                json.dumps({"action": "done", "summary": "new terms met"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            hold_role="",
+        )
+        next_logs: list[str] = []
+        next_thread, next_errors = self._start_daemon(
+            next_client, next_logs
+        )
+        next_thread.join(30)
+        self.assertFalse(next_errors, next_errors)
+        finished = get_task(self.layout, str(queued["id"]))
+        assert finished is not None
+        self.assertEqual(finished["status"], "done", finished)
+        coding_prompts = [
+            content
+            for role, content in next_client.prompts
+            if role == "coding"
+        ]
+        self.assertTrue(coding_prompts, next_client.prompts)
+        self.assertIn("The new requirement", coding_prompts[0])
+        self.assertIn("The new acceptance", coding_prompts[0])
+        self.assertNotIn("Old requirement", coding_prompts[0])
+
+    def test_an_ambiguous_task_reference_changes_nothing_and_is_reported(
+        self,
+    ) -> None:
+        from forgel import specs
+
+        running = create_task(
+            self.layout,
+            "Build the client",
+            ["Client requirement"],
+            ["Client acceptance"],
+            repo_id="main",
+            order=1,
+            task_id="20260101000030_client",
+        )
+        queued = create_task(
+            self.layout,
+            "Build the engine",
+            ["Engine requirement"],
+            ["Engine acceptance"],
+            repo_id="main",
+            order=2,
+            task_id="20260101000031_engine",
+        )
+        queued_before = get_task(self.layout, str(queued["id"]))
+        spec_path = self.layout.artifact(
+            specs.spec_path(str(running["id"]))
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "resumed"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_respec",
+                            "task_id": "build",
+                            "changes": "The new requirement",
+                        },
+                    }
+                )
+            ],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                "change the build task's requirements"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        reply = reply_box["reply"]
+        answer = str(reply.get("text") or "")
+        self.assertIn("could not be completed", answer)
+        self.assertIn("ambiguous", answer)
+        self.assertIn("Build the client", answer)
+        self.assertIn("Build the engine", answer)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertFalse(spec_path.exists())
+        running_after = get_task(self.layout, str(running["id"]))
+        assert running_after is not None
+        self.assertEqual(running_after["requirements"], ["Client requirement"])
+        self.assertEqual(running_after["status"], "done", running_after)
+        self.assertEqual(
+            get_task(self.layout, str(queued["id"])), queued_before
+        )
+        self.assertEqual(
+            sorted(str(item["id"]) for item in listed_tasks(self.layout)),
+            sorted([str(running["id"]), str(queued["id"])]),
+        )
+
+    def test_an_unmatched_task_reference_changes_nothing_and_is_reported(
+        self,
+    ) -> None:
+        running = create_task(
+            self.layout,
+            "The running task",
+            ["Original requirement"],
+            ["Original acceptance"],
+            repo_id="main",
+            task_id="20260101000040_running",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "resumed"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_respec",
+                            "task_id": "missing task",
+                            "changes": "The new requirement",
+                        },
+                    }
+                )
+            ],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        reply_box: dict = {}
+
+        def ask() -> None:
+            reply_box["reply"] = self._send_say(
+                "change the missing task's requirements"
+            )
+
+        ask_thread = threading.Thread(target=ask, daemon=True)
+        ask_thread.start()
+        client.message_sent.set()
+        ask_thread.join(20)
+        reply = reply_box["reply"]
+        answer = str(reply.get("text") or "")
+        self.assertIn("could not be completed", answer)
+        self.assertIn("matches no task", answer)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        after = get_task(self.layout, str(running["id"]))
+        assert after is not None
+        self.assertEqual(after["requirements"], ["Original requirement"])
+        self.assertEqual(after["status"], "done", after)
+        self.assertEqual(
+            [str(item["id"]) for item in listed_tasks(self.layout)],
+            [str(running["id"])],
+        )
 
 
 if __name__ == "__main__":

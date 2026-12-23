@@ -4445,6 +4445,7 @@ class OwnerMessageBridge(threading.Thread):
         self.release = threading.Event()
         self.targets: dict[str, str] = {}
         self.roles: list[str] = []
+        self.coding_prompts: list[str] = []
         self.sizing_prompts: list[str] = []
         self.planner_prompts: list[str] = []
         self.product_prompts: list[str] = []
@@ -4486,6 +4487,15 @@ class OwnerMessageBridge(threading.Thread):
         messages = request.get("messages") or []
         system = str(messages[0].get("content", "")) if messages else ""
         prompt = str(messages[-1].get("content", "")) if messages else ""
+        if self._role(system) == "coding":
+            with self._lock:
+                self.coding_prompts.append(
+                    "\n\n".join(
+                        str(item.get("content", ""))
+                        for item in messages
+                        if item.get("role") == "user"
+                    )
+                )
         answer = self._answer(system, prompt)
         if answer is None:
             self.unhandled.append(system[:120])
@@ -5185,6 +5195,15 @@ def scenario_owner_message_task_respec() -> dict[str, Any]:
         _owner_release(
             run, OWNER_RELEASE_ID, "Owner respec release", [current, queued]
         )
+        before_tasks = {
+            str(item["id"]): item
+            for item in tasks.listed_tasks(run.layout)
+        }
+        before_release = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+        product_path = run.layout.artifact(PRODUCT_FILE)
+        before_product = (
+            product_path.read_bytes() if product_path.is_file() else b""
+        )
         run.bridge.targets["current"] = OWNER_TASK_ID
         run.bridge.targets["queued"] = OWNER_QUEUED_ID
         run.bridge.targets["release"] = OWNER_RELEASE_ID
@@ -5225,6 +5244,15 @@ def scenario_owner_message_task_respec() -> dict[str, Any]:
             for item in _owner_transcript(run.layout, OWNER_TASK_ID)
         ]
         roles = list(run.bridge.roles)
+        coding_prompts = list(run.bridge.coding_prompts)
+        after_tasks = {
+            str(item["id"]): item
+            for item in tasks.listed_tasks(run.layout)
+        }
+        release_after = _owner_release_after(run.layout, OWNER_RELEASE_ID)
+        product_after = (
+            product_path.read_bytes() if product_path.is_file() else b""
+        )
         step_index = daemon_log.find(
             "an owner message was taken up at a step boundary"
         )
@@ -5252,10 +5280,13 @@ def scenario_owner_message_task_respec() -> dict[str, Any]:
                 and OWNER_CURRENT_RESPEC_CHANGE
                 in current_spec.read_text(encoding="utf-8")
                 and "requirements replaced" in first_answer
+                and "continues from the step it reached" in first_answer
+                and OWNER_CURRENT_RESPEC_CHANGE in first_answer
             ),
             "the queued task's requirements were rewritten and it stays "
             "queued": (
                 str(queued_after.get("status") or "") == "pending"
+                and int(queued_after.get("order") or 0) == 2
                 and any(
                     OWNER_QUEUED_RESPEC_CHANGE in item
                     for item in queued_requirements
@@ -5265,13 +5296,40 @@ def scenario_owner_message_task_respec() -> dict[str, Any]:
                 in queued_spec.read_text(encoding="utf-8")
                 and OWNER_QUEUED_RESPEC_CHANGE not in first_answer
                 and "requirements replaced" in second_answer
+                and "stays queued" in second_answer
             ),
-            "the current task continued without being restarted": (
+            "the current task continued under the new requirements without "
+            "being restarted": (
                 str(current_after.get("status") or "") == "done"
                 and actions.count("write_file") == 1
                 and roles.count("coding") == 2
+                and len(coding_prompts) >= 2
+                and OWNER_CURRENT_RESPEC_CHANGE in coding_prompts[-1]
+                and "no longer govern" in coding_prompts[-1]
+                and "Continue from the step you reached"
+                in coding_prompts[-1]
                 and (run.repo / "owner_feature.py").is_file()
                 and code == 0
+            ),
+            "the change stayed confined to the named tasks": (
+                set(after_tasks) == set(before_tasks)
+                and sorted(
+                    (str(item.get("order") or ""))
+                    for item in after_tasks.values()
+                )
+                == sorted(
+                    (str(item.get("order") or ""))
+                    for item in before_tasks.values()
+                )
+                and product_after == before_product
+                and str(release_after.get("status") or "")
+                == str(before_release.get("status") or "")
+                and str(release_after.get("title") or "")
+                == str(before_release.get("title") or "")
+                and release_after.get("plan_id")
+                == before_release.get("plan_id")
+                and list(release_after.get("tasks") or [])
+                == list(before_release.get("tasks") or [])
             ),
             "the messages were handled in order at the step boundary": (
                 step_index >= 0 and resume_index > step_index

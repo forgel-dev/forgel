@@ -124,6 +124,40 @@ class WorkStateTest(unittest.TestCase):
         self.assertNotIn("Task stage:", text)
         self.assertIn("Release stage: execution", text)
 
+    def test_queued_tasks_are_listed_separately_in_queue_order(self) -> None:
+        self._release(status="running")
+        running = self._task(title="The running task", status="running")
+        first = tasks.create_task(
+            self.layout,
+            "First queued task",
+            ["The first queued result is delivered"],
+            ["The first queued result is verified"],
+            repo_id="main",
+            order=2,
+            release_id="r1",
+        )
+        second = tasks.create_task(
+            self.layout,
+            "Second queued task",
+            ["The second queued result is delivered"],
+            ["The second queued result is verified"],
+            repo_id="main",
+            order=3,
+            release_id="r1",
+        )
+
+        text = work_state.render(self.layout)
+
+        self.assertIn(
+            f"Current task: {running['id']} — The running task", text
+        )
+        self.assertIn("Queued tasks, in order:", text)
+        first_line = f"- {first['id']} — First queued task"
+        second_line = f"- {second['id']} — Second queued task"
+        self.assertIn(first_line, text)
+        self.assertIn(second_line, text)
+        self.assertLess(text.index(first_line), text.index(second_line))
+
     def test_a_released_release_is_not_reported_as_current_work(self) -> None:
         self._release(status="released")
         self._task(status="done")

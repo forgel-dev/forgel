@@ -231,6 +231,14 @@ def state(
     index = _position(stages, stage)
     current = stages[index] if stages else ("", "")
     upcoming = _next_stage(stages, index)
+    queued = sorted(
+        [
+            item
+            for item in candidates
+            if str(item.get("status") or "") == "pending"
+        ],
+        key=tasks.schedule_key,
+    )
     items, recorded = roadmap(layout)
     stopped_task = None
     if release is not None and str(
@@ -257,6 +265,7 @@ def state(
             if task is not None
             else ""
         ),
+        "queued": queued,
         "roadmap": items,
         "roadmap_recorded": recorded,
         "pipeline": stages,
@@ -332,6 +341,15 @@ def render(
         )
     if release is None and task is None:
         lines.append("Work in progress: none.")
+    queued = data.get("queued") or []
+    if queued:
+        lines.append("Queued tasks, in order:")
+        for item in queued:
+            task_id = str(item.get("id") or "").strip()
+            title = str(item.get("title") or "").strip()
+            lines.append(
+                f"- {task_id} — {title}" if title else f"- {task_id}"
+            )
     if not data["roadmap_recorded"]:
         lines.append(
             "Later releases: the roadmap is not recorded, so this "

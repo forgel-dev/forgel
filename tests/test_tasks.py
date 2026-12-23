@@ -976,6 +976,59 @@ class TasksTest(unittest.TestCase):
             resolved_description["id"], by_description["id"]
         )
 
+    def test_resolve_task_by_requirement_or_specification_content(self) -> None:
+        by_requirement = tasks.create_task(
+            self.layout,
+            "Unrelated heading",
+            ["The export must also emit CSV"],
+            ["The CSV export is verified"],
+            task_id="20260101000003_export",
+        )
+        spec_task = tasks.create_task(
+            self.layout,
+            "Another heading",
+            ["General work"],
+            ["General acceptance"],
+            task_id="20260101000004_specified",
+            spec="docs/program/specs/20260101000004_specified.md",
+        )
+        write_text(
+            self.layout.artifact(
+                "docs/program/specs/20260101000004_specified.md"
+            ),
+            "# Task\n\nThe report must name the release.\n",
+        )
+
+        resolved_requirement = tasks.resolve_task(
+            self.layout, "emit CSV"
+        )
+        resolved_spec = tasks.resolve_task(
+            self.layout, "name the release"
+        )
+
+        assert resolved_requirement is not None
+        assert resolved_spec is not None
+        self.assertEqual(resolved_requirement["id"], by_requirement["id"])
+        self.assertEqual(resolved_spec["id"], spec_task["id"])
+
+    def test_resolve_task_reports_ambiguous_content_matches(self) -> None:
+        tasks.create_task(
+            self.layout,
+            "First heading",
+            ["Both emit CSV exports"],
+            ["Verified"],
+            task_id="20260101000005_first",
+        )
+        tasks.create_task(
+            self.layout,
+            "Second heading",
+            ["Both emit CSV reports"],
+            ["Verified"],
+            task_id="20260101000006_second",
+        )
+        with self.assertRaises(ValueError):
+            tasks.resolve_task(self.layout, "emit CSV")
+
     def test_resolve_task_rejects_an_ambiguous_reference(self) -> None:
         tasks.create_task(
             self.layout,

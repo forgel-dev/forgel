@@ -818,10 +818,38 @@ def _task_touch(layout: ProjectLayout, task: Mapping[str, Any]) -> float:
         return 0.0
 
 
+def _task_content(layout: ProjectLayout, task: Mapping[str, Any]) -> str:
+    """The task's own text: title, description, requirements and document."""
+
+    parts = [
+        str(task.get("title") or ""),
+        str(task.get("summary") or ""),
+    ]
+    for key in ("requirements", "acceptance", "constraints"):
+        parts.extend(str(item) for item in task.get(key) or [])
+    spec_ref = str(task.get("spec") or "").strip()
+    if spec_ref:
+        try:
+            parts.append(layout.artifact(spec_ref).read_text(encoding="utf-8"))
+        except OSError:
+            pass
+    return "\n".join(parts).casefold()
+
+
+def _content_matches(
+    layout: ProjectLayout, tasks: list[dict[str, Any]], needle: str
+) -> list[dict[str, Any]]:
+    matches: list[dict[str, Any]] = []
+    for item in tasks:
+        if needle in _task_content(layout, item):
+            matches.append(item)
+    return matches
+
+
 def resolve_task(
     layout: ProjectLayout, reference: str
 ) -> dict[str, Any] | None:
-    """Resolve a task reference: id/file name, title, or description.
+    """Resolve a task reference: id/file name, title, description or content.
 
     An empty reference means the current or last launched task. An ambiguous
     reference raises ``ValueError`` naming the candidates instead of guessing.
@@ -834,8 +862,9 @@ def resolve_task(
     if task is not None:
         return task
     needle = value.casefold()
+    tasks = listed_tasks(layout)
     matches: list[dict[str, Any]] = []
-    for item in listed_tasks(layout):
+    for item in tasks:
         title = str(item.get("title") or "").casefold()
         summary = str(item.get("summary") or "").casefold()
         if needle in title or needle in summary:
@@ -853,6 +882,21 @@ def resolve_task(
         return exact[0]
     if len(matches) == 1:
         return matches[0]
+    if not matches:
+        matches = _content_matches(layout, tasks, needle)
+        exact = [
+            item
+            for item in matches
+            if needle
+            in {
+                str(item.get("title") or "").casefold(),
+                str(item.get("summary") or "").casefold(),
+            }
+        ]
+        if len(exact) == 1:
+            return exact[0]
+        if len(matches) == 1:
+            return matches[0]
     if not matches:
         return None
     names = ", ".join(

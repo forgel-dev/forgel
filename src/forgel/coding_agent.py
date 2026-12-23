@@ -913,6 +913,27 @@ def _repo_fingerprint(repo: Path) -> str:
     return digest.hexdigest()[:16]
 
 
+def _requirements_signature(task: Mapping[str, Any]) -> str:
+    """Identify the task terms a running session must follow."""
+
+    return json.dumps(
+        {
+            "title": str(task.get("title") or ""),
+            "summary": str(task.get("summary") or ""),
+            "requirements": list(task.get("requirements") or []),
+            "acceptance": list(task.get("acceptance") or []),
+            "constraints": list(task.get("constraints") or []),
+            "work_packages": list(task.get("work_packages") or []),
+            "external_dependencies": list(
+                task.get("external_dependencies") or []
+            ),
+            "spec": str(task.get("spec") or ""),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+
+
 def _handoff_next_step(
     actions: Sequence[str], failing_check: str
 ) -> str:
@@ -1867,6 +1888,7 @@ class CodingAgent:
         to continue.
         """
 
+        task = dict(task)
         window = self._context_window(layout)
         budget: ContextBudget = budget_for(window)
         prior_result = dict(task.get("result") or {})
@@ -1937,6 +1959,29 @@ class CodingAgent:
         compactions = 0
         signatures: dict[str, int] = {}
         repeat_corrections = 0
+        seen_requirements = _requirements_signature(task)
+
+        def refresh_requirements(
+            current: Mapping[str, Any] | None,
+        ) -> None:
+            nonlocal task, seen_requirements
+            if current is None:
+                return
+            signature = _requirements_signature(current)
+            if signature == seen_requirements:
+                return
+            seen_requirements = signature
+            task = dict(current)
+            messages.append(
+                ModelMessage(
+                    "user",
+                    self._requirements_update(layout, task),
+                )
+            )
+            log(
+                f"[agent] {task['id']}: the task requirements were rewritten "
+                "while the work was in progress; continuing under them"
+            )
 
         def handoff(session: int) -> tuple[list[ModelMessage], str]:
             changed = sorted(
@@ -2032,6 +2077,7 @@ class CodingAgent:
                     summary = "the task was paused while the attempt ran"
                     terminal = True
                     break
+                refresh_requirements(current)
                 projected_tokens = (
                     estimated_input_tokens
                     + budget.usage(messages, model)
@@ -2271,6 +2317,7 @@ class CodingAgent:
                         summary = "the task was paused while the attempt ran"
                         terminal = True
                         break
+                    refresh_requirements(current)
                     call_id = call_ids[index] if call_ids else ""
                     kind = str(action["action"])
                     if not tool_calls:
@@ -3081,6 +3128,64 @@ not part of this task.
 Files:
 {tree}
 """
+
+    def _requirements_update(
+        self,
+        layout: ProjectLayout,
+        task: Mapping[str, Any],
+    ) -> str:
+        """Tell a running session the requirements now in force."""
+
+        spec_ref = str(task.get("spec") or "").strip()
+        spec_text = ""
+        if spec_ref:
+            try:
+                spec_text = layout.artifact(spec_ref).read_text(
+                    encoding="utf-8"
+                )
+            except OSError:
+                spec_text = ""
+        requirements = [
+            str(item).strip()
+            for item in task.get("requirements") or []
+            if str(item).strip()
+        ]
+        acceptance = [
+            str(item).strip()
+            for item in task.get("acceptance") or []
+            if str(item).strip()
+        ]
+        constraints = [
+            str(item).strip()
+            for item in task.get("constraints") or []
+            if str(item).strip()
+        ]
+        parts = [
+            "The owner replaced this task's requirements while the work was "
+            "in progress. The earlier requirements no longer govern it. "
+            "Continue from the step you reached under the requirements now "
+            "in force; do not start over or repeat a step already done.",
+        ]
+        if requirements:
+            parts.append(
+                "Requirements now:\n"
+                + "\n".join(f"- {item}" for item in requirements)
+            )
+        if acceptance:
+            parts.append(
+                "Acceptance criteria now:\n"
+                + "\n".join(f"- {item}" for item in acceptance)
+            )
+        if constraints:
+            parts.append(
+                "Constraints now:\n"
+                + "\n".join(f"- {item}" for item in constraints)
+            )
+        if spec_text:
+            parts.append(
+                f"Current task specification (`{spec_ref}`):\n{spec_text}"
+            )
+        return "\n\n".join(parts)
 
     # ------------------------------------------------------------ execution
 

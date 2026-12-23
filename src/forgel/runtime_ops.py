@@ -49,7 +49,9 @@ def _task(
     task = tasks.resolve_task(layout, value)
     if task is None:
         raise ValueError(
-            f"unknown task {value!r}" if value else "there is no task"
+            f"task reference {value!r} matches no task"
+            if value
+            else "there is no task"
         )
     return task
 
@@ -230,21 +232,23 @@ def _rewrite_specification(
                 layout, task_id, f"Queue {task_id} for its new requirements"
             )
             status_line = (
-                "The task is queued; it is worked and judged against them."
+                "The task stays queued with the new requirements and is "
+                "worked and judged against them."
             )
         elif previous == "paused":
             status_line = (
-                "The task stays paused; it is worked against them when it "
-                "is resumed."
+                "The task stays paused with the new requirements; it is "
+                "worked against them when it is resumed."
             )
         elif previous == "running":
             status_line = (
-                "The running iteration is not interrupted; the change takes "
-                "effect from the next iteration of the work."
+                "The task continues from the step it reached under the new "
+                "requirements."
             )
         else:
             status_line = (
-                "The task is queued; it is worked and judged against them."
+                "The task stays queued with the new requirements and is "
+                "worked and judged against them."
             )
         listed = "\n".join(
             f"- {item}" for item in (spec.get("requirements") or [])

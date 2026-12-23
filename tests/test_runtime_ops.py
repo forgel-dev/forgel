@@ -1110,6 +1110,208 @@ class RuntimeOpsTest(unittest.TestCase):
             stored["requirements"], RESTART_SPEC["requirements"]
         )
 
+    def test_task_respec_of_a_running_task_continues_it_and_changes_only_it(
+        self,
+    ) -> None:
+        from forgel import product
+
+        release_id = self._release(status="running")
+        product.save(
+            self.layout,
+            {
+                "goal": "A product.",
+                "stacks": [],
+                "repositories": [],
+                "decisions": [],
+                "roadmap": {
+                    "milestones": [
+                        {
+                            "title": "Later release",
+                            "status": product.RECORDED_RELEASE,
+                            "functionality": "later work",
+                        }
+                    ]
+                },
+            },
+        )
+        target = create_task(
+            self.layout,
+            "Target task",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            order=1,
+            release_id=release_id,
+            task_id="20260101000010_target",
+        )
+        update_task(
+            self.layout,
+            target["id"],
+            status="running",
+            started_at="2026-12-01T00:00:00+00:00",
+            result={"summary": "partial work kept"},
+        )
+        other = create_task(
+            self.layout,
+            "Other task",
+            ["Other requirement"],
+            ["Other acceptance"],
+            repo_id="main",
+            order=2,
+            release_id=release_id,
+            task_id="20260101000011_other",
+        )
+        before_other = get_task(self.layout, other["id"])
+        before_release = load_release(self.layout, release_id)
+        before_product = product.load(self.layout)
+        before_ids = [item["id"] for item in listed_tasks(self.layout)]
+
+        client = ScriptedModelClient([json.dumps(RESTART_SPEC)])
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_respec",
+            {
+                "task_id": target["id"],
+                "changes": "The new requirement.",
+            },
+            client=client,
+        )
+
+        self.assertIn("requirements replaced", text)
+        self.assertIn("continues from the step it reached", text)
+        self.assertIn(RESTART_SPEC["requirements"][0], text)
+        stored = get_task(self.layout, target["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+        self.assertEqual(
+            stored["started_at"], "2026-12-01T00:00:00+00:00"
+        )
+        self.assertEqual(stored["result"]["summary"], "partial work kept")
+        self.assertEqual(
+            stored["requirements"], RESTART_SPEC["requirements"]
+        )
+        self.assertEqual(stored["acceptance"], RESTART_SPEC["acceptance"])
+        self.assertNotIn("Old requirement", stored["requirements"])
+        self.assertEqual(
+            [item["status"] for item in stored["state_history"]].count(
+                "running"
+            ),
+            1,
+        )
+        self.assertEqual(
+            [item["id"] for item in listed_tasks(self.layout)], before_ids
+        )
+        self.assertEqual(get_task(self.layout, other["id"]), before_other)
+        self.assertEqual(load_release(self.layout, release_id), before_release)
+        self.assertEqual(product.load(self.layout), before_product)
+
+    def test_task_respec_of_a_queued_task_keeps_it_queued_in_order(
+        self,
+    ) -> None:
+        release_id = self._release(status="running")
+        running = create_task(
+            self.layout,
+            "Running task",
+            ["Running requirement"],
+            ["Running acceptance"],
+            repo_id="main",
+            order=1,
+            release_id=release_id,
+            task_id="20260101000012_running",
+        )
+        update_task(
+            self.layout,
+            running["id"],
+            status="running",
+            started_at="2026-12-01T00:00:00+00:00",
+        )
+        queued = create_task(
+            self.layout,
+            "Queued task",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            order=2,
+            release_id=release_id,
+            task_id="20260101000013_queued",
+        )
+        later = create_task(
+            self.layout,
+            "Later queued task",
+            ["Later requirement"],
+            ["Later acceptance"],
+            repo_id="main",
+            order=3,
+            release_id=release_id,
+            task_id="20260101000014_later",
+        )
+        before_running = get_task(self.layout, running["id"])
+        before_later = get_task(self.layout, later["id"])
+        before_next = tasks.next_pending_task(
+            self.layout, release_id=release_id
+        )
+        assert before_next is not None
+        self.assertEqual(before_next["id"], queued["id"])
+
+        client = ScriptedModelClient([json.dumps(RESTART_SPEC)])
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_respec",
+            {
+                "task_id": queued["id"],
+                "changes": "The new requirement.",
+            },
+            client=client,
+        )
+
+        self.assertIn("requirements replaced", text)
+        self.assertIn("stays queued", text)
+        stored = get_task(self.layout, queued["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["order"], 2)
+        self.assertEqual(stored["started_at"], "")
+        self.assertEqual(
+            stored["requirements"], RESTART_SPEC["requirements"]
+        )
+        self.assertEqual(stored["acceptance"], RESTART_SPEC["acceptance"])
+        self.assertEqual(get_task(self.layout, running["id"]), before_running)
+        self.assertEqual(get_task(self.layout, later["id"]), before_later)
+        after_next = tasks.next_pending_task(
+            self.layout, release_id=release_id
+        )
+        assert after_next is not None
+        self.assertEqual(after_next["id"], queued["id"])
+        self.assertEqual(
+            tasks.schedule_key(after_next),
+            tasks.schedule_key(before_next),
+        )
+
+    def test_an_unmatched_task_reference_changes_nothing(self) -> None:
+        task = self._task(status="pending")
+        before = get_task(self.layout, task["id"])
+        with self.assertRaisesRegex(ValueError, "matches no task"):
+            run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "task_respec",
+                {
+                    "task_id": "no such task",
+                    "changes": "Add the change.",
+                },
+                client=ScriptedModelClient([]),
+            )
+        self.assertEqual(get_task(self.layout, task["id"]), before)
+        self.assertEqual(
+            [item["id"] for item in listed_tasks(self.layout)],
+            [task["id"]],
+        )
+
     def test_task_reference_rejects_ambiguous_matches(self) -> None:
         create_task(
             self.layout, "Build the client", ["A"], ["B"]
@@ -1117,7 +1319,11 @@ class RuntimeOpsTest(unittest.TestCase):
         create_task(
             self.layout, "Build the engine", ["A"], ["B"]
         )
-        with self.assertRaises(ValueError):
+        before = [
+            get_task(self.layout, item["id"])
+            for item in listed_tasks(self.layout)
+        ]
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
             run_operation(
                 self.settings,
                 self.ledger,
@@ -1126,6 +1332,13 @@ class RuntimeOpsTest(unittest.TestCase):
                 {"task_id": "build", "changes": "Add the change."},
                 client=ScriptedModelClient([]),
             )
+        self.assertEqual(
+            [
+                get_task(self.layout, item["id"])
+                for item in listed_tasks(self.layout)
+            ],
+            before,
+        )
 
 
     def test_task_cancel_stops_work_and_marks_the_document(self) -> None:
