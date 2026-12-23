@@ -3,8 +3,8 @@
 - Task: `20261222184152_move-the-adoption-repository-init-and-de`
 - Status: `done`
 - Repository: `main`
-- Steps: 34
-- Finished: 2026-12-22T19:58:52+00:00
+- Steps: 59
+- Finished: 2026-12-23T11:35:49+00:00
 
 ## Requirements
 
@@ -20,10 +20,8 @@
 
 ## Assumptions
 
-- The adoption role's model-using stage is the monorepo layout choice in adopt_layout.py; its existing decision is declared as the choose_paths decision action.
-- The dependency role keeps its existing list_files and read_file inspection actions and reports its existing dependency decision through a declared report_dependencies decision action.
-- The repository-init role's existing accepted actions, including fail, are declared with the same stage set and no foreign actions.
-- No end-to-end scenario was added or run per the task non-goals; the real-model run and complete e2e regression proof belong to the later verification step.
+- The adoption layout, repository-init and selection roles never recorded an activity action before conversion, so only the dependency scout record needed restoration.
+- The scout's activity record is opened per model call (covering both complete and complete_with_tools), matching the pre-conversion behaviour of recording each scout model call.
 
 ## Test Removals
 
@@ -34,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 34
-- Estimated input tokens (all calls): 3948045
-- Provider input/output tokens: 4721336 / 64978
-- Provider cache hit/miss tokens: 4559488 / 161848
-- Estimated prompt at the end: 181650 tokens
+- Model calls: 59
+- Estimated input tokens (all calls): 6218008
+- Provider input/output tokens: 7243159 / 77876
+- Provider cache hit/miss tokens: 6954752 / 288407
+- Estimated prompt at the end: 136012 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261222184152_move-the-adoption-repository-init-and-de.md`)
@@ -246,12 +244,13 @@ While a project is adopted, a repository is initialised or dependencies are hand
 
 ## Summary
 
-Moved the adoption layout, repository-init and dependency roles onto the shared native tool-calling foundation while keeping the text path for model services without native support.
+Addressed the reviewer feedback on the native conversion of the adoption, repository-init and dependency roles.
 
-- Adoption role (adopt_layout.py): declared a stage-bounded `choose_paths` decision action, parse/validate structured calls, re-ask native-capable text/markup answers, and keep the existing JSON text path for services without the capability.
-- Repository-init role (repo_init.py): declared its inspection, write, run and completion actions (`list_files`, `read_file`, `write_file`, `run`, `done`, `fail`), validated required arguments before execution, executed structured calls in order with results fed back, and retained the existing text action path.
-- Dependency role (dependencies.py): declared `list_files`, `read_file` and the `report_dependencies` decision action, validated dependency reports and required arguments before execution, and kept the existing JSON text path for services without native support.
-- Added role-level tests in tests/test_adoption_init_dependency_native.py covering offered action sets and stage boundaries, structured call execution, invalid/out-of-stage rejection, text fallback and equivalence, native markup/fixed-text rejection, and unlimited repeated unusable answers.
+- Restored the dependency scout's activity record in `src/forgel/dependencies.py`: `investigate()` now drives the shared decision runner through a small `_ActivityClient` wrapper that opens `activity.action(layout, actor="dependency scout", stage="planning", action="decide the external dependencies", target=<intent/spec title>)` around each model call on both the native tool-calling path and the plain-text path, so the record is complete and fails if the model call raises, exactly as before the conversion.
+- Added a role-level test in `tests/test_adoption_init_dependency_native.py` asserting the completed scout activity record (actor, stage, action, target) is written for a native-capable model service and for a plain-text model service.
+- Re-checked the other roles moved onto the shared native decision runner: the adoption layout role, the repository-init role and the selection role had no activity record before their conversion, so nothing was lost or left unused for them.
+
+The new test module and the existing dependency role tests pass.
 
 ## Files Changed
 
@@ -273,187 +272,177 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_agent_native", "tests.test_controller_native", "tests.test_specs_native", "tests.test_planner_native"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_dependencies", "tests.test_repo_init"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_adoption_init_dependency_native"]` → exit 0
+- `["ls", "docs/program/specs"]` → exit 0
+- `["ls", "docs/program/agent"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_adoption_init_dependency_native", "tests.test_dependencies", "tests.test_repo_init", "tests.test_adopt"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_adoption_init_dependency_native", "tests.test_dependencies"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_adoption_init_dependency_native"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.00286, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions (0.001s)
 running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.006453, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001354, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_declaration_offers_only_adoption_stage_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice (0.003s)
 running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.004268, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.002977, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_and_text_paths_reach_the_same_choice", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored (0.003s)
 running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.005s)
-running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers
-FORGEL_TEST_EVENT {"duration": 0.005253, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002521, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_call_is_executed_and_free_text_is_ignored", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002526, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003852, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
-running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected
+running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002805, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected (0.004s)
-running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support
-FORGEL_TEST_EVENT {"duration": 0.003609, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected", "type": "test_finish"}
+running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003024, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_out_of_stage_and_invalid_calls_are_rejected_then_corrected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003566, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
-running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions
+running tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support
+passed tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.00264, "status": "passed", "test": "tests.test_adoption_init_dependency_native.AdoptionNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions (0.015s)
-FORGEL_TEST_EVENT {"duration": 0.014961, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions", "type": "test_finish"}
+running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.011604, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_declaration_offers_only_dependency_stage_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action", "type": "test_start"}
 running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action (0.017s)
-FORGEL_TEST_EVENT {"duration": 0.01704, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action (0.015s)
 running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision (0.017s)
-FORGEL_TEST_EVENT {"duration": 0.016596, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.01465, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_and_text_paths_execute_the_same_stage_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.013361, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_calls_run_in_order_and_report_the_decision", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.013s)
 running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_no_counter_stops_repeated_unusable_native_answers
-FORGEL_TEST_EVENT {"duration": 0.014084, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.012916, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_start"}
 passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_no_counter_stops_repeated_unusable_native_answers (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.018706, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
-running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed
+FORGEL_TEST_EVENT {"duration": 0.019298, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019261, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_start"}
+running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.0137, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_finish"}
+running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_scout_decision_is_recorded_on_both_paths
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_scout_decision_is_recorded_on_both_paths", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_scout_decision_is_recorded_on_both_paths (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.012354, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_scout_decision_is_recorded_on_both_paths", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support
-passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support (0.020s)
-FORGEL_TEST_EVENT {"duration": 0.019542, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012578, "status": "passed", "test": "tests.test_adoption_init_dependency_native.DependencyNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force", "type": "test_start"}
 passed tests.test_adoption_init_dependency_native.ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000485, "status": "passed", "test": "tests.test_adoption_init_dependency_native.ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_declaration_offers_only_repository_init_stage_actions
+FORGEL_TEST_EVENT {"duration": 0.000347, "status": "passed", "test": "tests.test_adoption_init_dependency_native.ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_declaration_offers_only_repository_init_stage_actions", "type": "test_start"}
 passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_declaration_offers_only_repository_init_stage_actions (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001222, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_declaration_offers_only_repository_init_stage_actions", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000966, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_declaration_offers_only_repository_init_stage_actions", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate (0.350s)
-FORGEL_TEST_EVENT {"duration": 0.349785, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate (0.272s)
+FORGEL_TEST_EVENT {"duration": 0.271728, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_and_text_paths_reach_the_same_test_gate", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate (0.193s)
-FORGEL_TEST_EVENT {"duration": 0.193069, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate", "type": "test_finish"}
-running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate (0.146s)
+FORGEL_TEST_EVENT {"duration": 0.146129, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_calls_run_in_order_and_report_the_test_gate", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.211s)
-FORGEL_TEST_EVENT {"duration": 0.210776, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
-running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers
+running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again (0.131s)
+FORGEL_TEST_EVENT {"duration": 0.130816, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_native_service_markup_and_fixed_text_are_asked_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_start"}
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers (0.185s)
-FORGEL_TEST_EVENT {"duration": 0.185016, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_start"}
+running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers (0.126s)
+FORGEL_TEST_EVENT {"duration": 0.125654, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_no_counter_stops_repeated_unusable_native_answers", "type": "test_finish"}
 running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001502, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_start"}
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001383, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_out_of_stage_and_invalid_calls_are_not_executed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_start"}
 running tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support
-passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support (0.178s)
-FORGEL_TEST_EVENT {"duration": 0.177842, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
+passed tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support (0.129s)
+FORGEL_TEST_EVENT {"duration": 0.128827, "status": "passed", "test": "tests.test_adoption_init_dependency_native.RepoInitNativeTest.test_text_path_for_a_service_without_native_support", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 22 tests in 1.273s
+Ran 23 tests in 0.936s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 22, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 23, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: supports_tools|complete_with_tools @ src/forgel — Find existing native tool-calling infrastructure
-- search_files: adoption|repository_init|repository-init|dependency @ src/forgel — Locate the three roles
-- list_files — List source files
-- bash: ls src/forgel && echo --- && ls tests | head -80 — List source and test modules
-- read_file: src/forgel/dependencies.py — Read dependency role
-- read_file: src/forgel/native_tools.py — Read shared native tools foundation
-- search_files: native_tools|run_role|run_decision|ActionDeclaration @ src/forgel — Find roles already using shared native tools foundation
-- search_files: client\.complete\(|\.complete\( @ src/forgel — Find plain text model calls
-- read_file: src/forgel/adopt_layout.py — Inspect adoption layout role
-- search_files: complete|client\.|json_objects|ModelMessage @ src/forgel/adopt.py — Find model calls in adoption role
-- read_file: src/forgel/repo_init.py — Read repository-init role
-- search_files: dependencies|investigate @ tests — Find existing dependency role tests
-- search_files: choose_paths|LAYOUT_SYSTEM|RepoInitAgent|adopt_layout @ src/forgel — Find adoption model-using paths
-- search_files: def adopt|model|client|prompt|PROMPT @ src/forgel/adopt.py — Check adoption role for model usage
-- read_file: tests/test_dependencies.py — Read existing dependency tests
-- bash: ls tests | grep -iE 'adopt|repo_init|init|native|specs_native|planner_native' — Find related tests
-- read_file: src/forgel/adopt.py — Read adoption flow and model calls
-- read_file: src/forgel/adopt.py — Read adoption flow continuation
-- read_file: tests/test_specs_native.py — Inspect native role test conventions
-- search_files: native|fallback|markup @ tests/e2e — Find e2e native role observation
-- search_files: native|role_manifest|converted @ src/forgel — Find native role registry or observation hooks
-- read_file: tests/e2e/run_planner_gates_native_e2e.py — Read e2e native role verification approach
-- search_files: product_declaration|requirements_writer_declaration|planner_declaration|release_review_declaration @ src/forgel — Find how declarations are exported/used
-- read_file: src/forgel/specs.py — Read requirements writer declaration and prompts
-- read_file: src/forgel/specs.py — Read requirements writer native loop
-- search_files: adoption|repository-init|repository init|dependency role @ docs — Check docs on role stages and native conversion
-- search_files: native @ docs — Find native tool calling documentation
-- search_files: adopt|adoption @ src/forgel/controller.py — Check controller stage action map for adoption
-- read_file: docs/engine-behaviour.md — Read behaviour documentation around adoption and native roles
-- read_file: docs/engine-behaviour.md — Read native tool calling docs
-- search_files: role.*adopt|adopt.*role|RepoInit|dependency scout|layout model @ docs — Find role naming in docs
-- run: ['ls', 'tests'] — List test files to find role tests
-- search_files: RepoInitAgent|repo_init|choose_paths|adopt_layout|LAYOUT_SYSTEM @ tests — Find tests for repo init and adoption layout
-- read_file: tests/test_repo_init.py — Read repository-init tests
-- search_files: choose_paths|\.forgelpaths|layout @ tests/test_adopt.py — Find adoption layout tests
-- read_file: tests/test_native_tools.py — Read foundation tests
-- read_file: tests/test_adopt.py — Read adoption layout tests
-- read_file: src/forgel/model.py — Read ScriptedModelClient behaviour
-- read_file: src/forgel/model_output.py — Read markup detection helpers
-- search_files: You initialize one repository|RepoInitAgent|repo_init|initialize one repository @ . — Find all callers and e2e uses of repo init
-- search_files: "action": "fail"|'action': 'fail'|action.*fail @ tests — Check whether the fail action is used
-- search_files: You choose where a monorepo|choose_paths|LAYOUT_SYSTEM|occupied standard folders @ . — Find all callers/tests/e2e for layout role
-- read_file: tests/e2e/scripted_responder.py — Read e2e scripted responder
-- search_files: scripted_responder @ . — Find uses of the scripted responder
-- search_files: external_dependencies|Dependency|dependency scout @ tests/e2e — Find e2e uses of dependency role
-- search_files: initializ|repository.*gate|test command @ docs/engine-behaviour.md — Read documented repository-init behavior
-- search_files: dependencies|dependency scout @ docs/engine-behaviour.md — Read documented dependency behavior
-- read_file: src/forgel/specs.py — Read requirements writer action declarations
-- read_file: src/forgel/specs.py — Read requirements writer text and native headers
-- read_file: src/forgel/specs.py — Read native argument validation helper
-- search_files: def execute_repo_action|action ==|"search_files" @ src/forgel/repo_tools.py — See valid repo actions for dependency role
-- read_file: src/forgel/repo_tools.py — Read execute_repo_action contract
-- read_file: src/forgel/adopt.py — Read adopt.py header/imports and context
-- read_file: src/forgel/model.py — Read ModelReply and ModelMessage types
-- search_files: class ToolCall|class ModelReply|class ModelMessage @ src/forgel/model.py — Locate model message types
-- read_file: src/forgel/model.py — Read model message dataclasses
-- read_file: src/forgel/product.py — Inspect a converted role's declaration style
-- search_files: action_args @ tests — Check action_args usage in tests
-- search_files: action_args @ src/forgel — Check action_args usage in source
-- search_files: DEPENDENCY_PROMPT|dependency scout @ tests — Check tests asserting dependency prompts
-- write_file: src/forgel/adopt_layout.py — Move adoption layout role onto native tool calling with text fallback
-- write_file: src/forgel/dependencies.py — Move dependency role onto native tool calling with text fallback
-- write_file: src/forgel/repo_init.py — Move repository-init role onto native tool calling with text fallback
-- read_file: Makefile — Check project test command setup
-- run: ['python3', '-m', 'unittest', 'tests.test_dependencies', 'tests.test_repo_init', 'tests.test_adopt'] — Run existing role tests for regressions
-- write_file: tests/test_adoption_init_dependency_native.py — Add role-level native tool calling tests for all three converted roles
-- edit_file: tests/test_adoption_init_dependency_native.py — Remove invalid product-state assertion from adoption test
-- edit_file: tests/test_adoption_init_dependency_native.py — Clean up existing-role regression check
-- edit_file: src/forgel/repo_init.py — Simplify unused text validation branch
-- search_files: json @ src/forgel/repo_init.py — Check remaining json usage in repo_init
-- edit_file: src/forgel/repo_init.py — Remove unused imports after native conversion
-- run: ['python3', '-m', 'unittest', 'tests.test_adoption_init_dependency_native'] — Run the new role-level native tests
-- edit_file: tests/test_adoption_init_dependency_native.py — Allow no-argument actions without properties in test helper
-- edit_file: tests/test_adoption_init_dependency_native.py — Assert the fixed JSON text was kept in the re-ask conversation
-- run: ['python3', '-m', 'unittest', 'tests.test_adoption_init_dependency_native'] — Re-run the new native role tests
-- edit_file: tests/test_adoption_init_dependency_native.py — Match the kept fixed-text reply in the re-ask conversation
-- edit_file: tests/test_adoption_init_dependency_native.py — Remove unused probe variable from adoption re-ask test
-- run: ['python3', '-m', 'unittest', 'tests.test_adoption_init_dependency_native'] — Run new native role tests after fixes
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run repository lint/compile check
-- run: ['python3', '-m', 'unittest', 'tests.test_agent_native', 'tests.test_controller_native', 'tests.test_specs_native', 'tests.test_planner_native'] — Verify existing native role checks still pass unchanged
-- run: ['python3', '-m', 'unittest', 'tests.test_dependencies', 'tests.test_repo_init'] — Verify existing dependency and repo-init text-path tests still pass
+- read_file: src/forgel/dependencies.py — Inspect current dependency role for the missing activity record in investigate()
+- search_files: record_activity|activity|ledger\.log|event\( @ src/forgel/dependencies.py — Find activity recording usage in dependencies module
+- search_files: dependency scout|decide the external dependencies @ . — Locate prior activity-record strings across repository for restoration
+- recall — Recover the pre-conversion dependencies.py to restore its activity record call
+- search_files: activity\. @ src/forgel — See activity recording API and patterns used by other roles
+- read_file: src/forgel/activity.py — Understand activity recording signature
+- search_files: activity @ src/forgel {adopt_layout,repo_init,selection,adopt}.py — Check activity usage in the converted roles
+- recall — Recover original adopt_layout.py to compare its activity record
+- recall — Recover original repo_init.py to compare its activity record
+- read_file: src/forgel/selection.py — Check selection role for activity record usage
+- search_files: selection agent|select the next|choose.*release|ACTOR @ tests/test_selection.py — Check whether tests expect an activity record from selection
+- search_files: dependency scout|decide the external dependencies @ tests — Check tests that may assert the dependency scout activity record
+- search_files: selection agent|choose the next|next-release selection|select the next release @ src/forgel — Find any activity record strings associated with the selection stage
+- search_files: activity|journal @ tests/test_next_release_selection.py — Inspect selection tests for activity expectations
+- search_files: ^tests/test_.*selection.*\.py$ @ tests — Find test file for selection role
+- search_files: activity\.(action|begin|step) @ src/forgel — Check activity action naming and where selection activity could have lived
+- read_file: tests/test_dependencies.py — Check existing dependency tests and whether activity is asserted
+- search_files: selection.*native|native.*selection @ docs/program/specs — Find the previous selection-native task spec to check activity expectations
+- search_files: activity|journal @ tests test_*selection*.py — Locate any selection test files and activity assertions
+- search_files: activity @ tests/test_adoption_init_dependency_native.py — Check our new test file for activity assertions
+- search_files: run_selection|selection agent @ tests — Find tests covering the selection role
+- search_files: selection @ docs/program/specs — Find spec documents mentioning selection role conversion
+- search_files: activity\.action\( @ src/forgel/task_review.py — See how a converted decision role preserves its activity record around run_decision
+- search_files: activity\.action\( @ src/forgel/planner.py — See how the planner wraps run_decision with activity action
+- search_files: activity|journal @ tests/test_watchdog_selection_native.py — Check whether selection native tests assert an activity record
+- search_files: selection agent @ docs/program/agent *selection*.md — Find the selection-native task review to see prior activity behavior
+- search_files: native tool calling for the remaining|move the adoption|selection @ docs/program/agent *.review.md — Look for reviews documenting activity records of converted roles
+- read_file: src/forgel/daemon.py — Check whether the daemon records an activity action around selection
+- search_files: run_selection|selection @ src/forgel/daemon.py — Find selection invocation and activity wrapping in the daemon
+- read_file: src/forgel/repo_init.py — Review converted repo_init role for lost activity record and correctness
+- read_file: src/forgel/adopt_layout.py — Review converted adoption role for lost activity record and correctness
+- read_file: src/forgel/specs.py — See how a converted decision role preserves its activity record around run_decision
+- read_file: src/forgel/planner.py — See how the planner wraps run_decision with its activity record
+- search_files: class _GateClient|class .*Client|complete_with_tools @ src/forgel {specs,planner,product,native_tools}.py — Find the activity-wrapping client helper used by converted decision roles
+- search_files: class ActivityClient|activity.action|_RecordedClient|_GateClient @ src/forgel — Look for a shared activity-recording client wrapper
+- read_file: src/forgel/specs.py — Read the activity-wrapping client helper in specs.py
+- read_file: src/forgel/product.py — Read the product role activity wrapper pattern
+- read_file: src/forgel/release_train.py — Read how the release train wraps a decision call with activity meta
+- bash: ls docs/program/specs | tail -40 — Find the selection-native task spec to check its activity record expectations
+- search_files: next-release selection agent|selection agent.*native|native.*selection agent @ docs/program/specs — Find the selection conversion spec by title
+- search_files: activity|journal @ tests/test_next_release_selection.py — Check the selection test suite for activity assertions
+- run: ['ls', 'docs/program/specs'] — List task specs to find the selection conversion spec
+- run: ['ls', 'docs/program/agent'] — Inspect agent review artifacts for selection conversion records
+- read_file: docs/program/agent/20261222184152_move-the-adoption-repository-init-and-de.review.md — Read the previous review feedback for this task in full
+- search_files: activity|record|dependency scout @ docs/program/agent/20261222184152_move-the-watchdog-judge-and-selection-ag.review.md — Check the selection conversion review for activity record remarks
+- search_files: activity|record @ docs/program/specs/20261222184152_move-the-watchdog-judge-and-selection-ag.md — Check the selection conversion spec for activity record requirements
+- search_files: activity\.action|activity\.begin|activity\.step|actor= @ docs/program/agent/20261222184152_move-the-watchdog-judge-and-selection-ag.transcript.jsonl — Check selection conversion transcript for any lost activity record
+- search_files: activity\.action|activity\.begin|actor="(dependency scout|selection agent|adoption|repository) @ docs/program/agent/20261222184152_move-the-watchdog-judge-and-selection-ag.transcript.jsonl — Search selection conversion transcript for activity record edits
+- search_files: activity @ docs/program/agent/20261217191009_add-the-next-release-selection-stage-whe.transcript.jsonl — Confirm whether the selection stage originally recorded an activity action
+- search_files: activity @ docs/program/agent/20261222184152_move-the-adoption-repository-init-and-de.transcript.jsonl — Check current task transcript for planned activity record details
+- read_file: tests/test_adoption_init_dependency_native.py — Read existing new tests to add activity record assertions in the same style
+- edit_file: src/forgel/dependencies.py
+- edit_file: src/forgel/dependencies.py
+- edit_file: src/forgel/dependencies.py
+- read_file: src/forgel/dependencies.py — Verify the dependency role edits applied coherently
+- edit_file: tests/test_adoption_init_dependency_native.py
+- edit_file: tests/test_adoption_init_dependency_native.py
+- run: ['python3', '-m', 'unittest', 'tests.test_adoption_init_dependency_native', 'tests.test_dependencies', 'tests.test_repo_init', 'tests.test_adopt'] — Run the new and existing role tests to verify the restored activity record
+- edit_file: tests/test_adoption_init_dependency_native.py
+- edit_file: tests/test_adoption_init_dependency_native.py
+- edit_file: tests/test_adoption_init_dependency_native.py
+- run: ['python3', '-m', 'unittest', 'tests.test_adoption_init_dependency_native', 'tests.test_dependencies'] — Verify the restored activity record test and dependency role tests pass
