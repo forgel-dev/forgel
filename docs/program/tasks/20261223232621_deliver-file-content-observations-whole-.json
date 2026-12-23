@@ -1,0 +1,90 @@
+{
+  "id": "20261223232621_deliver-file-content-observations-whole-",
+  "title": "Deliver file-content observations whole and page-reachable with no character cut",
+  "spec": "docs/program/specs/20261223232621_deliver-file-content-observations-whole-.md",
+  "summary": "Reading a file whose line is longer than a page must not drop any part of that line: the complete file content, including the end of an overlong line, must reach the reading role whole when it fits or as pages through which every part, including its end, can be requested. No observation may lose text to a character limit so that the lost part is unreachable, and the documentation must describe whole, page-reachable delivery of file content instead of presenting a truncated line as normal.",
+  "requirements": [
+    "Package A (complete, page-reachable file content) — A1: Reading a file delivers its content whole when it fits one page; when content does not fit, the result states that more exists and how to obtain it, and following that continuation repeatedly makes every character of the file obtainable, including the last character of a line longer than one page. A cut marker whose remainder cannot be requested is never produced.",
+    "Package A — A2: A single read stays bounded to at most one page of content, while successive pages together cover the complete file; a page boundary may fall inside a line, and the numbering and stated extent of the lines returned remain correct for the part delivered.",
+    "Package A — A3: The same complete, page-reachable delivery holds for every role that reads file content, whether it is carrying out work or inspecting the repository read-only, so no reading role loses text of a file in a way that the lost part cannot be requested.",
+    "Package B (paged file-content observations) — B1: A file-content observation longer than one page is delivered to the role doing the work as its first page, its tail page and a summary naming the full size, the page count and how to request any page, through the pagination the product already uses; any page is obtained by requesting it, without repeating the read or the step that produced it.",
+    "Package B — B2: All pages of a file-content observation together equal the complete file content, and reading an unchanged file always yields the same result, which identifies the version of the file it read.",
+    "Package C (checks and documentation) — C1: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour; any such check is replaced by checks proving completeness and page reachability, and no unrelated check or coverage is removed or weakened.",
+    "Package C — C2: The project documentation states that file content is delivered whole when it fits one page and page-reachable otherwise, with every part including the end of a long line obtainable, and contains no statement that a line or an observation is cut at a character limit with the rest lost."
+  ],
+  "acceptance": [
+    "Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
+    "Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
+    "Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
+    "Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
+    "Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
+    "Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
+    "Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text."
+  ],
+  "work_packages": [
+    {
+      "title": "Complete, page-reachable file content for every reading role",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Paged delivery of a long file-content observation",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Checks and documentation state the complete file-content behaviour",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T23:26:21+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T23:54:06+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T23:26:21+00:00",
+  "started_at": "2026-12-23T23:54:06+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
