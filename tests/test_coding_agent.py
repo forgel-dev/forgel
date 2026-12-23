@@ -1270,6 +1270,258 @@ class CodingAgentTest(unittest.TestCase):
             )
         )
 
+    def test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn(
+        self,
+    ) -> None:
+        """A respec in flight lands after the turn's tool results."""
+        task = create_task(
+            self.layout,
+            "Change a note",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            test_command=[],
+        )
+        state = {"rewritten": False}
+
+        class ToolClient:
+            supports_tools = True
+
+            def __init__(self) -> None:
+                self.requests: list[list[object]] = []
+                self.last_usage = None
+                self._calls = [
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "a",
+                                "list_files",
+                                json.dumps({"path": "."}),
+                            ),
+                            ToolCall(
+                                "b",
+                                "read_file",
+                                json.dumps({"path": "README.md"}),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "c",
+                                "done",
+                                json.dumps({"summary": "finished"}),
+                            ),
+                        ),
+                    ),
+                ]
+
+            def complete(self, messages, model=None):
+                return json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                )
+
+            def complete_with_tools(self, messages, tools, model=None):
+                self.requests.append(list(messages))
+                if not self._calls:
+                    raise AssertionError("no native reply left")
+                return self._calls.pop(0)
+
+        client = ToolClient()
+        agent = CodingAgent(self.settings, self.ledger, client)
+        execute = agent._execute
+
+        def respec_during_first_call(*args, **kwargs):
+            observation = execute(*args, **kwargs)
+            action = args[2] if len(args) > 2 else kwargs.get("action")
+            if (
+                not state["rewritten"]
+                and str(action.get("action")) == "list_files"
+            ):
+                state["rewritten"] = True
+                update_task(
+                    self.layout,
+                    str(task["id"]),
+                    requirements=["New requirement"],
+                    acceptance=["New acceptance"],
+                )
+            return observation
+
+        with patch.object(
+            agent,
+            "_execute",
+            side_effect=respec_during_first_call,
+        ):
+            result = agent.run(self.project, task, log=lambda _m: None)
+
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue(state["rewritten"])
+        self.assertEqual(len(client.requests), 2)
+        before, after = client.requests
+        self.assertFalse(
+            any(
+                getattr(message, "role", "") == "user"
+                and "no longer govern" in str(getattr(message, "content", ""))
+                for message in before
+            )
+        )
+        calls_index = next(
+            index
+            for index, message in enumerate(after)
+            if getattr(message, "tool_calls", ())
+        )
+        calls = after[calls_index]
+        ids = [call.id for call in calls.tool_calls]
+        self.assertEqual(ids, ["a", "b"])
+        # The assistant tool_calls message is immediately followed by all
+        # of its tool results.
+        results = after[calls_index + 1 : calls_index + 3]
+        self.assertEqual(
+            [getattr(message, "role", "") for message in results],
+            ["tool", "tool"],
+        )
+        self.assertEqual(
+            [message.tool_call_id for message in results],
+            ids,
+        )
+        # The replaced requirements reach the session only after the whole
+        # turn has been recorded and before the next model call.
+        update = after[calls_index + 3]
+        self.assertEqual(getattr(update, "role", ""), "user")
+        text = str(getattr(update, "content", ""))
+        self.assertIn("no longer govern", text)
+        self.assertIn("New requirement", text)
+        self.assertIn("New acceptance", text)
+        self.assertNotIn("Old requirement", text)
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        entries = [
+            json.loads(line)
+            for line in transcript.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [entry["action"] for entry in entries],
+            ["list_files", "read_file"],
+        )
+
+    def test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Finish a note",
+            ["Old requirement"],
+            ["Old acceptance"],
+            repo_id="main",
+            test_command=[],
+        )
+        state = {"rewritten": False}
+
+        class ToolClient:
+            supports_tools = True
+
+            def __init__(self) -> None:
+                self.requests: list[list[object]] = []
+                self.last_usage = None
+                self._calls = [
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "a",
+                                "list_files",
+                                json.dumps({"path": "."}),
+                            ),
+                            ToolCall(
+                                "b",
+                                "done",
+                                json.dumps({"summary": "finished"}),
+                            ),
+                        ),
+                    ),
+                ]
+
+            def complete(self, messages, model=None):
+                return json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                )
+
+            def complete_with_tools(self, messages, tools, model=None):
+                self.requests.append(list(messages))
+                if not self._calls:
+                    raise AssertionError("no native reply left")
+                return self._calls.pop(0)
+
+        client = ToolClient()
+        agent = CodingAgent(self.settings, self.ledger, client)
+        execute = agent._execute
+
+        def respec_during_first_call(*args, **kwargs):
+            observation = execute(*args, **kwargs)
+            action = args[2] if len(args) > 2 else kwargs.get("action")
+            if (
+                not state["rewritten"]
+                and str(action.get("action")) == "list_files"
+            ):
+                state["rewritten"] = True
+                update_task(
+                    self.layout,
+                    str(task["id"]),
+                    requirements=["New requirement"],
+                    acceptance=["New acceptance"],
+                )
+            return observation
+
+        with patch.object(
+            agent,
+            "_execute",
+            side_effect=respec_during_first_call,
+        ):
+            result = agent.run(self.project, task, log=lambda _m: None)
+
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue(state["rewritten"])
+        # The turn ended in completion, so no further model call received the
+        # conversation and the requirements update never split the turn.
+        self.assertEqual(len(client.requests), 1)
+        self.assertFalse(
+            any(
+                getattr(message, "role", "") == "user"
+                and "no longer govern" in str(getattr(message, "content", ""))
+                for message in client.requests[0]
+            )
+        )
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        entries = [
+            json.loads(line)
+            for line in transcript.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [entry["action"] for entry in entries],
+            ["list_files"],
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["requirements"], ["New requirement"])
+        self.assertEqual(stored["acceptance"], ["New acceptance"])
+
     def test_the_task_prompt_includes_the_carry_over(self) -> None:
         task = self._task()
         task = update_task(

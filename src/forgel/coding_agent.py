@@ -2330,7 +2330,6 @@ class CodingAgent:
                         summary = "the task was paused while the attempt ran"
                         terminal = True
                         break
-                    refresh_requirements(current)
                     call_id = call_ids[index] if call_ids else ""
                     kind = str(action["action"])
                     if not tool_calls:
@@ -2576,6 +2575,13 @@ class CodingAgent:
                             f"(~{used}/{budget.usable} tokens)"
                         )
                         break
+                if not terminal and not handed_off:
+                    # Every action of this model turn and its result is now
+                    # recorded; deliver replaced requirements only at the turn
+                    # boundary, before the next model call.
+                    refresh_requirements(
+                        tasks.get_task(layout, str(task["id"]))
+                    )
                 if terminal or handed_off:
                     break
             if terminal:
