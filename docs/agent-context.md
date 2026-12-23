@@ -1,8 +1,7 @@
 # Agent Context and File Writes
 
 **Status:** statement of the product's behaviour for what the agent that works a
-task is shown and what it may write, and for what every role that reads an
-observation of a step receives of it. It states the delivered behaviour, and
+task is shown and what it may write. It states the delivered behaviour, and
 every limit it gives is one the engine applies. Judged by reading.
 
 ## What this statement covers
@@ -17,10 +16,6 @@ experiences when a boundary is reached:
 4. the observations of its steps — command output, file content and search
    results;
 5. its file writes.
-
-For any observation of a step the statement also says what every other role
-that reads it receives: independent QA, the reviewer, the release auditor and
-the builders of a failure context.
 
 Where the engine bounds what the agent is shown, the agent learns it in the
 same turn: in the result of the call, or in the first message of the session
@@ -37,8 +32,7 @@ the same write outcome on every run.
 
 The engine's other roles — the planner, the requirements writer, independent QA,
 the reviewer, the release auditor and the product agent — receive their own
-material and are outside this statement, except for the observation of a step
-each of them reads, which is stated in section 4.
+material and are outside this statement.
 
 ## The five areas at a glance
 
@@ -169,25 +163,6 @@ The exit code of every command is always reported.
 - The same command on the same repository state gives the agent the same output
   on every run.
 
-Every role that reads an observation of a step receives it on these terms:
-
-- the working agent receives the output and the exit code of every command it
-  runs, whole when it fits one page and page by page with its first page, its
-  tail page and its manifest when it does not; a failed command's complete
-  output remains available to it page by page;
-- independent QA records every command it runs with its exit code and its
-  complete output, and a failed command's complete output is retained;
-- the reviewer receives the QA report and command outputs and the agent's
-  recorded actions and command output as complete material, presented page by
-  page where long with the first page and the tail shown and every remaining
-  page reachable;
-- the release auditor receives the unit suite results and the program
-  end-to-end results with their exit codes and complete outputs on those same
-  terms, so the tail of a failed command reaches it;
-- the builders of a failure context deliver an observation page by page on those
-  same terms and name the record that keeps an observation they do not carry, so
-  its remainder is reachable page by page.
-
 ## 5. File writes
 
 A write has no size limit. A write may reach any size the file system can store:
@@ -213,14 +188,13 @@ on every run.
 
 ## Keeping this statement and the engine in agreement
 
-The five areas above are the whole of what this statement declares, together
-with the observation terms it states for every role that reads an observation of
-a step. The text is kept in agreement with the engine by reading it against the
-delivered behaviour: an agent whose view is bounded is told so in the same turn,
-the same input produces the same view, any single observation of a step that
-exceeds one page reaches the working agent and every reading role page by page
-through the standard pagination mechanism with its first page, its tail page and
-its manifest while the full observation stays stored and reachable page by page,
+The five areas above are the whole of what this statement declares. The text is
+kept in agreement with the engine by reading it against the delivered behaviour:
+an agent whose view is bounded is told so in the same turn, the same input
+produces the same view, any single observation of a step that exceeds one page
+reaches the working agent page by page through the standard pagination
+mechanism with its first page, its tail page and its manifest while the full
+observation stays stored and reachable page by page,
 a failed command's complete output stays retained, the handoff state never
 carries an observation that exceeds the context budget so an output larger than
 the context window never causes an endless handoff, recall reads observations
