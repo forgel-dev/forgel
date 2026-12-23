@@ -139,6 +139,25 @@ class SessionStateTest(unittest.TestCase):
         self.assertIn("long observation", compact)
         self.assertNotIn("o" * 100, compact)
 
+    def test_a_long_observation_is_carried_whole(self) -> None:
+        observation = "OBSERVATION-START-" + (
+            "o" * 20_000
+        ) + "-OBSERVATION-TAIL"
+        state = SessionState(
+            task_id="t1",
+            title="Long",
+            session=1,
+            observations=[observation],
+        )
+        text = state.to_markdown()
+        self.assertNotIn(observation, text)
+        self.assertNotIn("truncated", text)
+        self.assertIn(f"{len(observation)} chars", text)
+        pages = (len(observation) + 8_000 - 1) // 8_000
+        self.assertIn(f"{pages} page(s)", text)
+        self.assertIn("context_page", text)
+        self.assertIn("run record", text)
+
     def test_state_is_bounded(self) -> None:
         state = SessionState(
             task_id="t1",
