@@ -856,13 +856,6 @@
   "roadmap": {
     "milestones": [
       {
-        "title": "SDK for the daemon API in its own new repository",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals.",
-        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
-      },
-      {
         "title": "Forgel Code rewritten on the SDK",
         "status": "recorded later release",
         "release": "",
