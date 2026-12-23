@@ -1,8 +1,8 @@
 # Release audit 20261222181351284924_release-auditor-task-reviewer-release-train-prer
 
-- Round: 2
-- Verdict: fail
-- At: 2026-12-23T11:34:03+00:00
+- Round: 3
+- Verdict: pass
+- At: 2026-12-23T12:42:16+00:00
 
 ## Release scope
 
@@ -10,25 +10,13 @@ The whole recorded request.
 
 ## Summary
 
-The release delivers what it asks for: the release auditor, task reviewer, release train's delegated reviewer subagent, prerelease finalizer, adoption, repository-init, dependency, watchdog judge, selection agent, quality check and completeness decision all declare their stage-only actions natively, execute structured calls with results fed back, refuse action syntax / tool markup / fixed JSON while native calls are available and re-ask without a counter, and keep the plain-text path for a model service without native support. Existing native paths of the coding agent, controller and chat agent are untouched and asserted. The real run is recorded in docs/native-tools-real-run.md (accepted by the review of the real-run task by reading the record), and the declared e2e scenario converted_roles_native_tools drives all eleven roles through their real engine entries against the deterministic stand-in for the external model service, repeated in another order from fresh state, with unit tests proving a removed declaration or an accepted text answer turns it red. The audit's own unit suites (both repositories) and all eight program e2e commands exited 0, and every check of run_planner_gates_native_e2e.py reported True.
-
-One blocking regression was introduced by the adoption/repository-init/dependency task: the dependency scout's model interaction is no longer wrapped in an activity action, so the recorded/live activity entry for the dependency role during planning silently disappeared while the code still imports the activity module. That is a user-visible regression of existing behaviour (live progress of each stage's actual actions) and is returned to that task for rework. The remaining findings are minor and advisory: a documentation overstatement in the live-run record, an incomplete driver list in tests/e2e/README.md, two weak assertions in the daemon request-failure tests, and a latent wording coupling in the selection e2e check.
+Release 20261222181351284924 (native tool calling for the remaining model-using roles with a real-run regression check) is complete and verified. All eleven roles named in the release request (release auditor, task reviewer, release train, prerelease, adoption, repository-init, dependency, watchdog judge, selection agent, quality check, completeness decision) have native declarations and structured execution with the JSON/text fallback kept, each bounded to its own stage, with no retry cap, and the coding agent, controller and chat agent native paths untouched (covered by the ExistingNativeRolesUnchangedTest modules and by the green unit suites). The program e2e run in this audit drove all converted roles through the real engine with native tools offered and refused markup/fixed-JSON answers (run_planner_gates_native_e2e.py, 14 scenarios, exit 0; converted_roles_native_tools facts all True, including the 12 re-asks per role and the text-only path), and the declared red tests (tests/test_converted_roles_native.py) show the check fails on regression. The real-model run is recorded in docs/native-tools-real-run.md and was accepted by review of the text, as the project rules require. The change set audited here is the repair of the round-2 defect: the dependency scout's live activity record, dropped by the native conversion, is restored for both the native and the plain-text decision path by wrapping the model client, and a new unit test pins it; both unit suites and all eight declared program e2e commands exited 0. The change is attributed to task 0, which already owns src/forgel/dependencies.py and tests/test_adoption_init_dependency_native.py, and the internal version 0.17.0-alpha.9 is the runtime-written alpha (no final version present). The coverage matrix was corrected where it was stale (23 dependency tests, regression now repaired instead of open) and one regression row was added. One minor, non-blocking advisory is recorded about the activity record's title field.
 
 ## Findings
 
-- [major] [code_defect] main: The adoption/repository-init/dependency conversion dropped the dependency scout's activity record: investigate() in src/forgel/dependencies.py no longer wraps its model interaction in activity.action(...), so the 'decide the external dependencies' activity entry is silently gone. — Record the dependency scout's decision step as an activity entry again, for both the native and the text path.
-- [minor] [code_defect] main: docs/native-tools-real-run.md states the live harness 'records every model reply', but the harness keeps only per-role counters and tool-call names. — Reword the record to describe what the harness actually reports (structured call names observed per role, offered tools, reply classification counts).
-- [minor] [code_defect] main: tests/e2e/README.md still enumerates its drivers with a fixed count and does not list the new live-run driver added to the same folder. — Add the live-run driver to the driver list (and its count) and name the selection agent in the run_planner_gates_native_e2e.py bullet.
-- [minor] [code_defect] main: Two assertions in tests/test_daemon_request_failures.py give a weak regression signal for the daemon request-failure repair of the unit-suite task. — Treat a read timeout or closed connection as 'no outcome' so the tests fail fast with their intended message, and assert the tracking failure was attempted and logged.
-- [minor] [code_defect] main: The selection e2e check couples the fixed-JSON re-ask wording to the tool-call-markup re-ask request. — Limit the fixed-answer phrase loop to the requests that follow a fixed-format reply and assert the markup re-ask separately, as the other converted-role checks do.
+- [minor] [code_defect] main: The restored dependency-scout activity record passes the intent title as `target` and omits the `title` the scout's existing action records supply, so the human-readable label of the decision may be empty in the live activity view. — Confirm the live activity view still names the scout's decision when only `target` is supplied; carry the same title if the display relies on it. Non-blocking.
 
 ## Audit verdict gate
 
 - Decision: agree
-- Reason: The fail verdict is justified: the diff removes the dependency scout's activity.action wrapper in dependencies.py without replacement, a supported blocking regression, and the minor findings are also grounded in the change set.
-- Re-asks: 1
-
-### Gate errors named on a re-ask
-
-- Return 1 (returned fail): The audit result contradicts the recorded evidence.
-  - the audit findings cannot be acted on: finding 1: the audit chose rework for a task that is not part of the release: '0'; release tasks: 20261222184152_move-the-adoption-repository-init-and-de, 20261222184152_move-the-quality-check-and-completeness-, 20261222184152_move-the-release-auditor-onto-native-too, 20261222184152_move-the-release-train-and-prerelease-ro, 20261222184152_move-the-task-reviewer-onto-native-tool-, 20261222184152_move-the-watchdog-judge-and-selection-ag, 20261222184152_prove-in-a-real-run-and-an-end-to-end-ch, 20261223000055_make-the-engine-unit-suite-green-for-thi
+- Reason: The pass is consistent with the recorded evidence: both unit suites and all eight declared e2e commands exited 0, all eleven named roles have native declarations with stage-bounded actions, refusal of markup/fixed JSON without a retry cap, and the text fallback proven by tests and the converted_roles_native_tools scenario (14 scenarios passed), all eight tasks are done with passing reviews, the alpha-only version and the task-0 attribution match the diff, and the single recorded finding is minor, evidence-backed and non-blocking, with every acceptance criterion carrying evidence.

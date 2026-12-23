@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Native tool calling for the remaining model-using roles with a real-run regression check
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-22T18:41:52+00:00
 - Plan: `20261222181437_release-auditor-task-reviewer-release-tr`
 
@@ -21,7 +21,7 @@ Release auditor, task reviewer, release train, prerelease, adoption, repository-
 
 ## Tasks
 
-- `20261222184152_move-the-adoption-repository-init-and-de` — Move the adoption, repository-init and dependency roles onto native tool calling (main, pending)
+- `20261222184152_move-the-adoption-repository-init-and-de` — Move the adoption, repository-init and dependency roles onto native tool calling (main, done)
 - `20261222184152_move-the-quality-check-and-completeness-` — Move the quality check and completeness decision onto native tool calling (main, done)
 - `20261222184152_move-the-release-auditor-onto-native-too` — Move the release auditor onto native tool calling (main, done)
 - `20261222184152_move-the-release-train-and-prerelease-ro` — Move the release train and prerelease roles onto native tool calling (main, done)
@@ -32,6 +32,6 @@ Release auditor, task reviewer, release train, prerelease, adoption, repository-
 
 ## Audit
 
-- Rounds: 2
-- Verdict: fail
+- Rounds: 3
+- Verdict: pass
 - Report: `docs/program/releases/20261222181351284924_release-auditor-task-reviewer-release-train-prer/audit.md`

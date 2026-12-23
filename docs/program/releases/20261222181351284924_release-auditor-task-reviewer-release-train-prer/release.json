@@ -7,7 +7,7 @@
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "scope": {},
   "created_at": "2026-12-22T18:41:52+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261223000055_make-the-engine-unit-suite-green-for-thi",
     "20261222184152_move-the-release-auditor-onto-native-too",
@@ -34,9 +34,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
-    "verdict": "fail",
-    "summary": "The release delivers what it asks for: the release auditor, task reviewer, release train's delegated reviewer subagent, prerelease finalizer, adoption, repository-init, dependency, watchdog judge, selection agent, quality check and completeness decision all declare their stage-only actions natively, execute structured calls with results fed back, refuse action syntax / tool markup / fixed JSON while native calls are available and re-ask without a counter, and keep the plain-text path for a model service without native support. Existing native paths of the coding agent, controller and chat agent are untouched and asserted. The real run is recorded in docs/native-tools-real-run.md (accepted by the review of the real-run task by reading the record), and the declared e2e scenario converted_roles_native_tools drives all eleven roles through their real engine entries against the deterministic stand-in for the external model service, repeated in another order from fresh state, with unit tests proving a removed declaration or an accepted text answer turns it red. The audit's own unit suites (both repositories) and all eight program e2e commands exited 0, and every check of run_planner_gates_native_e2e.py reported True.\n\nOne blocking regression was introduced by the adoption/repository-init/dependency task: the dependency scout's model interaction is no longer wrapped in an activity action, so the recorded/live activity entry for the dependency role during planning silently disappeared while the code still imports the activity module. That is a user-visible regression of existing behaviour (live progress of each stage's actual actions) and is returned to that task for rework. The remaining findings are minor and advisory: a documentation overstatement in the live-run record, an incomplete driver list in tests/e2e/README.md, two weak assertions in the daemon request-failure tests, and a latent wording coupling in the selection e2e check.",
+    "rounds": 3,
+    "verdict": "pass",
+    "summary": "Release 20261222181351284924 (native tool calling for the remaining model-using roles with a real-run regression check) is complete and verified. All eleven roles named in the release request (release auditor, task reviewer, release train, prerelease, adoption, repository-init, dependency, watchdog judge, selection agent, quality check, completeness decision) have native declarations and structured execution with the JSON/text fallback kept, each bounded to its own stage, with no retry cap, and the coding agent, controller and chat agent native paths untouched (covered by the ExistingNativeRolesUnchangedTest modules and by the green unit suites). The program e2e run in this audit drove all converted roles through the real engine with native tools offered and refused markup/fixed-JSON answers (run_planner_gates_native_e2e.py, 14 scenarios, exit 0; converted_roles_native_tools facts all True, including the 12 re-asks per role and the text-only path), and the declared red tests (tests/test_converted_roles_native.py) show the check fails on regression. The real-model run is recorded in docs/native-tools-real-run.md and was accepted by review of the text, as the project rules require. The change set audited here is the repair of the round-2 defect: the dependency scout's live activity record, dropped by the native conversion, is restored for both the native and the plain-text decision path by wrapping the model client, and a new unit test pins it; both unit suites and all eight declared program e2e commands exited 0. The change is attributed to task 0, which already owns src/forgel/dependencies.py and tests/test_adoption_init_dependency_native.py, and the internal version 0.17.0-alpha.9 is the runtime-written alpha (no final version present). The coverage matrix was corrected where it was stale (23 dependency tests, regression now repaired instead of open) and one regression row was added. One minor, non-blocking advisory is recorded about the activity record's title field.",
     "report": "docs/program/releases/20261222181351284924_release-auditor-task-reviewer-release-train-prer/audit.md",
     "task_ids": [
       "20261222184152_move-the-adoption-repository-init-and-de",
@@ -49,7 +49,7 @@
       "20261223000055_make-the-engine-unit-suite-green-for-thi"
     ],
     "revisions": {
-      "20261222184152_move-the-adoption-repository-init-and-de": "done|59bb8525c66b047a229b420352185d5964e5b774|0",
+      "20261222184152_move-the-adoption-repository-init-and-de": "done|f8e07cd701b655218e1f2e037c24b0658fc55a28|0",
       "20261222184152_move-the-quality-check-and-completeness-": "done|b69aa14a8280571941ec62a3a26c90e888ae5e40|0",
       "20261222184152_move-the-release-auditor-onto-native-too": "done|ea91308dcf38b1198a9ce88b9b07b5826205fcb5|0",
       "20261222184152_move-the-release-train-and-prerelease-ro": "done|32d8c40a56a901366524ded3d540ea713c201bf8|0",
@@ -58,188 +58,125 @@
       "20261222184152_prove-in-a-real-run-and-an-end-to-end-ch": "done|2ed1d4171564cea80a66da8b3f882d12910bc1b7|0",
       "20261223000055_make-the-engine-unit-suite-green-for-thi": "done|708bf9366cf4e661f291d399cfec58e42a47b88d|0"
     },
-    "at": "2026-12-23T11:34:03+00:00",
+    "at": "2026-12-23T12:42:16+00:00",
     "phase": "done",
-    "calls": 29,
+    "calls": 23,
     "verdict_gate_history": [
       {
-        "decision": "return",
-        "reason": "The audit result contradicts the recorded evidence.",
-        "errors": [
-          "the audit findings cannot be acted on: finding 1: the audit chose rework for a task that is not part of the release: '0'; release tasks: 20261222184152_move-the-adoption-repository-init-and-de, 20261222184152_move-the-quality-check-and-completeness-, 20261222184152_move-the-release-auditor-onto-native-too, 20261222184152_move-the-release-train-and-prerelease-ro, 20261222184152_move-the-task-reviewer-onto-native-tool-, 20261222184152_move-the-watchdog-judge-and-selection-ag, 20261222184152_prove-in-a-real-run-and-an-end-to-end-ch, 20261223000055_make-the-engine-unit-suite-green-for-thi"
-        ],
-        "at": "2026-12-23T11:33:02+00:00",
-        "verdict": "fail",
-        "findings": 5
-      },
-      {
         "decision": "agree",
-        "reason": "The fail verdict is justified: the diff removes the dependency scout's activity.action wrapper in dependencies.py without replacement, a supported blocking regression, and the minor findings are also grounded in the change set.",
+        "reason": "The pass is consistent with the recorded evidence: both unit suites and all eight declared e2e commands exited 0, all eleven named roles have native declarations with stage-bounded actions, refusal of markup/fixed JSON without a retry cap, and the text fallback proven by tests and the converted_roles_native_tools scenario (14 scenarios passed), all eight tasks are done with passing reviews, the alpha-only version and the task-0 attribution match the diff, and the single recorded finding is minor, evidence-backed and non-blocking, with every acceptance criterion carrying evidence.",
         "errors": [],
-        "at": "2026-12-23T11:34:02+00:00",
-        "verdict": "fail",
-        "findings": 5
+        "at": "2026-12-23T12:42:16+00:00",
+        "verdict": "pass",
+        "findings": 1
       }
     ],
     "scope": {},
     "errors": 0,
     "findings": [
       {
-        "action": "rework",
-        "behavior": "During planning the dependency scout no longer appears in the runtime's activity record or in the live progress stream clients follow: the entry naming the dependency scout, its planning stage and the task/spec title that was recorded on every scout run is absent, while the scout still spends its model calls and repository inspections. A role conversion must not silently remove existing user-visible progress behaviour.",
-        "evidence": "src/forgel/dependencies.py, investigate(): the hunk removes `with activity.action(layout, actor=\"dependency scout\", stage=\"planning\", action=\"decide the external dependencies\", target=str(intent.get(\"title\") or spec.get(\"title\") or \"\")):` around the model call and replaces it with a bare `run_decision(...)` inside `try/except ModelError`; `from . import activity` is still imported at the top of the file and is now unused. The sibling conversions in the same change kept their wrapper (prerelease.finalize_versions and task_review._run_task_review still wrap the model call in activity.action), which confirms the loss is accidental and specific to this role. No existing unit test covers it, so both unit suites still exit 0.",
-        "feedback": [
-          "Restore the dependency scout's activity record in investigate() (src/forgel/dependencies.py): the scout's decision step must again be recorded with actor 'dependency scout', stage 'planning', action 'decide the external dependencies' and the task/spec title as target, exactly as before the native conversion, and it must cover both the native and the plain-text path.",
-          "Re-check the other roles moved onto the shared native decision runner in this change set (adoption, repository-init, selection) for a lost or now-unused activity record and restore any that existed before."
-        ],
-        "issue": "The adoption/repository-init/dependency conversion dropped the dependency scout's activity record: investigate() in src/forgel/dependencies.py no longer wraps its model interaction in activity.action(...), so the 'decide the external dependencies' activity entry is silently gone.",
         "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "major",
-        "suggestion": "Record the dependency scout's decision step as an activity entry again, for both the native and the text path.",
-        "task_id": "20261222184152_move-the-adoption-repository-init-and-de"
-      },
-      {
-        "action": "none",
-        "behavior": "The written real-run evidence claims a level of raw retention the harness does not keep, so a reader cannot check the recorded observations against reply content.",
-        "evidence": "docs/native-tools-real-run.md line 7 ('which drives every converted role ... and records every model reply') versus tests/e2e/run_converted_roles_live.py RecordingClient.complete_with_tools, which stores only requests, offered tool names, observed call names and counts of markup / fixed-JSON / unstructured replies.",
-        "issue": "docs/native-tools-real-run.md states the live harness 'records every model reply', but the harness keeps only per-role counters and tool-call names.",
-        "kind": "code_defect",
-        "repo_id": "main",
         "severity": "minor",
-        "suggestion": "Reword the record to describe what the harness actually reports (structured call names observed per role, offered tools, reply classification counts)."
-      },
-      {
-        "action": "none",
-        "behavior": "A reader relying on the README's driver list will not find tests/e2e/run_converted_roles_live.py there, and the stated count of drivers no longer matches the folder.",
-        "evidence": "tests/e2e/README.md: the header 'Eight end-to-end drivers live here' and its bullet list are unchanged apart from the run_planner_gates_native_e2e.py bullet, while the diff adds tests/e2e/run_converted_roles_live.py; the new driver is only mentioned later in the body text.",
-        "issue": "tests/e2e/README.md still enumerates its drivers with a fixed count and does not list the new live-run driver added to the same folder.",
-        "kind": "code_defect",
         "repo_id": "main",
-        "severity": "minor",
-        "suggestion": "Add the live-run driver to the driver list (and its count) and name the selection agent in the run_planner_gates_native_e2e.py bullet."
-      },
-      {
-        "action": "none",
-        "behavior": "A regressed daemon that again drops a caller without an outcome surfaces as a long socket timeout rather than a clear assertion failure, and the tracking-failure test passes even if the session lookup it patches is never performed.",
-        "evidence": "tests/test_daemon_request_failures.py: `_send` sets connection.settimeout(30) and `_outcome` loops on reader.read() without treating a timeout or closed connection as 'no outcome', so the `assertIsNotNone(failed)`/`assertIsNotNone(served)` assertions never fire on a lost reply; and test_a_ledger_failure_while_tracking_still_serves_the_request patches forgel.session.get_session_project but only asserts served['ok'], never that the lookup was attempted or logged.",
-        "issue": "Two assertions in tests/test_daemon_request_failures.py give a weak regression signal for the daemon request-failure repair of the unit-suite task.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "suggestion": "Treat a read timeout or closed connection as 'no outcome' so the tests fail fast with their intended message, and assert the tracking failure was attempted and logged.",
-        "task_id": "20261223000055_make-the-engine-unit-suite-green-for-thi"
-      },
-      {
-        "action": "none",
-        "behavior": "The converted_roles_native_tools scenario can turn red on an unrelated wording change of the markup re-ask, even though the product behaviour it checks is unchanged.",
-        "evidence": "tests/e2e/run_planner_gates_native_e2e.py, _converted_selection: `all(_text_contains(request, \"declared decision actions\") for request in requests[1:NO_LIMIT_ROUNDS + 2])` includes the request that follows the markup reply (turn NO_LIMIT_ROUNDS + 2), which the sibling role checks exclude and which the responder only requires to contain \"markup\". The recorded e2e run passed (turns=15), so it is a latent coupling, not a present failure.",
-        "issue": "The selection e2e check couples the fixed-JSON re-ask wording to the tool-call-markup re-ask request.",
-        "kind": "code_defect",
-        "repo_id": "main",
-        "severity": "minor",
-        "suggestion": "Limit the fixed-answer phrase loop to the requests that follow a fixed-format reply and assert the markup re-ask separately, as the other converted-role checks do.",
-        "task_id": "20261222184152_prove-in-a-real-run-and-an-end-to-end-ch"
+        "issue": "The restored dependency-scout activity record passes the intent title as `target` and omits the `title` the scout's existing action records supply, so the human-readable label of the decision may be empty in the live activity view.",
+        "evidence": "src/forgel/dependencies.py _ActivityClient._activity calls activity.action(layout, actor='dependency scout', stage='planning', action='decide the external dependencies', target=self.target) with no title, while the scout's action record in investigate (same file, line ~484 in the diff context) passes title=target; the new test test_scout_decision_is_recorded_on_both_paths asserts actor, stage, action and target only.",
+        "suggestion": "Confirm the live activity view still names the scout's decision when only `target` is supplied; carry the same title if the display relies on it. Non-blocking.",
+        "action": "none"
       }
     ],
     "coverage": [
       {
+        "requirement": "Release auditor declares only its audit-stage actions natively, executes returned structured calls with their results fed back, refuses action syntax or a fixed structured verdict in text while native calls are available and re-asks without a counter, and reaches the same audit result through the plain text path without native support (D-104)",
+        "tasks": [
+          2
+        ],
         "acceptance": [
           "The audit declares exactly the audit-stage actions natively and records its verdict from the submit_audit call",
           "An unknown, disallowed or malformed call receives a failed result and the audit continues",
           "Action syntax or a fixed structured verdict written as text is not taken as the verdict while native tools are available and the auditor is asked again without a repeat counter or hard limit",
           "Without native tool support the same audit result is reached through the plain text path"
         ],
-        "evidence": "Task 2 review pass; tests/test_release_train.py (test_the_auditor_uses_native_tools, test_the_auditor_declares_exactly_its_stage_actions, test_the_auditor_native_rejects_tool_markup_text, test_the_auditor_native_rejects_fixed_json_text, test_the_auditor_native_reasks_an_invalid_submission) OK in the task run; e2e audit_verdict_gate and converted_roles_native_tools in run_planner_gates_native_e2e.py exited 0 in this audit (release auditor check: passed=True verdict='pass' calls=3 turns=3)",
-        "requirement": "Release auditor declares only its audit-stage actions natively, executes returned structured calls with their results fed back, refuses action syntax or a fixed structured verdict in text while native calls are available and re-asks without a counter, and reaches the same audit result through the plain text path without native support (D-104)",
-        "tasks": [
-          2
-        ]
+        "evidence": "Task 2 review pass; tests/test_release_train.py 12 tests OK in the task run (test_the_auditor_uses_native_tools, test_the_auditor_declares_exactly_its_stage_actions, test_the_auditor_native_rejects_tool_markup_text, test_the_auditor_native_rejects_fixed_json_text, test_the_auditor_native_reasks_an_invalid_submission, test_the_auditor_native_and_text_paths_record_the_same_result); e2e audit_verdict_gate and converted_roles_native_tools exited 0 in this audit (release auditor facts: passed=True verdict='pass' calls=3 turns=3)"
       },
       {
+        "requirement": "Task reviewer declares only review-stage actions natively, records the verdict and blocking findings from the structured call rather than the answer text, refuses other-stage or malformed calls, re-asks when no structured call arrives without a counter, and reaches the same verdict, findings and review record through the plain text path (D-104)",
+        "tasks": [
+          4
+        ],
         "acceptance": [
           "The declared actions are the read-only inspection actions plus the pass and fail decisions",
           "The verdict and blocking findings come from the structured call, not from the answer text",
           "A call outside the review stage or a malformed decision call receives a failed result and no verdict",
           "Repeated unstructured answers keep asking without a limit and the text-only path produces the same review record"
         ],
-        "evidence": "Task 4 review pass; tests/test_task_review.py and tests/test_task_review_native.py (64 tests OK in the task run); e2e converted_roles_native_tools task-reviewer facts (tools=['list_files','read_file','search_files','web_search','web_fetch','pass','fail']) exited 0 in this audit",
-        "requirement": "Task reviewer declares only review-stage actions natively, records the verdict and blocking findings from the structured call rather than the answer text, refuses other-stage or malformed calls, re-asks when no structured call arrives without a counter, and reaches the same verdict, findings and review record through the plain text path (D-104)",
-        "tasks": [
-          4
-        ]
+        "evidence": "Task 4 review pass; tests/test_task_review.py and tests/test_task_review_native.py 64 tests OK in the task run; e2e converted_roles_native_tools task-reviewer facts True in this audit (tools=['list_files','read_file','search_files','web_search','web_fetch','pass','fail'], turns=15, text fallback turns=1); docs/engine-behaviour.md updated at behaviour level"
       },
       {
+        "requirement": "Release train's delegated reviewer subagent and the prerelease finalizer declare their stage actions natively, act on the structured selections, refuse markup or fixed JSON while native calls are available without a counter, and keep the same findings and version replacements on the plain text path (D-104)",
+        "tasks": [
+          3
+        ],
         "acceptance": [
           "report_findings is the only action the delegated reviewer declares and the findings come from the call",
           "propose_replacements is the only action the finalizer declares and the replacements come from the call",
           "A disallowed or malformed call receives a failed result and performs no version change",
           "Without native tool support the same findings and replacements are reached"
         ],
-        "evidence": "Task 3 review pass; tests/test_release_train_prerelease_native.py (11 tests OK in the task run); e2e converted_roles_native_tools release-train and prerelease checks exited 0 in this audit (prerelease turns=15, replacements applied to pyproject.toml and __init__.py)",
-        "requirement": "Release train's delegated reviewer subagent and the prerelease finalizer declare their stage actions natively, act on the structured selections, refuse markup or fixed JSON while native calls are available without a counter, and keep the same findings and version replacements on the plain text path (D-104)",
-        "tasks": [
-          3
-        ]
+        "evidence": "Task 3 review pass; tests/test_release_train_prerelease_native.py 11 tests OK in the task run; e2e converted_roles_native_tools release-train and prerelease facts True in this audit (prerelease turns=15, replacements applied to __init__.py and pyproject.toml, text fallback turns=1)"
       },
       {
+        "requirement": "Adoption, repository-init and dependency roles declare their stage actions natively, execute structured calls, keep the JSON/text fallback, and refuse markup or fixed JSON while native tools are available (D-104)",
+        "tasks": [
+          0
+        ],
         "acceptance": [
           "Each role declares only its stage actions and executes a valid returned call",
           "A call outside the stage receives a failed result and no stage effect",
           "Markup or fixed structured text is refused while native calls are available and the role is asked again without a limit",
           "Without native tool support each role reaches the same stage outcome through the text path"
         ],
-        "evidence": "Task 0 review pass; tests/test_adoption_init_dependency_native.py (22 tests OK in the task run); e2e converted_roles_native_tools adoption, repository-init and dependency checks exited 0 in this audit. Regression found in the same change: the dependency scout's activity record was dropped (see finding)",
-        "requirement": "Adoption, repository-init and dependency roles declare their stage actions natively, execute structured calls, keep the JSON/text fallback, and refuse markup or fixed JSON while native tools are available (D-104)",
-        "tasks": [
-          0
-        ]
+        "evidence": "Task 0 review pass; tests/test_adoption_init_dependency_native.py 23 tests OK in the task run and in this audit's unit run (test_declaration_offers_only_*_stage_actions, test_out_of_stage_and_invalid_calls_*, test_native_service_markup_and_fixed_text_are_asked_again, test_no_counter_stops_*, test_text_path_for_a_service_without_native_support); e2e converted_roles_native_tools adoption, repository-init and dependency facts True in this audit (turns=4, turns=13 re-ask, turns=1 text fallback). Round-2 regression repaired: the scout's activity record is now written on both paths (see added row)"
       },
       {
+        "requirement": "Watchdog judge declares its inspection and verdict actions natively, states its verdict through the declared action, re-asks when no verdict arrives without a counter, and keeps the text path (D-104, D-133, D-135)",
+        "tasks": [
+          5
+        ],
         "acceptance": [
           "The judge declares only read_output, process_tree, process_state, stack_sample, open_files and the verdict action",
           "The verdict is taken from the declared verdict action and keeps its meaning (alive clears the unanswered count, hung stops the call)",
           "A verdict written as markup, fixed JSON or prose is not accepted while native calls are available",
           "Without native tool support the verdict is read from the free-text answer with the same meaning"
         ],
-        "evidence": "Task 5 review pass; tests/test_watchdog_selection_native.py (WatchdogJudgeNativeTest) and tests/test_watchdog.py OK in the task run; e2e converted_roles_native_tools watchdog-judge facts exited 0 in this audit; the judge's previous four-round cap was removed and the loop asks again until the deadline",
-        "requirement": "Watchdog judge declares its inspection and verdict actions natively, states its verdict through the declared action, re-asks when no verdict arrives without a counter, and keeps the text path (D-104, D-133, D-135)",
-        "tasks": [
-          5
-        ]
+        "evidence": "Task 5 review pass; tests/test_watchdog_selection_native.py (WatchdogJudgeNativeTest) and tests/test_watchdog.py OK in the task run (unit suite exit 0 in this audit); e2e converted_roles_native_tools watchdog-judge facts True in this audit (verdict=Verdict(hung=False), rejected=13 turns=15, text fallback turns=1); the previous four-round cap was removed and the loop asks again until the deadline"
       },
       {
+        "requirement": "Selection agent declares its stage action natively and keeps the owner's recorded ranking (dependency-free, direct continuation, importance, otherwise queue order) using only recorded information (D-104, D-089, q-f651bc460810)",
+        "tasks": [
+          5
+        ],
         "acceptance": [
           "Only the select action is declared and an unoffered candidate or unknown criterion is answered back as a failed action",
           "The recorded selection names the criterion that decided it (dependency-free, direct continuation, importance, queue order)",
           "A criterion the recorded information cannot decide is passed over and the next criterion decides",
           "The native and free-text paths record the same candidate, criterion and reason"
         ],
-        "evidence": "Task 5 review pass; tests/test_watchdog_selection_native.py and tests/test_next_release_selection.py OK; e2e selection_declared_action exited 0 and converted_roles_native_tools selection facts (dependency/continuation/importance/queue, turns=15, text fallback turns=1) all True in this audit",
-        "requirement": "Selection agent declares its stage action natively and keeps the owner's recorded ranking (dependency-free, direct continuation, importance, otherwise queue order) using only recorded information (D-104, D-089, q-f651bc460810)",
-        "tasks": [
-          5
-        ]
+        "evidence": "Task 5 review pass; tests/test_watchdog_selection_native.py and tests/test_next_release_selection.py OK in the task run; e2e selection_declared_action and converted_roles_native_tools selection facts (dependency-free, direct continuation, importance, queue order, turns=15, text fallback turns=1) all True and exited 0 in this audit"
       },
       {
+        "requirement": "Quality check verdict and completeness decision declare and execute their stage actions natively with the JSON/text fallback and refusal of markup or fixed JSON",
+        "tasks": [
+          1
+        ],
         "acceptance": [
           "The quality check declares only agree and return and reaches its verdict from the structured call",
           "The completeness decision declares only agree and return and reaches its decision from the structured call",
           "Markup or a fixed JSON block produced as prose is refused while native calls are available",
           "Without native tool support both gates reach the same decision"
         ],
-        "evidence": "Task 1 review pass; e2e quality_check_verdict and completeness_decision in run_planner_gates_native_e2e.py plus the converted_roles_native_tools gate facts (completeness decisions=['agree'] gate_turns=2) exited 0 in this audit; the gates' native declarations are in the engine's already-converted gate code that this release exercises",
-        "requirement": "Quality check verdict and completeness decision declare and execute their stage actions natively with the JSON/text fallback and refusal of markup or fixed JSON",
-        "tasks": [
-          1
-        ]
+        "evidence": "Task 1 review pass; e2e quality_check_verdict and completeness_decision plus the converted_roles_native_tools gate facts exited 0 in this audit (quality check decision='agree' gate_turns=15, text path gate_turns=1, gate_tools=['agree','return']; completeness decisions=['agree'] gate_turns=2); the gates' native declarations live in the engine's already-converted gate code that this task wires into the declared e2e set"
       },
       {
-        "acceptance": [
-          "A model service without tool support reaches the same decision through the plain text answer for every role",
-          "The native path never silently accepts a text answer while native calls are available"
-        ],
-        "evidence": "Per-role text-path tests (test_text_path_for_a_service_without_native_support, test_*_text_fallback_*) in tests/test_adoption_init_dependency_native.py, tests/test_release_train_prerelease_native.py, tests/test_task_review_native.py, tests/test_watchdog_selection_native.py OK in the task runs; the TextOnlyModelClient sub-checks of converted_roles_native_tools exited 0 in this audit",
         "requirement": "JSON/text fallback kept for every converted role when the model service has no native tool support",
         "tasks": [
           0,
@@ -248,14 +185,14 @@
           3,
           4,
           5
-        ]
+        ],
+        "acceptance": [
+          "A model service without tool support reaches the same decision through the plain text answer for every role",
+          "The native path never silently accepts a text answer while native calls are available"
+        ],
+        "evidence": "Per-role text-path tests (test_text_path_for_a_service_without_native_support, test_*_text_fallback_*, test_*_and_text_paths_record_the_same_result) OK in tests/test_adoption_init_dependency_native.py, tests/test_release_train_prerelease_native.py, tests/test_task_review_native.py, tests/test_release_train.py and tests/test_watchdog_selection_native.py; the text-only sub-checks of converted_roles_native_tools exited 0 in this audit"
       },
       {
-        "acceptance": [
-          "An unknown, disallowed or malformed call produces a failed result returned to the model and performs no stage effect",
-          "The actions offered per role are exactly its stage actions"
-        ],
-        "evidence": "Per-role declaration tests in tests/test_adoption_init_dependency_native.py, tests/test_release_train.py, tests/test_release_train_prerelease_native.py, tests/test_task_review_native.py, tests/test_watchdog_selection_native.py; e2e assertions on the stage-allowed set and on failed results for out-of-stage calls in converted_roles_native_tools (all exited 0 in this audit)",
         "requirement": "Each role declares only the actions valid at its stage and refuses anything outside it",
         "tasks": [
           0,
@@ -265,13 +202,14 @@
           4,
           5,
           6
-        ]
+        ],
+        "acceptance": [
+          "An unknown, disallowed or malformed call produces a failed result returned to the model and performs no stage effect",
+          "The actions offered per role are exactly its stage actions"
+        ],
+        "evidence": "Per-role declaration tests in tests/test_adoption_init_dependency_native.py, tests/test_release_train.py, tests/test_release_train_prerelease_native.py, tests/test_task_review_native.py, tests/test_watchdog_selection_native.py; e2e assertions on the stage-allowed set and on failed results for out-of-stage calls in converted_roles_native_tools (all exited 0 in this audit)"
       },
       {
-        "acceptance": [
-          "The coding agent, controller and chat agent keep their existing native declarations and their existing behaviour and tests pass unchanged"
-        ],
-        "evidence": "ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force in tests/test_adoption_init_dependency_native.py and in tests/test_watchdog_selection_native.py; the existing repository suites pass (unit exit 0 in both repositories in this audit)",
         "requirement": "Existing native paths of the coding agent, controller and chat agent stay in force",
         "tasks": [
           0,
@@ -281,13 +219,13 @@
           4,
           5,
           6
-        ]
+        ],
+        "acceptance": [
+          "The coding agent, controller and chat agent keep their existing native declarations and their existing behaviour and tests pass unchanged"
+        ],
+        "evidence": "ExistingNativeRolesUnchangedTest.test_existing_native_declarations_stay_in_force in tests/test_adoption_init_dependency_native.py and in tests/test_watchdog_selection_native.py; existing repository suites pass (unit exit 0 in both repositories in this audit)"
       },
       {
-        "acceptance": [
-          "Repeated answers without a structured call keep producing further asks instead of ending at a fixed count"
-        ],
-        "evidence": "test_no_counter_stops_* / test_*_asks_again_without_a_limit in each role's test module; the judge's previous four-round cap was removed (src/forgel/watchdog.py); the e2e runs 12 re-asks per role and still reaches the result (turns=15 checks True in this audit)",
         "requirement": "No hard limit or retry counter that interrupts the development loop is introduced (D-085, D-100, D-104)",
         "tasks": [
           0,
@@ -297,51 +235,65 @@
           4,
           5,
           6
-        ]
+        ],
+        "acceptance": [
+          "Repeated answers without a structured call keep producing further asks instead of ending at a fixed count"
+        ],
+        "evidence": "test_no_counter_stops_* / test_*_asks_again_without_a_limit in each role's test module; the judge's previous four-round cap was removed in src/forgel/watchdog.py; the e2e runs 12 re-asks per role and still reaches the result (turns=15 facts True in this audit)"
       },
       {
-        "acceptance": [
-          "A recorded real run against the live model service drove each of the eleven roles with native tools offered and each produced structured calls with no markup or fixed-JSON answer"
-        ],
-        "evidence": "docs/native-tools-real-run.md records the run of 2026-12-22T21:19:51Z made with tests/e2e/run_converted_roles_live.py, names the structured decision call observed per role and states no markup or fixed-JSON answer appeared; the real-run task's review accepted the record by reading it (documentation evidence is review-only per the project rules)",
         "requirement": "A real run proves no converted role falls back to tool markup or fixed JSON when native tools are available (release request, D-104)",
         "tasks": [
           6
-        ]
+        ],
+        "acceptance": [
+          "A recorded real run against the live model service drove each of the eleven roles with native tools offered and each produced structured calls with no markup or fixed-JSON answer"
+        ],
+        "evidence": "docs/native-tools-real-run.md records the run of 2026-12-22T21:19:51Z made with tests/e2e/run_converted_roles_live.py, names the structured decision call observed per role and states no markup or fixed-JSON answer appeared; the real-run task's review accepted the record by reading it (documentation evidence is review-only per the project rules)"
       },
       {
-        "acceptance": [
-          "The declared scenario drives all eleven roles and fails when any role answers with tool markup or text-encoded JSON instead of structured calls",
-          "Two runs in different orders give the same outcome from fresh state",
-          "A removed native declaration or an accepted text answer turns the check red"
-        ],
-        "evidence": "tests/e2e/run_planner_gates_native_e2e.py converted_roles_native_tools (declared in environment.yaml e2e_scenarios, repeated in another order, fresh engine home per scenario) plus tests/test_converted_roles_native.py (test_a_removed_native_declaration_turns_the_check_red, test_accepting_markup_or_fixed_json_while_native_is_available_is_red); the e2e command exited 0 in this audit (14 scenarios passed)",
         "requirement": "An end-to-end check drives all converted roles, is deterministic and state-isolated, and fails on regression (release request, D-122)",
         "tasks": [
           0,
           4,
           5,
           6
-        ]
+        ],
+        "acceptance": [
+          "The declared scenario drives all eleven roles and fails when any role answers with tool markup or text-encoded JSON instead of structured calls",
+          "Two runs in different orders give the same outcome from fresh state",
+          "A removed native declaration or an accepted text answer turns the check red"
+        ],
+        "evidence": "tests/e2e/run_planner_gates_native_e2e.py converted_roles_native_tools (declared in environment.yaml e2e_scenarios, repeated in another order, fresh engine home per scenario) plus tests/test_converted_roles_native.py (test_a_removed_native_declaration_turns_the_check_red, test_accepting_markup_or_fixed_json_while_native_is_available_is_red); the e2e command exited 0 in this audit (14 scenarios passed)"
       },
       {
+        "requirement": "Existing live activity reporting of the dependency scout is preserved on both the native and the plain-text decision path (regression found in audit round 2, repaired in the audited change set)",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "An investigate run records the scout's 'decide the external dependencies' activity with actor 'dependency scout', stage 'planning' and the intent title as target, exactly once per model path, on both the native tool path and the plain text path"
+        ],
+        "evidence": "src/forgel/dependencies.py _ActivityClient (commit range 251a401..2a1ac1a) wraps the model client used by run_decision so every complete/complete_with_tools call is recorded as live activity; tests/test_adoption_init_dependency_native.py::DependencyNativeTest.test_scout_decision_is_recorded_on_both_paths passed in the task run (23 tests OK) and in this audit's unit run (exit 0); the coverage row for the three roles no longer carries an open finding"
+      },
+      {
+        "requirement": "The release's unit and program end-to-end gates are green with this change set",
+        "tasks": [
+          7
+        ],
         "acceptance": [
           "Both repositories' unit suites finish with exit 0",
           "Every declared program end-to-end command finishes with exit 0"
         ],
-        "evidence": "run_results: unit suites exit 0 in metaharness and code; all eight program e2e commands exit 0 (self-hosting, client, session, control, release session, client terminal, daemon api, planner gates native)",
-        "requirement": "The release's unit and program end-to-end gates are green with this change set",
-        "tasks": [
-          7
-        ]
+        "evidence": "run_results: unit suites exit 0 in metaharness and code; all eight program e2e commands exit 0 (self-hosting, client, session, control, release session, client terminal, daemon api, planner gates native with 14 scenarios); task 7 review pass; only the runtime-written internal alpha 0.17.0-alpha.9 is present in pyproject.toml"
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is justified: the diff removes the dependency scout's activity.action wrapper in dependencies.py without replacement, a supported blocking regression, and the minor findings are also grounded in the change set.",
+      "reason": "The pass is consistent with the recorded evidence: both unit suites and all eight declared e2e commands exited 0, all eleven named roles have native declarations with stage-bounded actions, refusal of markup/fixed JSON without a retry cap, and the text fallback proven by tests and the converted_roles_native_tools scenario (14 scenarios passed), all eight tasks are done with passing reviews, the alpha-only version and the task-0 attribution match the diff, and the single recorded finding is minor, evidence-backed and non-blocking, with every acceptance criterion carrying evidence.",
       "errors": [],
-      "at": "2026-12-23T11:34:02+00:00",
-      "calls": 10
+      "at": "2026-12-23T12:42:16+00:00",
+      "calls": 28
     }
   },
   "control_push": {},
@@ -363,6 +315,14 @@
     {
       "status": "running",
       "at": "2026-12-22T19:53:06+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-23T12:42:16+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-23T12:42:18+00:00"
     }
   ],
   "roadmap_entry": {
@@ -371,5 +331,14 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.17.0-alpha.9",
+      "to": "0.17.0"
+    }
+  ],
+  "versions_finalized": true
 }
