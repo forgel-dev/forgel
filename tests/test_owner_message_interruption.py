@@ -8,8 +8,10 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from forgel import daemon_api, forwarding
 from forgel.adopt import adopt_repository
@@ -39,29 +41,46 @@ class StepClient:
         coding: list[str],
         agent: list[str] | None = None,
         specs: list[str] | None = None,
+        plans: list[str] | None = None,
+        gates: list[str] | None = None,
         hold_role: str = "coding",
         hold_first_agent: bool = False,
+        hold_planner: bool = False,
+        order: list[str] | None = None,
     ) -> None:
         self.coding = list(coding)
         self.agent = list(agent or [])
         self.specs = list(specs or [])
+        self.plans = list(plans or [])
+        self.gates = list(gates or [])
         self.calls: list[str] = []
         self.started = threading.Event()
         self.message_sent = threading.Event()
         self.agent_started = threading.Event()
         self.continue_agent = threading.Event()
+        self.planner_started = threading.Event()
+        self.continue_planner = threading.Event()
         self.classifications: list[str] = []
         self._held = False
         self._held_agent = False
+        self._held_planner = False
         self.hold_role = hold_role
         self.hold_first_agent = hold_first_agent
+        self.hold_planner = hold_planner
+        self.order = order
 
     def complete(self, messages, model=None) -> str:
         system = str(messages[0].content) if messages else ""
         if "You classify the owner's message" in system:
             self.classifications.append(system)
             return json.dumps({"kind": "question"})
-        if "You are Forgel's requirements writer" in system:
+        if "You are Forgel's planner" in system:
+            role = "planner"
+            answers = self.plans
+        elif "You are Forgel's release requirements gate" in system:
+            role = "gate"
+            answers = self.gates
+        elif "You are Forgel's requirements writer" in system:
             role = "spec"
             answers = self.specs
         elif "You are Forgel's project agent" in system:
@@ -71,6 +90,8 @@ class StepClient:
             role = "coding"
             answers = self.coding
         self.calls.append(role)
+        if self.order is not None:
+            self.order.append(f"model:{role}")
         if role == self.hold_role and not self._held:
             self._held = True
             self.started.set()
@@ -79,9 +100,41 @@ class StepClient:
             self._held_agent = True
             self.agent_started.set()
             self.continue_agent.wait(10)
+        if (
+            role == "planner"
+            and self.hold_planner
+            and not self._held_planner
+        ):
+            self._held_planner = True
+            self.planner_started.set()
+            self.continue_planner.wait(10)
         if not answers:
             raise AssertionError(f"no {role} answer scripted")
         return answers.pop(0)
+
+
+def _spec_answer(title: str) -> str:
+    return json.dumps(
+        {
+            "title": title,
+            "summary": "The feature exists",
+            "problem": "Missing",
+            "outcome": "Present",
+            "scope": ["the feature"],
+            "non_goals": [],
+            "requirements": ["The feature exists"],
+            "acceptance": ["The feature exists"],
+            "constraints": [],
+            "assumptions": [],
+            "risks": [],
+            "open_questions": [],
+            "research": [],
+            "external_dependencies": [],
+            "goals": ["The feature exists"],
+            "user_stories": [],
+            "tests": [],
+        }
+    )
 
 
 class OwnerMessageInterruptionTest(unittest.TestCase):
@@ -191,13 +244,46 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             return result
         lines = [line for line in "".join(output).splitlines() if line.strip()]
         self.assertTrue(lines, "no reply arrived")
-        return json.loads(lines[-1])
+        try:
+            return json.loads(lines[-1])
+        except json.JSONDecodeError as exc:
+            raise AssertionError(
+                f"unreadable reply: {' '.join(lines)[:500]}"
+            ) from exc
 
     def _send_say(self, text: str) -> dict:
         return self._read_say(self._open_say(text))
 
-    def _start_daemon(self, client, logs: list[str]):
+    def _open_plan(self, goal: str) -> socket.socket:
+        path = forwarding.socket_path(self.home)
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.settimeout(30)
+        connection.connect(str(path))
+        frame = daemon_api.request_from_argv(
+            [
+                "plan",
+                "--json",
+                "--goal",
+                goal,
+                "--dry-run",
+                "--project",
+                self.project_id,
+                "--home",
+                str(self.home),
+            ],
+            cwd=str(self.repo),
+            env=dict(os.environ),
+            surface="json",
+            stdin={"present": False, "isatty": False, "answerable": True},
+        )
+        connection.sendall(
+            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
+        )
+        return connection
+
+    def _start_daemon(self, client, logs: list[str], log=None):
         errors: list[BaseException] = []
+        sink = log if log is not None else logs.append
 
         def loop() -> None:
             ledger = Ledger(self.settings.db_path)
@@ -207,7 +293,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
                     ledger,
                     interval=0.02,
                     once=True,
-                    log=logs.append,
+                    log=sink,
                     client=client,
                 )
             except BaseException as exc:  # noqa: BLE001 - surfaced by test
@@ -379,6 +465,266 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)
         self.assertTrue(stored["spec"].endswith("docs/program/specs/20260101000003_spec.md"))
+
+    def test_a_command_agent_yields_after_its_step_and_continues(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Add a feature module",
+            ["The feature module exists"],
+            ["The feature module can be imported"],
+            repo_id="main",
+        )
+        plan = json.dumps(
+            {
+                "notes": "One small step.",
+                "tasks": [
+                    {
+                        "title": "Add a widget",
+                        "summary": "Expose the widget.",
+                        "repo_id": "main",
+                    }
+                ],
+            }
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[json.dumps({"kind": "answer", "reply": "Planning."})],
+            specs=[_spec_answer("Add a widget")],
+            plans=[plan],
+            gates=[json.dumps({"sufficient": True, "findings": []})],
+            hold_role="coding",
+            hold_planner=True,
+        )
+        logs: list[str] = []
+        with mock.patch(
+            "forgel.model._build_model_client", return_value=client
+        ), mock.patch.dict(os.environ, {"FORGEL_PRODUCT_AGENT": "0"}):
+            thread, errors = self._start_daemon(client, logs)
+            self.assertTrue(
+                client.started.wait(10), "coding step did not start"
+            )
+            plan_reply: dict = {}
+
+            def run_plan() -> None:
+                plan_reply["reply"] = self._read_say(
+                    self._open_plan("Add a widget")
+                )
+
+            plan_thread = threading.Thread(target=run_plan, daemon=True)
+            plan_thread.start()
+            # The command is taken up at the step boundary of the coding
+            # agent; its own role then holds its first step.
+            client.message_sent.set()
+            self.assertTrue(
+                client.planner_started.wait(10),
+                "the command's agent step did not start",
+            )
+            connection = self._open_say("how is the plan going?")
+            client.continue_planner.set()
+            message_reply = self._read_say(connection)
+            plan_thread.join(20)
+            thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertIn("reply", plan_reply)
+        self.assertEqual(plan_reply["reply"].get("ok"), True, plan_reply)
+        self.assertEqual(message_reply.get("kind"), "answer", message_reply)
+        self.assertIn("Planning.", message_reply.get("text", ""))
+        # The message is handled after the command's completed step and
+        # before that agent's next step.
+        self.assertEqual(
+            client.calls[:4], ["coding", "planner", "agent", "spec"]
+        )
+        started_index = next(
+            i for i, line in enumerate(logs) if "step boundary" in line
+        )
+        resumed_index = next(
+            i
+            for i, line in enumerate(logs)
+            if "background work resumes" in line
+        )
+        self.assertLess(started_index, resumed_index)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+
+    def test_a_tool_call_step_finishes_before_the_message_is_handled(
+        self,
+    ) -> None:
+        from forgel.coding_agent import CodingAgent
+
+        task = create_task(
+            self.layout,
+            "Add a feature module",
+            ["The feature module exists"],
+            ["The feature module can be imported"],
+            repo_id="main",
+        )
+        order: list[str] = []
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {"kind": "answer", "reply": "One step at a time."}
+                )
+            ],
+            hold_role="",
+            order=order,
+        )
+        tool_started = threading.Event()
+        tool_release = threading.Event()
+        original = CodingAgent._execute
+
+        def held_execute(
+            agent_self,
+            layout,
+            repo,
+            action,
+            touched,
+            runner=None,
+            extra_env=None,
+            log=None,
+        ):
+            order.append("tool:start")
+            tool_started.set()
+            tool_release.wait(10)
+            result = original(
+                agent_self,
+                layout,
+                repo,
+                action,
+                touched,
+                runner,
+                extra_env,
+                log=log,
+            )
+            order.append("tool:end")
+            return result
+
+        logs: list[str] = []
+
+        def record_log(message: str) -> None:
+            logs.append(message)
+            order.append("log:" + message)
+
+        with mock.patch.object(CodingAgent, "_execute", held_execute):
+            thread, errors = self._start_daemon(
+                client, logs, log=record_log
+            )
+            self.assertTrue(
+                tool_started.wait(10), "the tool call did not start"
+            )
+            connection = self._open_say("what is happening?")
+            tool_release.set()
+            reply = self._read_say(connection)
+            thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn("One step at a time.", reply.get("text", ""))
+        self.assertEqual(
+            client.calls[:3], ["coding", "agent", "coding"], client.calls
+        )
+
+        def position(marker: str) -> int:
+            return next(
+                index for index, item in enumerate(order) if marker in item
+            )
+
+        coding_steps = [
+            index for index, item in enumerate(order) if item == "model:coding"
+        ]
+        self.assertEqual(len(coding_steps), 2, order)
+        self.assertLess(coding_steps[0], position("tool:start"))
+        self.assertLess(position("tool:start"), position("tool:end"))
+        self.assertLess(position("tool:end"), position("step boundary"))
+        self.assertLess(position("step boundary"), position("model:agent"))
+        self.assertLess(position("model:agent"), position("resumes"))
+        self.assertLess(position("resumes"), coding_steps[1])
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(task)],
+            ["read_file"],
+        )
+
+    def test_a_message_sent_while_nothing_runs_is_handled_at_once(
+        self,
+    ) -> None:
+        from forgel import daemon as daemon_module
+
+        client = StepClient(
+            coding=[],
+            agent=[
+                json.dumps(
+                    {"kind": "answer", "reply": "Nothing is running."}
+                )
+            ],
+            hold_role="",
+        )
+        stop = threading.Event()
+        errors: list[BaseException] = []
+
+        def idle_cycle(*_args, **_kwargs):
+            if stop.wait(0.02):
+                raise daemon_module._DaemonStopped()
+            return []
+
+        def loop() -> None:
+            ledger = Ledger(self.settings.db_path)
+            try:
+                run_daemon(
+                    self.settings,
+                    ledger,
+                    interval=0.02,
+                    log=lambda _message: None,
+                    client=client,
+                )
+            except BaseException as exc:  # noqa: BLE001 - surfaced by test
+                errors.append(exc)
+            finally:
+                ledger.close()
+
+        with mock.patch("forgel.daemon.run_once", side_effect=idle_cycle):
+            thread = threading.Thread(target=loop, daemon=True)
+            thread.start()
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if forwarding.socket_path(self.home).exists():
+                    break
+                time.sleep(0.02)
+            try:
+                reply = self._send_say("are you there?")
+            finally:
+                stop.set()
+                thread.join(20)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn("Nothing is running.", reply.get("text", ""))
+        self.assertEqual(client.calls, ["agent"])
 
     def test_current_task_requirements_change_continues_the_same_task(
         self,
@@ -683,6 +1029,8 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             if turn["role"] == "user"
         ]
         self.assertEqual(users[-2:], ["first message", "second message"])
+        self.assertEqual(users.count("first message"), 1)
+        self.assertEqual(users.count("second message"), 1)
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)

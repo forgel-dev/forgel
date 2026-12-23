@@ -62,6 +62,9 @@ class Controller:
         self.server = server
         self.client = wrap_model_client(client)
         self.slots: list[ProjectSlot] = []
+        # How many owner messages are being handled right now. Another
+        # message waits for the one in progress; background work and the work
+        # of a submitted command do not hold a message back.
         self.handling = 0
 
     def current_slot(self) -> ProjectSlot | None:
@@ -135,7 +138,11 @@ class Controller:
                 "an owner message was taken up at a step boundary; "
                 "background work is suspended",
             )
-        self.handling += 1
+            # Only another owner message waits for this one. Work the daemon
+            # performs for a submitted command yields to a waiting message at
+            # its own step boundary, so it never holds that message to the
+            # end of the command.
+            self.handling += 1
         keep_open = False
         try:
             keep_open = bool(
@@ -159,7 +166,8 @@ class Controller:
                 pass
             keep_open = False
         finally:
-            self.handling -= 1
+            if owner_message:
+                self.handling -= 1
             if not keep_open:
                 try:
                     connection.close()
