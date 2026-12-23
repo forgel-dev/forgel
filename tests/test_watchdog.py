@@ -655,9 +655,14 @@ class WatchedCommandTest(unittest.TestCase):
 class GuardedCallProgressTest(unittest.TestCase):
     def test_the_judge_sees_the_calls_own_transfer_progress(self) -> None:
         seen: list[dict] = []
+        read_marked = threading.Event()
 
         def judge(context, evidence):  # type: ignore[no-untyped-def]
             seen.append(evidence)
+            if len(seen) == 1:
+                # The second sample is taken only after the call has recorded
+                # the read it made, so the samples cannot race the worker.
+                read_marked.wait(60)
             return None
 
         def wait_for_samples(count: int) -> None:
@@ -674,6 +679,7 @@ class GuardedCallProgressTest(unittest.TestCase):
             progress.mark_written(12)
             wait_for_samples(1)
             progress.mark_read(7)
+            read_marked.set()
             wait_for_samples(2)
             return "answer"
 

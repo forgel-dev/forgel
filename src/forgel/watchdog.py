@@ -1598,13 +1598,16 @@ def guard_call(
                 # missing or invalid verdict never ends the watched call.
                 renew()
             verdict = diagnoser(context, evidence)
+            # The next check is scheduled from the end of this one, so slow
+            # evidence collection cannot make two samples land back-to-back.
+            checked_at = time.monotonic()
             if verdict is None:
                 no_answer += 1
                 if no_answer >= no_answer_limit:
                     raise ModelUnavailable(
                         _judge_unavailable_reason(no_answer)
                     )
-                next_check = check_started + interval
+                next_check = checked_at + interval
                 evidence = None
                 continue
             if not isinstance(verdict, Verdict):
@@ -1617,7 +1620,7 @@ def guard_call(
                         "[watchdog] answer without a verdict after %ss; "
                         "asking again" % evidence.get("elapsed_seconds")
                     )
-                next_check = check_started + interval
+                next_check = checked_at + interval
                 evidence = None
                 continue
             no_answer = 0
@@ -1632,7 +1635,7 @@ def guard_call(
                 )
             if verdict.hung:
                 raise WatchdogStopped(verdict.reason)
-            next_check = check_started + interval
+            next_check = checked_at + interval
             evidence = None
     finally:
         observer.stop()
