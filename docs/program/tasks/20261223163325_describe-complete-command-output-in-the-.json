@@ -3,50 +3,63 @@
   "title": "Describe complete command output in the project documentation",
   "spec": "docs/program/specs/20261223163325_describe-complete-command-output-in-the-.md",
   "summary": "The documentation that currently presents command output as bounded and states that it is truncated is corrected to describe the delivered behaviour: command output is delivered completely, or page by page with every part including the tail reachable, and the full output of a failed command is kept as an artifact for the roles that read it. No other behaviour is documented as truncated, and the correctness of the text is established by review.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "The product documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the working agent page by page through the same standard pagination mechanism the product uses for its other paged contexts.",
+    "The documentation states that the prompt of the working agent carries the first page and the tail page of such an observation together with a manifest giving its full size, its page count and how to request any page.",
+    "The documentation states that any page of such an observation is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
+    "The documentation states that recall reads observations page by page by character range, not only by step count.",
+    "The documentation states that the handoff state never carries an observation that exceeds the context budget, and that an output larger than the context window never causes an endless handoff.",
+    "Every passage in the product documentation that states or implies that an observation is delivered whole into the model's context or into the handoff state is removed or corrected, and the corrected wording agrees with the behaviour the product delivers."
+  ],
+  "acceptance": [
+    "Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
+    "Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
+    "Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
+    "Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
+    "Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
+    "Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers."
+  ],
   "work_packages": [
     {
-      "title": "The corrected account of command output",
+      "title": "Paginated delivery of a long single-step observation in the documentation",
       "requirements": [
         0,
         1,
-        2,
-        3
+        2
       ],
       "acceptance": [
         0,
         1,
-        2,
-        3
+        2
       ]
     },
     {
-      "title": "Every role that reads command output and the recorded observation",
+      "title": "Paginated recall and the bounded handoff state",
       "requirements": [
-        4,
-        5
+        3,
+        4
       ],
       "acceptance": [
-        4,
-        5
+        3,
+        4
       ]
     },
     {
-      "title": "Accuracy of the statement and the limits of the change",
+      "title": "Contradicting wording removed and agreement with the delivered behaviour",
       "requirements": [
-        6,
-        7,
-        8
+        5
       ],
       "acceptance": [
-        6,
-        7,
-        8
+        5
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    "The change is documentation text only; the product's behaviour is unchanged and is delivered by the other tasks of this release.",
+    "Documentation correctness is established by review of the text; the change carries no automated check that reads a documentation file.",
+    "Documentation states behaviour and contracts, never volatile implementation detail (internal structure, layout, algorithm steps, page sizes or budgets, timings, runtime bounds, measurements, local environment).",
+    "Requirements and acceptance describe observable product behaviour only and never prescribe implementation, files, identifiers or commands."
+  ],
   "repo_id": "main",
   "test_command": [],
   "assumptions": [],
