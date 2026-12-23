@@ -165,3 +165,17 @@ Sizing: this request is several releases.
 - Release 4 (later): New Telegram bot in its own new repository over the SDK — A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.
 Only the first release is planned now.
 The later releases are recorded on the roadmap and are not planned until the owner brings one forward.
+
+## Roadmap
+
+- **Daemon API migration from a local Unix socket to a public HTTP REST API**: Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.
+
+1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.
+2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.
+3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.
+4. Two access types:
+   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).
+   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.
+5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.
+
+Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration. — recorded later release
