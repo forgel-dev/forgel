@@ -122,7 +122,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -139,11 +139,15 @@
     {
       "status": "running",
       "at": "2026-12-23T15:19:36+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T15:24:00+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
   "started_at": "2026-12-23T15:07:41+00:00",
-  "finished_at": "2026-12-23T15:19:36+00:00",
+  "finished_at": "2026-12-23T15:24:00+00:00",
   "result": {
     "summary": "Added the five missing real-run boundary scenarios to the declared end-to-end set of the release-session gate, proved daemon-owned owner-message routing across every current-release and no-current-release state, and closed the two gaps the declared-set run exposed.\n\nWhat was done:\n- Added five new named scenarios to `tests/e2e/run_release_session_e2e.py`, registered them in `SCENARIO_RUNNERS`, and declared them in `environment.yaml` `e2e_scenarios` (in the same order the declaration test requires): `owner_message_planned_release_request`, `owner_message_paused_release_request`, `owner_message_between_tasks_request`, `owner_message_after_finished_release`, `owner_message_after_stopped_release`. Each starts from fresh project state, forwards the message through the real `forgel say --json` client into a running real daemon (cycles held so the prepared release state stays fixed), and asserts the deterministic outcome: recorded as exactly one new roadmap entry with no sizing, planning, new release or new task and the release, its tasks and existing roadmap untouched; or sized and planned immediately into a new release with its task with the roadmap and earlier release untouched.\n- Updated `tests/e2e/README.md` to document the five declared scenarios and the stop step added to the release lifecycle scenario; updated the `environment.yaml` comment describing the declared owner-message scenarios.\n- Closed the gap the proof exposed in release replanning: `src/forgel/runtime_ops.py` `_current_release` now picks the release in progress (the active release, falling back to the latest open release) instead of the first open release by identifier, so a queued release recorded with an earlier identifier is no longer replanned over the running one. Added a unit test for that case in `tests/test_confined_replan.py`.\n- Corrected the existing `release_lifecycle` scenario step 18 to the recorded owner answer: the unrelated multi-feature request now follows the owner stopping the previously planned compact release, so it is still sized as one release instead of split; the pause/planned boundary is proven by the new scenarios instead. No existing check was shortened, relaxed or removed.\n- Added a unit test in `tests/test_release_selection_gate.py` asserting the declared set names all owner-message scenarios (six existing plus the five new boundary ones).\n\nVerification:\n- Ran the five new scenarios twice in reverse order via the driver: green, identical signatures, reset within the proportionate bound.\n- Ran the existing owner-message scenarios affected by the shared helper change, the `confined_replan` and `release_lifecycle` scenarios twice, and the release-session declared selection path: green.\n- Ran unit tests `tests.test_confined_replan`, `tests.test_runtime_ops`, `tests.test_release_selection_gate`, `tests.test_e2e`, `tests.test_converted_roles_native`, `tests.test_daemon_api_e2e` and the compileall lint gate: all pass.",
     "files_changed": [
@@ -713,6 +717,15 @@
         "tag": "v0.18.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
