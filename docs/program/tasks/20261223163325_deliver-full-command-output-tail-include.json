@@ -104,7 +104,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -177,13 +177,21 @@
     {
       "status": "pending",
       "at": "2026-12-23T21:31:25+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T21:31:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T21:43:19+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-23T21:31:27+00:00",
+  "finished_at": "2026-12-23T21:43:19+00:00",
   "result": {
-    "summary": "Restored the previously removed `test_a_long_observation_is_carried_whole` in `tests/test_session_context.py` under its original name, updated it to assert the paged/bounded-reference handoff behaviour (long observation not copied whole into the handoff state, full size and page count reported, reachable via `context_page`, no \"truncated\" marker) and kept the existing bounded-reference test. Ran `python3 -m unittest tests.test_session_context` (12 tests passed).; task review failed",
+    "summary": "Addressed the review failure by reverting the out-of-scope changes the earlier attempt had mixed into the task's change set, while keeping the in-scope working-agent paged observation delivery intact. Restored to the pre-task behaviour: src/forgel/task_review.py (no paged review materials, no reviewer context_page action, bounded diff/files/observations), src/forgel/planner.py (`_cap` truncates again), src/forgel/controller.py (`_transcript_tail` step limit and escalation text bound), src/forgel/agent.py (escalation text bound), src/forgel/web_tools.py (MAX_BYTES and MAX_FETCH_CHARS bounds), src/forgel/repo_tools.py (read line, list entry and search result bounds), and src/forgel/context_window.py `render()` (tail page removed; only the working-agent `section()` helper remains). Removed the tests that had been added for those out-of-scope behaviours, restored the pre-task long-line read assertions, and adjusted the in-scope paged-search test fixture so its observation still exceeds one page within the restored 100-match search cap. The in-scope working-agent work (coding_agent.py, coding_tools.py, session_context.py and their tests) is unchanged and still proves paged prompt delivery, page requests without repeating the action, recall by character range, bounded handoff state and the oversized-observation run. Verified with python3 -m unittest tests.test_session_context, the focused suite (205 tests across session/context/coding agent/task review/web tools/controller native), tests.test_planner + tests.test_agent + tests.test_release_train (268 tests) and compileall; all pass.",
     "files_changed": [
       "src/forgel/agent.py",
       "src/forgel/coding_agent.py",
@@ -577,37 +585,631 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "888d5037",
+          "cdae198f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "42fa6c74",
+          "98bc0035",
+          "ef85f49a",
+          "9fb16f3b"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "--",
+          "src/forgel/task_review.py",
+          "src/forgel/planner.py",
+          "src/forgel/context_window.py",
+          "src/forgel/web_tools.py",
+          "src/forgel/repo_tools.py",
+          "src/forgel/controller.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "53c6f059"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "53c6f059"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "98bc0035..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _cap",
+          "-A",
+          "4",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/context_window.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "53c6f059",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--graph",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--ancestry-path",
+          "53c6f059..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "src/forgel/context_window.py",
+          "src/forgel/planner.py",
+          "src/forgel/controller.py",
+          "src/forgel/agent.py",
+          "src/forgel/web_tools.py",
+          "src/forgel/repo_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "tests/test_context_window.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "tests/test_repo_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "tests/test_task_review.py",
+          "tests/test_task_review_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "tests/test_web_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cdae198f",
+          "--",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cdae198f",
+          "--",
+          "src/forgel/coding_tools.py",
+          "src/forgel/session_context.py",
+          "tests/test_controller_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "context_page",
+          "src/forgel/controller.py",
+          "src/forgel/coding_tools.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_context_window.py",
+          "tests/test_repo_tools.py",
+          "tests/test_session_context.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059^:src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cdae198f",
+          "--",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cdae198f",
+          "--",
+          "tests/test_session_context.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "888d5037"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "53c6f059",
+          "--",
+          "tests/test_coding_agent.py",
+          "tests/test_session_context.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "line truncated",
+          "search truncated",
+          "list truncated",
+          "250_000",
+          "MAX_LIST_ENTRIES",
+          "MAX_SEARCH_RESULTS",
+          "MAX_FETCH_CHARS",
+          "MAX_FILE_CHARS",
+          "MAX_QA_CHARS",
+          "MAX_DIFF_CHARS",
+          "text[:4_000]",
+          "_transcript_tail",
+          "_cap(",
+          "src",
+          "tests"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "src/forgel/web_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "src/forgel/repo_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/test_task_review.py",
+          "tests/test_task_review_native.py",
+          "tests/test_web_tools.py",
+          "tests/test_context_window.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "test_fetch_delivers_the_whole_page_including_the_tail",
+          "test_a_long_failing_check_tail_reaches_the_audit_evidence",
+          "test_review_materials_carry_a_long_failed_command_tail",
+          "native_context_page_reads_a_review_material_page",
+          "src",
+          "tests"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "53c6f059^",
+          "--",
+          "src/forgel/task_review.py",
+          "src/forgel/web_tools.py",
+          "src/forgel/repo_tools.py",
+          "tests/test_context_window.py",
+          "tests/test_task_review.py",
+          "tests/test_task_review_native.py",
+          "tests/test_web_tools.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "HEAD",
+          "--",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "53c6f059^",
+          "--",
+          "src/forgel/coding_agent.py",
+          "src/forgel/coding_tools.py",
+          "src/forgel/session_context.py",
+          "src/forgel/context_window.py",
+          "tests/test_coding_agent.py",
+          "tests/test_session_context.py",
+          "tests/test_controller_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "53c6f059^",
+          "--",
+          "src/forgel/agent.py",
+          "src/forgel/planner.py",
+          "src/forgel/controller.py",
+          "src/forgel/repo_tools.py",
+          "src/forgel/web_tools.py",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_context_window",
+          "tests.test_coding_agent",
+          "tests.test_task_review",
+          "tests.test_task_review_native",
+          "tests.test_web_tools",
+          "tests.test_controller_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_agent",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "53c6f059^",
+          "--",
+          "src/forgel/context_window.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000104, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_compaction_threshold\", \"type\": \"test_start\"}\npassed tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand (0.000s)\nrunning tests.test_session_context.BudgetTest.test_compaction_threshold\npassed tests.test_session_context.BudgetTest.test_compaction_threshold (0.000s)\nrunning tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\npassed tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000487, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_compaction_threshold\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.9e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.6e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.7e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\", \"type\": \"test_start\"}\nrunning tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\npassed tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter (0.000s)\nrunning tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\npassed tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic (0.000s)\nrunning tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\npassed tests.test_session_context.EstimateTest.test_messages_tokens_sums_content (0.000s)\nrunning tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\nFORGEL_TEST_EVENT {\"duration\": 0.000206, \"status\": \"passed\", \"test\": \"tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference (0.129s)\nrunning tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\nFORGEL_TEST_EVENT {\"duration\": 0.128995, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000229, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\npassed tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue (0.000s)\nrunning tests.test_session_context.SessionStateTest.test_state_is_bounded\nFORGEL_TEST_EVENT {\"duration\": 0.000159, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_is_bounded\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_state_is_bounded (0.002s)\nrunning tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\nFORGEL_TEST_EVENT {\"duration\": 0.002297, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_is_bounded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000196, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\npassed tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits (0.000s)\n\n----------------------------------------------------------------------\nRan 12 tests in 0.134s\n\nFORGEL_TEST_EVENT {\"duration\": 0.000475, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\", \"type\": \"test_finish\"}\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 12, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "test_output": "running tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\npassed tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000104, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_a_million_token_window_compacts_at_eight_hundred_thousand\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_compaction_threshold\", \"type\": \"test_start\"}\nrunning tests.test_session_context.BudgetTest.test_compaction_threshold\npassed tests.test_session_context.BudgetTest.test_compaction_threshold (0.000s)\nrunning tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\nFORGEL_TEST_EVENT {\"duration\": 0.000496, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_compaction_threshold\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.9e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.5e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.5e-05, \"status\": \"passed\", \"test\": \"tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\", \"type\": \"test_start\"}\npassed tests.test_session_context.BudgetTest.test_large_window_reserves_the_cap (0.000s)\nrunning tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter\npassed tests.test_session_context.BudgetTest.test_small_window_reserves_a_quarter (0.000s)\nrunning tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic\npassed tests.test_session_context.EstimateTest.test_estimate_is_conservative_and_monotonic (0.000s)\nrunning tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\npassed tests.test_session_context.EstimateTest.test_messages_tokens_sums_content (0.000s)\nrunning tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\nFORGEL_TEST_EVENT {\"duration\": 0.000205, \"status\": \"passed\", \"test\": \"tests.test_session_context.EstimateTest.test_messages_tokens_sums_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference (0.157s)\nFORGEL_TEST_EVENT {\"duration\": 0.157339, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_a_bounded_reference\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\nFORGEL_TEST_EVENT {\"duration\": 0.000221, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\", \"type\": \"test_start\"}\npassed tests.test_session_context.SessionStateTest.test_a_long_observation_is_carried_whole (0.000s)\nrunning tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\npassed tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000146, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_handoff_prompt_asks_to_continue\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_is_bounded\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_state_is_bounded\npassed tests.test_session_context.SessionStateTest.test_state_is_bounded (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002904, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_is_bounded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\npassed tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000192, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_state_markdown_carries_the_handoff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\", \"type\": \"test_start\"}\nrunning tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\npassed tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000496, \"status\": \"passed\", \"test\": \"tests.test_session_context.SessionStateTest.test_the_state_says_what_it_omits\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 12 tests in 0.163s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 12, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
     "assumptions": [
-      "The restored test keeps its original name to show it was updated rather than deleted; its observation exceeds one page (20,000 chars > 8,000 PAGE_CHARS) so the bounded-reference behaviour is exercised."
+      "Reverting the out-of-scope changes restores the pre-task bounds of the reviewer, planner, controller, chat agent, web tools, repo tools and ContextWindow.render; only ContextWindow.section() remains added for the working agent's paged observations.",
+      "With the repo tool search result cap restored, the in-scope paged-search test now uses 80 long matching lines so its observation still exceeds one page while staying below the 100-match cap."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 164,
-      "estimated_input_tokens": 32615333,
-      "provider_input_tokens": 40173816,
-      "provider_output_tokens": 178732,
-      "cache_hit_tokens": 38623616,
-      "cache_miss_tokens": 1550200,
-      "estimated_tokens": 795154,
+      "model_calls": 217,
+      "estimated_input_tokens": 37645170,
+      "provider_input_tokens": 46414651,
+      "provider_output_tokens": 228952,
+      "cache_hit_tokens": 44674688,
+      "cache_miss_tokens": 1739963,
+      "estimated_tokens": 197872,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_repo_tools.py (RepoToolsOutputTest: test_a_long_line_is_delivered_whole, test_list_files_returns_every_entry, test_search_files_returns_every_match_and_full_lines)",
+        "reason": "wrong",
+        "replacement": "The file was added by the earlier attempt for out-of-scope repo_tools cap removal, which the review rejected as a planner regression; restored bounds are verified by the pre-existing coding agent tests."
+      },
+      {
+        "test": "tests/test_coding_agent.py::CodingAgentTest.test_read_files_returns_every_requested_file, test_search_files_returns_every_match, test_list_files_returns_every_entry",
+        "reason": "wrong",
+        "replacement": "These tests asserted the out-of-scope cap removal reverted under the review findings; the pre-task read line truncation assertions are restored and the paged search observation is covered by test_long_step_observations_are_delivered_paged_in_the_prompt."
+      },
+      {
+        "test": "tests/test_task_review.py::TaskReviewTest.test_review_materials_carry_a_long_failed_command_tail, test_reviewer_read_file_observation_is_delivered_whole",
+        "reason": "wrong",
+        "replacement": "Reviewer delivery changes are an explicit non-goal of this task and were reverted; reviewer tests remain at their pre-task state."
+      },
+      {
+        "test": "tests/test_task_review_native.py::TaskReviewNativeTest.test_native_context_page_reads_a_review_material_page",
+        "reason": "wrong",
+        "replacement": "The reviewer context_page action belongs to out-of-scope reviewer delivery and was reverted."
+      },
+      {
+        "test": "tests/test_web_tools.py::WebToolsTest.test_fetch_delivers_the_whole_page_including_the_tail",
+        "reason": "wrong",
+        "replacement": "Web tool delivery serves the chat agent and planner, not the working agent, and the fetch bound was restored."
+      },
+      {
+        "test": "tests/test_release_train.py::ReleaseTrainTest.test_a_long_failing_check_tail_reaches_the_audit_evidence",
+        "reason": "wrong",
+        "replacement": "The audit context delivery is out of scope and the test depended on the reverted ContextWindow.render() tail change."
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "ef85f49ad0a4eacbcf9e0c7b4f7ab5a244879f5f",
-      "head": "888d5037f64aa91b31ee889378e12628bf594f86",
-      "commit": "888d5037f64aa91b31ee889378e12628bf594f86",
+      "base": "04ffc30f162f23d3b131f6d454862bdfa5576e5e",
+      "head": "ea58867fa8175deee19301f50630d21837deff09",
+      "commit": "ea58867fa8175deee19301f50630d21837deff09",
       "commits": [
         "53c6f059046b1b3492cef104c62f07cdb1b2e513",
         "cdae198fdb4ad28ee0f677e439958589ce22ab04",
-        "888d5037f64aa91b31ee889378e12628bf594f86"
+        "888d5037f64aa91b31ee889378e12628bf594f86",
+        "ea58867fa8175deee19301f50630d21837deff09"
       ]
     },
     "report": "docs/program/agent/20261223163325_deliver-full-command-output-tail-include.md",
@@ -1120,6 +1722,7 @@
       "kind": "review",
       "message": "The working-agent part of the change is complete and well covered: a step observation that exceeds one page is delivered through the shared pagination mechanism as first page plus tail page plus manifest, any page is obtainable with context_page without repeating the producing action, the whole observation stays in the run transcript, recall reads back by character range, the handoff state carries only a bounded reference, and tests (including an observation larger than the context window and a handoff-survival case) prove the prompt stays within budget with the tail reachable and no handoff loop. However, the attributed diff also carries substantial work outside the recorded task: it reworks the reviewer's delivery in src/forgel/task_review.py (a new paged materials window and a new context_page action for the reviewer), turns the planner's cap into a no-op so planner observations enter its prompt unbounded and unpaged (src/forgel/planner.py), removes the bound from the controller's transcript evidence and escalation text (src/forgel/controller.py), uncaps escalation text in the chat agent's context (src/forgel/agent.py), drops the fetch bound in src/forgel/web_tools.py, and changes ContextWindow.render() to append the tail page for every item, altering the pagination behaviour of all other contexts. The specification's own non-goals exclude every one of these, and the planner change is a real regression because the planner has no paging or compaction while repo_tools caps were removed in the same change.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
