@@ -85,7 +85,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -105,6 +105,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T14:25:36+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T14:25:36+00:00"
     }
   ],
@@ -300,6 +304,370 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261223135007_route-a-taken-up-message-through-the-cha.md"
+    "report": "docs/program/agent/20261223135007_route-a-taken-up-message-through-the-cha.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261223135007_route-a-taken-up-message-through-the-cha.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change (commit bcaea4f4) touches only the two unit test modules tests/test_owner_message_interruption.py and tests/test_work_state.py; it is purely additive, removing or relaxing no existing test, and adds a prompt-capture list to the shared StepClient double plus helper methods and new integration-level tests. The mid-work behaviour the specification describes already lives in the repository (the daemon yields to the chat agent at a step boundary and defers further owner messages, and the project agent builds its context from the live work record on every message), so this task's contribution is the required proof: real-daemon tests drive the forwarding socket, the daemon loop, the scripted coding agent and the chat agent, asserting that the chat agent handles the message between two coding steps with the live work state, that no background step or work-record change happens while the chat agent is held, that a second message waits and is answered from the state changed in between, that a decided non-question action is the only one carried out, and that the in-progress task resumes from the step it reached and completes without restart or a repeated step. The work-state tests prove the chat prompt is built from the live record, re-read for every answer, states absences plainly, and that answering a question leaves the release, task and roadmap records untouched. The declared end-to-end scenario covering a message taken up at a step boundary ran green under the QA gate, which also reports the task test command passing. No unrelated, temporary, debug or generated file is committed and no test reads a documentation file; no blocking defect was found.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "StepClient records every model request; test_the_suspended_work_stays_suspended_while_the_chat_agent_handles asserts client.calls == ['coding','agent'] while the chat agent is held and the prefix ['coding','agent','coding'] once released, and test_a_question_taken_up_mid_work_is_answered_from_live_state asserts the same ordering over the real daemon loop."
+        },
+        {
+          "requirement": "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "The test snapshots the release, task, product and transcript records and asserts byte-equality plus no artefact file and a still-running task while the chat agent is held; after release it asserts exactly three coding calls (two steps plus the completion decision), so no step was repeated or skipped."
+        },
+        {
+          "requirement": "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_the_next_message_is_answered_from_the_changed_work_state sends the second message mid-handling and asserts distinct ordered answers ('First answer.' then 'Second answer.') and the call order ['coding','agent','agent','coding']; the pre-existing arrival-order test remains unchanged."
+        },
+        {
+          "requirement": "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "The tests assert the task ends 'done' with the original started_at, exactly one write_file transcript entry, the written feature.py with its expected content and a single 'running' entry in the state history — no restart or abort."
+        },
+        {
+          "requirement": "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_a_question_taken_up_mid_work_is_answered_from_live_state asserts every one of these elements in the captured mid-work prompt, including the PROCESS stage order via sorted indices and the execution/verification current and next stage owners."
+        },
+        {
+          "requirement": "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_the_next_message_is_answered_from_the_changed_work_state renames the task and the release and replaces the roadmap between the two messages, then asserts the first prompt carries the old values and the second prompt carries only the new ones."
+        },
+        {
+          "requirement": "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_absent_work_names_no_unrecorded_release_task_or_roadmap, test_no_release_and_no_task_report_no_work, test_a_missing_roadmap_is_reported_as_unavailable, test_a_line_of_work_without_later_releases_says_so and test_the_chat_prompt_states_an_absent_work_state_plainly assert the plain absence wording and the absence of phantom release, stage, task or roadmap text."
+        },
+        {
+          "requirement": "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_a_question_taken_up_mid_work_is_answered_from_live_state reads the reply over the real forwarding socket and asserts kind 'answer' with the scripted text, then verifies the release status, roadmap milestones and stored task record are unchanged; test_answering_a_question_changes_no_work_record snapshots the records around the chat answer."
+        },
+        {
+          "requirement": "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "test_a_non_question_message_carries_out_only_the_decided_action scripts a runtime task_pause decision and asserts the queued task becomes paused, the running task completes, the release and roadmap are untouched and nothing advances until the chat agent is released; test_a_non_question_message_that_needs_no_operation_changes_nothing covers the 'no operation' decision."
+        },
+        {
+          "requirement": "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+          "verdict": "pass",
+          "note": "The new tests in tests/test_owner_message_interruption.py and tests/test_work_state.py exercise the real daemon loop and the real project agent for exactly these two facts; QA reports the task test command exits 0."
+        },
+        {
+          "requirement": "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+          "verdict": "pass",
+          "note": "The attributed diff is purely additive — an extra prompts list in the shared StepClient double, three helper methods and new test methods; no existing assertion was changed, the removal detector reports none, and the pre-existing step-boundary, ordering and work-state tests remain in place unchanged."
+        },
+        {
+          "requirement": "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only).",
+          "verdict": "pass",
+          "note": "The declared scenario in tests/e2e/run_release_session_e2e.py checks exactly those facts (taken-up ordering, an answer containing release, task, stage and control-flow state, the step-boundary and resumption log lines, the task resuming with one write_file action and completing) and ran green under the environment e2e gate; no new scenario was added, matching the non-goals."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261223135007_route-a-taken-up-message-through-the-cha.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change (commit bcaea4f4) touches only the two unit test modules tests/test_owner_message_interruption.py and tests/test_work_state.py; it is purely additive, removing or relaxing no existing test, and adds a prompt-capture list to the shared StepClient double plus helper methods and new integration-level tests. The mid-work behaviour the specification describes already lives in the repository (the daemon yields to the chat agent at a step boundary and defers further owner messages, and the project agent builds its context from the live work record on every message), so this task's contribution is the required proof: real-daemon tests drive the forwarding socket, the daemon loop, the scripted coding agent and the chat agent, asserting that the chat agent handles the message between two coding steps with the live work state, that no background step or work-record change happens while the chat agent is held, that a second message waits and is answered from the state changed in between, that a decided non-question action is the only one carried out, and that the in-progress task resumes from the step it reached and completes without restart or a repeated step. The work-state tests prove the chat prompt is built from the live record, re-read for every answer, states absences plainly, and that answering a question leaves the release, task and roadmap records untouched. The declared end-to-end scenario covering a message taken up at a step boundary ran green under the QA gate, which also reports the task test command passing. No unrelated, temporary, debug or generated file is committed and no test reads a documentation file; no blocking defect was found.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "StepClient records every model request; test_the_suspended_work_stays_suspended_while_the_chat_agent_handles asserts client.calls == ['coding','agent'] while the chat agent is held and the prefix ['coding','agent','coding'] once released, and test_a_question_taken_up_mid_work_is_answered_from_live_state asserts the same ordering over the real daemon loop."
+          },
+          {
+            "requirement": "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "The test snapshots the release, task, product and transcript records and asserts byte-equality plus no artefact file and a still-running task while the chat agent is held; after release it asserts exactly three coding calls (two steps plus the completion decision), so no step was repeated or skipped."
+          },
+          {
+            "requirement": "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_the_next_message_is_answered_from_the_changed_work_state sends the second message mid-handling and asserts distinct ordered answers ('First answer.' then 'Second answer.') and the call order ['coding','agent','agent','coding']; the pre-existing arrival-order test remains unchanged."
+          },
+          {
+            "requirement": "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "The tests assert the task ends 'done' with the original started_at, exactly one write_file transcript entry, the written feature.py with its expected content and a single 'running' entry in the state history — no restart or abort."
+          },
+          {
+            "requirement": "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_a_question_taken_up_mid_work_is_answered_from_live_state asserts every one of these elements in the captured mid-work prompt, including the PROCESS stage order via sorted indices and the execution/verification current and next stage owners."
+          },
+          {
+            "requirement": "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_the_next_message_is_answered_from_the_changed_work_state renames the task and the release and replaces the roadmap between the two messages, then asserts the first prompt carries the old values and the second prompt carries only the new ones."
+          },
+          {
+            "requirement": "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_absent_work_names_no_unrecorded_release_task_or_roadmap, test_no_release_and_no_task_report_no_work, test_a_missing_roadmap_is_reported_as_unavailable, test_a_line_of_work_without_later_releases_says_so and test_the_chat_prompt_states_an_absent_work_state_plainly assert the plain absence wording and the absence of phantom release, stage, task or roadmap text."
+          },
+          {
+            "requirement": "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_a_question_taken_up_mid_work_is_answered_from_live_state reads the reply over the real forwarding socket and asserts kind 'answer' with the scripted text, then verifies the release status, roadmap milestones and stored task record are unchanged; test_answering_a_question_changes_no_work_record snapshots the records around the chat answer."
+          },
+          {
+            "requirement": "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "test_a_non_question_message_carries_out_only_the_decided_action scripts a runtime task_pause decision and asserts the queued task becomes paused, the running task completes, the release and roadmap are untouched and nothing advances until the chat agent is released; test_a_non_question_message_that_needs_no_operation_changes_nothing covers the 'no operation' decision."
+          },
+          {
+            "requirement": "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+            "verdict": "pass",
+            "note": "The new tests in tests/test_owner_message_interruption.py and tests/test_work_state.py exercise the real daemon loop and the real project agent for exactly these two facts; QA reports the task test command exits 0."
+          },
+          {
+            "requirement": "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+            "verdict": "pass",
+            "note": "The attributed diff is purely additive — an extra prompts list in the shared StepClient double, three helper methods and new test methods; no existing assertion was changed, the removal detector reports none, and the pre-existing step-boundary, ordering and work-state tests remain in place unchanged."
+          },
+          {
+            "requirement": "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only).",
+            "verdict": "pass",
+            "note": "The declared scenario in tests/e2e/run_release_session_e2e.py checks exactly those facts (taken-up ordering, an answer containing release, task, stage and control-flow state, the step-boundary and resumption log lines, the task resuming with one write_file action and completing) and ran green under the environment e2e gate; no new scenario was added, matching the non-goals."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The recorded QA outcome is pass with both the declared e2e scenario and the task test command exiting 0, the diff is purely additive to the two unit test modules as AC-11 requires, and each AC-1..AC-12 note matches the tests visible in the change and the passing checks, so the pass verdict with no blocking findings is consistent.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+            "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+            "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+            "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+            "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+            "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+            "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+            "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+            "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+            "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+            "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+            "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only)."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).\"; \"**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).\"; \"**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).\"; \"**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).\"; \"**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).\"; \"**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).\"; \"**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).\"; \"**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).\"; \"**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).\"; \"**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).\"; '**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).'; \"**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only).\""
+          ],
+          "at": "2026-12-23T14:27:30+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+              "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+              "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+              "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+              "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+              "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+              "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+              "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+              "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+              "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+              "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+              "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only)."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).\"; \"**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).\"; \"**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).\"; \"**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).\"; \"**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).\"; \"**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).\"; \"**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).\"; \"**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).\"; \"**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).\"; \"**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).\"; '**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).'; \"**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only).\""
+          ],
+          "at": "2026-12-23T14:27:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+              "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+              "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+              "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+              "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+              "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+              "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+              "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+              "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+              "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+              "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+              "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only)."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The recorded QA outcome is pass with both the declared e2e scenario and the task test command exiting 0, the diff is purely additive to the two unit test modules as AC-11 requires, and each AC-1..AC-12 note matches the tests visible in the change and the passing checks, so the pass verdict with no blocking findings is consistent.",
+          "errors": [],
+          "at": "2026-12-23T14:27:46+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: With background work running and a user message taken up mid-work, the recorded sequence of agents asked for a model answer shows the chat agent handling the message between two consecutive steps of the suspended agent, and the suspended agent answers again only after the chat agent has finished (judged by the repository's test gate).",
+              "**AC-2**: While the chat agent is held in the middle of handling a message, the suspended work performs no further step and the project's work records do not change; once released, the work continues from the step after the one it completed (judged by the repository's test gate).",
+              "**AC-3**: Two messages arriving while the chat agent handles the first are both answered, in arrival order, with distinct answers, and the background work continues only after both have been handled (judged by the repository's test gate).",
+              "**AC-4**: The task in progress when the message was taken up ends completed with its own recorded steps and the artefact of its work, without being restarted or aborted (judged by the repository's test gate).",
+              "**AC-5**: The chat agent's context for a message taken up mid-work contains the later releases of the roadmap, the current release and its stage, the current task and its stage, and the control flow with the stages in order, their owners and the current and next stage, all as they stand at the moment of that handling (judged by the repository's test gate).",
+              "**AC-6**: After the roadmap, the release or the task state changes, the next handled message is answered from the changed state and no longer from the previous one (judged by the repository's test gate).",
+              "**AC-7**: With no release, no task, no roadmap or no work in progress recorded, the live work state states the absence plainly and names no unrecorded release, stage, task or roadmap item (judged by the repository's test gate).",
+              "**AC-8**: A question taken up mid-work is answered directly from the live work state, the answer reaches the sender of the message, and the release, task and roadmap records are unchanged afterwards (judged by the repository's test gate).",
+              "**AC-9**: A non-question message taken up mid-work results in exactly the operation the chat agent decided from the live work state and control flow and in nothing else, while the running work stays suspended until that handling is over (judged by the repository's test gate).",
+              "**AC-10**: The repository's unit suite passes and contains tests that prove the direct answer built from the live work state at the moment of handling and the suspension of the background work until the chat agent has finished (judged by the repository's test gate).",
+              "**AC-11**: Review confirms that no pre-existing test was removed, skipped or relaxed and that the existing coverage of step-boundary interruption, message ordering and live work state is intact (judged by review).",
+              "**AC-12**: The declared end-to-end scenario that covers a message taken up at a step boundary passes and shows the owner's messages taken up after the step in progress, answered from the roadmap, the current release, the current task and the control flow, with the suspended task resuming from the step it reached and completing (judged by the declared end-to-end run of that scenario only)."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_work_state",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.2",
+      "tag": "v0.18.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
