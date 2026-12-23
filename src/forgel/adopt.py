@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import git_ops
+from . import command_output, git_ops
 from .artifacts import ensure_dir, write_json, write_text
 from . import product
 from .adopt_layout import (
@@ -828,6 +828,7 @@ def _adopt_linked(
         model_client,
         project_model_name(root),
         allow_write=False,
+        layout=ProjectLayout(root=root, kind="linked"),
     )
     write_json(
         root / ".forgel" / "project.json",
@@ -928,6 +929,7 @@ def adopt_repository(
             model_client,
             project_model_name(layout.control),
             allow_write=False,
+            layout=layout,
         )
         set_entries(layout, [entry])
         _write_brownfield_files(layout, project_name, project_brief)
@@ -1039,6 +1041,7 @@ def _add_linked_repository(
         model_client,
         project_model_name(layout.control),
         allow_write=False,
+        layout=layout,
     )
     add_entry(layout, entry)
     _write_repo_doc(layout, entry)
@@ -1153,6 +1156,7 @@ def add_repository(
             model_client,
             project_model_name(layout.control),
             allow_write=False,
+            layout=layout,
         )
         try:
             add_entry(layout, entry)
@@ -1278,10 +1282,16 @@ def _init_test_commands(
     *,
     allow_write: bool,
     preset: str = "",
+    layout: ProjectLayout | None = None,
 ) -> list[str]:
     if client is None:
         return []
-    return RepoInitAgent(client, model).commands(
+    outputs = (
+        command_output.CommandOutputStore.for_layout(layout)
+        if layout is not None
+        else None
+    )
+    return RepoInitAgent(client, model, outputs=outputs).commands(
         repo,
         repo_id,
         allow_write=allow_write,
@@ -1494,6 +1504,7 @@ def create_repository(
         project_model_name(layout.control),
         allow_write=True,
         preset=preset,
+        layout=layout,
     )
     try:
         git_ops.commit_all(

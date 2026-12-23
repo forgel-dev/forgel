@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from . import capabilities, test_wrapper, watchdog
+from . import capabilities, command_output, test_wrapper, watchdog
 from . import activity
 from .artifacts import write_text
 from .config import Settings
@@ -50,8 +50,6 @@ from .program_manifest import entries
 from .project_config import e2e_enabled
 from .sandbox import DockerSandbox, SandboxError, docker_runner
 from .tasks import attempt_number, get_task, update_task
-
-MAX_OUTPUT = 20_000
 
 
 @dataclass(frozen=True)
@@ -333,6 +331,7 @@ def _run_local(
                 repo=str(check.get("repo") or repo_id or ""),
             ),
             diagnoser=diagnoser,
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
         results.append((check, code, output + text))
     return results

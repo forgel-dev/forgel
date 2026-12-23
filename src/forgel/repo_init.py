@@ -15,12 +15,11 @@ import shlex
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import test_wrapper, watchdog
+from . import command_output, test_wrapper, watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
 from .model import ModelClient, ModelError, ModelMessage
 from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
 
-MAX_OUTPUT = 6_000
 READ_BYTES = 100_000
 SKIP_DIRS = {
     ".git",
@@ -217,10 +216,12 @@ class RepoInitAgent:
         client: ModelClient | None,
         model: str = "",
         log: Callable[[str], None] = print,
+        outputs: command_output.CommandOutputStore | None = None,
     ) -> None:
         self.client = client
         self.model = model
         self.log = log
+        self.outputs = outputs
         self._valid: set[str] = set()
 
     def commands(
@@ -446,8 +447,9 @@ class RepoInitAgent:
             ),
             diagnoser=watchdog.diagnoser_from(self.client),
             log=self.log,
+            preserve=self.outputs,
         )
-        output = text[-MAX_OUTPUT:]
+        output = text
         if code not in INVALID_EXIT_CODES:
             self._valid.add(shlex.join(command))
         return f"$ {shlex.join(command)}\n{output}"

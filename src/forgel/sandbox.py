@@ -32,13 +32,12 @@ from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence
 
 from .config import Settings
-from . import test_wrapper, watchdog
+from . import command_output, test_wrapper, watchdog
 from .environment import Environment, command_argv, mount_env_name
 from .layout import ProjectLayout
 
 WORKDIR = "/workspace"
 CONTAINER_NAME = re.compile(r"forgel-sbx-[a-z0-9-]+")
-MAX_OUTPUT = 20_000
 DOCKER_ENV_KEYS = (
     "DOCKER_HOST",
     "DOCKER_TLS_VERIFY",
@@ -60,12 +59,6 @@ class CommandRunner(Protocol):
 class SandboxInfo:
     name: str
     detail: str
-
-
-def _cap(text: str, limit: int = MAX_OUTPUT) -> str:
-    if len(text) <= limit:
-        return text
-    return text[:limit] + f"\n... [truncated, {len(text)} chars]"
 
 
 def _slug(value: str) -> str:
@@ -133,6 +126,7 @@ class DockerSandbox:
         what: str,
         cwd: str = "",
         repo: str = "",
+        preserve: command_output.CommandOutputStore | None = None,
     ) -> tuple[int, str]:
         """Run one docker CLI call under the liveness judge, without a deadline."""
 
@@ -149,6 +143,7 @@ class DockerSandbox:
             ),
             diagnoser=self._diagnoser(),
             log=self.log,
+            preserve=preserve,
         )
 
     def _run(
@@ -186,7 +181,7 @@ class DockerSandbox:
             raise SandboxError(f"{what} timed out after {timeout:g}s") from exc
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "").strip()
-            raise SandboxError(f"{what} failed: {detail[-MAX_OUTPUT:]}")
+            raise SandboxError(f"{what} failed: {detail}")
         return result.stdout
 
     # -------------------------------------------------------------- checks
@@ -282,11 +277,10 @@ class DockerSandbox:
             kind="sandbox image build",
             what=f"build of {tag}",
             cwd=str(context),
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
         if code != 0:
-            raise SandboxError(
-                f"build of {tag} failed: {text[-MAX_OUTPUT:]}"
-            )
+            raise SandboxError(f"build of {tag} failed: {text}")
         return tag
 
     def daemon_path(self, path: Path) -> str:
@@ -351,6 +345,7 @@ class DockerSandbox:
             env=tuple(env),
             extra_mounts=extra,
             log=self.log,
+            outputs=command_output.CommandOutputStore.for_layout(layout),
         )
 
 
@@ -368,6 +363,7 @@ class DockerSession:
         extra_mounts: Sequence[tuple[str, str]] = (),
         log: Callable[[str], None] = print,
         name: str | None = None,
+        outputs: command_output.CommandOutputStore | None = None,
     ) -> None:
         self.sandbox = sandbox
         self.project_id = project_id
@@ -377,6 +373,7 @@ class DockerSession:
         self.env = tuple(env)
         self.extra_mounts = tuple(extra_mounts)
         self.log = log
+        self.outputs = outputs
         self.name = name or (
             f"forgel-sbx-{_slug(project_id)}-{secrets.token_hex(4)}"
         )
@@ -399,6 +396,15 @@ class DockerSession:
         result = self.sandbox._run(argv, timeout=180)
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "").strip()
+            if self.outputs is not None:
+                try:
+                    self.outputs.preserve(
+                        command="docker " + " ".join(argv),
+                        exit_code=result.returncode,
+                        output=(result.stdout or "") + (result.stderr or ""),
+                    )
+                except OSError:
+                    pass
             raise SandboxError(f"sandbox container failed to start: {detail}")
         self._running = True
         self.log(f"[sandbox] {self.project_id}: {self.name} ({self.image})")
@@ -482,7 +488,7 @@ class DockerSession:
             code, output = self._exec(argv, what=command)
             if code != 0:
                 raise SandboxError(
-                    f"setup command exited {code}: {command}\n{_cap(output)}"
+                    f"setup command exited {code}: {command}\n{output}"
                 )
 
     def run(self, command: Sequence[str]) -> tuple[int, str]:
@@ -513,11 +519,12 @@ class DockerSession:
             what=what or " ".join(command),
             cwd=self.mount,
             repo=self.project_id,
+            preserve=self.outputs,
         )
         if code == 137:
             self._dead = True
             self.stop()
-        return code, _cap(output)
+        return code, output
 
 
 def docker_runner(settings: Settings) -> DockerSandbox | None:

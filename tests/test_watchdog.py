@@ -9,7 +9,7 @@ from collections import deque
 from pathlib import Path
 from unittest import mock
 
-from forgel import watchdog
+from forgel import command_output, watchdog
 from forgel.model import ModelError, ModelMessage, ModelUnavailable
 from forgel.watchdog import (
     CallContext,
@@ -58,7 +58,7 @@ class WatchedCommandTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cwd = Path(self.tmp.name)
 
-    def run_watched(self, argv, judge, log=None, env=None):
+    def run_watched(self, argv, judge, log=None, env=None, preserve=None):
         settings = {
             "FORGEL_WATCHDOG_AFTER": "0.2",
             "FORGEL_WATCHDOG_INTERVAL": "0.2",
@@ -77,6 +77,7 @@ class WatchedCommandTest(unittest.TestCase):
                 ),
                 diagnoser=judge,
                 log=log,
+                preserve=preserve,
             )
 
     def test_a_fast_command_runs_without_the_judge(self) -> None:
@@ -88,15 +89,69 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("ok", output)
         self.assertEqual(judge.calls, [])
 
-    def test_a_long_output_is_bounded_and_marked(self) -> None:
-        argv = _python("import sys; sys.stdout.write('x' * 300000)")
+    def test_a_long_output_is_delivered_whole(self) -> None:
+        body = (
+            "BEGIN-MARKER-"
+            + "x" * 300_000
+            + "-MIDDLE-MARKER-"
+            + "y" * 10_000
+            + "-TAIL-MARKER"
+        )
+        argv = _python(
+            "import sys; sys.stdout.write("
+            "'BEGIN-MARKER-' + 'x' * 300000 + '-MIDDLE-MARKER-' "
+            "+ 'y' * 10000 + '-TAIL-MARKER')"
+        )
         code, output = self.run_watched(argv, judge=FakeJudge([]))
         self.assertEqual(code, 0)
-        self.assertIn("output truncated, 300000 chars", output)
-        self.assertIn(f"the first {watchdog.MAX_OUTPUT} are shown", output)
+        self.assertEqual(output, body)
+        self.assertIn("BEGIN-MARKER-", output)
+        self.assertIn("-MIDDLE-MARKER-", output)
+        self.assertTrue(output.endswith("-TAIL-MARKER"))
         self.assertEqual(
             self.run_watched(argv, judge=FakeJudge([])), (code, output)
         )
+
+    def test_a_failed_command_keeps_its_complete_output_as_an_artifact(
+        self,
+    ) -> None:
+        store = command_output.CommandOutputStore(self.cwd / "outputs")
+        argv = _python(
+            "import sys; sys.stdout.write("
+            "'BEGIN-MARKER-' + 'x' * 300000 + '-TAIL-MARKER'); "
+            "sys.exit(3)"
+        )
+        code, output = self.run_watched(
+            argv, judge=FakeJudge([]), preserve=store
+        )
+        self.assertEqual(code, 3)
+        self.assertTrue(output.endswith("-TAIL-MARKER"))
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        self.assertEqual(store.read(artifact), output)
+        last = store.page(artifact, store.pages(artifact))
+        self.assertIn("-TAIL-MARKER", last)
+
+    def test_a_hung_command_returns_the_output_captured_up_to_the_stop(
+        self,
+    ) -> None:
+        store = command_output.CommandOutputStore(self.cwd / "outputs")
+        argv = _python(
+            "import sys, time; sys.stdout.write("
+            "'BEGIN-MARKER-' + 'x' * 300000 + '-HUNG-TAIL-MARKER'); "
+            "sys.stdout.flush(); time.sleep(30.0)"
+        )
+        judge = FakeJudge([Verdict(hung=True, reason="no progress")], delay=0.5)
+        code, output = self.run_watched(argv, judge=judge, preserve=store)
+        self.assertEqual(code, 137)
+        self.assertIn("the watchdog stopped the command", output)
+        self.assertIn("BEGIN-MARKER-", output)
+        self.assertIn("-HUNG-TAIL-MARKER", output)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        self.assertTrue(store.read(artifact).endswith("-HUNG-TAIL-MARKER"))
 
     def test_a_hung_command_is_stopped_with_the_judges_reason(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="no progress")])

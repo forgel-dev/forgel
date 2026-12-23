@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import test_wrapper
+from . import command_output, test_wrapper
 from .native_tools import (
     NATIVE_DECISION_INSTRUCTION,
     Action,
@@ -1188,13 +1189,19 @@ def diagnoser_for_home(
 
 
 class _Capture:
-    """Collect a command's output for the caller and for the judge."""
+    """Collect a command's complete output for the caller and for the judge.
+
+    The caller receives every captured character. The judge is given a bounded
+    sample of the output — input to its liveness verdict, not delivered output
+    — so the sample stays at its own bound while the output is kept whole.
+    """
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.chunks: list[str] = []
+        self.sample: list[str] = []
         self.size = 0
-        self.kept = 0
+        self.sampled = 0
         handle, name = tempfile.mkstemp(
             prefix="forgel-watchdog-", suffix=".log"
         )
@@ -1207,11 +1214,12 @@ class _Capture:
             return
         with self.lock:
             self.size += len(text)
-            room = MAX_OUTPUT - self.kept
+            self.chunks.append(text)
+            room = MAX_OUTPUT - self.sampled
             if room > 0:
                 piece = text[:room]
-                self.chunks.append(piece)
-                self.kept += len(piece)
+                self.sample.append(piece)
+                self.sampled += len(piece)
             if self.size <= MAX_LOG_BYTES:
                 try:
                     self.stream.write(text)
@@ -1221,19 +1229,11 @@ class _Capture:
 
     def snapshot(self) -> tuple[int, str]:
         with self.lock:
-            return self.size, "".join(self.chunks)
+            return self.size, "".join(self.sample)
 
     def text(self) -> str:
         with self.lock:
-            text = "".join(self.chunks)
-            total = self.size
-        if total <= len(text):
-            return text
-        return (
-            text
-            + f"\n... [output truncated, {total} chars; "
-            f"the first {len(text)} are shown]"
-        )
+            return "".join(self.chunks)
 
     def close(self) -> None:
         try:
@@ -1283,12 +1283,16 @@ def run_command(
     context: CallContext,
     diagnoser: Diagnoser | None = None,
     log: Callable[[str], None] | None = None,
+    preserve: command_output.CommandOutputStore | None = None,
 ) -> tuple[int, str]:
     """Run one command, with the judge watching it once it outlives the threshold.
 
-    Returns the same ``(exit code, output)`` shape as a plain run. There is no
-    deadline of the caller's own: a command that outlives the threshold is
-    judged for liveness, and one the judge stops returns 137 with its reason.
+    Returns the same ``(exit code, output)`` shape as a plain run, with the
+    command's complete output: nothing is cut to a leading or trailing part.
+    There is no deadline of the caller's own: a command that outlives the
+    threshold is judged for liveness, and one the judge stops returns 137 with
+    its reason. When the command fails, its complete captured output is kept
+    in ``preserve`` so it outlives the run.
     """
 
     try:
@@ -1303,7 +1307,14 @@ def run_command(
         )
     except OSError as exc:
         return 127, f"cannot run command: {exc}"
-    return watch_process(proc, context, diagnoser, log)
+    return watch_process(
+        proc,
+        context,
+        diagnoser,
+        log,
+        command=shlex.join([str(item) for item in argv]),
+        preserve=preserve,
+    )
 
 
 def watch_process(
@@ -1311,10 +1322,26 @@ def watch_process(
     context: CallContext,
     diagnoser: Diagnoser | None = None,
     log: Callable[[str], None] | None = None,
+    command: str = "",
+    preserve: command_output.CommandOutputStore | None = None,
 ) -> tuple[int, str]:
     """Watch an already started process until it ends or the judge stops it."""
 
     capture = _Capture()
+
+    def keep_failed_output(code: int) -> None:
+        """Preserve the complete output of a failed command before returning."""
+
+        if preserve is None or code == 0:
+            return
+        try:
+            preserve.preserve(
+                command=command or context.detail,
+                exit_code=code,
+                output=capture.text(),
+            )
+        except OSError:
+            pass
 
     def read() -> None:
         assert proc.stdout is not None
@@ -1418,6 +1445,7 @@ def watch_process(
                         "process_tree": evidence.get("process_tree"),
                         "calls_without_answer": no_answer,
                     }
+                    keep_failed_output(137)
                     return 137, (
                         "the watchdog stopped the command: "
                         + reason
@@ -1466,6 +1494,7 @@ def watch_process(
                     "busy_process": evidence.get("busy_process"),
                     "process_tree": evidence.get("process_tree"),
                 }
+                keep_failed_output(137)
                 return 137, (
                     "the watchdog stopped the command: "
                     + (verdict.reason or "no reason given")
@@ -1479,6 +1508,7 @@ def watch_process(
             next_check = check_started + interval
             evidence = None
         reader.join(timeout=5)
+        keep_failed_output(code)
         return code, capture.text()
     finally:
         observer.stop()

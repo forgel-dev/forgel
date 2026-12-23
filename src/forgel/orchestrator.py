@@ -25,7 +25,7 @@ from typing import Any
 
 from .approvals import awaits_approval, latest_approval
 from .artifacts import copy_template, read_json, write_json, write_text
-from . import test_wrapper, watchdog
+from . import command_output, test_wrapper, watchdog
 from .complexity import evaluate, measure_patch, write_report
 from .config import Settings
 from .environment import (
@@ -106,6 +106,7 @@ class Orchestrator:
         env: dict[str, str] | None = None,
         what: str = "",
         wrap_test: bool = False,
+        preserve: command_output.CommandOutputStore | None = None,
     ) -> tuple[int, str]:
         """Run one project command under the liveness judge, without a deadline."""
 
@@ -125,6 +126,7 @@ class Orchestrator:
             ),
             diagnoser=self._diagnoser(),
             log=print,
+            preserve=preserve,
         )
 
     # ------------------------------------------------------------------ run
@@ -1253,6 +1255,9 @@ See `docs/program/jurisdiction/requirements.md` and
                     env={**os.environ, **environment.env_map},
                     what=command,
                     wrap_test=True,
+                    preserve=command_output.CommandOutputStore.for_layout(
+                        layout
+                    ),
                 )
             except (OSError, subprocess.SubprocessError) as exc:
                 output += f"cannot run command: {exc}\n"
@@ -1273,6 +1278,7 @@ See `docs/program/jurisdiction/requirements.md` and
             cwd=script.parent,
             what=f"QA script {script.name}",
             wrap_test=True,
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
 
     def _run_qa_docker(
@@ -1295,6 +1301,7 @@ See `docs/program/jurisdiction/requirements.md` and
             cwd=layout.root,
             env=env,
             what="docker compose up",
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
         output += text
 
@@ -1314,6 +1321,7 @@ See `docs/program/jurisdiction/requirements.md` and
                 cwd=layout.root,
                 env=env,
                 what="docker compose down",
+                preserve=command_output.CommandOutputStore.for_layout(layout),
             )
             output += "\n$ docker compose down -v\n" + down
 
@@ -1340,6 +1348,7 @@ See `docs/program/jurisdiction/requirements.md` and
                 [npm, "install", "--no-package-lock", "--no-audit", "--no-fund"],
                 cwd=qa_dir,
                 what="npm install for the browser runner",
+                preserve=command_output.CommandOutputStore.for_layout(layout),
             )
             output += "$ npm install\n" + text
             if code != 0:
@@ -1350,6 +1359,7 @@ See `docs/program/jurisdiction/requirements.md` and
             cwd=layout.root,
             what="browser QA runner",
             wrap_test=True,
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
         output += (
             f"\n$ node {affected['runner']} --base-url ...\n" + text

@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import command_output
 from forgel.artifacts import write_text
 from forgel.capabilities import Capability
 from forgel.config import Settings
@@ -603,6 +604,39 @@ class TaskQATest(unittest.TestCase):
 
         feedback = "\n".join(_feedback_from(stored["result"]))
         self.assertIn(body, feedback)
+
+    def test_a_failed_test_command_keeps_its_complete_output(self) -> None:
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 300_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 10_000
+            + "-TAIL-MARKER"
+        )
+        task = self._task(
+            [
+                "python",
+                "-c",
+                "import sys; sys.stdout.write('" + body + "'); sys.exit(1)",
+            ]
+        )
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "fail")
+        self.assertIn(body, result.output)
+        store = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertIn(body, kept)
+        last = store.page(artifact, store.pages(artifact))
+        self.assertIn("-TAIL-MARKER", last)
 
     def test_a_failing_task_test_fails_the_task(self) -> None:
         task = self._task(

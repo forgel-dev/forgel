@@ -1,0 +1,147 @@
+"""Complete command output: pages and preserved artifacts of failed commands.
+
+A command the engine runs delivers its complete output; nothing is cut down to
+a leading or a trailing part. Output longer than one page stays obtainable in
+full without running the command again: pages are numbered from 1, the last
+page carries the tail, and all pages taken together are the complete text.
+
+The complete output of a failed command — a non-zero exit, a command the
+judge stopped, a command the sandbox refused — is preserved as an artifact of
+the project, independent of the run and of the process that ran it, and is
+read the same way.
+"""
+
+from __future__ import annotations
+
+import re
+import secrets
+import time
+from pathlib import Path
+
+from .context_window import PAGE_CHARS, page_text
+from .layout import ProjectLayout
+
+OUTPUT_DIR = "docs/program/command-output"
+KEEP_ARTIFACTS = 200
+
+
+def page_count(text: str, size: int = PAGE_CHARS) -> int:
+    """How many pages ``text`` takes; an empty output is one page."""
+
+    if not text:
+        return 1
+    return max(1, (len(text) + size - 1) // size)
+
+
+def page(text: str, number: int, size: int = PAGE_CHARS) -> str:
+    """One 1-based page of ``text``; its pages together are the whole text."""
+
+    return page_text(text, number, size)
+
+
+def render_page(
+    text: str,
+    number: int,
+    size: int = PAGE_CHARS,
+    *,
+    source: str = "",
+) -> str:
+    """One page with a note naming the page, the total and the way to the rest."""
+
+    total = page_count(text, size)
+    body = page(text, number, size)
+    header = (
+        f"[page {number} of {total}; the complete output is "
+        f"{len(text)} chars]"
+    )
+    lines = [header]
+    if source:
+        lines.append(f"[source: {source}]")
+    lines.append(body)
+    if number < total:
+        lines.append(
+            f"[more output exists: {total - number} page(s) remain and "
+            f"page {total} carries the tail; request any page 1..{total} "
+            "through the engine instead of running the command again]"
+        )
+    return "\n".join(lines)
+
+
+def _slug(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return slug[:40] or "command"
+
+
+class CommandOutputStore:
+    """The preserved complete output of failed commands in one project."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = Path(directory)
+
+    @classmethod
+    def for_layout(cls, layout: ProjectLayout) -> CommandOutputStore:
+        return cls(layout.artifact(OUTPUT_DIR))
+
+    def preserve(
+        self,
+        *,
+        command: str,
+        exit_code: int,
+        output: str,
+    ) -> Path:
+        """Keep the complete output of one failed command; returns its path."""
+
+        self.directory.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+        stem = f"{stamp}-{_slug(command)}-exit{exit_code}"
+        path = self.directory / f"{stem}.txt"
+        if path.exists():
+            path = self.directory / f"{stem}-{secrets.token_hex(3)}.txt"
+        path.write_text(output, encoding="utf-8")
+        self._prune()
+        return path
+
+    def artifacts(self) -> list[Path]:
+        """Every preserved artifact of the project, oldest first."""
+
+        if not self.directory.is_dir():
+            return []
+        return sorted(self.directory.glob("*.txt"))
+
+    def latest(self) -> Path | None:
+        items = self.artifacts()
+        return items[-1] if items else None
+
+    def _resolve(self, artifact: Path | str) -> Path:
+        path = Path(artifact)
+        return path if path.is_absolute() else self.directory / path
+
+    def read(self, artifact: Path | str) -> str:
+        """The complete preserved output of one failed command."""
+
+        return self._resolve(artifact).read_text(encoding="utf-8")
+
+    def pages(self, artifact: Path | str, size: int = PAGE_CHARS) -> int:
+        return page_count(self.read(artifact), size)
+
+    def page(
+        self, artifact: Path | str, number: int, size: int = PAGE_CHARS
+    ) -> str:
+        return page(self.read(artifact), number, size)
+
+    def render(
+        self, artifact: Path | str, number: int, size: int = PAGE_CHARS
+    ) -> str:
+        path = self._resolve(artifact)
+        return render_page(
+            self.read(path), number, size, source=str(path)
+        )
+
+    def _prune(self) -> None:
+        items = self.artifacts()
+        excess = len(items) - KEEP_ARTIFACTS
+        for old in items[: max(0, excess)]:
+            try:
+                old.unlink()
+            except OSError:
+                continue

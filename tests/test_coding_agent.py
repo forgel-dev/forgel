@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel import git_ops
+from forgel import command_output, git_ops
 from forgel.adopt import add_repository, adopt_repository
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
@@ -942,7 +942,7 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("TAIL-SUMMARY", capped)
         self.assertIn("HEAD", capped)
 
-    def test_a_command_output_beyond_its_bound_says_so(self) -> None:
+    def test_a_command_output_is_delivered_whole(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
@@ -951,15 +951,49 @@ class CodingAgentTest(unittest.TestCase):
             "command": [
                 sys.executable,
                 "-c",
-                "import sys; sys.stdout.write('z' * 300000)",
+                "import sys; sys.stdout.write("
+                "'BEGIN-MARKER-' + 'z' * 300000 + '-TAIL-MARKER')",
             ],
         }
-        first, _ = agent._execute(self.layout, self.repo, action, set())
+        first, command = agent._execute(self.layout, self.repo, action, set())
         second, _ = agent._execute(self.layout, self.repo, action, set())
         self.assertEqual(first, second)
-        self.assertIn("output truncated", first)
-        self.assertIn("300000 chars", first)
-        self.assertLess(len(first), 300_000)
+        self.assertEqual(command["exit_code"], 0)
+        self.assertTrue(first.startswith("exit code 0\nBEGIN-MARKER-"))
+        self.assertTrue(first.endswith("-TAIL-MARKER"))
+        self.assertNotIn("truncated", first)
+
+    def test_a_failed_command_keeps_its_complete_output_in_the_project(
+        self,
+    ) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        action = {
+            "action": "run",
+            "command": [
+                sys.executable,
+                "-c",
+                "import sys; sys.stdout.write("
+                "'BEGIN-MARKER-' + 'z' * 300000 + '-TAIL-MARKER'); "
+                "sys.exit(3)",
+            ],
+        }
+        observation, command = agent._execute(
+            self.layout, self.repo, action, set()
+        )
+        self.assertEqual(command["exit_code"], 3)
+        self.assertTrue(observation.endswith("-TAIL-MARKER"))
+        store = command_output.CommandOutputStore.for_layout(self.layout)
+        artifact = store.latest()
+        self.assertIsNotNone(artifact)
+        assert artifact is not None
+        kept = store.read(artifact)
+        self.assertTrue(kept.startswith("BEGIN-MARKER-"))
+        self.assertTrue(kept.endswith("-TAIL-MARKER"))
+        self.assertIn(
+            "-TAIL-MARKER", store.page(artifact, store.pages(artifact))
+        )
 
     def test_search_reads_a_nested_repository(self) -> None:
         agent = CodingAgent(

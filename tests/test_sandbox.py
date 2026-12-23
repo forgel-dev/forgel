@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import command_output, watchdog
 from forgel.config import Settings
 from forgel.environment import Environment
 from forgel.layout import ProjectLayout
@@ -17,6 +18,7 @@ from forgel.sandbox import (
     DockerSession,
     SandboxError,
 )
+from forgel.watchdog import CallContext
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,6 +68,7 @@ class RecordingSandbox(DockerSandbox):
         what: str,
         cwd: str = "",
         repo: str = "",
+        preserve: command_output.CommandOutputStore | None = None,
     ) -> tuple[int, str]:
         command = list(argv)
         self.calls.append(command)
@@ -79,7 +82,43 @@ class RecordingSandbox(DockerSandbox):
             if target == "fail":
                 return 2, "boom\n"
             if target == "long":
-                return 0, "y" * 25_000
+                return (
+                    0,
+                    "BEGIN-MARKER-"
+                    + "y" * 300_000
+                    + "-MIDDLE-MARKER-"
+                    + "z" * 1_000
+                    + "-TAIL-MARKER",
+                )
+            if target == "fail-long":
+                return (
+                    2,
+                    "BEGIN-MARKER-"
+                    + "y" * 50_000
+                    + "-TAIL-MARKER",
+                )
+            if target == "loud-fail":
+                # The sandbox run goes through the same watched-command path
+                # as a local run: a real child process, its complete output
+                # and the project's preserved-output store.
+                return watchdog.run_command(
+                    [
+                        sys.executable,
+                        "-c",
+                        "import sys; sys.stdout.write("
+                        "'BEGIN-MARKER-' + 'y' * 300000 + '-TAIL-MARKER'); "
+                        "sys.exit(3)",
+                    ],
+                    cwd=str(self.settings.home),
+                    env=None,
+                    context=CallContext(
+                        kind="sandbox command",
+                        caller="sandbox",
+                        detail="loud-fail",
+                        cwd=str(self.settings.home),
+                    ),
+                    preserve=preserve,
+                )
             return 0, "ok\n"
         return 0, ""
 
@@ -252,7 +291,9 @@ class SessionTest(unittest.TestCase):
             ) as session:
                 self.assertEqual(session.run(["fail"]), (2, "boom\n"))
 
-    def test_a_long_output_is_marked_and_the_same_on_every_call(self) -> None:
+    def test_a_long_output_is_delivered_whole_and_the_same_on_every_call(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sandbox, layout, _repo = self._sandbox(root)
@@ -264,8 +305,54 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(first, second)
         code, output = first
         self.assertEqual(code, 0)
-        self.assertIn("truncated, 25000 chars", output)
-        self.assertLess(len(output), 25_000)
+        self.assertTrue(output.startswith("BEGIN-MARKER-"))
+        self.assertIn("-MIDDLE-MARKER-", output)
+        self.assertTrue(output.endswith("-TAIL-MARKER"))
+        self.assertNotIn("truncated", output)
+        self.assertEqual(
+            output,
+            "BEGIN-MARKER-"
+            + "y" * 300_000
+            + "-MIDDLE-MARKER-"
+            + "z" * 1_000
+            + "-TAIL-MARKER",
+        )
+
+    def test_a_failed_setup_command_delivers_its_complete_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sandbox, layout, _repo = self._sandbox(root)
+            environment = Environment(
+                image="python:3.12-slim", setup=("fail-long",)
+            )
+            with self.assertRaises(SandboxError) as caught:
+                with sandbox.session(layout, environment, "proj", "main"):
+                    pass
+        message = str(caught.exception)
+        self.assertIn("BEGIN-MARKER-", message)
+        self.assertTrue(message.rstrip().endswith("-TAIL-MARKER"))
+        sandbox.call("stop")
+
+    def test_a_failed_sandbox_command_preserves_its_complete_output(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sandbox, layout, _repo = self._sandbox(root)
+            with sandbox.session(
+                layout, Environment(image="python:3.12-slim"), "proj", "main"
+            ) as session:
+                code, output = session.run(["loud-fail"])
+            self.assertEqual(code, 3)
+            self.assertTrue(output.startswith("BEGIN-MARKER-"))
+            self.assertTrue(output.endswith("-TAIL-MARKER"))
+            store = command_output.CommandOutputStore.for_layout(layout)
+            artifact = store.latest()
+            self.assertIsNotNone(artifact)
+            assert artifact is not None
+            self.assertEqual(store.read(artifact), output)
+            last = store.page(artifact, store.pages(artifact))
+            self.assertIn("-TAIL-MARKER", last)
 
     def test_a_failing_setup_stops_the_container(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -280,6 +367,49 @@ class SessionTest(unittest.TestCase):
                 ):
                     pass
         sandbox.call("stop")
+
+    def test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic(
+        self,
+    ) -> None:
+        class Refusing(RecordingSandbox):
+            def _run(
+                self,
+                argv: list[str] | tuple[str, ...],
+                timeout: float,
+                input_text: str | None = None,
+            ) -> subprocess.CompletedProcess[str]:
+                command = list(argv)
+                self.calls.append(command)
+                if command and command[0] == "version":
+                    return _result(0, "27.5.1\n")
+                if command and command[0] == "run":
+                    return _result(
+                        125,
+                        "BEGIN-MARKER-"
+                        + "r" * 50_000
+                        + "-TAIL-MARKER",
+                    )
+                return _result(0, "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            layout = ProjectLayout(root=root, kind="legacy")
+            (root / "main").mkdir()
+            sandbox = Refusing(_settings(root))
+            session = sandbox.session(
+                layout, Environment(image="python:3.12-slim"), "proj", "main"
+            )
+            with self.assertRaises(SandboxError) as caught:
+                session.start()
+            message = str(caught.exception)
+            self.assertIn("sandbox container failed to start", message)
+            self.assertIn("BEGIN-MARKER-", message)
+            self.assertTrue(message.endswith("-TAIL-MARKER"))
+            store = command_output.CommandOutputStore.for_layout(layout)
+            artifact = store.latest()
+            self.assertIsNotNone(artifact)
+            assert artifact is not None
+            self.assertIn("-TAIL-MARKER", store.read(artifact))
 
     def test_a_command_the_judge_stops_ends_the_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import activity, contract, git_ops, language, prerelease, preemption, tasks, test_wrapper, watchdog
+from . import activity, command_output, contract, git_ops, language, prerelease, preemption, tasks, test_wrapper, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -792,6 +792,19 @@ def _prompt_observation(kind: str, observation: str) -> str:
     """The observation for the prompt, whole; the transcript keeps it too."""
 
     return observation
+
+
+def _failed_step_detail(observation: str) -> str:
+    """The progress line of a failed step; it says where the rest is kept."""
+
+    text = str(observation)
+    if len(text) <= 500:
+        return text
+    return (
+        text[:500]
+        + " ... [more output exists: the complete text of this step is in "
+        'the transcript; read it with {"action": "recall"}]'
+    )
 
 
 def _omitted_list(count: int, what: str) -> str:
@@ -2499,7 +2512,11 @@ class CodingAgent:
                             activity.STATE_FAILED
                             if failed
                             else activity.STATE_COMPLETED,
-                            str(observation)[:500] if failed else "",
+                            (
+                                _failed_step_detail(str(observation))
+                                if failed
+                                else ""
+                            ),
                         )
                     actions.append(
                         action_summary
@@ -3728,6 +3745,7 @@ Files:
             ),
             diagnoser=watchdog.diagnoser_from(self.client),
             log=log,
+            preserve=command_output.CommandOutputStore.for_layout(layout),
         )
         return code, _cap(output)
 
