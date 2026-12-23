@@ -6,7 +6,7 @@
 - Release train: `20261222181351284924_release-auditor-task-reviewer-release-train-prer`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.17.0
 
 ## Tasks
 
