@@ -17,7 +17,6 @@ from .web_tools import (
 )
 
 MAX_READ_CHARS = 200_000
-MAX_LIST_ENTRIES = 200
 MAX_SEARCH_RESULTS = 100
 READ_DEFAULT_LINES = 2_000
 READ_MAX_LINES = 5_000
@@ -118,22 +117,10 @@ def read_text_page(
             f"offset {start} is past the end"
         )
     end = min(total, start + count - 1)
-    numbered: list[str] = []
-    used = 0
-    marker = " ... [line truncated]"
-    for number in range(start, end + 1):
-        line = all_lines[number - 1]
-        rendered = f"{number:04d}| {line}"
-        if used + len(rendered) + 1 > MAX_READ_CHARS:
-            if not numbered:
-                prefix = f"{number:04d}| "
-                room = max(
-                    0, MAX_READ_CHARS - len(prefix) - len(marker)
-                )
-                numbered.append(prefix + line[:room] + marker)
-            break
-        numbered.append(rendered)
-        used += len(rendered) + 1
+    numbered = [
+        f"{number:04d}| {all_lines[number - 1]}"
+        for number in range(start, end + 1)
+    ]
     actual_end = start + len(numbered) - 1
     header = (
         f"{display or path.name}: lines {start}-{actual_end} of {total}"
@@ -267,9 +254,6 @@ def _execute_repo_action(
             lines.append(
                 relative.as_posix() + ("/" if item.is_dir() else "")
             )
-            if len(lines) >= MAX_LIST_ENTRIES:
-                lines.append("... [list truncated]")
-                break
         return "\n".join(lines) or "(empty)"
     if kind == "search_files":
         pattern = str(action.get("pattern") or "").strip()
@@ -309,13 +293,8 @@ def _execute_repo_action(
             for number, line in enumerate(text.splitlines(), 1):
                 if regex.search(line):
                     matches.append(
-                        f"{relative.as_posix()}:{number}: {line[:300]}"
+                        f"{relative.as_posix()}:{number}: {line}"
                     )
-                    if len(matches) >= MAX_SEARCH_RESULTS:
-                        matches.append("... [search truncated]")
-                        break
-            if len(matches) >= MAX_SEARCH_RESULTS:
-                break
         return "\n".join(matches) or "no matches"
     if kind == "read_file":
         path = _path(repo, action.get("path"))

@@ -69,6 +69,22 @@ class WebToolsTest(unittest.TestCase):
         self.assertIn("93.184.216.34", text)
         self.assertIn("untrusted evidence", text)
 
+    def test_fetch_delivers_the_whole_page_including_the_tail(self) -> None:
+        tail = "-FETCH-TAIL-MARKER"
+        page = "<html><body><p>BEGIN" + (
+            "w" * (web_tools.MAX_FETCH_CHARS + 5_000)
+        ) + tail + "</p></body></html>"
+
+        def opener(_request, timeout=None):
+            return _Response(page, url="https://93.184.216.34/long")
+
+        text = web_tools.fetch_web(
+            "https://93.184.216.34/long", opener=opener
+        )
+        self.assertIn("BEGIN", text)
+        self.assertIn(tail, text)
+        self.assertNotIn("truncated", text)
+
     def test_private_hosts_are_refused(self) -> None:
         with self.assertRaises(web_tools.WebError):
             web_tools.fetch_web("http://127.0.0.1/")

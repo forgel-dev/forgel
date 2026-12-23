@@ -595,6 +595,76 @@ class TaskReviewTest(unittest.TestCase):
             "No product commits were attributed", prompt
         )
 
+    def test_review_materials_carry_a_long_failed_command_tail(self) -> None:
+        stored = self._task()
+        task_id = str(stored["id"])
+        body = (
+            "QA-BEGIN-"
+            + ("q" * 20_000)
+            + "-QA-TAIL-MARKER"
+        )
+        write_text(
+            self.layout.artifact(
+                f"docs/program/agent/{task_id}.qa.md"
+            ),
+            body,
+        )
+        prompt = _review_prompt(self.layout, stored)
+        self.assertIn("QA-BEGIN-", prompt)
+        self.assertIn("-QA-TAIL-MARKER", prompt)
+        self.assertIn("more exists", prompt)
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "qa_report",
+                        "page": 3,
+                    }
+                ),
+                PASS,
+                GATE_AGREE,
+            ]
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "pass", result.summary)
+        page = client.requests[1][-1].content
+        self.assertIn("Context page", page)
+        self.assertIn("-QA-TAIL-MARKER", page)
+
+    def test_reviewer_read_file_observation_is_delivered_whole(self) -> None:
+        write_text(
+            self.repo / "big.txt",
+            "READ-BEGIN-" + ("z" * 20_000) + "-READ-TAIL\n",
+        )
+        stored = self._task()
+        client = ScriptedModelClient(
+            [
+                json.dumps({"action": "read_file", "path": "big.txt"}),
+                PASS,
+                GATE_AGREE,
+            ]
+        )
+        result = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertIn(
+            "-READ-TAIL", client.requests[1][-1].content
+        )
+
     def test_reviewer_retries_after_tool_markup(self) -> None:
         task = self._task()
         markup = (

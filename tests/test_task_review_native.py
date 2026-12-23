@@ -171,6 +171,7 @@ class ReviewDeclarationTest(unittest.TestCase):
                 "search_files",
                 "web_search",
                 "web_fetch",
+                "context_page",
                 "pass",
                 "fail",
             },
@@ -439,6 +440,51 @@ class TaskReviewNativeTest(unittest.TestCase):
         self.assertEqual(len(tool_messages), 1)
         self.assertEqual(tool_messages[0].tool_call_id, "read-1")
         self.assertIn("0001| value = 1", tool_messages[0].content)
+
+    def test_native_context_page_reads_a_review_material_page(self) -> None:
+        task = self._task()
+        task_id = str(task["id"])
+        body = (
+            "NATIVE-QA-BEGIN-"
+            + ("n" * 20_000)
+            + "-NATIVE-QA-TAIL"
+        )
+        write_text(
+            self.layout.artifact(
+                f"docs/program/agent/{task_id}.qa.md"
+            ),
+            body,
+        )
+        client = _NativeReviewerClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "page-1",
+                            "context_page",
+                            json.dumps(
+                                {"key": "qa_report", "page": 3}
+                            ),
+                        ),
+                    ),
+                ),
+                _reviewer_pass(),
+            ],
+            [_gate_agree()],
+        )
+        result = self._review(task, client)
+
+        self.assertEqual(result.status, "pass", result.summary)
+        self.assertEqual(len(client.reviewer_requests), 2)
+        tool_messages = [
+            message
+            for message in client.reviewer_requests[1]
+            if message.role == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(tool_messages[0].tool_call_id, "page-1")
+        self.assertIn("-NATIVE-QA-TAIL", tool_messages[0].content)
 
     def test_a_call_outside_the_review_actions_is_refused(self) -> None:
         task = self._task()

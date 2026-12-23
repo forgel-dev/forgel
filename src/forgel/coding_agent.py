@@ -75,9 +75,6 @@ STEP_CHECKPOINT = 300
 PROMPT_READ_OBSERVATION = 50_000
 PROMPT_RUN_OBSERVATION = 16_000
 PROMPT_OTHER_OBSERVATION = 20_000
-MAX_LIST_ENTRIES = 200
-MAX_SEARCH_RESULTS = 100
-MAX_BATCH_READS = 20
 MAX_ACTION_REASON = 400
 SEARCH_TIMEOUT = 30.0
 ALLOWED_ACTIONS = {
@@ -3228,7 +3225,7 @@ Files:
                 if not isinstance(files, list) or not files:
                     return "read_files needs a list of files", None
                 blocks: list[str] = []
-                for item in files[:MAX_BATCH_READS]:
+                for item in files:
                     sub = (
                         dict(item)
                         if isinstance(item, Mapping)
@@ -3246,11 +3243,6 @@ Files:
                     )
                     blocks.append(
                         f"--- {sub.get('path') or ''} ---\n{observation}"
-                    )
-                if len(files) > MAX_BATCH_READS:
-                    blocks.append(
-                        f"... [read_files truncated to "
-                        f"{MAX_BATCH_READS} files]"
                     )
                 return "\n\n".join(blocks), None
             if kind == "read_file":
@@ -3810,7 +3802,7 @@ Files:
         if completed.returncode == 1:
             return "no matches"
         if completed.returncode != 0:
-            return f"search failed: {output[-4_000:]}"
+            return f"search failed: {output}"
         matches: list[str] = []
         for line in output.splitlines():
             if line == "--":
@@ -3826,14 +3818,9 @@ Files:
             ):
                 continue
             matches.append(line)
-            if len(matches) >= MAX_SEARCH_RESULTS:
-                break
         if not matches:
             return "no matches"
-        rendered = "\n".join(matches)
-        if len(matches) >= MAX_SEARCH_RESULTS:
-            rendered += "\n... [search results truncated]"
-        return _cap(rendered, PROMPT_READ_OBSERVATION)
+        return _cap("\n".join(matches), PROMPT_READ_OBSERVATION)
 
     @staticmethod
     def _list(repo: Path) -> str:
@@ -3846,9 +3833,6 @@ Files:
                 continue
             suffix = "/" if path.is_dir() else ""
             lines.append(relative.as_posix() + suffix)
-            if len(lines) >= MAX_LIST_ENTRIES:
-                lines.append("... [list truncated]")
-                break
         return "\n".join(lines) or "(empty repository)"
 
     @staticmethod

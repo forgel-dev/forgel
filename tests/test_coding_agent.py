@@ -1953,10 +1953,9 @@ class CodingAgentTest(unittest.TestCase):
         second, _ = agent._execute(self.layout, self.repo, action, set())
         self.assertEqual(first, second)
         self.assertIn("lines 1-1 of 1", first)
-        self.assertIn("line truncated", first)
+        self.assertNotIn("truncated", first)
         numbered = first.splitlines()[-1]
-        self.assertTrue(numbered.endswith("... [line truncated]"))
-        self.assertLessEqual(len(numbered), 200_000)
+        self.assertEqual(numbered, "0001| " + ("a" * 250_000))
 
     def test_prompt_observation_is_delivered_in_full(self) -> None:
         observation = "begin" + ("x" * 100_000) + "end"
@@ -2059,6 +2058,27 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertIn("lines 2001-2500 of 2500", second)
         self.assertIn("line 2499", second)
+
+    def test_read_files_returns_every_requested_file(self) -> None:
+        for index in range(25):
+            (self.repo / f"part_{index:02d}.txt").write_text(
+                f"MARKER-{index:02d}\n", encoding="utf-8"
+            )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "read_files",
+                "files": [f"part_{index:02d}.txt" for index in range(25)],
+            },
+            set(),
+        )
+        self.assertIn("MARKER-00", observation)
+        self.assertIn("MARKER-24", observation)
+        self.assertNotIn("truncated", observation)
 
     def test_tool_markup_is_retried(self) -> None:
         task = create_task(
@@ -2334,6 +2354,42 @@ class CodingAgentTest(unittest.TestCase):
             set(),
         )
         self.assertIn("search failed", invalid)
+
+    def test_search_files_returns_every_match(self) -> None:
+        lines = [f"needle line {index}" for index in range(130)]
+        (self.repo / "many.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "search_files", "pattern": "needle"},
+            set(),
+        )
+        self.assertIn("needle line 0", observation)
+        self.assertIn("needle line 129", observation)
+        self.assertNotIn("truncated", observation)
+
+    def test_list_files_returns_every_entry(self) -> None:
+        for index in range(210):
+            (self.repo / f"entry_{index:03d}.txt").write_text(
+                "x", encoding="utf-8"
+            )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "list_files", "path": "."},
+            set(),
+        )
+        self.assertIn("entry_000.txt", observation)
+        self.assertIn("entry_209.txt", observation)
+        self.assertNotIn("truncated", observation)
 
     def test_read_cache_invalidates_when_content_changes(self) -> None:
         path = self.repo / "cache.txt"

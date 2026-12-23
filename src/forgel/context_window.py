@@ -93,6 +93,11 @@ class ContextWindow:
                     + CONTEXT_ACTION.replace("<item key>", key)
                     + "]"
                 )
+                tail = page_text(item.text, item.pages)
+                block += (
+                    f"\n### {key} — {item.title} "
+                    f"(page {item.pages}/{item.pages} — the tail)\n{tail}"
+                )
             if used + len(block) > budget and used > 0:
                 parts.append(
                     f"### {key} — {item.title}: not shown yet "
@@ -103,6 +108,33 @@ class ContextWindow:
             parts.append(block)
             used += len(block)
         return "\n\n".join(parts)
+
+    def section(self, key: str) -> str:
+        """One item's first and tail pages, with the way to every page."""
+
+        item = self._items.get(key)
+        if item is None:
+            raise KeyError(
+                f"unknown context {key!r}; known: "
+                + ", ".join(self._items)
+            )
+        total = item.pages
+        lines = [
+            f"[{item.title}: {len(item.text)} chars, {total} page(s)]"
+        ]
+        if total == 1:
+            lines.append(item.text or "(empty)")
+            return "\n".join(lines)
+        lines.append(f"[page 1 of {total}]")
+        lines.append(page_text(item.text, 1))
+        lines.append(f"[page {total} of {total} — the tail]")
+        lines.append(page_text(item.text, total))
+        lines.append(
+            f"[more exists: read any page 1..{total} with "
+            + CONTEXT_ACTION.replace("<item key>", key)
+            + "]"
+        )
+        return "\n".join(lines)
 
     def read(self, key: str, page: int) -> str:
         item = self._items.get(key)

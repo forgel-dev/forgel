@@ -27,7 +27,6 @@ COMPACT_AT = 1.0
 KEEP_RECENT = 3
 MAX_ACTION_LINES = 20
 MAX_COMMAND_LINES = 10
-MAX_OBSERVATION_LINE = 240
 STATE_CONTEXT_RATIO = 0.05
 MAX_STATE_TOKENS_FALLBACK = 50_000
 
@@ -137,12 +136,7 @@ class SessionState:
             )
         observation_lines = (
             "\n".join(
-                f"- {item[:MAX_OBSERVATION_LINE]}"
-                + (
-                    " ... [truncated; re-read the file]"
-                    if len(item) > MAX_OBSERVATION_LINE
-                    else ""
-                )
+                f"- {item}"
                 for item in self.observations[-KEEP_RECENT:]
             )
             or "- none"
