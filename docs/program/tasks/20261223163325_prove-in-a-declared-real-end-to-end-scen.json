@@ -110,7 +110,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -155,11 +155,15 @@
     {
       "status": "running",
       "at": "2026-12-23T22:00:56+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T22:04:31+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
   "started_at": "2026-12-23T21:49:51+00:00",
-  "finished_at": "2026-12-23T22:00:55+00:00",
+  "finished_at": "2026-12-23T22:04:31+00:00",
   "result": {
     "summary": "Reworked the declared end-to-end scenario `long_output_reaches_reading_roles` to prove the new long-observation requirement against the real coding-agent path. The scenario now configures a small model context window, runs one real task command whose output is larger than the whole context window, and records what the model actually received: the paged prompt with first page, tail page and manifest (full size, page count, page key and how to request any page) within budget; the requested tail page carrying the exact distinctive end line with the command executed only once; the read-back of the earlier step both page-by-page and over an exact requested character range including its end; the complete observation kept in the product transcript and reachable page by page; the handoff state bounded and still referencing the observation for the next session; and exactly one handoff with the run finishing without a second one. Added a pure judge in the driver that names each broken property, plus unit tests proving the judge fails when the end is withheld, the observation is handed whole, the handoff state carries an oversized observation, or a handoff repeats. Updated the environment contract comment and `tests/e2e/README.md` to describe the scenario and its proof. Verified the scenario alone, through the declared wrapper, in reversed scenario order, and with the heuristic tokenizer; the task unit test command passes.",
     "files_changed": [
@@ -808,7 +812,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "failure": {}
