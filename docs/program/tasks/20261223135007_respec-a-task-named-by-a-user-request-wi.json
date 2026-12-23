@@ -109,7 +109,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -126,11 +126,15 @@
     {
       "status": "running",
       "at": "2026-12-23T14:39:52+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T14:43:34+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
   "started_at": "2026-12-23T14:27:58+00:00",
-  "finished_at": "2026-12-23T14:39:52+00:00",
+  "finished_at": "2026-12-23T14:43:34+00:00",
   "result": {
     "summary": "Completed the owner-message task-respecification branch.\n\nChanges made:\n- The coding agent now detects a task requirements rewrite during an active session and injects the new requirements, acceptance criteria, constraints and specification into the continuing conversation at the next step boundary, so the task finishes under the rewritten requirements without restarting, requeueing or repeating a step.\n- Task reference resolution now falls back to matching task content (requirements, acceptance, constraints and specification document) after id/title/summary matching, and reports ambiguous or unmatched references clearly. The respecification report now states whether the running task continues from the step it reached or the queued task stays queued, lists the requirements in force, and reports an unmatched task reference as matching no task.\n- Live work state now lists queued tasks in queue order, and the chat prompts tell the agent about queued tasks and task references by id, title or content.\n- Strengthened unit tests for current-task respecification (continuation prompt, no restart/requeue, confinement), queued-task respecification (queue position/order, running task resumption, new requirements used on its next turn), unmatched and ambiguous references, task content resolution and queued work-state visibility.\n- Strengthened the declared real end-to-end scenario to verify continuation under rewritten requirements, queue preservation, confinement and repetition in another order. The declared scenario passed when run alone and repeated in opposite order.",
     "files_changed": [
@@ -802,6 +806,15 @@
         "tag": "v0.18.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
