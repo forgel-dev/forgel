@@ -69,7 +69,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_owner_message_interruption"
+  ],
   "assumptions": [],
   "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
   "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
@@ -88,7 +93,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -105,13 +110,21 @@
     {
       "status": "pending",
       "at": "2026-12-23T13:55:46+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T13:55:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T14:05:38+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-23T13:55:48+00:00",
+  "finished_at": "2026-12-23T14:05:38+00:00",
   "result": {
-    "summary": "agent crashed: 'bool' object is not iterable",
+    "summary": "Closed the remaining gap in the daemon's step-boundary preemption and proved the boundary for the roles and step kinds the task names.\n\nWhat changed:\n- Preemption controller (`src/forgel/preemption.py`): the shared counter that tells whether another owner message is being handled was incremented for *every* request the daemon served at a step boundary, so an owner message arriving while the daemon executed work for a submitted command (for example a plan command running a planner step) was deferred until that whole command finished. The counter now tracks only owner messages in flight: another owner message still waits for the one being handled (arrival order, one at a time), while work the daemon performs for a submitted command yields to a waiting message at its own next step boundary and resumes from the step it reached.\n- Unit tests (`tests/test_owner_message_interruption.py`) extended and added:\n  - a role working on a command submitted to the daemon (the planner reached through a forwarded `plan` command) completes its step, the owner message is handled before that role's next step, the command's caller still gets its outcome and the running task finishes `done` — this case fails without the change;\n  - a tool-call step (a held `read_file` action of the coding agent) runs to its end before the message is handled, and the agent's next model step starts only after the message; the recorded event order proves take-up, suspension and resumption around the interrupted step, and the transcript holds the completed step exactly once;\n  - a message sent while nothing runs for the project is handled at once with no step involved;\n  - the ordering test now also asserts each waiting message is recorded exactly once.\n\nVerification:\n- `python3 -m unittest tests.test_owner_message_interruption tests.test_command_forwarding tests.test_daemon_request_failures` — 39 tests pass.\n- The two declared end-to-end scenarios affected by this task (`owner_message_step_boundary`, `owner_message_other_agent`) were run in the real release-session e2e and pass, including the reverse-order replay and the state-reset check. This run is not part of the task test command.",
     "last_failure": {
       "kind": "external",
       "message": "'bool' object is not iterable",
@@ -120,6 +133,224 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1
+    "manual_retries": 1,
+    "files_changed": [
+      "src/forgel/preemption.py",
+      "tests/test_owner_message_interruption.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261223124602935229_all-user-message-handlers-live-inside-the-daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "db69b857"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "1e028bce"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_command_forwarding",
+          "tests.test_daemon_request_failures",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "--",
+          "src/forgel/preemption.py",
+          "tests/test_owner_message_interruption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/preemption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues (1.244s)\nFORGEL_TEST_EVENT {\"duration\": 1.244345, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once (0.432s)\nFORGEL_TEST_EVENT {\"duration\": 0.431738, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap (0.809s)\nFORGEL_TEST_EVENT {\"duration\": 0.809367, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues (0.678s)\nFORGEL_TEST_EVENT {\"duration\": 0.678136, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled (0.735s)\nFORGEL_TEST_EVENT {\"duration\": 0.734812, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues (0.747s)\nFORGEL_TEST_EVENT {\"duration\": 0.746947, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished (0.664s)\nFORGEL_TEST_EVENT {\"duration\": 0.664495, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task (0.803s)\nFORGEL_TEST_EVENT {\"duration\": 0.8034, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order (0.790s)\nFORGEL_TEST_EVENT {\"duration\": 0.790249, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes (0.790s)\nFORGEL_TEST_EVENT {\"duration\": 0.789592, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 10 tests in 7.696s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 10, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The engine already reaches a step boundary after every model call for every role (the watched/checked model client built by the engine) and after tool calls through the shared role runner and repo actions; the remaining defect was the deferral of an owner message to the end of a command the daemon was serving at a background step boundary, which this change fixes.",
+      "The unit test for a role working on a submitted command drives the engine's real daemon loop and the real forwarded command path and holds steps by scripting only the external model service; the product-agent refresh of the plan command is turned off through its documented configuration setting so the test scripts only the roles under proof."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 98,
+      "estimated_input_tokens": 13923026,
+      "provider_input_tokens": 17707447,
+      "provider_output_tokens": 70147,
+      "cache_hit_tokens": 17517568,
+      "cache_miss_tokens": 189879,
+      "estimated_tokens": 199832,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "db69b857dabd288bb923abfd509a7294f406162d",
+      "head": "c6da648d8dec68f4a03f184e2b3da65ab01a89d0",
+      "commit": "c6da648d8dec68f4a03f184e2b3da65ab01a89d0",
+      "commits": [
+        "c6da648d8dec68f4a03f184e2b3da65ab01a89d0"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223135007_preempt-any-agent-s-background-work-only.md"
   }
 }
