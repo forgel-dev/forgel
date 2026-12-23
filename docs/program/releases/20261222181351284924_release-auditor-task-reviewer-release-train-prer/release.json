@@ -7,7 +7,7 @@
   "plan_id": "20261222181437_release-auditor-task-reviewer-release-tr",
   "scope": {},
   "created_at": "2026-12-22T18:41:52+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261223000055_make-the-engine-unit-suite-green-for-thi",
     "20261222184152_move-the-release-auditor-onto-native-too",
@@ -26,11 +26,13 @@
       "preset": "python",
       "planned_version": "0.17.0",
       "version": "0.17.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.17.0",
+      "sha": "7e72626e5c810685c890d765cf0277e5200acba5",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.17.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -297,7 +299,7 @@
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-23T12:42:35+00:00",
   "detail": "",
   "state_history": [
     {
@@ -323,6 +325,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-23T12:42:18+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-23T12:42:35+00:00"
     }
   ],
   "roadmap_entry": {

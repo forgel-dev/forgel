@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Native tool calling for the remaining model-using roles with a real-run regression check
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-22T18:41:52+00:00
 - Plan: `20261222181437_release-auditor-task-reviewer-release-tr`
 
@@ -17,7 +17,7 @@ Release auditor, task reviewer, release train, prerelease, adoption, repository-
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.16.0, releases 0.17.0
+- `main` — released, preset python, base 0.16.0, releases 0.17.0
 
 ## Tasks
 
