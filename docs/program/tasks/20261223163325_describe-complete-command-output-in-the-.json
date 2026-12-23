@@ -21,11 +21,12 @@
   ],
   "work_packages": [
     {
-      "title": "Paginated delivery of a long single-step observation in the documentation",
+      "title": "Observation delivery and command output as the working agent experiences them",
       "requirements": [
         0,
         1,
-        2
+        2,
+        3
       ],
       "acceptance": [
         0,
@@ -34,10 +35,10 @@
       ]
     },
     {
-      "title": "Paginated recall and the bounded handoff state",
+      "title": "Paginated recall and the bounded carried state",
       "requirements": [
-        3,
-        4
+        4,
+        5
       ],
       "acceptance": [
         3,
@@ -45,12 +46,16 @@
       ]
     },
     {
-      "title": "Contradicting wording removed and agreement with the delivered behaviour",
+      "title": "Removal of contradicting and undelivered statements, with review-only verification",
       "requirements": [
-        5
+        6,
+        7,
+        8
       ],
       "acceptance": [
-        5
+        5,
+        6,
+        7
       ]
     }
   ],
@@ -72,7 +77,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -105,13 +110,21 @@
     {
       "status": "done",
       "at": "2026-12-23T22:06:40+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T22:06:40+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-23T22:10:16+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
   "started_at": "2026-12-23T22:04:36+00:00",
   "finished_at": "2026-12-23T22:06:40+00:00",
   "result": {
-    "summary": "Updated the product documentation to describe the delivered handling of long single-step observations. docs/agent-context.md now states that any single observation of one step — command output, file content or search results — that exceeds one page is delivered page by page through the same standard pagination mechanism the product uses for its other paged contexts: the prompt carries the first page and the tail page with a manifest giving the full size, page count and how to request any page; any page is requested through an action without running the command or step again; and the full observation stays stored in the run record, reachable page by page. It states that recall selects steps by step count and reads stored observations page by page by character range, not only by step count. It states that the handoff state never carries an observation that exceeds the context budget (long observations are carried only as bounded references to stored pages), so an output larger than the context window never causes an endless handoff. The passages that implied observations arrive whole in the model's context or in the handoff state were removed or corrected — the handoff bullets, the failure-context builder bullet, the working-agent/reviewer/auditor role terms — and the areas-at-a-glance table, scope, status line and closing note were updated consistently. README.md's context-and-handoff section and its summary of docs/agent-context.md now state the bounded handoff state, the page-by-page delivery of long step observations and paginated recall by character range. No product code was changed and no tests were added, since documentation correctness is established by reading the text (D-106).",
+    "summary": "Updated the product documentation to describe the delivered handling of long single-step observations. docs/agent-context.md now states that any single observation of one step — command output, file content or search results — that exceeds one page is delivered page by page through the same standard pagination mechanism the product uses for its other paged contexts: the prompt carries the first page and the tail page with a manifest giving the full size, page count and how to request any page; any page is requested through an action without running the command or step again; and the full observation stays stored in the run record, reachable page by page. It states that recall selects steps by step count and reads stored observations page by page by character range, not only by step count. It states that the handoff state never carries an observation that exceeds the context budget (long observations are carried only as bounded references to stored pages), so an output larger than the context window never causes an endless handoff. The passages that implied observations arrive whole in the model's context or in the handoff state were removed or corrected — the handoff bullets, the failure-context builder bullet, the working-agent/reviewer/auditor role terms — and the areas-at-a-glance table, scope, status line and closing note were updated consistently. README.md's context-and-handoff section and its summary of docs/agent-context.md now state the bounded handoff state, the page-by-page delivery of long step observations and paginated recall by character range. No product code was changed and no tests were added, since documentation correctness is established by reading the text (D-106).; task review failed",
     "files_changed": [
       "README.md",
       "docs/agent-context.md"
@@ -174,127 +187,114 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "pass",
-      "summary": "The attributed change is documentation-only (README.md and docs/agent-context.md) and corrects the product's written account of command output to match the delivered behaviour. The old statements of a hard character cut (262,144 characters by the engine, 20,000 in the sandbox) and of a 240-character observation cut in the session carry-over are removed; section 4 now states complete or page-by-page delivery with every part including the tail reachable, the exit code always reported, determinism, and retention of a failed command's complete output as a project artifact, and extends the terms to every reading role (working agent, independent QA, reviewer, release auditor and failure-context builders). The README summary line, the scope declaration and the closing agreement statement agree with the corrected section, and no other product document still presents command output as character-truncated. I checked the text against the delivered code: the output caps in the coding agent and controller are no-ops returning the whole capture, failed runs are preserved by the command-output store across the working agent, QA, controller and sandbox paths, reviewer and auditor materials are paged context windows with first and tail pages and every page reachable, the durable state carries observations whole and names the run record for those it omits, `recall` reads transcript observations whole, and the remaining figures (context window defaults, list bounds, file-read limits) match the code and lie outside the corrected area. No product code, test or instruction text was touched, and no test was added or removed.",
+      "status": "fail",
+      "summary": "The change is documentation-only and correctly rewrites the account of what the working agent is shown: docs/agent-context.md and README.md now state paginated delivery of any long single-step observation through the standard pagination mechanism, the first page plus tail page and manifest in the working agent's prompt, page access through an action without re-running the step, storage and page-by-page reachability in the run record, recall by character range, and a handoff state that never carries an observation exceeding the context budget. The old wording that observations are cut at character counts or arrive whole (240-character observation cut, 262,144/20,000-character command-output caps, \"the repository's own checks exercise each boundary\") is removed, and the delivered engine behaviour matches those statements (src/forgel/context_window.py, coding_agent.py's `_paged_text`/`_prompt_observation`/`_context_page`/`_recall`, session_context.py's bounded observation reference, command_output.py). However, the same diff adds statements about other reading roles — chiefly the reviewer bullet in section 4 and the closing \"Keeping this statement and the engine in agreement\" paragraph — that assert behaviour the product does not deliver: the independent reviewer's prompt carries neither the QA report text nor the agent's recorded actions/command output, and the paged renderer used by the other roles shows only the first page plus a manifest with the tail reachable on request, not \"the first page and the tail shown\". Because these passages are both beyond the requirements and inaccurate against the delivered behaviour, AC-6 is not met.",
       "requirements": [
         {
-          "requirement": "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+          "requirement": "**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
           "verdict": "pass",
-          "note": "docs/agent-context.md section 4 now reads 'Command output is never cut at a character count' and describes complete delivery or page-by-page delivery with the first page at the start and the last page carrying the tail; the 262,144 and 20,000 character cut statements are gone. No passage in the product documentation still presents command output as character-truncated."
+          "note": "docs/agent-context.md (status line, intro paragraph, overview table row 'Step observations', sections 3 and 4) states this for command output, file content and search results, and attributes it to the product's standard pagination mechanism. This matches ContextWindow/PAGE_CHARS in src/forgel/context_window.py and _paged_text in src/forgel/coding_agent.py."
         },
         {
-          "requirement": "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+          "requirement": "**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
           "verdict": "pass",
-          "note": "Section 4 keeps 'the exit code is always reported' (in the opening line and in the areas table) and 'The same command on the same repository state gives the agent the same output on every run'."
+          "note": "docs/agent-context.md section 4 and the intro state first page, tail page and manifest (size, page count, how to request any page). This matches ContextWindow.section, which emits '[N chars, M page(s)]', page 1, page M ('the tail') and the context_page instruction, used via _prompt_observation for the working agent."
         },
         {
-          "requirement": "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+          "requirement": "**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
           "verdict": "pass",
-          "note": "Section 4 states the complete output of a failed command (non-zero exit, judge-stopped, sandbox-refused) is retained as a project artifact independent of the run and process, and can be read complete or part by part including its end. Matches the delivered code: watchdog preserves the complete capture on every non-zero exit including a judge stop, the sandbox preserves the whole diagnostic when a container refuses to start, and the artifact is read in full or by page."
+          "note": "docs/agent-context.md states this in the intro, the table row and section 4. The delivered code has the context_page action reading pages from the stored transcript entries (_context_page) without re-executing the step, and observations are stored whole in the run record/transcript."
         },
         {
-          "requirement": "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+          "requirement": "**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
           "verdict": "pass",
-          "note": "The README summary line now reads 'the complete or paged command output every reading role receives'; the 'five areas at a glance' row and the closing 'Keeping this statement and the engine in agreement' paragraph both state complete/page-by-page delivery with the tail reachable and the retained failed-command output. A search of all markdown found no other claim of a command-output character limit."
+          "note": "docs/agent-context.md section 2 describes recall selecting steps by step count and reading stored observations page by page by character range, returning the first and tail page with a manifest and the character range to request next; this matches _recall(start, count, char_start, char_end) in src/forgel/coding_agent.py."
         },
         {
-          "requirement": "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+          "requirement": "**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
           "verdict": "pass",
-          "note": "Section 4 has one bullet per role. Verified against the code: the working agent receives whole output and exit code (the caps are no-ops returning the full text); QA records every check with exit code and complete output and preserves failed output; the reviewer receives the QA report and agent transcript as paged context with first and tail pages and every page reachable through the context page action; the auditor receives the unit-suite and program e2e items as the same paged context; failure-context builders close with AC-6's mechanics (durable state, failed-step detail, controller window carry observations whole and name where the rest is kept)."
+          "note": "docs/agent-context.md section 2 and README.md 'Context and handoff' state this; it matches SessionState._observation_lines in src/forgel/session_context.py, which carries an observation within one page as itself and a longer one only as a bounded reference with size, page count and the context_page instruction."
         },
         {
-          "requirement": "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
-          "verdict": "pass",
-          "note": "The 240-character observation cut is removed; the carry-over bullets state that observations arrive whole, that an observation the state does not carry stays complete in the run record where the transcript and `recall` read it whole, and that a state compacted to the context budget says the run record keeps what it leaves out. Confirmed in session_context.py: observations are carried whole and the omission lines name the run record; `_recall` and `_failed_step_detail` point at the transcript."
-        },
-        {
-          "requirement": "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
-          "verdict": "pass",
-          "note": "Section 4 now gives no character figure at all, so no obsolete limit remains. The figures left elsewhere in the document (1,000,000-token window with 200,000 held back, last 20 actions / 10 commands / 3 observations, 200-step index, 20 steps per recall, 2,000/5,000 lines and 200,000 characters per file read, 20 files, 200 listing entries, 100 matches) all match the code and lie outside the corrected area, which the non-goals permit."
-        },
-        {
-          "requirement": "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
-          "verdict": "pass",
-          "note": "The Status line, the 'What this statement covers' section and the exclusion of other roles now say command-output terms for every reading role are inside the statement's scope, and the agreement section states the text is kept in agreement by reading it against the delivered behaviour instead of claiming repository checks cover every boundary. No internal contradiction remains."
-        },
-        {
-          "requirement": "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.",
-          "verdict": "pass",
-          "note": "The attributed commit b8659fd8 touches only README.md and docs/agent-context.md; no code, test, configuration or instruction file is modified, no test is added or removed, and no automated check reads documentation."
+          "requirement": "**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers.",
+          "verdict": "fail",
+          "note": "The contradicting whole-delivery wording is gone (the 240-character observation cut, the 262,144/20,000-character command-output caps and the 'repository's own checks exercise each boundary' sentence are removed, and no other product document still says an observation arrives whole). But the new passage 'Every role that reads an observation of a step receives it on these terms' and the closing 'Keeping this statement and the engine in agreement' paragraph assert behaviour the product does not deliver: the reviewer's prompt carries neither the QA report text nor the agent's recorded actions/command output, and the paged renderer used by the other roles shows the first page plus a manifest with the tail only reachable through an action, not 'the first page and the tail shown'."
         }
       ],
-      "blocking": [],
+      "blocking": [
+        "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers."
+      ],
       "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.review.md",
       "returned": {
-        "status": "pass",
-        "summary": "The attributed change is documentation-only (README.md and docs/agent-context.md) and corrects the product's written account of command output to match the delivered behaviour. The old statements of a hard character cut (262,144 characters by the engine, 20,000 in the sandbox) and of a 240-character observation cut in the session carry-over are removed; section 4 now states complete or page-by-page delivery with every part including the tail reachable, the exit code always reported, determinism, and retention of a failed command's complete output as a project artifact, and extends the terms to every reading role (working agent, independent QA, reviewer, release auditor and failure-context builders). The README summary line, the scope declaration and the closing agreement statement agree with the corrected section, and no other product document still presents command output as character-truncated. I checked the text against the delivered code: the output caps in the coding agent and controller are no-ops returning the whole capture, failed runs are preserved by the command-output store across the working agent, QA, controller and sandbox paths, reviewer and auditor materials are paged context windows with first and tail pages and every page reachable, the durable state carries observations whole and names the run record for those it omits, `recall` reads transcript observations whole, and the remaining figures (context window defaults, list bounds, file-read limits) match the code and lie outside the corrected area. No product code, test or instruction text was touched, and no test was added or removed.",
+        "status": "fail",
+        "summary": "The change is documentation-only and correctly rewrites the account of what the working agent is shown: docs/agent-context.md and README.md now state paginated delivery of any long single-step observation through the standard pagination mechanism, the first page plus tail page and manifest in the working agent's prompt, page access through an action without re-running the step, storage and page-by-page reachability in the run record, recall by character range, and a handoff state that never carries an observation exceeding the context budget. The old wording that observations are cut at character counts or arrive whole (240-character observation cut, 262,144/20,000-character command-output caps, \"the repository's own checks exercise each boundary\") is removed, and the delivered engine behaviour matches those statements (src/forgel/context_window.py, coding_agent.py's `_paged_text`/`_prompt_observation`/`_context_page`/`_recall`, session_context.py's bounded observation reference, command_output.py). However, the same diff adds statements about other reading roles — chiefly the reviewer bullet in section 4 and the closing \"Keeping this statement and the engine in agreement\" paragraph — that assert behaviour the product does not deliver: the independent reviewer's prompt carries neither the QA report text nor the agent's recorded actions/command output, and the paged renderer used by the other roles shows only the first page plus a manifest with the tail reachable on request, not \"the first page and the tail shown\". Because these passages are both beyond the requirements and inaccurate against the delivered behaviour, AC-6 is not met.",
         "requirements": [
           {
-            "requirement": "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+            "requirement": "**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
             "verdict": "pass",
-            "note": "docs/agent-context.md section 4 now reads 'Command output is never cut at a character count' and describes complete delivery or page-by-page delivery with the first page at the start and the last page carrying the tail; the 262,144 and 20,000 character cut statements are gone. No passage in the product documentation still presents command output as character-truncated."
+            "note": "docs/agent-context.md (status line, intro paragraph, overview table row 'Step observations', sections 3 and 4) states this for command output, file content and search results, and attributes it to the product's standard pagination mechanism. This matches ContextWindow/PAGE_CHARS in src/forgel/context_window.py and _paged_text in src/forgel/coding_agent.py."
           },
           {
-            "requirement": "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+            "requirement": "**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
             "verdict": "pass",
-            "note": "Section 4 keeps 'the exit code is always reported' (in the opening line and in the areas table) and 'The same command on the same repository state gives the agent the same output on every run'."
+            "note": "docs/agent-context.md section 4 and the intro state first page, tail page and manifest (size, page count, how to request any page). This matches ContextWindow.section, which emits '[N chars, M page(s)]', page 1, page M ('the tail') and the context_page instruction, used via _prompt_observation for the working agent."
           },
           {
-            "requirement": "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+            "requirement": "**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
             "verdict": "pass",
-            "note": "Section 4 states the complete output of a failed command (non-zero exit, judge-stopped, sandbox-refused) is retained as a project artifact independent of the run and process, and can be read complete or part by part including its end. Matches the delivered code: watchdog preserves the complete capture on every non-zero exit including a judge stop, the sandbox preserves the whole diagnostic when a container refuses to start, and the artifact is read in full or by page."
+            "note": "docs/agent-context.md states this in the intro, the table row and section 4. The delivered code has the context_page action reading pages from the stored transcript entries (_context_page) without re-executing the step, and observations are stored whole in the run record/transcript."
           },
           {
-            "requirement": "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+            "requirement": "**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
             "verdict": "pass",
-            "note": "The README summary line now reads 'the complete or paged command output every reading role receives'; the 'five areas at a glance' row and the closing 'Keeping this statement and the engine in agreement' paragraph both state complete/page-by-page delivery with the tail reachable and the retained failed-command output. A search of all markdown found no other claim of a command-output character limit."
+            "note": "docs/agent-context.md section 2 describes recall selecting steps by step count and reading stored observations page by page by character range, returning the first and tail page with a manifest and the character range to request next; this matches _recall(start, count, char_start, char_end) in src/forgel/coding_agent.py."
           },
           {
-            "requirement": "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+            "requirement": "**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
             "verdict": "pass",
-            "note": "Section 4 has one bullet per role. Verified against the code: the working agent receives whole output and exit code (the caps are no-ops returning the full text); QA records every check with exit code and complete output and preserves failed output; the reviewer receives the QA report and agent transcript as paged context with first and tail pages and every page reachable through the context page action; the auditor receives the unit-suite and program e2e items as the same paged context; failure-context builders close with AC-6's mechanics (durable state, failed-step detail, controller window carry observations whole and name where the rest is kept)."
+            "note": "docs/agent-context.md section 2 and README.md 'Context and handoff' state this; it matches SessionState._observation_lines in src/forgel/session_context.py, which carries an observation within one page as itself and a longer one only as a bounded reference with size, page count and the context_page instruction."
           },
           {
-            "requirement": "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
-            "verdict": "pass",
-            "note": "The 240-character observation cut is removed; the carry-over bullets state that observations arrive whole, that an observation the state does not carry stays complete in the run record where the transcript and `recall` read it whole, and that a state compacted to the context budget says the run record keeps what it leaves out. Confirmed in session_context.py: observations are carried whole and the omission lines name the run record; `_recall` and `_failed_step_detail` point at the transcript."
-          },
-          {
-            "requirement": "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
-            "verdict": "pass",
-            "note": "Section 4 now gives no character figure at all, so no obsolete limit remains. The figures left elsewhere in the document (1,000,000-token window with 200,000 held back, last 20 actions / 10 commands / 3 observations, 200-step index, 20 steps per recall, 2,000/5,000 lines and 200,000 characters per file read, 20 files, 200 listing entries, 100 matches) all match the code and lie outside the corrected area, which the non-goals permit."
-          },
-          {
-            "requirement": "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
-            "verdict": "pass",
-            "note": "The Status line, the 'What this statement covers' section and the exclusion of other roles now say command-output terms for every reading role are inside the statement's scope, and the agreement section states the text is kept in agreement by reading it against the delivered behaviour instead of claiming repository checks cover every boundary. No internal contradiction remains."
-          },
-          {
-            "requirement": "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.",
-            "verdict": "pass",
-            "note": "The attributed commit b8659fd8 touches only README.md and docs/agent-context.md; no code, test, configuration or instruction file is modified, no test is added or removed, and no automated check reads documentation."
+            "requirement": "**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers.",
+            "verdict": "fail",
+            "note": "The contradicting whole-delivery wording is gone (the 240-character observation cut, the 262,144/20,000-character command-output caps and the 'repository's own checks exercise each boundary' sentence are removed, and no other product document still says an observation arrives whole). But the new passage 'Every role that reads an observation of a step receives it on these terms' and the closing 'Keeping this statement and the engine in agreement' paragraph assert behaviour the product does not deliver: the reviewer's prompt carries neither the QA report text nor the agent's recorded actions/command output, and the paged renderer used by the other roles shows the first page plus a manifest with the tail only reachable through an action, not 'the first page and the tail shown'."
           }
         ],
-        "blocking": []
+        "blocking": [
+          "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers."
+        ]
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only diff satisfies all nine reading-based acceptance criteria, and no recorded checks failed or contradict it.",
+        "reason": "The fail verdict is consistent with the evidence: AC-1–AC-5 are met, but the diff adds overbroad claims about every reading role that do not agree with the delivered reviewer and renderer behaviour, so AC-6 is properly failed.",
         "errors": [],
-        "findings": [],
-        "retained_findings": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "The added 'Every role that reads an observation of a step receives it on these terms' bullet and the closing paragraph assert that the reviewer receives QA-report text and the agent's actions/command output and that every reading role is shown the first page and tail page. The review's cited delivered paths do not support that: _review_prompt in task_review.py does not carry that material, ContextWindow.render() shows page 1 plus a manifest with the tail only on request, reviewer tool results are head-capped, and there is no 'builders of a failure context' role. These passages are also beyond the requirements and therefore make AC-6's agreement-with-delivered-behaviour clause fail.",
+            "evidence": "Diff to docs/agent-context.md intro, section 4 ('Every role that reads an observation of a step receives it on these terms' including the reviewer bullet) and the 'Keeping this statement and the engine in agreement' paragraph; AC-6; the returned finding's cited src/forgel/task_review.py (_review_prompt) and src/forgel/context_window.py (render vs section)."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers.",
+            "text": "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers.",
+            "supported": true,
+            "reason": "The added 'Every role that reads an observation of a step receives it on these terms' bullet and the closing paragraph assert that the reviewer receives QA-report text and the agent's actions/command output and that every reading role is shown the first page and tail page. The review's cited delivered paths do not support that: _review_prompt in task_review.py does not carry that material, ContextWindow.render() shows page 1 plus a manifest with the tail only on request, reviewer tool results are head-capped, and there is no 'builders of a failure context' role. These passages are also beyond the requirements and therefore make AC-6's agreement-with-delivered-behaviour clause fail.",
+            "evidence": "Diff to docs/agent-context.md intro, section 4 ('Every role that reads an observation of a step receives it on these terms' including the reviewer bullet) and the 'Keeping this statement and the engine in agreement' paragraph; AC-6; the returned finding's cited src/forgel/task_review.py (_review_prompt) and src/forgel/context_window.py (render vs section)."
+          }
+        ],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
-            "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
-            "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
-            "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
-            "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
-            "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
-            "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
-            "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
-            "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
-            "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+            "**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
+            "**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
+            "**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
+            "**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
+            "**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
+            "**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers."
           ],
           "qa_status": "skipped",
           "checks": []
@@ -306,24 +306,21 @@
           "decision": "return",
           "reason": "The review result contradicts the recorded evidence.",
           "errors": [
-            "the review does not cover every acceptance criterion: missing '**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.'; '**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.'; '**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.'; '**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.'; '**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.'; '**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.'; '**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.'; '**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.'; \"**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.\""
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.\"; '**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.'; '**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.'; '**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.'; '**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.'; \"**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers.\""
           ],
-          "at": "2026-12-23T18:32:20+00:00",
-          "verdict": "pass",
-          "findings": 0,
+          "at": "2026-12-23T22:09:34+00:00",
+          "verdict": "fail",
+          "findings": 1,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
-              "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
-              "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
-              "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
-              "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
-              "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
-              "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
-              "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
-              "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
-              "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+              "**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
+              "**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
+              "**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
+              "**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
+              "**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
+              "**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers."
             ],
             "qa_status": "skipped",
             "checks": []
@@ -331,24 +328,30 @@
         },
         {
           "decision": "agree",
-          "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only diff satisfies all nine reading-based acceptance criteria, and no recorded checks failed or contradict it.",
+          "reason": "The fail verdict is consistent with the evidence: AC-1–AC-5 are met, but the diff adds overbroad claims about every reading role that do not agree with the delivered reviewer and renderer behaviour, so AC-6 is properly failed.",
           "errors": [],
-          "at": "2026-12-23T18:32:37+00:00",
-          "verdict": "pass",
-          "findings": 0,
-          "retained_findings": [],
+          "at": "2026-12-23T22:10:13+00:00",
+          "verdict": "fail",
+          "findings": 1,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers.",
+              "text": "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers.",
+              "supported": true,
+              "reason": "The added 'Every role that reads an observation of a step receives it on these terms' bullet and the closing paragraph assert that the reviewer receives QA-report text and the agent's actions/command output and that every reading role is shown the first page and tail page. The review's cited delivered paths do not support that: _review_prompt in task_review.py does not carry that material, ContextWindow.render() shows page 1 plus a manifest with the tail only on request, reviewer tool results are head-capped, and there is no 'builders of a failure context' role. These passages are also beyond the requirements and therefore make AC-6's agreement-with-delivered-behaviour clause fail.",
+              "evidence": "Diff to docs/agent-context.md intro, section 4 ('Every role that reads an observation of a step receives it on these terms' including the reviewer bullet) and the 'Keeping this statement and the engine in agreement' paragraph; AC-6; the returned finding's cited src/forgel/task_review.py (_review_prompt) and src/forgel/context_window.py (render vs section)."
+            }
+          ],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
-              "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
-              "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
-              "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
-              "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
-              "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
-              "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
-              "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
-              "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
-              "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+              "**AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.",
+              "**AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.",
+              "**AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.",
+              "**AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.",
+              "**AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.",
+              "**AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers."
             ],
             "qa_status": "skipped",
             "checks": []
@@ -378,6 +381,13 @@
       "attempts": 1,
       "next_at": ""
     },
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The change is documentation-only and correctly rewrites the account of what the working agent is shown: docs/agent-context.md and README.md now state paginated delivery of any long single-step observation through the standard pagination mechanism, the first page plus tail page and manifest in the working agent's prompt, page access through an action without re-running the step, storage and page-by-page reachability in the run record, recall by character range, and a handoff state that never carries an observation exceeding the context budget. The old wording that observations are cut at character counts or arrive whole (240-character observation cut, 262,144/20,000-character command-output caps, \"the repository's own checks exercise each boundary\") is removed, and the delivered engine behaviour matches those statements (src/forgel/context_window.py, coding_agent.py's `_paged_text`/`_prompt_observation`/`_context_page`/`_recall`, session_context.py's bounded observation reference, command_output.py). However, the same diff adds statements about other reading roles — chiefly the reviewer bullet in section 4 and the closing \"Keeping this statement and the engine in agreement\" paragraph — that assert behaviour the product does not deliver: the independent reviewer's prompt carries neither the QA report text nor the agent's recorded actions/command output, and the paged renderer used by the other roles shows only the first page plus a manifest with the tail reachable on request, not \"the first page and the tail shown\". Because these passages are both beyond the requirements and inaccurate against the delivered behaviour, AC-6 is not met.",
+      "retryable": false
+    },
+    "feedback": [
+      "docs/agent-context.md (section 4, bullet 'the reviewer receives the QA report and command outputs and the agent's recorded actions and command output as complete material, presented page by page where long with the first page and the tail shown and every remaining page reachable', and the closing paragraph repeating 'any single observation of a step ... reaches the working agent and every reading role page by page ... with its first page, its tail page and its manifest'): this states delivered behaviour that the product does not deliver. In the delivered engine the independent reviewer prompt (_review_prompt in src/forgel/task_review.py) carries no QA report text, no transcript of the agent's recorded actions and no command output — only the QA verdict line, per-check criterion/verdict/exit lines, the specification, the diff and the changed files — so the claim that the reviewer receives that material at all is false. Where a long item does reach another role it goes through ContextWindow.render() (src/forgel/context_window.py, used by controller._prompt and the release auditor), which shows only page 1 plus the manifest with remaining pages reachable by a page request; the tail page is not shown in the prompt, so 'the first page and the tail shown' and 'with its first page, its tail page and its manifest' for every reading role is also false. The reviewer's own tool results are additionally head-capped rather than paged, and no role named 'the builders of a failure context' exists in the engine. These statements are also beyond the requirement, which asks the documentation to describe the working agent's observation delivery, paginated recall and the bounded handoff state; drop them or limit them to what the engine actually delivers."
+    ]
   }
 }
