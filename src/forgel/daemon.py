@@ -2492,7 +2492,14 @@ def run_daemon(
                     processed = []
                     log("[daemon] paused")
                 else:
-                    processed = run_once(settings, ledger, log, client)
+                    try:
+                        processed = run_once(settings, ledger, log, client)
+                    except Exception as exc:  # noqa: BLE001 - the loop keeps serving
+                        log(
+                            "[daemon] iteration failed: "
+                            f"{type(exc).__name__}: {exc}"
+                        )
+                        processed = []
                 if server is not None:
                     server.serve_pending()
                 cycles += 1

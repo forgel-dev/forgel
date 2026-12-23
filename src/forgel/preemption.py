@@ -141,7 +141,22 @@ class Controller:
             keep_open = bool(
                 self.server.execute_request(connection, reader, request)
             )
-        except Exception:  # noqa: BLE001 - background work continues
+        except Exception as exc:  # noqa: BLE001 - background work continues
+            # The caller still receives an outcome: a request that could not
+            # be carried out reports the internal failure.
+            answer = getattr(self.server, "answer_failure", None)
+            if callable(answer):
+                try:
+                    answer(connection, request, exc)
+                except Exception:  # noqa: BLE001 - background work continues
+                    pass
+            try:
+                self.log(
+                    "[daemon] request failed: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+            except Exception:  # noqa: BLE001 - background work continues
+                pass
             keep_open = False
         finally:
             self.handling -= 1

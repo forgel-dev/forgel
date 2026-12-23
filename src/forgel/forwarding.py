@@ -440,6 +440,31 @@ class DaemonRequestServer:
             daemon_api.error_frame(error, operation, request_id)
         )
 
+    def answer_failure(
+        self,
+        connection: socket.socket,
+        request: Mapping[str, Any] | None,
+        exc: BaseException,
+    ) -> None:
+        """Answer a request that failed with the contract's error outcome.
+
+        A request is never left without an outcome: an operation that could
+        not complete reports the internal failure instead of the connection
+        being closed silently.
+        """
+
+        fields = request if isinstance(request, Mapping) else {}
+        message = f"{type(exc).__name__}: {exc}"
+        try:
+            self._send_request_error(
+                connection,
+                daemon_api.ApiError(daemon_api.INTERNAL_ERROR, message),
+                str(fields.get("operation") or ""),
+                str(fields.get("request_id") or ""),
+            )
+        except OSError:
+            pass
+
     def _reject_invalid(
         self,
         connection: socket.socket,
@@ -513,6 +538,7 @@ class DaemonRequestServer:
             except OSError:
                 return
             keep_open = False
+            request: dict[str, Any] | None = None
             try:
                 connection.setblocking(True)
                 connection.settimeout(REQUEST_SECONDS)
@@ -524,8 +550,19 @@ class DaemonRequestServer:
                     keep_open = self._execute_request(
                         connection, reader, request
                     )
-            except OSError:
-                pass
+            except OSError as exc:
+                # A failure while the operation ran still owes the caller an
+                # outcome; a connection already gone ignores the reply.
+                self.answer_failure(connection, request, exc)
+            except Exception as exc:  # noqa: BLE001 - one request never kills the daemon
+                try:
+                    self.log(
+                        "[daemon] request failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                except Exception:  # noqa: BLE001 - reporting never stops the loop
+                    pass
+                self.answer_failure(connection, request, exc)
             finally:
                 if not keep_open:
                     try:
@@ -618,7 +655,10 @@ class DaemonRequestServer:
     ) -> api_requests.RequestHandle | None:
         if not request_id:
             return None
-        project_id = self._request_project(operation, params)
+        try:
+            project_id = self._request_project(operation, params)
+        except Exception:  # noqa: BLE001 - tracking never blocks a request
+            project_id = ""
         argv = [str(item) for item in (params.get("argv") or [])]
         interruptible = operation == "say" or (
             operation == daemon_api.COMMAND_OPERATION
