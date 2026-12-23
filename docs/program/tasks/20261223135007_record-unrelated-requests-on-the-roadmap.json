@@ -1,0 +1,203 @@
+{
+  "id": "20261223135007_record-unrelated-requests-on-the-roadmap",
+  "title": "Record unrelated requests on the roadmap whenever a release is current",
+  "spec": "docs/program/specs/20261223135007_record-unrelated-requests-on-the-roadmap.md",
+  "summary": "Routing of an unrelated owner request follows the recorded owner answer to q-c0c4bc127209: while any current release exists — running, planned, paused or between its tasks — the request is recorded on the roadmap, and only when no release is current is it handed straight to sizing and planning. Unit tests cover each current-release state and the no-release case, and the next-release selection stage keeps its own behaviour.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A current release keeps new unrelated requests on the roadmap",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "With no release current the request starts work at once",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Next-release selection keeps its present behaviour",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_current_release_roadmap_routing"
+  ],
+  "assumptions": [],
+  "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
+  "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_roadmap_request",
+        "owner_message_new_request"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T14:59:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T15:04:49+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T13:50:07+00:00",
+  "started_at": "2026-12-23T14:59:45+00:00",
+  "finished_at": "2026-12-23T15:04:49+00:00",
+  "result": {
+    "summary": "Implemented the routing boundary so an unrelated owner request is recorded on the roadmap whenever any release is current, including a planned, not-started release, running, between tasks, paused, blocked, failed or awaiting publication. Added a separate current-release notion for routing while leaving selection's active-release notion and candidate behaviour unchanged. Updated the owner-facing reply wording to name the current release and updated docs/engine-behaviour.md to describe the behavior. Added unit coverage for current-release states, free-text and kept-message paths, refused duplicates, no-current-release cases (none, finished, stopped), and next-release selection behaviour.",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/chat.py",
+      "src/forgel/selection.py",
+      "tests/test_current_release_roadmap_routing.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_current_release_roadmap_routing"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_current_release_roadmap_routing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection",
+          "tests.test_chat_router",
+          "tests.test_confined_replan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/chat.py",
+          "src/forgel/selection.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/chat.py",
+          "src/forgel/selection.py",
+          "tests/test_current_release_roadmap_routing.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_current_release_roadmap_routing"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_free_text_request_is_recorded_and_routed_by_the_studio\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_free_text_request_is_recorded_and_routed_by_the_studio\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_free_text_request_is_recorded_and_routed_by_the_studio (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.048395, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_free_text_request_is_recorded_and_routed_by_the_studio\", \"type\": \"test_finish\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_kept_message_taken_up_at_a_boundary_is_recorded\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_kept_message_taken_up_at_a_boundary_is_recorded\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_kept_message_taken_up_at_a_boundary_is_recorded (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.047924, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_kept_message_taken_up_at_a_boundary_is_recorded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_records_the_request\", \"type\": \"test_start\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_records_the_request\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_records_the_request (0.016s)\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_stays_a_selection_candidate\nFORGEL_TEST_EVENT {\"duration\": 0.015643, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_records_the_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_stays_a_selection_candidate\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_stays_a_selection_candidate (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.014212, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_planned_not_started_release_stays_a_selection_candidate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_recorded_request_is_an_unplanned_roadmap_candidate\", \"type\": \"test_start\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_recorded_request_is_an_unplanned_roadmap_candidate\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_recorded_request_is_an_unplanned_roadmap_candidate (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.01343, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_recorded_request_is_an_unplanned_roadmap_candidate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_refused_duplicate_recording_neither_plans_nor_changes_anything\", \"type\": \"test_start\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_refused_duplicate_recording_neither_plans_nor_changes_anything\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_refused_duplicate_recording_neither_plans_nor_changes_anything (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.013022, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_a_refused_duplicate_recording_neither_plans_nor_changes_anything\", \"type\": \"test_finish\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_running_between_tasks_and_paused_releases_record_the_request\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_running_between_tasks_and_paused_releases_record_the_request\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_running_between_tasks_and_paused_releases_record_the_request (0.067s)\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_selection_chooses_nothing_when_no_candidate_exists\nFORGEL_TEST_EVENT {\"duration\": 0.066663, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_running_between_tasks_and_paused_releases_record_the_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_selection_chooses_nothing_when_no_candidate_exists\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_selection_chooses_nothing_when_no_candidate_exists (0.010s)\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_no_release_at_all_the_request_starts_planning\nFORGEL_TEST_EVENT {\"duration\": 0.01028, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_selection_chooses_nothing_when_no_candidate_exists\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_no_release_at_all_the_request_starts_planning\", \"type\": \"test_start\"}\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_no_release_at_all_the_request_starts_planning (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010242, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_no_release_at_all_the_request_starts_planning\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_only_finished_or_stopped_releases_the_request_starts_planning\", \"type\": \"test_start\"}\nrunning tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_only_finished_or_stopped_releases_the_request_starts_planning\npassed tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_only_finished_or_stopped_releases_the_request_starts_planning (0.035s)\nFORGEL_TEST_EVENT {\"duration\": 0.035445, \"status\": \"passed\", \"test\": \"tests.test_current_release_roadmap_routing.CurrentReleaseRoadmapRoutingTest.test_with_only_finished_or_stopped_releases_the_request_starts_planning\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 10 tests in 0.276s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 10, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The routing current-release notion treats terminal statuses (released, tagged, cancelled) and the owner-stopped status as not current, while every other open status counts as current.",
+      "Selection's active-release logic was left unchanged so a planned, not-started release remains a candidate."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 64,
+      "estimated_input_tokens": 7772172,
+      "provider_input_tokens": 9154416,
+      "provider_output_tokens": 38676,
+      "cache_hit_tokens": 8973568,
+      "cache_miss_tokens": 180848,
+      "estimated_tokens": 185947,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "58fad8f293a326510d5f3013737aae69e391a0fb",
+      "head": "54e278eaab606bb1f8728f9787c8adca4b6165b3",
+      "commit": "54e278eaab606bb1f8728f9787c8adca4b6165b3",
+      "commits": [
+        "54e278eaab606bb1f8728f9787c8adca4b6165b3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223135007_record-unrelated-requests-on-the-roadmap.md"
+  }
+}
