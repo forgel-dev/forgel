@@ -920,8 +920,9 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
   release advance, each with the acceptance by which its delivery is judged.
 - [docs/agent-context.md](docs/agent-context.md) — what the agent that works a
   task is shown and may write: the bounds on its instructions, its conversation
-  history, a file it reads and the command output it observes, the size a write
-  may reach, and what the agent is told at each boundary.
+  history and a file it reads, the complete or paged command output every
+  reading role receives, the size a write may reach, and what the agent is told
+  at each boundary.
 
 ## Contributing
 
