@@ -16,12 +16,18 @@
 # behaviour looked like in both. The fourth extracts the project control into a
 # separate repository and runs one scripted task through planning, review, the
 # internal alpha version, the audit, the version finalizer and publication. The
-# same gate declares the `long_output_reaches_reading_roles` scenario: a real
-# task command fails with output far longer than any former character limit and
-# a distinctive failure summary at its tail, and the scenario records that the
-# quality-check role and the release audit role each receive that exact tail
-# summary (the audit through the page it requests), failing when the tail is
-# cut. The fifth proves the whole release behaviour in one interactive session of
+# same gate declares the `long_output_reaches_reading_roles` scenario: one
+# real task step produces command output larger than the context window the
+# product gives the model. The scenario records what the model actually
+# received, the first page, the tail page and the manifest of the paged
+# observation within the context budget, the page it asked for carrying the
+# exact end of the output without running the command again, the read-back of
+# the earlier step over a requested character range including its end, the
+# complete output kept and reachable page by page, the bounded state handed to
+# the next session, and the continuation without a repeated handoff. It is
+# reported failed, naming the broken property, when the end is withheld, an
+# oversized observation is handed whole or carried into the handoff state, or a
+# handoff repeats. The fifth proves the whole release behaviour in one interactive session of
 # the real
 # engine: the sizing of a large request and the roadmap it records, the plan of the
 # first release only, its three planned tasks worked to completion through their own

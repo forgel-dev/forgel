@@ -29,6 +29,7 @@ import sys
 import tempfile
 import traceback
 from pathlib import Path
+from typing import Any, Mapping, Sequence
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,9 +37,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forgel import engine_version  # noqa: E402
+from forgel import command_output, engine_version  # noqa: E402
 from forgel.adopt import adopt_repository, extract_control  # noqa: E402
+from forgel.artifacts import write_text  # noqa: E402
+from forgel.coding_agent import CodingAgent  # noqa: E402
 from forgel.config import Settings  # noqa: E402
+from forgel.context_window import page_text  # noqa: E402
 from forgel.daemon import run_once  # noqa: E402
 from forgel.e2e_layout import ensure_e2e_location  # noqa: E402
 from forgel.environment import (  # noqa: E402
@@ -47,23 +51,19 @@ from forgel.environment import (  # noqa: E402
 )
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
-from forgel.model import ScriptedModelClient  # noqa: E402
+from forgel.model import ScriptedModelClient, project_model_name  # noqa: E402
 from forgel.planner import plan_project  # noqa: E402
 from forgel.program_manifest import (  # noqa: E402
     entries,
     set_entries,
     write_program,
 )
+from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
-from forgel.release_train import (  # noqa: E402
-    AUDIT_PROMPT,
-    AUDIT_VERDICT_GATE_PROMPT,
-    _run_program_e2e,
-    audit_release,
-    list_releases,
-    plan_release,
-)
+from forgel.release_train import _run_program_e2e, list_releases  # noqa: E402
+from forgel.session_context import budget_for  # noqa: E402
 from forgel.task_qa import run_task_qa  # noqa: E402
+from forgel.tokens import count_tokens  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
 import scenario_progress  # noqa: E402
 
@@ -82,43 +82,59 @@ ACCEPTANCE_SCRIPT = (
     "print('ACCEPTANCE_E2E ' + os.environ.get('FORGEL_E2E_SCENARIOS', ''))\n"
 )
 
-# The largest per-command character limit the engine used to apply to command
-# output. The scenario writes far more than that, so output cut at any former
-# limit loses the tail summary.
-FORMER_LOCAL_OUTPUT_LIMIT = 262_144
-LONG_OUTPUT_RELEASE_ID = "20261223000000_long_output"
+# The scenario gives the model a small context window so that one step's
+# output is larger than the whole window, not only larger than one page.
+LONG_OUTPUT_WINDOW = 49_152
+LONG_OUTPUT_LINES = 3_200
 LONG_OUTPUT_BEGIN = "LONG-OUTPUT-BEGIN-MARKER"
+LONG_OUTPUT_MIDDLE = (
+    "LONG-OUTPUT-MIDDLE-MARKER: text beyond the first and tail pages"
+)
 LONG_OUTPUT_TAIL = (
     "LONG-OUTPUT-FAILURE-SUMMARY: the failing check reports its cause at "
     "the end of the output"
 )
-LONG_OUTPUT_FILLER = "X" * 1000
-LONG_OUTPUT_FILLER_LINES = 300
+LONG_OUTPUT_LINE_TEMPLATE = (
+    "LONG-OUTPUT-LINE {index:05d} the quick brown fox jumps over the lazy "
+    "dog while the failing check keeps every page reachable in order\n"
+)
 LONG_OUTPUT_COMMAND = ["python3", "long_failure.py"]
+_LONG_OUTPUT_MANIFEST = re.compile(
+    r"(?P<chars>\d+) chars, (?P<pages>\d+) page\(s\)"
+)
+_LONG_OUTPUT_KEY = re.compile(r'"key": "(?P<key>obs-\d+)"')
+_RECALL_MANIFEST = re.compile(r"\[recall: (?P<chars>\d+) chars in steps")
+_HANDOFF_MARKER = (
+    "SESSION HANDOFF. A previous session of this task ran out of context."
+)
+
+
+def _long_output_text() -> str:
+    """The exact complete stdout of the scenario's failing command."""
+
+    parts = [LONG_OUTPUT_BEGIN + "\n"]
+    for index in range(LONG_OUTPUT_LINES):
+        if index == LONG_OUTPUT_LINES // 2:
+            parts.append(LONG_OUTPUT_MIDDLE + "\n")
+        parts.append(LONG_OUTPUT_LINE_TEMPLATE.format(index=index))
+    parts.append(LONG_OUTPUT_TAIL + "\n")
+    return "".join(parts)
+
+
 LONG_OUTPUT_SCRIPT = (
     "import sys\n"
+    "from pathlib import Path\n"
+    "counter = Path(sys.argv[1])\n"
+    "with counter.open('a', encoding='utf-8') as handle:\n"
+    "    handle.write('run\\n')\n"
     f"sys.stdout.write({LONG_OUTPUT_BEGIN!r} + '\\n')\n"
-    f"line = {LONG_OUTPUT_FILLER!r} + '\\n'\n"
-    f"for _ in range({LONG_OUTPUT_FILLER_LINES}):\n"
-    "    sys.stdout.write(line)\n"
+    f"line_template = {LONG_OUTPUT_LINE_TEMPLATE!r}\n"
+    f"for index in range({LONG_OUTPUT_LINES}):\n"
+    f"    if index == {LONG_OUTPUT_LINES // 2}:\n"
+    f"        sys.stdout.write({LONG_OUTPUT_MIDDLE!r} + '\\n')\n"
+    "    sys.stdout.write(line_template.format(index=index))\n"
     f"sys.stdout.write({LONG_OUTPUT_TAIL!r} + '\\n')\n"
     "sys.exit(1)\n"
-)
-LONG_OUTPUT_AUDIT = {
-    "verdict": "fail",
-    "summary": "The recorded long unit check fails with its summary at the tail.",
-    "findings": [
-        {
-            "severity": "minor",
-            "repo_id": "main",
-            "issue": "The recorded repository check fails with long output.",
-            "suggestion": "Keep the failure summary at the tail available.",
-        }
-    ],
-}
-_UNIT_MANIFEST = re.compile(
-    r"- units \(the unit suite results\): (?P<chars>\d+) chars, "
-    r"(?P<pages>\d+) page\(s\)"
 )
 
 
@@ -284,68 +300,590 @@ class ControlFinalizerClient(ScriptedModelClient):
         return super().complete(messages, model=model)
 
 
-class LongOutputAuditClient(ScriptedModelClient):
-    """The external model service for the long-output scenario.
+class LongOutputModelClient(ScriptedModelClient):
+    """The deterministic external model service for the long-output scenario.
 
-    Every stage under test stays real; only the external model service is
-    answered here. The release auditor's first turn asks for the last page of
-    the recorded unit output, so the scenario observes the tail the role
-    actually received through the pages it can request.
+    Every stage under test stays real: command execution, observation
+    pagination, page requests, reading earlier steps back and the session
+    handoff. Only the model's answers are produced here, from what the prompt
+    actually says, including a request for a page named by the manifest.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, counter: Path) -> None:
         super().__init__([])
-        self.audit_turns = 0
-        self.audit_messages: list[list[object]] = []
-        self.requested_key = ""
-        self.requested_page = 0
-        self.manifest_chars = 0
-        self.manifest_pages = 0
+        self.counter = Path(counter)
+        self.actions: list[dict[str, Any]] = []
+        self.handoff_sessions = 0
+        self.stage = "initial"
+        self.key = ""
+        self.pages = 0
+        self.chars = 0
+        self.recall_total = 0
+        self.page_requests = 0
+        self.page_number = 0
+
+    def _answer(self, action: dict[str, Any]) -> str:
+        self.actions.append(action)
+        return json.dumps(action)
 
     def complete(self, messages, model=None):  # noqa: ANN001
         self.requests.append(list(messages))
-        system = str(messages[0].content) if messages else ""
-        if system == AUDIT_PROMPT:
-            self.audit_turns += 1
-            self.audit_messages.append(list(messages))
-            if self.audit_turns == 1:
-                prompt = str(messages[-1].content)
-                match = _UNIT_MANIFEST.search(prompt)
-                if match is None:
-                    raise ValueError(
-                        "the release audit context names no paged unit output"
+        last = str(messages[-1].content) if messages else ""
+        if "Uncommitted product files:" in last:
+            return self._answer(
+                {"commit": [], "revert": [], "ignore": [], "escalate": []}
+            )
+        handoff_present = any(
+            _HANDOFF_MARKER in str(message.content)
+            for message in messages[1:]
+        )
+        if handoff_present:
+            if len(messages) == 2:
+                self.handoff_sessions += 1
+                if self.handoff_sessions > 1:
+                    return self._answer(
+                        {
+                            "action": "done",
+                            "summary": "stopped after a repeated handoff",
+                        }
                     )
-                self.manifest_chars = int(match.group("chars"))
-                self.manifest_pages = int(match.group("pages"))
-                self.requested_key = "units"
-                self.requested_page = self.manifest_pages
-                return json.dumps(
+                if self.key and self.pages:
+                    return self._answer(
+                        {
+                            "action": "context_page",
+                            "key": self.key,
+                            "page": self.pages,
+                        }
+                    )
+                return self._answer({"action": "list_files", "path": "."})
+            return self._answer(
+                {
+                    "action": "done",
+                    "summary": "reached the end of the long output and finished",
+                }
+            )
+        if self.stage == "initial":
+            self.stage = "after_run"
+            return self._answer(
+                {
+                    "action": "run",
+                    "command": [*LONG_OUTPUT_COMMAND, str(self.counter)],
+                }
+            )
+        if self.stage == "after_run":
+            match = _LONG_OUTPUT_MANIFEST.search(last)
+            key = _LONG_OUTPUT_KEY.search(last)
+            if match is None or key is None:
+                self.stage = "unparsed"
+                return self._answer(
                     {
-                        "action": "context_page",
-                        "key": self.requested_key,
-                        "page": self.requested_page,
+                        "action": "done",
+                        "summary": "the prompt did not page the observation",
                     }
                 )
-            return json.dumps(LONG_OUTPUT_AUDIT)
-        if system == AUDIT_VERDICT_GATE_PROMPT:
-            return json.dumps(GATE_AGREE)
-        raise AssertionError(
-            "the long-output scenario saw an unexpected model request: "
-            + system[:80]
-        )
+            self.chars = int(match.group("chars"))
+            self.pages = int(match.group("pages"))
+            self.key = key.group("key")
+            self.stage = "after_tail_page"
+            return self._answer(
+                {
+                    "action": "context_page",
+                    "key": self.key,
+                    "page": self.pages,
+                }
+            )
+        if self.stage == "after_tail_page":
+            self.stage = "after_recall_manifest"
+            return self._answer({"action": "recall", "from": 1, "count": 1})
+        if self.stage == "after_recall_manifest":
+            match = _RECALL_MANIFEST.search(last)
+            if match is None:
+                self.stage = "unparsed"
+                return self._answer(
+                    {
+                        "action": "done",
+                        "summary": "the read-back was not paged",
+                    }
+                )
+            self.recall_total = int(match.group("chars"))
+            self.stage = "after_recall_range"
+            start = max(1, self.recall_total - 399)
+            return self._answer(
+                {
+                    "action": "recall",
+                    "from": 1,
+                    "count": 1,
+                    "start": start,
+                    "end": self.recall_total,
+                }
+            )
+        if self.stage == "after_recall_range":
+            self.stage = "after_page_requests"
+            self.page_requests = 0
+            self.page_number = 2
+            return self._answer(
+                {
+                    "action": "context_page",
+                    "key": self.key,
+                    "page": self.page_number,
+                }
+            )
+        if self.stage == "after_page_requests":
+            self.page_requests += 1
+            if self.pages > 1 and self.page_requests > self.pages * 2:
+                self.stage = "done"
+                return self._answer(
+                    {
+                        "action": "done",
+                        "summary": "the run did not hand off",
+                    }
+                )
+            if self.pages > 1:
+                self.page_number += 1
+                if self.page_number > self.pages:
+                    self.page_number = 2
+                return self._answer(
+                    {
+                        "action": "context_page",
+                        "key": self.key,
+                        "page": self.page_number,
+                    }
+                )
+        return self._answer({"action": "done", "summary": "finished"})
 
 
-def _line_with_marker(text: str, marker: str) -> str:
-    """The exact line of ``text`` that carries ``marker``, or ``""``."""
+def _message_content(message: Any) -> str:
+    return str(getattr(message, "content", message))
 
+
+def _request_text(request: Sequence[Any]) -> str:
+    return "\n".join(_message_content(message) for message in request)
+
+
+def _last_content(request: Sequence[Any]) -> str:
+    if not request:
+        return ""
+    return _message_content(request[-1])
+
+
+def _is_handoff_request(request: Sequence[Any]) -> bool:
+    return (
+        len(request) == 2
+        and _HANDOFF_MARKER in _message_content(request[-1])
+    )
+
+
+def _received_tail_line(text: str) -> str:
+    prefix = "LONG-OUTPUT-FAILURE-SUMMARY"
     for line in text.splitlines():
-        if marker in line:
+        if line.startswith(prefix):
             return line
     return ""
 
 
-def _tail_index(text: str) -> int:
-    return text.find(LONG_OUTPUT_TAIL)
+def judge_long_output_scenario(
+    observed: Mapping[str, Any],
+) -> list[tuple[str, bool, str]]:
+    """Judge what the model actually received in the long-output run.
+
+    Every check names one property the scenario proves. A missing end, a
+    whole oversized observation in a prompt or in the handoff state, or a
+    repeated handoff turns its check red with that property named.
+    """
+
+    checks: list[tuple[str, bool, str]] = []
+    requests = [list(request) for request in observed.get("requests") or []]
+    actions = [dict(action) for action in observed.get("actions") or []]
+    window = int(observed.get("window") or LONG_OUTPUT_WINDOW)
+    model = str(observed.get("model") or "")
+    budget = budget_for(window)
+    usable = budget.usable
+    expected = str(observed.get("expected_observation") or "")
+    pages = command_output.page_count(expected) if expected else 0
+    first_page = page_text(expected, 1) if expected else ""
+    tail_page = page_text(expected, pages) if expected and pages else ""
+    usages = [budget.usage(request, model) for request in requests]
+    messages = [
+        _message_content(message)
+        for request in requests
+        for message in request
+    ]
+    runs = int(observed.get("command_runs") or 0)
+
+    observation_tokens = count_tokens(expected, model) if expected else 0
+    checks.append(
+        (
+            "the single step produced output larger than the context window",
+            bool(expected)
+            and observation_tokens > window
+            and runs >= 1,
+            f"output {len(expected)} chars, {observation_tokens} tokens "
+            f"> window {window}; command executions={runs}",
+        )
+    )
+
+    whole = []
+    for index, content in enumerate(messages):
+        if expected and expected in content:
+            whole.append(f"message {index}: the complete observation")
+        elif LONG_OUTPUT_BEGIN in content and LONG_OUTPUT_MIDDLE in content:
+            whole.append(f"message {index}: the first page with later text")
+    checks.append(
+        (
+            "no observation larger than one page was handed whole to the model",
+            not whole,
+            "; ".join(whole)
+            if whole
+            else "the middle text stayed outside every prompt",
+        )
+    )
+
+    paged_location = next(
+        (
+            (request_index, message_index)
+            for request_index, request in enumerate(requests)
+            for message_index, message in enumerate(request)
+            if LONG_OUTPUT_BEGIN in _message_content(message)
+        ),
+        None,
+    )
+    paged = (
+        _message_content(
+            requests[paged_location[0]][paged_location[1]]
+        )
+        if paged_location is not None
+        else ""
+    )
+    missing: list[str] = []
+    if not paged:
+        missing.append("the step prompt carrying the observation")
+    else:
+        if not first_page or first_page not in paged:
+            missing.append("the first page")
+        if not tail_page or tail_page not in paged:
+            missing.append("the tail page")
+        if expected and f"{len(expected)} chars" not in paged:
+            missing.append("the full size in the manifest")
+        if pages and f"{pages} page(s)" not in paged:
+            missing.append("the page count in the manifest")
+        if '"key": "obs-1"' not in paged:
+            missing.append("the observation key in the manifest")
+        if "context_page" not in paged:
+            missing.append("how to ask for any page")
+    used = (
+        usages[paged_location[0]]
+        if paged_location is not None and paged_location[0] < len(usages)
+        else 0
+    )
+    checks.append(
+        (
+            "the prompt after the long step carried the first page, the tail "
+            "page and the manifest",
+            not missing,
+            (
+                f"first page {len(first_page)} chars, tail page "
+                f"{len(tail_page)} chars, manifest {len(expected)} chars, "
+                f"{pages} page(s), key obs-1; prompt {used}/{usable} tokens"
+                if not missing
+                else "missing " + ", ".join(missing)
+                + f"; prompt {used}/{usable} tokens"
+            ),
+        )
+    )
+
+    received_tail = _received_tail_line(paged)
+    end_ok = bool(
+        paged
+        and tail_page
+        and tail_page in paged
+        and received_tail == LONG_OUTPUT_TAIL
+        and expected.endswith(LONG_OUTPUT_TAIL + "\n")
+    )
+    checks.append(
+        (
+            "the recorded end text the model received is exact and "
+            "distinguishable from shortened output",
+            end_ok,
+            (
+                f"exact end line received: {received_tail!r}"
+                if end_ok
+                else f"expected exact end line {LONG_OUTPUT_TAIL!r}; "
+                f"received {received_tail!r}"
+            ),
+        )
+    )
+
+    max_usage = max(usages) if usages else 0
+    over = [
+        index for index, usage in enumerate(usages) if usage > usable
+    ]
+    checks.append(
+        (
+            "every model prompt stayed within the context budget",
+            bool(usages) and not over,
+            f"largest prompt {max_usage}/{usable} tokens over "
+            f"{len(requests)} request(s)"
+            + (f"; over budget at request(s) {over}" if over else ""),
+        )
+    )
+
+    tail_action_index = next(
+        (
+            index
+            for index, action in enumerate(actions)
+            if str(action.get("action")) == "context_page"
+            and str(action.get("key")) == "obs-1"
+            and str(action.get("page")) == str(pages)
+        ),
+        None,
+    )
+    page_response = (
+        _last_content(requests[tail_action_index + 1])
+        if tail_action_index is not None
+        and tail_action_index + 1 < len(requests)
+        else ""
+    )
+    page_header = f"(page {pages}/{pages})"
+    page_tail_line = _received_tail_line(page_response)
+    page_ok = bool(
+        tail_action_index is not None
+        and page_response
+        and page_header in page_response
+        and tail_page
+        and page_response.endswith(tail_page)
+        and page_tail_line == LONG_OUTPUT_TAIL
+        and runs == 1
+    )
+    checks.append(
+        (
+            "the tail page was obtained by asking for it without running the "
+            "command again",
+            page_ok,
+            (
+                f"requested obs-1 page {pages} of {pages}; received end line "
+                f"{page_tail_line!r}; command executions={runs}"
+                if page_ok
+                else f"requested={tail_action_index is not None}, page "
+                f"header={page_header in page_response}, exact tail page="
+                f"{bool(tail_page and page_response.endswith(tail_page))}, "
+                f"received end line {page_tail_line!r}, command "
+                f"executions={runs}"
+            ),
+        )
+    )
+
+    unranged_index = next(
+        (
+            index
+            for index, action in enumerate(actions)
+            if str(action.get("action")) == "recall"
+            and "start" not in action
+            and "end" not in action
+        ),
+        None,
+    )
+    ranged_index = next(
+        (
+            index
+            for index, action in enumerate(actions)
+            if str(action.get("action")) == "recall"
+            and "start" in action
+            and "end" in action
+        ),
+        None,
+    )
+    recall_text = "step 1 [run]\n" + expected
+    recall_total = len(recall_text)
+    unranged_response = (
+        _last_content(requests[unranged_index + 1])
+        if unranged_index is not None and unranged_index + 1 < len(requests)
+        else ""
+    )
+    ranged_response = (
+        _last_content(requests[ranged_index + 1])
+        if ranged_index is not None and ranged_index + 1 < len(requests)
+        else ""
+    )
+    low = 0
+    high = 0
+    requested_slice = ""
+    if ranged_index is not None:
+        try:
+            low = int(actions[ranged_index].get("start"))
+            high = int(actions[ranged_index].get("end"))
+        except (TypeError, ValueError):
+            low = high = 0
+        if 1 <= low <= high <= recall_total:
+            requested_slice = recall_text[low - 1 : high]
+    recall_paged_ok = bool(
+        unranged_response
+        and f"[recall: {recall_total} chars in steps 1..1" in unranged_response
+        and "the tail" in unranged_response
+        and "request any character range" in unranged_response
+    )
+    recall_range_ok = bool(
+        ranged_response
+        and requested_slice
+        and f"showing characters {low}..{high} of {recall_total}"
+        in ranged_response
+        and ranged_response.endswith(requested_slice)
+        and _received_tail_line(requested_slice) == LONG_OUTPUT_TAIL
+    )
+    recall_ok = recall_paged_ok and recall_range_ok and runs == 1
+    recall_end = _received_tail_line(ranged_response)
+    checks.append(
+        (
+            "reading the earlier step back returned its pages and the "
+            "requested character range including its end",
+            recall_ok,
+            (
+                f"paged read-back of {recall_total} chars; requested "
+                f"characters {low}..{high} of {recall_total}; exact end line "
+                f"received: {recall_end!r}; command executions={runs}"
+                if recall_ok
+                else f"paged read-back={recall_paged_ok}, requested range "
+                f"{low}..{high} of {recall_total} returned="
+                f"{recall_range_ok}, received end line {recall_end!r}, "
+                f"command executions={runs}"
+            ),
+        )
+    )
+
+    transcript_observation = str(
+        observed.get("transcript_observation") or ""
+    )
+    verified_pages: set[int] = set()
+    mismatched_pages: list[int] = []
+    for index, action in enumerate(actions):
+        if (
+            str(action.get("action")) != "context_page"
+            or str(action.get("key")) != "obs-1"
+        ):
+            continue
+        try:
+            number = int(action.get("page") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not 1 <= number <= pages or index + 1 >= len(requests):
+            continue
+        if _is_handoff_request(requests[index + 1]):
+            continue
+        response = _last_content(requests[index + 1])
+        expected_page = page_text(expected, number)
+        if (
+            f"(page {number}/{pages})" in response
+            and response.endswith(expected_page)
+        ):
+            verified_pages.add(number)
+        else:
+            mismatched_pages.append(number)
+    kept_ok = bool(
+        expected
+        and transcript_observation == expected
+        and pages > 1
+        and pages in verified_pages
+        and not mismatched_pages
+    )
+    checks.append(
+        (
+            "the complete output stayed kept and reachable page by page",
+            kept_ok,
+            f"kept observation {len(transcript_observation)} chars exact="
+            f"{transcript_observation == expected}; verified pages "
+            f"{sorted(verified_pages)} of {pages}; mismatched pages "
+            f"{mismatched_pages}",
+        )
+    )
+
+    handoff_indices = [
+        index
+        for index, request in enumerate(requests)
+        if _is_handoff_request(request)
+    ]
+    state_ok = False
+    state_detail = "no handoff state was recorded"
+    if handoff_indices:
+        handoff_index = handoff_indices[0]
+        handoff_text = _request_text(requests[handoff_index])
+        state_usage = usages[handoff_index]
+        middle_carried = LONG_OUTPUT_MIDDLE in handoff_text
+        full_carried = bool(expected) and expected in handoff_text
+        reference = "obs-1" in handoff_text and "context_page" in handoff_text
+        next_session_page_ok = False
+        for index in range(handoff_index, len(actions)):
+            action = actions[index]
+            if (
+                str(action.get("action")) == "context_page"
+                and str(action.get("key")) == "obs-1"
+                and str(action.get("page")) == str(pages)
+            ):
+                if (
+                    index + 1 < len(requests)
+                    and not _is_handoff_request(requests[index + 1])
+                ):
+                    response = _last_content(requests[index + 1])
+                    next_session_page_ok = bool(
+                        tail_page
+                        and response.endswith(tail_page)
+                        and _received_tail_line(response) == LONG_OUTPUT_TAIL
+                    )
+                break
+        state_ok = bool(
+            state_usage <= usable
+            and not middle_carried
+            and not full_carried
+            and reference
+            and next_session_page_ok
+        )
+        state_detail = (
+            f"handoff prompt {len(handoff_text)} chars, "
+            f"{state_usage}/{usable} tokens; output text carried="
+            f"{middle_carried or full_carried}; observation reference "
+            f"present={reference}; next session reached the end through it="
+            f"{next_session_page_ok}"
+        )
+    checks.append(
+        (
+            "the state handed to the next session carried no observation "
+            "larger than the context budget and kept the observation "
+            "reachable",
+            state_ok,
+            state_detail,
+        )
+    )
+
+    context_stats = dict(observed.get("context_stats") or {})
+    compactions = int(context_stats.get("compactions") or 0)
+    sessions = int(context_stats.get("sessions") or 0)
+    handoffs = len(handoff_indices)
+    status = str(observed.get("status") or "")
+    terminal_done = any(
+        str(action.get("action")) == "done" for action in actions
+    )
+    handoff_ok = bool(
+        handoffs == 1
+        and sessions == 2
+        and compactions == 1
+        and status == "done"
+        and terminal_done
+    )
+    handoff_note = (
+        "repeated handoff; "
+        if handoffs > 1
+        else ("no handoff observed; " if handoffs == 0 else "")
+    )
+    checks.append(
+        (
+            "the run continued past the oversized observation without a "
+            "second handoff",
+            handoff_ok,
+            handoff_note
+            + f"session handoff prompts={handoffs}, sessions={sessions}, "
+            f"compactions={compactions}, status={status}, terminal done="
+            f"{terminal_done}",
+        )
+    )
+    return checks
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -1156,13 +1694,15 @@ def run_acceptance_e2e(
 def run_long_output_reading_roles(
     tmp: Path,
 ) -> list[tuple[str, bool, str]]:
-    """A long failing command reaches the quality check and release audit.
+    """A single step's output larger than the context window reaches the model.
 
-    The scenario starts from its own fresh home, project and repository. A
-    real command run for the task produces output far longer than any former
-    character limit and ends with a distinctive failure summary. The task's
-    quality check and the release audit run through the product's own paths,
-    and the observations state the exact tail summary each role received.
+    The scenario starts from its own fresh home, project and repository. The
+    project gives the model a small context window, and one real command run
+    for the task produces output larger than that whole window, ending with a
+    distinctive failure summary. The product's own coding agent runs the
+    command, pages the observation into the prompt, serves the page requests
+    and the read-back by character range, and hands the bounded state to the
+    next session. The recorded prompts show what the model actually received.
     """
 
     home = tmp / "home"
@@ -1192,6 +1732,15 @@ def run_long_output_reading_roles(
         project = ledger.get_project(project_id)
         assert project is not None
         layout = ProjectLayout.detect(project["workspace"])
+        write_text(
+            layout.control / "forgel.toml",
+            render_project_config(
+                "long-output",
+                qa_runtime="local",
+                model_context_window=LONG_OUTPUT_WINDOW,
+                model_peak_policy="off_peak",
+            ),
+        )
         bare = home / "main.git"
         git(home, "init", "--bare", "-q", str(bare))
         git(bare, "symbolic-ref", "HEAD", "refs/heads/main")
@@ -1204,7 +1753,7 @@ def run_long_output_reading_roles(
                     "provider": "local",
                     "url": str(bare),
                     "depends_on": [],
-                    "test": [" ".join(LONG_OUTPUT_COMMAND)],
+                    "test": [],
                 }
             ],
         )
@@ -1212,6 +1761,7 @@ def run_long_output_reading_roles(
         repo = layout.repo_path("main")
         git(home, "clone", "-q", str(bare), str(repo))
         (repo / "README.md").write_text("# Long output\n", encoding="utf-8")
+        (repo / ".gitignore").write_text(".forgel/\n", encoding="utf-8")
         (repo / "long_failure.py").write_text(
             LONG_OUTPUT_SCRIPT, encoding="utf-8"
         )
@@ -1231,110 +1781,60 @@ def run_long_output_reading_roles(
         task = create_task(
             layout,
             "Run a long failing check",
-            ["The project runs a check whose output is long."],
-            ["The long check keeps its failure summary at the tail."],
+            ["The project runs a check whose output is longer than the context window."],
+            ["The long check keeps its failure summary at the end of its output."],
             repo_id="main",
-            test_command=list(LONG_OUTPUT_COMMAND),
-            release_id=LONG_OUTPUT_RELEASE_ID,
-            release_class="minor",
-            summary="A task whose check fails with a long output.",
+            test_command=[],
+            summary="A task whose check fails with an oversized output.",
         )
-        qa = run_task_qa(
-            settings, ledger, project, task, log=lambda _message: None
+        counter = tmp / "command-runs.txt"
+        expected_observation = "exit code 1\n" + _long_output_text()
+        client = LongOutputModelClient(counter)
+        result = CodingAgent(settings, ledger, client).run(
+            project, task, log=lambda _message: None
         )
-        qa_text = qa.output
-        qa_tail_line = _line_with_marker(qa_text, LONG_OUTPUT_TAIL)
-        tail_at = _tail_index(qa_text)
-        checks.append(
-            (
-                "the task check failed with output far longer than any "
-                "former character limit",
-                qa.status == "fail"
-                and LONG_OUTPUT_BEGIN in qa_text
-                and qa_text.count(LONG_OUTPUT_FILLER)
-                >= LONG_OUTPUT_FILLER_LINES
-                and tail_at > FORMER_LOCAL_OUTPUT_LIMIT,
-                f"status={qa.status}, output chars={len(qa_text)}, "
-                f"tail at char {tail_at} (former limit "
-                f"{FORMER_LOCAL_OUTPUT_LIMIT})",
-            )
+        stored = get_task(layout, str(task["id"])) or {}
+        transcript_observation = ""
+        transcript_path = layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
         )
-        qa_ok = (
-            qa.status == "fail"
-            and qa_tail_line == LONG_OUTPUT_TAIL
-            and qa_text.count(LONG_OUTPUT_FILLER)
-            >= LONG_OUTPUT_FILLER_LINES
+        if transcript_path.is_file():
+            for line in transcript_path.read_text(
+                encoding="utf-8"
+            ).splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if (
+                    entry.get("step") == 1
+                    and entry.get("action") == "run"
+                ):
+                    transcript_observation = str(
+                        entry.get("observation") or ""
+                    )
+                    break
+        command_runs = (
+            len(counter.read_text(encoding="utf-8").splitlines())
+            if counter.is_file()
+            else 0
         )
-        checks.append(
-            (
-                "the quality-check role received the distinctive tail "
-                "failure summary",
-                qa_ok,
-                (
-                    "quality-check received tail: " + qa_tail_line
-                    if qa_ok
-                    else f"quality-check did not receive "
-                    f"{LONG_OUTPUT_TAIL!r}; received tail "
-                    f"{qa_tail_line!r}"
-                ),
-            )
-        )
-        stored = get_task(layout, str(task["id"]))
-        assert stored is not None
-        release = plan_release(
-            layout,
-            project,
-            LONG_OUTPUT_RELEASE_ID,
-            title="Long output reaches the reading roles",
-            request="The release holds a task whose check output is long.",
-            release_class="minor",
-            task_items=[stored],
-            ledger=ledger,
-            settings=settings,
-        )
-        client = LongOutputAuditClient()
-        audit_passed = audit_release(
-            settings,
-            layout,
-            project,
-            release,
-            [stored],
-            client,
-            log=lambda _message: None,
-            ledger=ledger,
-        )
-        audit_page = ""
-        if client.audit_messages:
-            audit_page = "\n".join(
-                str(message.content)
-                for message in client.audit_messages[-1][2:]
-                if str(getattr(message, "role", "")) == "user"
-            )
-        audit_tail_line = _line_with_marker(audit_page, LONG_OUTPUT_TAIL)
-        audit_ok = (
-            audit_passed
-            and client.requested_key == "units"
-            and client.requested_page == client.manifest_pages
-            and client.manifest_pages > 1
-            and client.manifest_chars > FORMER_LOCAL_OUTPUT_LIMIT
-            and audit_tail_line == LONG_OUTPUT_TAIL
-        )
-        checks.append(
-            (
-                "the release audit role received the distinctive tail "
-                "failure summary in the page it requested",
-                audit_ok,
-                (
-                    "release audit received tail: " + audit_tail_line
-                    if audit_ok
-                    else f"release audit passed={audit_passed}, requested "
-                    f"{client.requested_key!r} page {client.requested_page} "
-                    f"of {client.manifest_pages} pages for "
-                    f"{client.manifest_chars} chars; received tail "
-                    f"{audit_tail_line!r}, missing {LONG_OUTPUT_TAIL!r}"
-                ),
-            )
-        )
+        observed = {
+            "model": project_model_name(layout.control),
+            "window": LONG_OUTPUT_WINDOW,
+            "requests": [list(request) for request in client.requests],
+            "actions": list(client.actions),
+            "status": result.status,
+            "context_stats": dict(
+                ((stored.get("result") or {}).get("context") or {})
+            ),
+            "transcript_observation": transcript_observation,
+            "expected_observation": expected_observation,
+            "command_runs": command_runs,
+        }
+        checks.extend(judge_long_output_scenario(observed))
     except Exception:
         checks.append(
             (

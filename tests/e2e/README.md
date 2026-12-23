@@ -124,16 +124,23 @@ the named scenarios `control_extraction` and `acceptance_e2e`, and
 
 The `long_output_reaches_reading_roles` scenario starts from its own fresh
 home, project and repository, so it runs alone or in any order with the same
-outcome and depends on no state another scenario produced. It drives a real
-task check command that exits non-zero with output far longer than any former
-character limit and ends with a distinctive failure summary at its tail. The
-reported observations state the exact tail failure summary the quality-check
-role received, and the exact tail failure summary the release audit role
-received in the page of the recorded output it requested from the real release
-audit. A run in which either role misses the tail is reported as failed, never
-as passed or skipped. Only the external model service is answered
-deterministically; the command execution, task quality checking and release
-audit are the product's own paths.
+outcome and depends on no state another scenario produced. The project gives
+the model a small context, and one real task step runs a command whose output
+is larger than that whole context window and ends with a distinctive failure
+summary. The product's own coding agent executes the command, pages the
+observation into the model prompt, serves the requested page and the read-back
+of the earlier step over a requested character range, and hands a bounded
+state to the next session; only the external model service is answered
+deterministically from what the prompt actually says.
+
+The reported observations state the first page, the tail page and the manifest
+the model received within the context budget; the exact end text returned for
+the requested page and for the requested character range, with the command run
+once; the complete output kept and reachable page by page; the bounded state
+handed to the next session; and the run continuing without a second handoff.
+A run in which the end is withheld, an observation larger than one page is
+handed whole or carried into the handoff state, or a handoff repeats is
+reported as failed with the broken property named, never as passed or skipped.
 
 ## Release session gate
 

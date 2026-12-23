@@ -13,9 +13,11 @@ from typing import Any
 from forgel.adopt import adopt_repository
 from forgel.approvals import record_approval
 from forgel.config import Settings
+from forgel.context_window import ContextWindow, Item, page_text
 from forgel.environment import Environment, command_argv, load_environment
 from forgel.ledger import Ledger, new_project_id
 from forgel.layout import ProjectLayout
+from forgel.model import ModelMessage
 from forgel.model_adapters import project_policy
 from forgel.orchestrator import Orchestrator, StageError
 from forgel.project_config import load_project_config
@@ -440,6 +442,199 @@ class ProofRunContractTest(unittest.TestCase):
         with self.assertRaises(Exception) as raised:
             driver.scenario_selection("unknown")
         self.assertIn("unknown e2e scenario(s): unknown", str(raised.exception))
+
+
+class LongOutputScenarioJudgementTest(unittest.TestCase):
+    """The long-output scenario turns red on each broken property it names."""
+
+    def _observed(self, driver: Any) -> dict[str, Any]:
+        expected = "exit code 1\n" + driver._long_output_text()
+        pages = driver.command_output.page_count(expected)
+        tail_page = page_text(expected, pages)
+        paged = ContextWindow(
+            [
+                Item(
+                    "obs-1",
+                    "the run observation of this step",
+                    expected,
+                )
+            ]
+        ).section("obs-1")
+        recall_text = "step 1 [run]\n" + expected
+        total_ref = len(recall_text)
+        recall_pages = driver.command_output.page_count(recall_text)
+        unranged = (
+            f"[recall: {total_ref} chars in steps 1..1, "
+            f"{recall_pages} page(s)]\n"
+            f"[page 1 of {recall_pages}]\n"
+            f"{page_text(recall_text, 1)}\n"
+            f"[page {recall_pages} of {recall_pages} — the tail]\n"
+            f"{page_text(recall_text, recall_pages)}\n"
+            "[more exists: request any character range with "
+            '{"action": "recall", "from": 1, "count": 1, '
+            '"start": <first char>, "end": <last char>}]'
+        )
+        low = max(1, total_ref - 399)
+        high = total_ref
+        slice_text = recall_text[low - 1 : high]
+        ranged = (
+            f"[recall: {total_ref} chars in steps 1..1; showing "
+            f"characters {low}..{high} of {total_ref}; request any range "
+            'with {"action": "recall"}]\n' + slice_text
+        )
+        tail_response = (
+            f"### obs-1 — step 1 run observation "
+            f"(page {pages}/{pages})\n{tail_page}"
+        )
+        page_two_response = (
+            f"### obs-1 — step 1 run observation (page 2/{pages})\n"
+            f"{page_text(expected, 2)}"
+        )
+        handoff_user = (
+            "TASK: Run a long failing check\n\n"
+            + driver._HANDOFF_MARKER
+            + "\n\n## Recent Observations\n- [long observation of "
+            f"{len(expected)} chars, {pages} page(s), not copied into this "
+            "state; the run record keeps it and any page is read with "
+            '{"action": "context_page", "key": "obs-1", '
+            '"page": <number>}]'
+        )
+        system = ModelMessage("system", "system prompt")
+        observations = [
+            [system, ModelMessage("user", "OBSERVATION:\n" + paged)],
+            [system, ModelMessage("user", "OBSERVATION:\n" + tail_response)],
+            [system, ModelMessage("user", "OBSERVATION:\n" + unranged)],
+            [system, ModelMessage("user", "OBSERVATION:\n" + ranged)],
+            [
+                system,
+                ModelMessage("user", "OBSERVATION:\n" + page_two_response),
+            ],
+        ]
+        actions = [
+            {"action": "run", "command": ["python3", "long_failure.py"]},
+            {"action": "context_page", "key": "obs-1", "page": pages},
+            {"action": "recall", "from": 1, "count": 1},
+            {
+                "action": "recall",
+                "from": 1,
+                "count": 1,
+                "start": low,
+                "end": high,
+            },
+            {"action": "context_page", "key": "obs-1", "page": 2},
+            {"action": "context_page", "key": "obs-1", "page": 3},
+        ]
+        handoff_user = ModelMessage("user", handoff_user)
+        requests = [
+            [system, ModelMessage("user", "TASK: Run a long failing check")],
+            *observations,
+            [system, handoff_user],
+            [system, ModelMessage("user", "OBSERVATION:\n" + tail_response)],
+        ]
+        actions.extend(
+            [
+                {"action": "context_page", "key": "obs-1", "page": pages},
+                {"action": "done", "summary": "finished"},
+            ]
+        )
+        return {
+            "model": "deepseek-flash",
+            "window": driver.LONG_OUTPUT_WINDOW,
+            "requests": requests,
+            "actions": actions,
+            "status": "done",
+            "context_stats": {"sessions": 2, "compactions": 1},
+            "transcript_observation": expected,
+            "expected_observation": expected,
+            "command_runs": 1,
+        }
+
+    def _failed(self, checks: list[tuple[str, bool, str]]) -> list[str]:
+        return [name for name, ok, _detail in checks if not ok]
+
+    def test_the_valid_recorded_run_passes_every_property(self) -> None:
+        driver = _driver("run_control_e2e")
+        checks = driver.judge_long_output_scenario(self._observed(driver))
+        self.assertTrue(
+            all(ok for _name, ok, _detail in checks),
+            "\n".join(f"{name}: {detail}" for name, ok, detail in checks if not ok),
+        )
+
+    def test_withholding_the_end_of_the_output_fails_named_property(self) -> None:
+        driver = _driver("run_control_e2e")
+        observed = self._observed(driver)
+        shortened = driver.LONG_OUTPUT_TAIL[:-12]
+        observed["requests"] = [
+            [
+                ModelMessage(
+                    message.role,
+                    message.content.replace(
+                        driver.LONG_OUTPUT_TAIL, shortened
+                    ),
+                )
+                for message in request
+            ]
+            for request in observed["requests"]
+        ]
+        checks = driver.judge_long_output_scenario(observed)
+        failed = self._failed(checks)
+        self.assertTrue(
+            any("end text" in name or "tail page" in name for name in failed),
+            f"failed checks: {failed}",
+        )
+
+    def test_handing_the_observation_whole_fails_named_property(self) -> None:
+        driver = _driver("run_control_e2e")
+        observed = self._observed(driver)
+        whole = observed["expected_observation"]
+        observed["requests"][1] = [
+            observed["requests"][1][0],
+            ModelMessage("user", "OBSERVATION:\n" + whole),
+        ]
+        checks = driver.judge_long_output_scenario(observed)
+        failed = self._failed(checks)
+        self.assertTrue(
+            any("handed whole" in name for name in failed),
+            f"failed checks: {failed}",
+        )
+
+    def test_oversized_handoff_state_fails_named_property(self) -> None:
+        driver = _driver("run_control_e2e")
+        observed = self._observed(driver)
+        handoff = observed["requests"][6][1]
+        observed["requests"][6] = [
+            observed["requests"][6][0],
+            ModelMessage(
+                "user",
+                handoff.content
+                + "\n"
+                + observed["expected_observation"],
+            ),
+        ]
+        checks = driver.judge_long_output_scenario(observed)
+        failed = self._failed(checks)
+        self.assertTrue(
+            any(
+                "state handed to the next session" in name
+                for name in failed
+            ),
+            f"failed checks: {failed}",
+        )
+
+    def test_a_repeated_handoff_fails_named_property(self) -> None:
+        driver = _driver("run_control_e2e")
+        observed = self._observed(driver)
+        handoff = observed["requests"][6][1]
+        observed["requests"][7] = [
+            observed["requests"][7][0],
+            ModelMessage("user", handoff.content),
+        ]
+        checks = driver.judge_long_output_scenario(observed)
+        failed = self._failed(checks)
+        self.assertTrue(
+            any("second handoff" in name for name in failed),
+            f"failed checks: {failed}",
+        )
 
 
 class ProofRunReportTest(unittest.TestCase):
