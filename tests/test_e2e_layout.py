@@ -959,7 +959,7 @@ class E2ELayoutTest(unittest.TestCase):
         assert declaration is not None
         self.assertEqual(list(declaration.e2e), ["python own.py"])
 
-    def test_the_control_extraction_unit_declares_both_scenarios(
+    def test_the_control_extraction_unit_declares_its_scenarios(
         self,
     ) -> None:
         environment = load_environment(ProjectLayout.detect(REPO_ROOT))
@@ -972,7 +972,11 @@ class E2ELayoutTest(unittest.TestCase):
         )
         self.assertEqual(
             environment.scenarios(command),
-            ("control_extraction", "acceptance_e2e"),
+            (
+                "control_extraction",
+                "acceptance_e2e",
+                "long_output_reaches_reading_roles",
+            ),
         )
 
 

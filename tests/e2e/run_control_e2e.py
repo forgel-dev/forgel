@@ -54,9 +54,14 @@ from forgel.program_manifest import (  # noqa: E402
     set_entries,
     write_program,
 )
+from forgel.projects import create_project  # noqa: E402
 from forgel.release_train import (  # noqa: E402
+    AUDIT_PROMPT,
+    AUDIT_VERDICT_GATE_PROMPT,
     _run_program_e2e,
+    audit_release,
     list_releases,
+    plan_release,
 )
 from forgel.task_qa import run_task_qa  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
@@ -64,7 +69,8 @@ import scenario_progress  # noqa: E402
 
 CONTROL_SCENARIO = "control_extraction"
 ACCEPTANCE_SCENARIO = "acceptance_e2e"
-SCENARIOS = (CONTROL_SCENARIO, ACCEPTANCE_SCENARIO)
+LONG_OUTPUT_SCENARIO = "long_output_reaches_reading_roles"
+SCENARIOS = (CONTROL_SCENARIO, ACCEPTANCE_SCENARIO, LONG_OUTPUT_SCENARIO)
 ACCEPTANCE_COMMAND = "python e2e/check.py"
 ACCEPTANCE_SCRIPT = (
     "import os\n"
@@ -74,6 +80,45 @@ ACCEPTANCE_SCRIPT = (
     "    print('wrong cwd', Path.cwd().resolve(), root)\n"
     "    raise SystemExit(3)\n"
     "print('ACCEPTANCE_E2E ' + os.environ.get('FORGEL_E2E_SCENARIOS', ''))\n"
+)
+
+# The largest per-command character limit the engine used to apply to command
+# output. The scenario writes far more than that, so output cut at any former
+# limit loses the tail summary.
+FORMER_LOCAL_OUTPUT_LIMIT = 262_144
+LONG_OUTPUT_RELEASE_ID = "20261223000000_long_output"
+LONG_OUTPUT_BEGIN = "LONG-OUTPUT-BEGIN-MARKER"
+LONG_OUTPUT_TAIL = (
+    "LONG-OUTPUT-FAILURE-SUMMARY: the failing check reports its cause at "
+    "the end of the output"
+)
+LONG_OUTPUT_FILLER = "X" * 1000
+LONG_OUTPUT_FILLER_LINES = 300
+LONG_OUTPUT_COMMAND = ["python3", "long_failure.py"]
+LONG_OUTPUT_SCRIPT = (
+    "import sys\n"
+    f"sys.stdout.write({LONG_OUTPUT_BEGIN!r} + '\\n')\n"
+    f"line = {LONG_OUTPUT_FILLER!r} + '\\n'\n"
+    f"for _ in range({LONG_OUTPUT_FILLER_LINES}):\n"
+    "    sys.stdout.write(line)\n"
+    f"sys.stdout.write({LONG_OUTPUT_TAIL!r} + '\\n')\n"
+    "sys.exit(1)\n"
+)
+LONG_OUTPUT_AUDIT = {
+    "verdict": "fail",
+    "summary": "The recorded long unit check fails with its summary at the tail.",
+    "findings": [
+        {
+            "severity": "minor",
+            "repo_id": "main",
+            "issue": "The recorded repository check fails with long output.",
+            "suggestion": "Keep the failure summary at the tail available.",
+        }
+    ],
+}
+_UNIT_MANIFEST = re.compile(
+    r"- units \(the unit suite results\): (?P<chars>\d+) chars, "
+    r"(?P<pages>\d+) page\(s\)"
 )
 
 
@@ -237,6 +282,70 @@ class ControlFinalizerClient(ScriptedModelClient):
                 {"commit": paths, "revert": [], "ignore": []}
             )
         return super().complete(messages, model=model)
+
+
+class LongOutputAuditClient(ScriptedModelClient):
+    """The external model service for the long-output scenario.
+
+    Every stage under test stays real; only the external model service is
+    answered here. The release auditor's first turn asks for the last page of
+    the recorded unit output, so the scenario observes the tail the role
+    actually received through the pages it can request.
+    """
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.audit_turns = 0
+        self.audit_messages: list[list[object]] = []
+        self.requested_key = ""
+        self.requested_page = 0
+        self.manifest_chars = 0
+        self.manifest_pages = 0
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        self.requests.append(list(messages))
+        system = str(messages[0].content) if messages else ""
+        if system == AUDIT_PROMPT:
+            self.audit_turns += 1
+            self.audit_messages.append(list(messages))
+            if self.audit_turns == 1:
+                prompt = str(messages[-1].content)
+                match = _UNIT_MANIFEST.search(prompt)
+                if match is None:
+                    raise ValueError(
+                        "the release audit context names no paged unit output"
+                    )
+                self.manifest_chars = int(match.group("chars"))
+                self.manifest_pages = int(match.group("pages"))
+                self.requested_key = "units"
+                self.requested_page = self.manifest_pages
+                return json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": self.requested_key,
+                        "page": self.requested_page,
+                    }
+                )
+            return json.dumps(LONG_OUTPUT_AUDIT)
+        if system == AUDIT_VERDICT_GATE_PROMPT:
+            return json.dumps(GATE_AGREE)
+        raise AssertionError(
+            "the long-output scenario saw an unexpected model request: "
+            + system[:80]
+        )
+
+
+def _line_with_marker(text: str, marker: str) -> str:
+    """The exact line of ``text`` that carries ``marker``, or ``""``."""
+
+    for line in text.splitlines():
+        if marker in line:
+            return line
+    return ""
+
+
+def _tail_index(text: str) -> int:
+    return text.find(LONG_OUTPUT_TAIL)
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -1044,9 +1153,205 @@ def run_acceptance_e2e(
     return checks
 
 
+def run_long_output_reading_roles(
+    tmp: Path,
+) -> list[tuple[str, bool, str]]:
+    """A long failing command reaches the quality check and release audit.
+
+    The scenario starts from its own fresh home, project and repository. A
+    real command run for the task produces output far longer than any former
+    character limit and ends with a distinctive failure summary. The task's
+    quality check and the release audit run through the product's own paths,
+    and the observations state the exact tail summary each role received.
+    """
+
+    home = tmp / "home"
+    home.mkdir()
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="off_peak",
+        peak_hours="0-24",
+        task_qa=True,
+        task_review=True,
+    )
+    ledger = Ledger(settings.db_path)
+    checks: list[tuple[str, bool, str]] = []
+    try:
+        project_id = create_project(
+            settings,
+            ledger,
+            "long-output",
+            "A project whose check output is long.",
+            mode="brownfield",
+        )
+        project = ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        bare = home / "main.git"
+        git(home, "init", "--bare", "-q", str(bare))
+        git(bare, "symbolic-ref", "HEAD", "refs/heads/main")
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": str(bare),
+                    "depends_on": [],
+                    "test": [" ".join(LONG_OUTPUT_COMMAND)],
+                }
+            ],
+        )
+        write_program(layout, "long-output", "")
+        repo = layout.repo_path("main")
+        git(home, "clone", "-q", str(bare), str(repo))
+        (repo / "README.md").write_text("# Long output\n", encoding="utf-8")
+        (repo / "long_failure.py").write_text(
+            LONG_OUTPUT_SCRIPT, encoding="utf-8"
+        )
+        git(repo, "add", "-A")
+        git(
+            repo,
+            "-c",
+            "user.name=Fix",
+            "-c",
+            "user.email=f@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "initial",
+        )
+        git(repo, "push", "-q", "origin", "main")
+        task = create_task(
+            layout,
+            "Run a long failing check",
+            ["The project runs a check whose output is long."],
+            ["The long check keeps its failure summary at the tail."],
+            repo_id="main",
+            test_command=list(LONG_OUTPUT_COMMAND),
+            release_id=LONG_OUTPUT_RELEASE_ID,
+            release_class="minor",
+            summary="A task whose check fails with a long output.",
+        )
+        qa = run_task_qa(
+            settings, ledger, project, task, log=lambda _message: None
+        )
+        qa_text = qa.output
+        qa_tail_line = _line_with_marker(qa_text, LONG_OUTPUT_TAIL)
+        tail_at = _tail_index(qa_text)
+        checks.append(
+            (
+                "the task check failed with output far longer than any "
+                "former character limit",
+                qa.status == "fail"
+                and LONG_OUTPUT_BEGIN in qa_text
+                and qa_text.count(LONG_OUTPUT_FILLER)
+                >= LONG_OUTPUT_FILLER_LINES
+                and tail_at > FORMER_LOCAL_OUTPUT_LIMIT,
+                f"status={qa.status}, output chars={len(qa_text)}, "
+                f"tail at char {tail_at} (former limit "
+                f"{FORMER_LOCAL_OUTPUT_LIMIT})",
+            )
+        )
+        qa_ok = (
+            qa.status == "fail"
+            and qa_tail_line == LONG_OUTPUT_TAIL
+            and qa_text.count(LONG_OUTPUT_FILLER)
+            >= LONG_OUTPUT_FILLER_LINES
+        )
+        checks.append(
+            (
+                "the quality-check role received the distinctive tail "
+                "failure summary",
+                qa_ok,
+                (
+                    "quality-check received tail: " + qa_tail_line
+                    if qa_ok
+                    else f"quality-check did not receive "
+                    f"{LONG_OUTPUT_TAIL!r}; received tail "
+                    f"{qa_tail_line!r}"
+                ),
+            )
+        )
+        stored = get_task(layout, str(task["id"]))
+        assert stored is not None
+        release = plan_release(
+            layout,
+            project,
+            LONG_OUTPUT_RELEASE_ID,
+            title="Long output reaches the reading roles",
+            request="The release holds a task whose check output is long.",
+            release_class="minor",
+            task_items=[stored],
+            ledger=ledger,
+            settings=settings,
+        )
+        client = LongOutputAuditClient()
+        audit_passed = audit_release(
+            settings,
+            layout,
+            project,
+            release,
+            [stored],
+            client,
+            log=lambda _message: None,
+            ledger=ledger,
+        )
+        audit_page = ""
+        if client.audit_messages:
+            audit_page = "\n".join(
+                str(message.content)
+                for message in client.audit_messages[-1][2:]
+                if str(getattr(message, "role", "")) == "user"
+            )
+        audit_tail_line = _line_with_marker(audit_page, LONG_OUTPUT_TAIL)
+        audit_ok = (
+            audit_passed
+            and client.requested_key == "units"
+            and client.requested_page == client.manifest_pages
+            and client.manifest_pages > 1
+            and client.manifest_chars > FORMER_LOCAL_OUTPUT_LIMIT
+            and audit_tail_line == LONG_OUTPUT_TAIL
+        )
+        checks.append(
+            (
+                "the release audit role received the distinctive tail "
+                "failure summary in the page it requested",
+                audit_ok,
+                (
+                    "release audit received tail: " + audit_tail_line
+                    if audit_ok
+                    else f"release audit passed={audit_passed}, requested "
+                    f"{client.requested_key!r} page {client.requested_page} "
+                    f"of {client.manifest_pages} pages for "
+                    f"{client.manifest_chars} chars; received tail "
+                    f"{audit_tail_line!r}, missing {LONG_OUTPUT_TAIL!r}"
+                ),
+            )
+        )
+    except Exception:
+        checks.append(
+            (
+                "the driver did not crash",
+                False,
+                traceback.format_exc(limit=5),
+            )
+        )
+    finally:
+        ledger.close()
+    return checks
+
+
 SCENARIO_RUNNERS = {
     CONTROL_SCENARIO: run_control_extraction,
     ACCEPTANCE_SCENARIO: run_acceptance_e2e,
+    LONG_OUTPUT_SCENARIO: run_long_output_reading_roles,
 }
 
 

@@ -1,6 +1,6 @@
 # Forgel E2E
 
-Eight end-to-end drivers live here:
+Nine end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
@@ -8,6 +8,8 @@ Eight end-to-end drivers live here:
   in `environment.yaml`.
 - `run_session_e2e.py` — the one-continuous-session gate declared in
   `environment.yaml`.
+- `run_control_e2e.py` — the separate-control-repository gate declared in
+  `environment.yaml`; it also declares the long-output delivery scenario.
 - `run_release_session_e2e.py` — the whole release behaviour proven in one
   interactive session, declared in `environment.yaml`.
 - `run_client_terminal_e2e.py` — the installed client on a real interactive
@@ -111,6 +113,27 @@ request that fails followed by one that is answered normally. The run closes its
 session processes on exit. Every check names what it observed and the transport
 it was observed on; the observations are the evidence recorded in
 `docs/engine-behaviour-audit.md`.
+
+## Control gate
+
+The fourth `e2e` command extracts the project control into a separate
+repository and drives a scripted task through planning, review, the internal
+alpha version, the audit, the version finalizer and publication. It declares
+the named scenarios `control_extraction` and `acceptance_e2e`, and
+`long_output_reaches_reading_roles`.
+
+The `long_output_reaches_reading_roles` scenario starts from its own fresh
+home, project and repository, so it runs alone or in any order with the same
+outcome and depends on no state another scenario produced. It drives a real
+task check command that exits non-zero with output far longer than any former
+character limit and ends with a distinctive failure summary at its tail. The
+reported observations state the exact tail failure summary the quality-check
+role received, and the exact tail failure summary the release audit role
+received in the page of the recorded output it requested from the real release
+audit. A run in which either role misses the tail is reported as failed, never
+as passed or skipped. Only the external model service is answered
+deterministically; the command execution, task quality checking and release
+audit are the product's own paths.
 
 ## Release session gate
 

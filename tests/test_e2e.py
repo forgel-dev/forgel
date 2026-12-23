@@ -414,14 +414,32 @@ class ProofRunContractTest(unittest.TestCase):
         driver = _driver("run_control_e2e")
         self.assertEqual(
             driver.scenario_selection(""),
-            ["control_extraction", "acceptance_e2e"],
+            [
+                "control_extraction",
+                "acceptance_e2e",
+                "long_output_reaches_reading_roles",
+            ],
+        )
+        self.assertIn(
+            "long_output_reaches_reading_roles", driver.SCENARIOS
+        )
+        self.assertIn(
+            "long_output_reaches_reading_roles", driver.SCENARIO_RUNNERS
         )
         self.assertEqual(
-            driver.scenario_selection("acceptance_e2e,control_extraction"),
-            ["acceptance_e2e", "control_extraction"],
+            driver.scenario_selection(
+                "acceptance_e2e,long_output_reaches_reading_roles,"
+                "control_extraction"
+            ),
+            [
+                "acceptance_e2e",
+                "long_output_reaches_reading_roles",
+                "control_extraction",
+            ],
         )
-        with self.assertRaises(Exception):
+        with self.assertRaises(Exception) as raised:
             driver.scenario_selection("unknown")
+        self.assertIn("unknown e2e scenario(s): unknown", str(raised.exception))
 
 
 class ProofRunReportTest(unittest.TestCase):
