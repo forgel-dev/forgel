@@ -41,7 +41,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_request_failures"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Native tool calling for the remaining model-using roles with a real-run regression check",
@@ -52,7 +57,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -61,11 +66,271 @@
     {
       "status": "running",
       "at": "2026-12-23T00:00:55+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T08:56:54+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T10:00:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T10:26:50+00:00"
     }
   ],
   "created_at": "2026-12-23T00:00:55+00:00",
-  "started_at": "2026-12-23T00:00:55+00:00",
-  "finished_at": "",
-  "result": {},
+  "started_at": "2026-12-23T10:00:00+00:00",
+  "finished_at": "2026-12-23T10:26:50+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-23T08:56:54+00:00",
+    "summary": "Diagnosed and repaired the cause of the failing unit check `test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline`, which failed on the `resume-human` probe with \"the daemon closed the connection before returning an outcome\".\n\nDiagnosis: the client received EOF because an accepted request could end with no outcome frame at all, and a single unexpected failure could stop the daemon that owes that outcome. Three concrete holes existed in the daemon request path, all contradicting the documented contract that every request is answered with a result or a structured error outcome:\n- `DaemonRequestServer.serve_pending` swallowed only `OSError` and closed the connection in its `finally` block; any other exception escaped the serving loop and ended the daemon process, dropping accepted/queued client connections (this is exactly how a waiting `resume` client sees EOF right after the daemon started new work).\n- `preemption.Controller._serve_request` caught `Exception` and closed the connection without replying when a request could not be carried out at a step boundary.\n- `run_daemon` did not guard its iteration, so one failing iteration killed the daemon, and `_begin_tracking` resolved the request's project with an unguarded ledger lookup, so an unreadable ledger failed an otherwise serviceable request.\n\nRepair:\n- Added `DaemonRequestServer.answer_failure`, which reports the failure as the contract's `internal_error` outcome; both `serve_pending` (OSError and any other exception, logged) and the preemption controller now answer the caller through it and keep serving.\n- `run_daemon` reports a failed iteration in the log and continues the loop instead of exiting.\n- Recording which project a request belongs to can no longer fail the request.\n\nAdded `tests/test_daemon_request_failures.py` (5 checks) proving: an internal failure while serving is reported as `internal_error` and the loop keeps serving the next request; an `OSError` while serving is reported instead of dropped; a ledger failure while tracking still serves the request; a request served at a preemption step boundary is answered on failure; a failed iteration is logged and the loop continues. These checks fail if the defect returns (the caller gets no outcome, or `run_daemon` raises).\n\nNo existing unit check was removed, skipped, disabled or weakened; no product behaviour of the release was reverted. Verified with the new tests, `tests.test_command_forwarding` (24 checks, including the previously failing one), `tests.test_daemon_api`, `tests.test_daemon_lock` and `tests.test_owner_message_interruption`.",
+    "files_changed": [
+      "src/forgel/daemon.py",
+      "src/forgel/forwarding.py",
+      "src/forgel/preemption.py",
+      "tests/test_daemon_request_failures.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15",
+          "--",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py",
+          "src/forgel/daemon.py",
+          "src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_diag_forwarding",
+          "-v"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_api",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_request_failures"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_daemon_request_failures.DaemonIterationFailureTest.test_a_failed_iteration_is_logged_and_the_loop_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_request_failures.DaemonIterationFailureTest.test_a_failed_iteration_is_logged_and_the_loop_continues\", \"type\": \"test_start\"}\npassed tests.test_daemon_request_failures.DaemonIterationFailureTest.test_a_failed_iteration_is_logged_and_the_loop_continues (0.029s)\nFORGEL_TEST_EVENT {\"duration\": 0.028959, \"status\": \"passed\", \"test\": \"tests.test_daemon_request_failures.DaemonIterationFailureTest.test_a_failed_iteration_is_logged_and_the_loop_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_a_ledger_failure_while_tracking_still_serves_the_request\", \"type\": \"test_start\"}\nrunning tests.test_daemon_request_failures.RequestFailureTest.test_a_ledger_failure_while_tracking_still_serves_the_request\npassed tests.test_daemon_request_failures.RequestFailureTest.test_a_ledger_failure_while_tracking_still_serves_the_request (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.049452, \"status\": \"passed\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_a_ledger_failure_while_tracking_still_serves_the_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_a_request_served_at_a_step_boundary_is_answered_on_failure\", \"type\": \"test_start\"}\nrunning tests.test_daemon_request_failures.RequestFailureTest.test_a_request_served_at_a_step_boundary_is_answered_on_failure\npassed tests.test_daemon_request_failures.RequestFailureTest.test_a_request_served_at_a_step_boundary_is_answered_on_failure (0.008s)\nFORGEL_TEST_EVENT {\"duration\": 0.008126, \"status\": \"passed\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_a_request_served_at_a_step_boundary_is_answered_on_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_an_internal_failure_is_reported_and_the_loop_keeps_serving\", \"type\": \"test_start\"}\nrunning tests.test_daemon_request_failures.RequestFailureTest.test_an_internal_failure_is_reported_and_the_loop_keeps_serving\npassed tests.test_daemon_request_failures.RequestFailureTest.test_an_internal_failure_is_reported_and_the_loop_keeps_serving (0.037s)\nFORGEL_TEST_EVENT {\"duration\": 0.036683, \"status\": \"passed\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_an_internal_failure_is_reported_and_the_loop_keeps_serving\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_an_os_error_while_serving_is_reported_not_dropped\", \"type\": \"test_start\"}\nrunning tests.test_daemon_request_failures.RequestFailureTest.test_an_os_error_while_serving_is_reported_not_dropped\npassed tests.test_daemon_request_failures.RequestFailureTest.test_an_os_error_while_serving_is_reported_not_dropped (0.033s)\nFORGEL_TEST_EVENT {\"duration\": 0.032588, \"status\": \"passed\", \"test\": \"tests.test_daemon_request_failures.RequestFailureTest.test_an_os_error_while_serving_is_reported_not_dropped\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 5 tests in 0.156s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 5, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The flaky unit check failed once in a full-suite run and passed in others; the diagnosis rests on the observed symptom (client reports the daemon closed the connection without an outcome) and on the code paths that produce it, which were reproduced deterministically in the new tests rather than by recreating the exact timing of the original run.",
+      "A request that cannot be carried out is reported as the contract's documented internal error outcome rather than by closing the connection."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 104,
+      "estimated_input_tokens": 18801241,
+      "provider_input_tokens": 23476461,
+      "provider_output_tokens": 64140,
+      "cache_hit_tokens": 23225600,
+      "cache_miss_tokens": 250861,
+      "estimated_tokens": 255941,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7c1465f03dffd86616644a643af2ad47b6403bc1",
+      "head": "708bf9366cf4e661f291d399cfec58e42a47b88d",
+      "commit": "708bf9366cf4e661f291d399cfec58e42a47b88d",
+      "commits": [
+        "708bf9366cf4e661f291d399cfec58e42a47b88d"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223000055_make-the-engine-unit-suite-green-for-thi.md"
+  },
   "request": ""
 }
