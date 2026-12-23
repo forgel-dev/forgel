@@ -23,6 +23,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from . import (
     activity,
+    command_output,
     conversation as conversation_store,
     tasks,
     test_wrapper,
@@ -1199,6 +1200,9 @@ def _tool_observation(
                         cwd=str(repo),
                     ),
                     diagnoser=diagnoser,
+                    preserve=command_output.CommandOutputStore.for_layout(
+                        layout
+                    ),
                 )
         except Exception as exc:  # noqa: BLE001 - a tool failure is evidence
             return f"cannot run: {exc}"
