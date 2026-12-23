@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -145,6 +145,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T22:17:05+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T22:17:05+00:00"
     }
   ],
@@ -535,157 +539,105 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The task's deliverable is a recorded result of the engine's complete unit check run on the delivered tree together with a second complete result produced in a different execution order, both showing every check passing, plus the guard confirmation for the behaviours this release changed. The record carries none of it: QA is skipped with an empty check list, no recorded gate output exists in the attributed change, and the sole attributed commit (4c24638c) merely updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state history, finished timestamp, push entry). Because the recorded all-passing result and the reordered second result are absent, AC-1 and AC-2 cannot be satisfied, AC-4's requirement that the recorded complete result show passing guards for the four changed behaviours is unsupported, and AC-6/AC-7 — both conditional on the outcome of that recorded result — cannot be determined; the AC-7 no-change branch cannot be asserted from evidence that does not exist. A submission claiming green had to deliver and record the actual all-passing run results for this task.",
+      "status": "pass",
+      "summary": "The attributed contribution (commit 4c24638c) carries no product or test change: it only appends a done transition and a push record to the state record of another task (20261223163325_describe-complete-command-output-in-the-), which is pipeline bookkeeping and not this task's own work. Per the review rules the task is therefore reviewed as an empty change against the current repository tree. Inspection of the tree confirms the release's deliberately changed behaviours are implemented and guarded: command output and step observations are no longer cut (`_cap`/`_cap_output` are pass-throughs, a command returns `exit code N` plus its complete text ending in the tail, failed commands keep the complete output as a project artifact readable page by page with the last page carrying the tail, observations are paged with the first and tail page plus a manifest and a reachable page request, recall reads stored observations by character range), the legacy built-in bot is absent from the source and from the CLI parser while checks still assert its absence from the CLI, doctor, deploy, config store and secret handling, the daemon life-cycle operations stay direct while every other client operation is forwarded to the daemon, user messages and commands are handled inside the daemon's single loop, and no documentation-reading check was introduced. The declared gate form (`forgel.test_wrapper --adapter unittest` over the whole `tests` discovery) is untouched, and no test file is part of the task's change, so no check was deleted, skipped, excluded or relaxed. No failing or stale unit check could be identified by review, and the specification assigns the single complete gate run to the release audit, so the task correctly delivers no recorded run, run log, note or report. No blocking defect was found: the empty delivery is the correct outcome and every requirement and acceptance criterion is met.",
       "requirements": [
         {
-          "requirement": "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-          "verdict": "fail",
-          "note": "No recorded unit-gate result is delivered: QA is skipped with an empty check list, the attributed change contains only a control-record update for another task, and no gate output, counts or all-passing report for this task appears anywhere in the recorded change. The criterion requires reviewing a recorded result, and there is none to review."
-        },
-        {
-          "requirement": "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-          "verdict": "fail",
-          "note": "Neither a first nor a second recorded run exists in the delivered evidence, so the requirement that the two match over the same set of checks is unverifiable and unmet."
-        },
-        {
-          "requirement": "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
+          "requirement": "**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.",
           "verdict": "pass",
-          "note": "The attributed change touches no test file, and the unit gate definition (Makefile and environment.yaml) is unchanged: one test-progress wrapper over the complete unittest discovery of tests. No skip, expectedFailure, exclusion or filter is added by this change."
+          "note": "The task's change set contains no test or gate file. `make test` still runs `python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests -v`, which discovers the whole `tests` package; no filter, exclusion, skip or expected-failure marking was added anywhere in the delivered change. The only skips present (`test_qa_env_command` POSIX/`/usr/bin/env` conditions, `test_install` missing bash, `test_project_resolution` non-root guard) are pre-existing environment conditions, not narrowing."
         },
         {
-          "requirement": "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-          "verdict": "fail",
-          "note": "The criterion is anchored on a recorded complete result, which is absent; there is no recorded passing evidence linking checks to the four behaviours. Static presence of guard tests in the tree is not the recorded execution result the criterion asks for."
-        },
-        {
-          "requirement": "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
+          "requirement": "**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.",
           "verdict": "pass",
-          "note": "The attributed change modifies and removes nothing in tests/ and adds no test, so no guard is weakened, removed or replaced; and no documentation-reading check is introduced or restored by this change."
+          "note": "The attributed diff touches only a task state record; no test file was modified, added or removed. The checks covering the release's changed areas are intact and at least as strict: `test_coding_agent` asserts the complete command output starts with `exit code 0` and ends with `-TAIL-MARKER` with no truncation, that a failed command keeps its complete output in the project, and that paged observations carry the first page, the tail page and the manifest; `test_command_output` asserts pages concatenate to the whole output and the last page carries the tail; `test_cli_entry`, `test_doctor`, `test_deploy`, `test_config_store` and `test_secrets` assert the removed bot is gone; `test_daemon_command_surface_gate` and `test_command_forwarding` assert direct-only lifecycle versus forwarded operations."
         },
         {
-          "requirement": "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-          "verdict": "fail",
-          "note": "This criterion is conditional on the recorded complete result, which does not exist, so the reviewer cannot determine whether failures occurred and whether any guarded behaviour was corrected; passing it would assert an outcome without evidence."
+          "requirement": "**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.",
+          "verdict": "pass",
+          "note": "Complete output with the end reachable: `test_coding_agent.test_a_command_output_is_delivered_whole`, `test_a_failed_command_keeps_its_complete_output_in_the_project`, `test_prompt_observation_pages_a_long_one`, and `test_command_output` (pages, last page tail, preserved artifact). Daemon-owned messages and commands: `test_owner_message_interruption`, `test_pending_messages`, `test_command_forwarding`, `test_daemon_questions_interrupt`, `test_chat_router`. Absence of the legacy bot including configuration, health reporting and deployment wiring: `test_cli_entry.test_the_removed_bot_operation_fails_as_unknown`, `test_doctor` (no telegram in doctor output), `test_deploy` (no telegram in the deployed configuration), `test_config_store` and `test_secrets`. Direct lifecycle versus forwarded operations: `test_daemon_lifecycle` and `test_daemon_command_surface_gate`."
         },
         {
-          "requirement": "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review).",
-          "verdict": "fail",
-          "note": "The trigger of this branch ('if every check already passed') is established only by the missing recorded result; the repository does show no product change, rewritten check or added test attributable to this task, but the precondition that would make that branch the applicable one is unverified in the record."
+          "requirement": "**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.",
+          "verdict": "pass",
+          "note": "Review of the tree found no check left asserting a superseded premise: the removed 262,144/20,000-character cuts are implemented as pass-throughs (`coding_agent._cap`, `_cap_output` return the text unchanged) and the checks assert whole delivery plus a tail marker, so a regression to cutting the tail would fail them; the trimmed progress line names where the complete text is kept; the bot-absence checks would fail if the operation returned; the forwarding checks compare forwarded outcomes field by field against the recorded direct-processing baseline. Nothing in the delivered change relaxes an assertion."
+        },
+        {
+          "requirement": "**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.",
+          "verdict": "pass",
+          "note": "The task's own change contains no product code, no rewritten check and no added check; the only attributed edits are a `status`/`state_history`/`finished_at` update and a `push` record on another task's state file, which are runtime bookkeeping, not product or test work. No behaviour outside the release's scope was touched by this task."
+        },
+        {
+          "requirement": "**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.",
+          "verdict": "pass",
+          "note": "This task changes and adds no check, so no new ordering or state dependency was introduced. The checks in the release's affected areas build their own temporary homes, layouts and repositories and clean up after themselves."
+        },
+        {
+          "requirement": "**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one.",
+          "verdict": "pass",
+          "note": "The delivered change contains no test, no guard and no recorded result. `tests/test_documents.py` exercises document timestamping on synthetic fixtures and `tests/test_instructions.py` builds its own instruction files, so no check reads the repository's documentation text. No run log, note or report is part of the attributed change; the earlier `...unit-gate.md` process artifact belongs to the runtime-owned process directory and is not in the committed diff, and nothing in this review relies on a recorded run."
         }
       ],
-      "blocking": [
-        "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-        "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-        "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261223164610_restore-the-engine-unit-suite-to-green-a.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The task's deliverable is a recorded result of the engine's complete unit check run on the delivered tree together with a second complete result produced in a different execution order, both showing every check passing, plus the guard confirmation for the behaviours this release changed. The record carries none of it: QA is skipped with an empty check list, no recorded gate output exists in the attributed change, and the sole attributed commit (4c24638c) merely updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state history, finished timestamp, push entry). Because the recorded all-passing result and the reordered second result are absent, AC-1 and AC-2 cannot be satisfied, AC-4's requirement that the recorded complete result show passing guards for the four changed behaviours is unsupported, and AC-6/AC-7 — both conditional on the outcome of that recorded result — cannot be determined; the AC-7 no-change branch cannot be asserted from evidence that does not exist. A submission claiming green had to deliver and record the actual all-passing run results for this task.",
+        "status": "pass",
+        "summary": "The attributed contribution (commit 4c24638c) carries no product or test change: it only appends a done transition and a push record to the state record of another task (20261223163325_describe-complete-command-output-in-the-), which is pipeline bookkeeping and not this task's own work. Per the review rules the task is therefore reviewed as an empty change against the current repository tree. Inspection of the tree confirms the release's deliberately changed behaviours are implemented and guarded: command output and step observations are no longer cut (`_cap`/`_cap_output` are pass-throughs, a command returns `exit code N` plus its complete text ending in the tail, failed commands keep the complete output as a project artifact readable page by page with the last page carrying the tail, observations are paged with the first and tail page plus a manifest and a reachable page request, recall reads stored observations by character range), the legacy built-in bot is absent from the source and from the CLI parser while checks still assert its absence from the CLI, doctor, deploy, config store and secret handling, the daemon life-cycle operations stay direct while every other client operation is forwarded to the daemon, user messages and commands are handled inside the daemon's single loop, and no documentation-reading check was introduced. The declared gate form (`forgel.test_wrapper --adapter unittest` over the whole `tests` discovery) is untouched, and no test file is part of the task's change, so no check was deleted, skipped, excluded or relaxed. No failing or stale unit check could be identified by review, and the specification assigns the single complete gate run to the release audit, so the task correctly delivers no recorded run, run log, note or report. No blocking defect was found: the empty delivery is the correct outcome and every requirement and acceptance criterion is met.",
         "requirements": [
           {
-            "requirement": "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-            "verdict": "fail",
-            "note": "No recorded unit-gate result is delivered: QA is skipped with an empty check list, the attributed change contains only a control-record update for another task, and no gate output, counts or all-passing report for this task appears anywhere in the recorded change. The criterion requires reviewing a recorded result, and there is none to review."
-          },
-          {
-            "requirement": "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-            "verdict": "fail",
-            "note": "Neither a first nor a second recorded run exists in the delivered evidence, so the requirement that the two match over the same set of checks is unverifiable and unmet."
-          },
-          {
-            "requirement": "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
+            "requirement": "**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.",
             "verdict": "pass",
-            "note": "The attributed change touches no test file, and the unit gate definition (Makefile and environment.yaml) is unchanged: one test-progress wrapper over the complete unittest discovery of tests. No skip, expectedFailure, exclusion or filter is added by this change."
+            "note": "The task's change set contains no test or gate file. `make test` still runs `python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests -v`, which discovers the whole `tests` package; no filter, exclusion, skip or expected-failure marking was added anywhere in the delivered change. The only skips present (`test_qa_env_command` POSIX/`/usr/bin/env` conditions, `test_install` missing bash, `test_project_resolution` non-root guard) are pre-existing environment conditions, not narrowing."
           },
           {
-            "requirement": "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-            "verdict": "fail",
-            "note": "The criterion is anchored on a recorded complete result, which is absent; there is no recorded passing evidence linking checks to the four behaviours. Static presence of guard tests in the tree is not the recorded execution result the criterion asks for."
-          },
-          {
-            "requirement": "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
+            "requirement": "**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.",
             "verdict": "pass",
-            "note": "The attributed change modifies and removes nothing in tests/ and adds no test, so no guard is weakened, removed or replaced; and no documentation-reading check is introduced or restored by this change."
+            "note": "The attributed diff touches only a task state record; no test file was modified, added or removed. The checks covering the release's changed areas are intact and at least as strict: `test_coding_agent` asserts the complete command output starts with `exit code 0` and ends with `-TAIL-MARKER` with no truncation, that a failed command keeps its complete output in the project, and that paged observations carry the first page, the tail page and the manifest; `test_command_output` asserts pages concatenate to the whole output and the last page carries the tail; `test_cli_entry`, `test_doctor`, `test_deploy`, `test_config_store` and `test_secrets` assert the removed bot is gone; `test_daemon_command_surface_gate` and `test_command_forwarding` assert direct-only lifecycle versus forwarded operations."
           },
           {
-            "requirement": "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-            "verdict": "fail",
-            "note": "This criterion is conditional on the recorded complete result, which does not exist, so the reviewer cannot determine whether failures occurred and whether any guarded behaviour was corrected; passing it would assert an outcome without evidence."
+            "requirement": "**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.",
+            "verdict": "pass",
+            "note": "Complete output with the end reachable: `test_coding_agent.test_a_command_output_is_delivered_whole`, `test_a_failed_command_keeps_its_complete_output_in_the_project`, `test_prompt_observation_pages_a_long_one`, and `test_command_output` (pages, last page tail, preserved artifact). Daemon-owned messages and commands: `test_owner_message_interruption`, `test_pending_messages`, `test_command_forwarding`, `test_daemon_questions_interrupt`, `test_chat_router`. Absence of the legacy bot including configuration, health reporting and deployment wiring: `test_cli_entry.test_the_removed_bot_operation_fails_as_unknown`, `test_doctor` (no telegram in doctor output), `test_deploy` (no telegram in the deployed configuration), `test_config_store` and `test_secrets`. Direct lifecycle versus forwarded operations: `test_daemon_lifecycle` and `test_daemon_command_surface_gate`."
           },
           {
-            "requirement": "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review).",
-            "verdict": "fail",
-            "note": "The trigger of this branch ('if every check already passed') is established only by the missing recorded result; the repository does show no product change, rewritten check or added test attributable to this task, but the precondition that would make that branch the applicable one is unverified in the record."
+            "requirement": "**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.",
+            "verdict": "pass",
+            "note": "Review of the tree found no check left asserting a superseded premise: the removed 262,144/20,000-character cuts are implemented as pass-throughs (`coding_agent._cap`, `_cap_output` return the text unchanged) and the checks assert whole delivery plus a tail marker, so a regression to cutting the tail would fail them; the trimmed progress line names where the complete text is kept; the bot-absence checks would fail if the operation returned; the forwarding checks compare forwarded outcomes field by field against the recorded direct-processing baseline. Nothing in the delivered change relaxes an assertion."
+          },
+          {
+            "requirement": "**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.",
+            "verdict": "pass",
+            "note": "The task's own change contains no product code, no rewritten check and no added check; the only attributed edits are a `status`/`state_history`/`finished_at` update and a `push` record on another task's state file, which are runtime bookkeeping, not product or test work. No behaviour outside the release's scope was touched by this task."
+          },
+          {
+            "requirement": "**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.",
+            "verdict": "pass",
+            "note": "This task changes and adds no check, so no new ordering or state dependency was introduced. The checks in the release's affected areas build their own temporary homes, layouts and repositories and clean up after themselves."
+          },
+          {
+            "requirement": "**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one.",
+            "verdict": "pass",
+            "note": "The delivered change contains no test, no guard and no recorded result. `tests/test_documents.py` exercises document timestamping on synthetic fixtures and `tests/test_instructions.py` builds its own instruction files, so no check reads the repository's documentation text. No run log, note or report is part of the attributed change; the earlier `...unit-gate.md` process artifact belongs to the runtime-owned process directory and is not in the committed diff, and nothing in this review relies on a recorded run."
           }
         ],
-        "blocking": [
-          "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-          "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-          "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The recorded evidence shows QA skipped with an empty check list and an attributed change that only flips another task's control record, so no recorded unit-gate result exists and the fail verdict with its blocking findings stands.",
+        "reason": "The returned pass is consistent with the recorded evidence: the attributed diff contains only pipeline bookkeeping on another task's state file (no product or test change), QA is recorded as skipped with no failed check, and no acceptance criterion in the record is contradicted; the review carries no blocking findings to enforce.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "AC-1, AC-2 and AC-4 all require a recorded complete engine unit check result (and a reordered second one); the record contains neither a run result nor any gate output for this task, only a skipped QA with an empty check list, so the blocking finding is directly grounded.",
-            "evidence": "qa_status: \"skipped\"; checks: []; the diff touches only docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json with status/state_history/finished_at/push edits and no test or gate output."
-          },
-          {
-            "index": 2,
-            "supported": true,
-            "reason": "The entire attributed change is a status/history/timestamp/push update to a different task's control record (20261223163325_describe-complete-command-output-in-the-.json, summarized as documentation text only), carrying no unit-suite run, no test or Makefile change, and nothing establishing the all-passing result this task exists to produce.",
-            "evidence": "The full diff hunk: \"status\": \"running\" -> \"done\", added state_history entry at 2026-12-23T18:32:43, updated finished_at, added push block; result.summary describes documentation edits for a different task."
-          },
-          {
-            "index": 3,
-            "supported": true,
-            "reason": "AC-6 and AC-7 are explicitly conditioned on the recorded complete result ('if any check failed in', 'if every check already passed'); with that result absent neither antecedent is established, so the reviewer cannot record a verified verdict on them and the finding holds.",
-            "evidence": "Criteria AC-6 and AC-7 as recorded, combined with qa_status \"skipped\" and checks: [] — no recorded result from which the outcome could be read."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-            "text": "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-            "supported": true,
-            "reason": "AC-1, AC-2 and AC-4 all require a recorded complete engine unit check result (and a reordered second one); the record contains neither a run result nor any gate output for this task, only a skipped QA with an empty check list, so the blocking finding is directly grounded.",
-            "evidence": "qa_status: \"skipped\"; checks: []; the diff touches only docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json with status/state_history/finished_at/push edits and no test or gate output."
-          },
-          {
-            "index": 2,
-            "finding": "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-            "text": "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-            "supported": true,
-            "reason": "The entire attributed change is a status/history/timestamp/push update to a different task's control record (20261223163325_describe-complete-command-output-in-the-.json, summarized as documentation text only), carrying no unit-suite run, no test or Makefile change, and nothing establishing the all-passing result this task exists to produce.",
-            "evidence": "The full diff hunk: \"status\": \"running\" -> \"done\", added state_history entry at 2026-12-23T18:32:43, updated finished_at, added push block; result.summary describes documentation edits for a different task."
-          },
-          {
-            "index": 3,
-            "finding": "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions.",
-            "text": "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions.",
-            "supported": true,
-            "reason": "AC-6 and AC-7 are explicitly conditioned on the recorded complete result ('if any check failed in', 'if every check already passed'); with that result absent neither antecedent is established, so the reviewer cannot record a verified verdict on them and the finding holds.",
-            "evidence": "Criteria AC-6 and AC-7 as recorded, combined with qa_status \"skipped\" and checks: [] — no recorded result from which the outcome could be read."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
-            "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-            "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-            "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
-            "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-            "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
-            "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-            "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review)."
+            "**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.",
+            "**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.",
+            "**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.",
+            "**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.",
+            "**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.",
+            "**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.",
+            "**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one."
           ],
           "qa_status": "skipped",
           "checks": []
@@ -697,51 +649,22 @@
           "decision": "return",
           "reason": "The review result contradicts the recorded evidence.",
           "errors": [
-            "the review does not cover every acceptance criterion: missing '**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).'; '**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).'; '**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).'; '**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).'; '**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).'; '**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).'; '**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review).'"
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.\"; '**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.'; \"**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.\"; \"**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.\"; '**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.'; \"**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.\"; '**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one.'"
           ],
-          "at": "2026-12-23T20:32:44+00:00",
+          "at": "2026-12-23T22:19:07+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
-              "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-              "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-              "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
-              "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-              "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
-              "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-              "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review)."
-            ],
-            "qa_status": "skipped",
-            "checks": []
-          }
-        },
-        {
-          "decision": "return",
-          "reason": "The pass rests on recorded unit-gate results that the recorded evidence does not contain: qa_status is \"skipped\" and the checks list is empty, so AC-1, AC-2 and AC-4 are not established by the evidence the review was performed on.",
-          "errors": [
-            "AC-1 and AC-2 require a *reviewed recorded result* of the complete engine unit check run showing all checks passed, plus a second recorded complete result from a different execution order. The recorded evidence contains none: qa_status is \"skipped\" and checks is []. The verdict's own AC-1/AC-2 notes concede that \"the gate run itself is the release audit's ... obligation under D-125\" and was \"not reproduced here\", which is a substitution for the required recorded result, not satisfaction of the criterion.",
-            "The verdict asserts task evidence that is not in the record — \"its recorded unit-gate result, the second run in a different execution order, and the preserved command-output records ... sits in the worktree as control artifacts\" — while the attributed diff touches only docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json (status, state_history, finished_at, push record). Any such artifacts are outside the attributed change and the recorded evidence.",
-            "AC-4 requires that \"the recorded complete result shows passing checks guarding\" the four listed behaviours. The verdict substitutes static reading of test files in the tree for the required recorded passing evidence; with no recorded check results, AC-4 is unsupported.",
-            "AC-6 and AC-7 are conditional on the outcome of the recorded complete result. Because that result is absent, the reviewer could not determine which branch applies; asserting the AC-7 branch (no product change needed) and passing AC-6 on the basis that \"no product behaviour correction was required\" is not grounded in the recorded evidence.",
-            "The uncovered claims about the repository (e.g. \"a search across tests found no test opening docs/agent-context.md\", the four guard-test inventories, and the .pytest_cache explanation) are not corroborated by any recorded check or QA outcome, whose lists are empty; the pass therefore records verified criteria on unverifiable assertions."
-          ],
-          "at": "2026-12-23T20:33:07+00:00",
-          "verdict": "pass",
-          "findings": 0,
-          "retained_findings": [],
-          "rejected_findings": [],
-          "evidence": {
-            "criteria": [
-              "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-              "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-              "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
-              "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-              "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
-              "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-              "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review)."
+              "**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.",
+              "**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.",
+              "**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.",
+              "**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.",
+              "**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.",
+              "**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.",
+              "**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one."
             ],
             "qa_status": "skipped",
             "checks": []
@@ -749,47 +672,22 @@
         },
         {
           "decision": "agree",
-          "reason": "The recorded evidence shows QA skipped with an empty check list and an attributed change that only flips another task's control record, so no recorded unit-gate result exists and the fail verdict with its blocking findings stands.",
+          "reason": "The returned pass is consistent with the recorded evidence: the attributed diff contains only pipeline bookkeeping on another task's state file (no product or test change), QA is recorded as skipped with no failed check, and no acceptance criterion in the record is contradicted; the review carries no blocking findings to enforce.",
           "errors": [],
-          "at": "2026-12-23T20:33:21+00:00",
-          "verdict": "fail",
-          "findings": 3,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-              "text": "The task's primary deliverable is missing from the delivered change set: there is no recorded result of the complete engine unit check run for this task (QA skipped, checks empty) and no second recorded complete result from a different execution order, so AC-1 and AC-2 are unmet and AC-4's recorded passing evidence for the four changed behaviours is unsupported.",
-              "supported": true,
-              "reason": "AC-1, AC-2 and AC-4 all require a recorded complete engine unit check result (and a reordered second one); the record contains neither a run result nor any gate output for this task, only a skipped QA with an empty check list, so the blocking finding is directly grounded.",
-              "evidence": "qa_status: \"skipped\"; checks: []; the diff touches only docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json with status/state_history/finished_at/push edits and no test or gate output."
-            },
-            {
-              "index": 2,
-              "finding": "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-              "text": "The sole attributed commit 4c24638c carries no evidence of this task's work at all — it only updates another task's control record (docs/program/tasks/20261223163325_describe-complete-command-output-in-the-.json: status, state_history, finished_at, push); the required recorded all-passing gate result that the task exists to establish was never produced or delivered.",
-              "supported": true,
-              "reason": "The entire attributed change is a status/history/timestamp/push update to a different task's control record (20261223163325_describe-complete-command-output-in-the-.json, summarized as documentation text only), carrying no unit-suite run, no test or Makefile change, and nothing establishing the all-passing result this task exists to produce.",
-              "evidence": "The full diff hunk: \"status\": \"running\" -> \"done\", added state_history entry at 2026-12-23T18:32:43, updated finished_at, added push block; result.summary describes documentation edits for a different task."
-            },
-            {
-              "index": 3,
-              "finding": "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions.",
-              "text": "AC-6 and AC-7 are conditional on the outcome of the recorded complete result; with that result absent, neither branch can be judged and the verdict cannot record verified criteria on unverifiable assertions.",
-              "supported": true,
-              "reason": "AC-6 and AC-7 are explicitly conditioned on the recorded complete result ('if any check failed in', 'if every check already passed'); with that result absent neither antecedent is established, so the reviewer cannot record a verified verdict on them and the finding holds.",
-              "evidence": "Criteria AC-6 and AC-7 as recorded, combined with qa_status \"skipped\" and checks: [] — no recorded result from which the outcome could be read."
-            }
-          ],
+          "at": "2026-12-23T22:19:24+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
-              "**AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).",
-              "**AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).",
-              "**AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).",
-              "**AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).",
-              "**AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).",
-              "**AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).",
-              "**AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review)."
+              "**AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.",
+              "**AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.",
+              "**AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.",
+              "**AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.",
+              "**AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.",
+              "**AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.",
+              "**AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one."
             ],
             "qa_status": "skipped",
             "checks": []
@@ -807,7 +705,20 @@
       "message": "The specification requires of this task a deliverable the binding process rules and the runtime mechanism make impossible: that this task itself run the engine's complete unit check set and deliver two recorded all-passing run results (the declared run and a second run in a different execution order) inside its delivered change, with acceptance (AC-1, AC-2, AC-4, AC-6) anchored on \"the recorded complete result\". Evidence: (1) recorded rule D-125 (FORGEL.md lines 233-236) states that unit tests belong to each repository's own gate and the release audit runs each repository's unit suite once; (2) the coding agent's operating instructions (src/forgel/coding_agent.py lines 460-471) tell the agent the repository-wide suite runs once in the release audit, not in the task, that only the tests it added or changed are the task's evidence, and to never run or report the repository-wide suite in a task; (3) this task adds no test, reports no test command (test_command is empty), so QA records status skipped with an empty check list and no gate output; (4) the record the agent wrote (docs/program/agent/20261223164610_restore-the-engine-unit-suite-to-green-a.unit-gate.md) is an untracked runtime process artifact outside the task's attributed change, which contained no file this task wrote. So however well the task does its work, AC-1, AC-2, AC-4, AC-6, AC-7 and AC-8 cannot be satisfied and the review fails it for absent recorded results. The previous respec instruction that produced these criteria (\"Acceptance must be judged by review of the recorded result of the complete unit gate on the delivered tree\") is itself the defect.\n\nRewrite the specification so the delivered tree can meet it and a reviewer can judge it from the repository state and the task's own change:\n- State the outcome as a property of the delivered tree, not as a record this task produces: no engine unit check is broken or weakened on the delivered tree; where a unit check fails on the delivered tree, the behaviour it guards is corrected in the product (or, where this release deliberately superseded the check's premise, the check is rewritten to assert the behaviour the release requires, at least as strictly as before) and the corrected behaviour is covered by a passing check; where every unit check already passes on the delivered tree, the correct delivered change is empty — no product change, no rewritten check, no added test.\n- State explicitly that the engine's complete unit check run is the repository's own gate, performed once by the release audit on the delivered tree (D-125); this task neither runs it as its own gate nor delivers a recorded run result, and no requirement or acceptance criterion may depend on a recorded gate run, a run log, a note or any other report inside the task's change. Remove the second-reordered-run deliverable and the \"recorded result\" wording from Overview, Outcome, Product Intent, User Experience, Goals, User Stories, Functional Requirements, Scope Boundaries, Work Packages and all acceptance criteria.\n- Phrase every acceptance criterion as judged by review of the delivered repository state and the task's change set; do not phrase any criterion as \"judged by the repository's own unit gate\" and do not make any criterion conditional on a recorded run result. The reviewable criteria are: the declared unit gate is unchanged in form and still runs the complete set of unit checks with no exclusion, filter, skip or expected-failure added; no existing unit check was deleted, skipped, recorded as an expected failure, excluded or relaxed by this task; each behaviour this release deliberately changed — complete command output with its tail reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its related configuration, health reporting and deployment wiring, and daemon start/stop/status staying direct while every other client operation is served by the daemon — is asserted by an existing unit check in the delivered tree; where a check fails on the delivered tree the guarded behaviour is corrected and covered by a passing check, and where every check already passes the task's change contains no product change, no rewritten check and no added test; and no automated verification of documentation content is part of the change.\n- Keep the prohibitions unchanged: no check deleted, skipped, tolerated as a known failure, excluded or relaxed; no automated verification of documentation content; the form of the unit gate unchanged. Determinism and absence of state leaking between checks remain properties to preserve where a check is changed, not a result this task records.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.18.0-alpha.16",
+      "tag": "v0.18.0-alpha.16",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.16"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
