@@ -269,6 +269,20 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.17.0] - 2026-12-23
+
+### Added
+
+- Move the adoption, repository-init and dependency roles onto native tool calling — The adoption, repository-initialisation and dependency roles declare their stage-allowed actions through the provider's native tool-calling surface and execute structured calls, keeping the JSON/text path as fallback and leaving the existing native paths untouched.
+- Move the quality check and completeness decision onto native tool calling — Both gates that judge a task's checks and whether a release is complete declare their stage-allowed actions as native tools and execute structured calls, keeping the JSON/text fallback and the existing native paths, so neither gate relies on markup or fixed JSON produced as prose.
+- Move the release auditor onto native tool calling — The release auditor declares the actions valid at its stage through the provider's native tool-calling surface and executes the structured calls it returns, keeping the JSON/text answer path as fallback for models and services without tool support, so a release audit no longer depends on the model emitting a fixed JSON shape in free text; the existing native paths of the coding agent, controller and chat agent stay unchanged and no retry counter is added.
+- Move the release train and prerelease roles onto native tool calling — The release train and the prerelease role declare the actions valid at their stages through native tool calling and execute structured calls, with the JSON/text path kept as fallback and the existing native paths unchanged, so release preparation and version handling do not depend on text-encoded responses.
+- Move the task reviewer onto native tool calling — The independent task reviewer declares its stage-allowed review actions as native tools and executes structured tool calls, with the JSON/text path preserved as fallback and the existing native paths left in force, so task review verdicts no longer depend on guessed JSON or tool markup in text.
+- Move the watchdog judge and selection agent onto native tool calling — The liveness judge and the selection agent that chooses the next release declare their stage-allowed actions as native tools and execute structured calls with the JSON/text fallback preserved; the selection agent keeps choosing only by the dependency, continuation and importance information already recorded on releases and roadmap entries, falling through to the next criterion and finally to queue order when a criterion cannot be judged.
+- Prove in a real run and an end-to-end check that no converted role falls back to markup or fixed JSON — A real run of the converted roles together with a declared end-to-end scenario, deterministic and state-isolated per the binding e2e rules, drives the release auditor, task reviewer, release train, prerelease, adoption, repository-init, dependency, watchdog judge, selection agent, quality check and completeness decision with native tools offered and fails when any of them answers with tool markup or text-encoded JSON instead of structured calls; the real-model run is recorded as evidence in the task report.
+- Make the engine unit suite green for this release — The engine repository's unit tests must all pass with this release's change set: a failing unit test is diagnosed and its cause fixed, so the release's unit gate is green. No existing test may be deleted, skipped or weakened to obtain the result.
+
+
 ## [0.16.0] - 2026-12-22
 
 ### Added
