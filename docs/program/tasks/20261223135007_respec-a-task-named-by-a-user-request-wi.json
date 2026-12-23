@@ -111,7 +111,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -144,6 +144,10 @@
     {
       "status": "done",
       "at": "2026-12-23T18:13:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T18:13:03+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
@@ -487,7 +491,7 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
+          "command": "python3 -m unittest tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -508,7 +512,7 @@
         },
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
+          "command": "python3 -m unittest tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -523,241 +527,121 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change completes the task-respecification branch of owner-message routing without duplicating existing machinery. The chat agent is told it can resolve a task by id, title or content and receives the queued tasks in order in its live work state, so it can name the right task while work is suspended. The shared respecification path now reports the outcome per state — the running task continues from the step it reached, a queued task stays queued — and the coding agent re-reads the task record at both step boundaries and injects the new requirements, acceptance and current specification into the live session, so the running attempt continues from where it stopped without restart, requeue or a repeated step. Content-based resolution falls back only when no title or summary matches and still refuses ambiguous references; unmatched and ambiguous references change nothing and are reported. Confinement (no other task, release, plan, roadmap or sizing change) is asserted. Both the current-task and the queued-task cases have unit tests over the real daemon/operation path plus a declared real end-to-end scenario driving two real engine messages against a running daemon with a real project, repository and records (only the external model answers are scripted), with deterministic facts and a stable signature. No test was removed, skipped or weakened. Non-blocking notes: the second exact-match recomputation in the content branch of resolve_task is unreachable dead code, the requirements update can be appended between two tool calls of one batch (the same pattern the existing repeat warning uses), and a respec of a task whose status is review still requeues it — pre-existing behaviour of the shared operation, outside the stated scope.",
+      "summary": "The attributed change completes the task-respecification branch of owner-message routing and proves both the current-task and queued-task cases. Task reference resolution now also matches a task through its own content (requirements, acceptance, constraints and specification document) while still preferring an exact title/summary match and still refusing to guess between several matches; the respecification reply states what actually happened to each status (current task continues from the step it reached, queued task stays queued, paused stays paused); the Live work state lists the queued tasks in queue order so the chat agent can name one; the chat agent prompts and the runtime action schema tell it to name the task by id, title or content and never to start or restart it; and the coding agent picks up rewritten requirements at a turn boundary of the running session and continues under them without restarting or repeating a step, keeping tool-call message ordering intact. Nothing outside the named task is touched, an unmatched or ambiguous reference changes nothing and is reported, no existing check is removed or weakened, and the declared real end-to-end scenario runs the real daemon and the real engine command against real records with only the external model provider scripted, on a fresh per-scenario state with deterministic assertions; QA reports the repository and environment gates passing. Two minor, non-blocking notes: the reply branch for a finished task that is requeued says it \"stays queued\", which is slightly imprecise wording; and content matching reads each task's specification document on every resolution attempt, which is only a cost consideration.",
       "requirements": [
         {
           "requirement": "**AC-1**: With work in progress, a requirements-change message from the owner is taken up at the next step boundary and answered while the task in progress is still running, background work is suspended only for the handling, and no task is aborted or restarted.",
           "verdict": "pass",
-          "note": "The task relies on the existing step-boundary checkpoint; the running task keeps status 'running' and its started_at, and the tests and the declared e2e scenario assert the answer is produced while the task is still running, with one 'running' entry in state_history and the same started_at."
+          "note": "tests/test_owner_message_interruption.py asserts the running task is still 'running' when the reply is produced and later completes done; the end-to-end scenario asserts the daemon log order of 'an owner message was taken up at a step boundary' before 'background work resumes from the step it reached'. The suspension itself is pre-existing machinery this task relies on, as its scope states."
         },
         {
           "requirement": "**AC-2**: The task whose requirements are rewritten is exactly the one the owner named — the task in progress, a queued task, or a task identified through its title or its content — and no other task's requirements are rewritten.",
           "verdict": "pass",
-          "note": "tasks.resolve_task falls back to task content (requirements, acceptance, constraints and the task specification document) only when no title or summary matches, preferring a unique exact match and refusing ambiguity; the agent prompts and the tool schema state that the task reference may be an id, title or content."
+          "note": "tasks.resolve_task now falls back to the task's own text (title, summary, requirements, acceptance, constraints and specification document) after an exact title/summary match and raises an ambiguity error instead of guessing; tests/test_tasks.py covers resolution by requirement and specification content and by ambiguity. tests/test_runtime_ops.py and tests/test_owner_message_interruption.py assert only the named task changes."
         },
         {
           "requirement": "**AC-3**: After a request that changes the requirements of the task in progress, that task finishes under its rewritten requirements with no restart, no requeue and no repeated step.",
           "verdict": "pass",
-          "note": "coding_agent refreshes the task record at the step boundary and appends the new requirements, acceptance, constraints and current specification to the live session; tests assert two coding calls, a transcript holding only the step reached before the change, the same started_at and the new terms in the second coding prompt."
+          "note": "CodingAgent refreshes the task record it follows inside the running session and injects the requirements now in force at the turn boundary; tests assert one model call per turn, tool results stay adjacent to their tool calls, the earlier action transcript is unchanged (one read_file), and the end-to-end scenario asserts a single write_file across two coding calls and one completion."
         },
         {
           "requirement": "**AC-4**: The requirements and acceptance criteria recorded for the task are the owner's stated ones and no longer the replaced ones.",
           "verdict": "pass",
-          "note": "_rewrite_specification replaces the record's requirements, acceptance, work packages, constraints and external dependencies from the rewritten specification and commits the artefacts; tests assert the old requirement is gone from both the record and the document."
+          "note": "The respecification writes the rewritten specification document and stores its requirements, acceptance, constraints and work packages on the task; tests assert the stored values equal the rewritten specification and the replaced requirement is absent."
         },
         {
           "requirement": "**AC-5**: After a request that changes the requirements of a queued task, that task is still queued with the rewritten requirements, is not started, and keeps its position and the queue order.",
           "verdict": "pass",
-          "note": "A pending task is not started by the operation; tests assert status pending, order unchanged, started_at empty, and that next_pending_task returns the same task with the same schedule key."
+          "note": "The reply branch for a queued task leaves the record untouched apart from the specification fields; tests assert pending status, unchanged order, empty started_at, unchanged schedule key and next pending task, and the end-to-end scenario asserts the queued task is still pending at order 2 with the new requirement recorded."
         },
         {
           "requirement": "**AC-6**: The task that was in progress resumes from the step it reached and completes after the handling, and the respecified queued task is not run ahead of it.",
           "verdict": "pass",
-          "note": "Asserted in the daemon-level tests and the declared e2e scenario: the current task completes without restart, and the queued task's new requirements do not reach the running session's prompt."
+          "note": "The daemon test asserts the running task's started_at is unchanged, its transcript contains only the earlier action, it finishes done, and the queued task remains the next pending task; the end-to-end scenario asserts the current task completes with the coding session continuing under the new requirements."
         },
         {
           "requirement": "**AC-7**: After a respecification, every other task's requirements, status, result and position, the current release, its plan and the roadmap are unchanged, no task is created, and no planning or volume sizing starts.",
           "verdict": "pass",
-          "note": "Tests compare the untouched task, the release record, the product/roadmap file and the task-id set before and after; the e2e scenario additionally asserts the release task list and order are unchanged."
+          "note": "tests/test_runtime_ops.py compares the sibling task record, the release record and the product description before and after; the end-to-end scenario compares the whole task id set, all orders, the product file bytes and the release status, title, plan_id and task list; the daemon test compares the untouched later task and the roadmap."
         },
         {
           "requirement": "**AC-8**: A request naming a task that matches none or several changes nothing and the owner is told that the request was not carried out and why.",
           "verdict": "pass",
-          "note": "Unmatched and ambiguous references raise before any write; tests assert no specification document is written, records are unchanged, and the reply says the request could not be completed with the ambiguity candidates or the 'matches no task' reason."
+          "note": "The unmatched message now reports 'matches no task' and the ambiguous one names the candidates; tests in tests/test_runtime_ops.py and tests/test_owner_message_interruption.py assert nothing changed, no specification document written, and the reply states the request could not be completed with its reason."
         },
         {
           "requirement": "**AC-9**: Passing checks assert the required outcome for both the current-task case and the queued-task case, and no pre-existing check is removed, skipped or weakened.",
           "verdict": "pass",
-          "note": "New tests in tests/test_owner_message_interruption.py, tests/test_runtime_ops.py, tests/test_tasks.py and tests/test_work_state.py cover both cases, ambiguity and confinement; the task test command and the environment end-to-end gate pass and no test removal was detected."
+          "note": "New unit tests cover the running-task respecification, the queued-task respecification, content-based resolution, content ambiguity, the reply wording, the coding agent's in-flight refresh and same-turn completion case, and the queued-task listing in the work state; no test removal is recorded and earlier assertions were adapted to the improved messages rather than relaxed."
         },
         {
           "requirement": "**AC-10**: The declared real end-to-end verification of this behaviour passes and gives the same outcome when run alone, repeatedly and in another order.",
           "verdict": "pass",
-          "note": "The declared scenario owner_message_task_respec drives two real engine messages against a real running daemon with a real project, repository and records (only external model answers are scripted), asserts the concrete outcomes and returns a deterministic signature from a freshly created home; the environment end-to-end gate passes."
-        },
-        {
-          "requirement": "**FR-1**: While the engine is working on a task, an owner message that asks to change a task's requirements is taken up inside the running engine at the next step boundary — once the single model call or tool call in progress has completed — and background work stays suspended until the message has been handled; taking the message up neither aborts nor restarts the task being worked on.",
-          "verdict": "pass",
-          "note": "Relies on the existing step-boundary checkpoint (preemption.checkpoint) already in the engine; the respecification itself leaves the running task's status, started_at and result untouched, as asserted by the tests."
-        },
-        {
-          "requirement": "**FR-2**: The chat agent decides from the owner's message that the request changes one task's requirements and respecifies exactly the task the owner named, whether that task is being worked on, is waiting in the queue, or is identified by the owner through its title or its content; a message naming only the task and the change it needs is enough.",
-          "verdict": "pass",
-          "note": "agent.py states task_respec names the task by id, title or content and that no start or restart follows; tasks.resolve_task resolves by id, title, description and now content; work_state lists the queued tasks in order for the chat agent to see them."
-        },
-        {
-          "requirement": "**FR-3**: The owner's reply names the task that was respecified, states that its requirements were replaced, states whether that task continues from where it was or stays queued, and lists the requirements now in force.",
-          "verdict": "pass",
-          "note": "The operation report names the task, says the requirements were replaced, gives the per-state status line ('continues from the step it reached' or 'stays queued with the new requirements') and lists the new requirements; tests assert each phrase."
-        },
-        {
-          "requirement": "**FR-4**: When the owner names the task currently being worked on, the respecification records the new requirements for that task, and the work already in progress continues from the step it reached to completion under them, without the task being requeued, restarted or sent back for rework and without repeating a step already performed.",
-          "verdict": "pass",
-          "note": "runtime_ops leaves a running task in place; coding_agent injects the new terms into the live session at the next step boundary; tests assert no restart, one transcript action and two coding calls."
-        },
-        {
-          "requirement": "**FR-5**: The requirements the owner states replace the earlier ones, unless the owner asks to keep the rest unchanged; the requirements and acceptance criteria recorded for the task are the ones the owner asked for.",
-          "verdict": "pass",
-          "note": "task_respec passes replace=True unless the owner sets replace=false, and _rewrite_specification writes the rewritten requirements and acceptance into the record and the specification document."
-        },
-        {
-          "requirement": "**FR-6**: When the owner names a task waiting in the queue, the respecification records the new requirements while that task stays queued: it is not started as a side effect of the respecification, and its position in the queue and the queue order are unchanged.",
-          "verdict": "pass",
-          "note": "Tests assert status pending, order unchanged, started_at empty and an identical schedule key for the respecified queued task."
-        },
-        {
-          "requirement": "**FR-7**: After a queued task is respecified, control returns to the task that was in progress: that work resumes from the step it reached and continues to completion, and the respecified queued task is not taken ahead of it.",
-          "verdict": "pass",
-          "note": "The daemon tests and the e2e scenario assert the running task completes after the handling and the queued task's new requirements never reach the running session."
-        },
-        {
-          "requirement": "**FR-8**: A queued task whose requirements were rewritten is worked and judged against its new requirements when its turn in the queue comes.",
-          "verdict": "pass",
-          "note": "test_a_respecified_queued_task_runs_under_its_new_requirements lets the daemon take the queued task next and asserts the coding prompt carries the new requirement and acceptance and not the old one."
-        },
-        {
-          "requirement": "**FR-9**: A respecification changes only the named task: no other task's requirements, status, result or queue position changes, no task is created and no task is cancelled, paused, stopped or sent back, and the current release, its plan and the roadmap stay unchanged, with no new planning or volume sizing started as a side effect.",
-          "verdict": "pass",
-          "note": "Asserted by comparing the other tasks, the task-id set, the release record and the product/roadmap file before and after; the e2e scenario also asserts the release task list and order."
-        },
-        {
-          "requirement": "**FR-10**: When the task the owner names matches no task or matches several, nothing is changed and the reply states that the request was not carried out and why.",
-          "verdict": "pass",
-          "note": "resolve_task returns None or raises an ambiguity error before any write; the reply reports the failure and its reason, asserted in tests and in the operation-level test."
-        },
-        {
-          "requirement": "**FR-11**: Both cases — the requirements change of the task being worked on and the requirements change of a queued task, including the return of control to the task in progress and its completion — are covered by checks that pass, and no existing check is removed, skipped or weakened.",
-          "verdict": "pass",
-          "note": "Unit tests cover both cases at the daemon and operation level; the task test command passes and no test removal was detected."
-        },
-        {
-          "requirement": "**FR-12**: The declared real end-to-end verification of this behaviour runs against the real running engine and yields a deterministic outcome, with state fully reset between scenarios; no declared scenario is removed without recorded justification.",
-          "verdict": "pass",
-          "note": "owner_message_task_respec runs the real daemon against a real project, repository and records in its own fresh home (only external model answers are scripted), asserts deterministic facts and a signature; the scenario remains in the declared set in environment.yaml and the environment end-to-end gate passes."
+          "note": "owner_message_task_respec is in the declared end-to-end set and registered in the runner; it runs the real daemon, the real engine command and real project records in a fresh temporary home per scenario, stubs only the external model provider through the scripted bridge, and asserts deterministic facts; QA reports the environment end-to-end gate passing."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261223135007_respec-a-task-named-by-a-user-request-wi.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The change completes the task-respecification branch of owner-message routing without duplicating existing machinery. The chat agent is told it can resolve a task by id, title or content and receives the queued tasks in order in its live work state, so it can name the right task while work is suspended. The shared respecification path now reports the outcome per state — the running task continues from the step it reached, a queued task stays queued — and the coding agent re-reads the task record at both step boundaries and injects the new requirements, acceptance and current specification into the live session, so the running attempt continues from where it stopped without restart, requeue or a repeated step. Content-based resolution falls back only when no title or summary matches and still refuses ambiguous references; unmatched and ambiguous references change nothing and are reported. Confinement (no other task, release, plan, roadmap or sizing change) is asserted. Both the current-task and the queued-task cases have unit tests over the real daemon/operation path plus a declared real end-to-end scenario driving two real engine messages against a running daemon with a real project, repository and records (only the external model answers are scripted), with deterministic facts and a stable signature. No test was removed, skipped or weakened. Non-blocking notes: the second exact-match recomputation in the content branch of resolve_task is unreachable dead code, the requirements update can be appended between two tool calls of one batch (the same pattern the existing repeat warning uses), and a respec of a task whose status is review still requeues it — pre-existing behaviour of the shared operation, outside the stated scope.",
+        "summary": "The attributed change completes the task-respecification branch of owner-message routing and proves both the current-task and queued-task cases. Task reference resolution now also matches a task through its own content (requirements, acceptance, constraints and specification document) while still preferring an exact title/summary match and still refusing to guess between several matches; the respecification reply states what actually happened to each status (current task continues from the step it reached, queued task stays queued, paused stays paused); the Live work state lists the queued tasks in queue order so the chat agent can name one; the chat agent prompts and the runtime action schema tell it to name the task by id, title or content and never to start or restart it; and the coding agent picks up rewritten requirements at a turn boundary of the running session and continues under them without restarting or repeating a step, keeping tool-call message ordering intact. Nothing outside the named task is touched, an unmatched or ambiguous reference changes nothing and is reported, no existing check is removed or weakened, and the declared real end-to-end scenario runs the real daemon and the real engine command against real records with only the external model provider scripted, on a fresh per-scenario state with deterministic assertions; QA reports the repository and environment gates passing. Two minor, non-blocking notes: the reply branch for a finished task that is requeued says it \"stays queued\", which is slightly imprecise wording; and content matching reads each task's specification document on every resolution attempt, which is only a cost consideration.",
         "requirements": [
           {
             "requirement": "**AC-1**: With work in progress, a requirements-change message from the owner is taken up at the next step boundary and answered while the task in progress is still running, background work is suspended only for the handling, and no task is aborted or restarted.",
             "verdict": "pass",
-            "note": "The task relies on the existing step-boundary checkpoint; the running task keeps status 'running' and its started_at, and the tests and the declared e2e scenario assert the answer is produced while the task is still running, with one 'running' entry in state_history and the same started_at."
+            "note": "tests/test_owner_message_interruption.py asserts the running task is still 'running' when the reply is produced and later completes done; the end-to-end scenario asserts the daemon log order of 'an owner message was taken up at a step boundary' before 'background work resumes from the step it reached'. The suspension itself is pre-existing machinery this task relies on, as its scope states."
           },
           {
             "requirement": "**AC-2**: The task whose requirements are rewritten is exactly the one the owner named — the task in progress, a queued task, or a task identified through its title or its content — and no other task's requirements are rewritten.",
             "verdict": "pass",
-            "note": "tasks.resolve_task falls back to task content (requirements, acceptance, constraints and the task specification document) only when no title or summary matches, preferring a unique exact match and refusing ambiguity; the agent prompts and the tool schema state that the task reference may be an id, title or content."
+            "note": "tasks.resolve_task now falls back to the task's own text (title, summary, requirements, acceptance, constraints and specification document) after an exact title/summary match and raises an ambiguity error instead of guessing; tests/test_tasks.py covers resolution by requirement and specification content and by ambiguity. tests/test_runtime_ops.py and tests/test_owner_message_interruption.py assert only the named task changes."
           },
           {
             "requirement": "**AC-3**: After a request that changes the requirements of the task in progress, that task finishes under its rewritten requirements with no restart, no requeue and no repeated step.",
             "verdict": "pass",
-            "note": "coding_agent refreshes the task record at the step boundary and appends the new requirements, acceptance, constraints and current specification to the live session; tests assert two coding calls, a transcript holding only the step reached before the change, the same started_at and the new terms in the second coding prompt."
+            "note": "CodingAgent refreshes the task record it follows inside the running session and injects the requirements now in force at the turn boundary; tests assert one model call per turn, tool results stay adjacent to their tool calls, the earlier action transcript is unchanged (one read_file), and the end-to-end scenario asserts a single write_file across two coding calls and one completion."
           },
           {
             "requirement": "**AC-4**: The requirements and acceptance criteria recorded for the task are the owner's stated ones and no longer the replaced ones.",
             "verdict": "pass",
-            "note": "_rewrite_specification replaces the record's requirements, acceptance, work packages, constraints and external dependencies from the rewritten specification and commits the artefacts; tests assert the old requirement is gone from both the record and the document."
+            "note": "The respecification writes the rewritten specification document and stores its requirements, acceptance, constraints and work packages on the task; tests assert the stored values equal the rewritten specification and the replaced requirement is absent."
           },
           {
             "requirement": "**AC-5**: After a request that changes the requirements of a queued task, that task is still queued with the rewritten requirements, is not started, and keeps its position and the queue order.",
             "verdict": "pass",
-            "note": "A pending task is not started by the operation; tests assert status pending, order unchanged, started_at empty, and that next_pending_task returns the same task with the same schedule key."
+            "note": "The reply branch for a queued task leaves the record untouched apart from the specification fields; tests assert pending status, unchanged order, empty started_at, unchanged schedule key and next pending task, and the end-to-end scenario asserts the queued task is still pending at order 2 with the new requirement recorded."
           },
           {
             "requirement": "**AC-6**: The task that was in progress resumes from the step it reached and completes after the handling, and the respecified queued task is not run ahead of it.",
             "verdict": "pass",
-            "note": "Asserted in the daemon-level tests and the declared e2e scenario: the current task completes without restart, and the queued task's new requirements do not reach the running session's prompt."
+            "note": "The daemon test asserts the running task's started_at is unchanged, its transcript contains only the earlier action, it finishes done, and the queued task remains the next pending task; the end-to-end scenario asserts the current task completes with the coding session continuing under the new requirements."
           },
           {
             "requirement": "**AC-7**: After a respecification, every other task's requirements, status, result and position, the current release, its plan and the roadmap are unchanged, no task is created, and no planning or volume sizing starts.",
             "verdict": "pass",
-            "note": "Tests compare the untouched task, the release record, the product/roadmap file and the task-id set before and after; the e2e scenario additionally asserts the release task list and order are unchanged."
+            "note": "tests/test_runtime_ops.py compares the sibling task record, the release record and the product description before and after; the end-to-end scenario compares the whole task id set, all orders, the product file bytes and the release status, title, plan_id and task list; the daemon test compares the untouched later task and the roadmap."
           },
           {
             "requirement": "**AC-8**: A request naming a task that matches none or several changes nothing and the owner is told that the request was not carried out and why.",
             "verdict": "pass",
-            "note": "Unmatched and ambiguous references raise before any write; tests assert no specification document is written, records are unchanged, and the reply says the request could not be completed with the ambiguity candidates or the 'matches no task' reason."
+            "note": "The unmatched message now reports 'matches no task' and the ambiguous one names the candidates; tests in tests/test_runtime_ops.py and tests/test_owner_message_interruption.py assert nothing changed, no specification document written, and the reply states the request could not be completed with its reason."
           },
           {
             "requirement": "**AC-9**: Passing checks assert the required outcome for both the current-task case and the queued-task case, and no pre-existing check is removed, skipped or weakened.",
             "verdict": "pass",
-            "note": "New tests in tests/test_owner_message_interruption.py, tests/test_runtime_ops.py, tests/test_tasks.py and tests/test_work_state.py cover both cases, ambiguity and confinement; the task test command and the environment end-to-end gate pass and no test removal was detected."
+            "note": "New unit tests cover the running-task respecification, the queued-task respecification, content-based resolution, content ambiguity, the reply wording, the coding agent's in-flight refresh and same-turn completion case, and the queued-task listing in the work state; no test removal is recorded and earlier assertions were adapted to the improved messages rather than relaxed."
           },
           {
             "requirement": "**AC-10**: The declared real end-to-end verification of this behaviour passes and gives the same outcome when run alone, repeatedly and in another order.",
             "verdict": "pass",
-            "note": "The declared scenario owner_message_task_respec drives two real engine messages against a real running daemon with a real project, repository and records (only external model answers are scripted), asserts the concrete outcomes and returns a deterministic signature from a freshly created home; the environment end-to-end gate passes."
-          },
-          {
-            "requirement": "**FR-1**: While the engine is working on a task, an owner message that asks to change a task's requirements is taken up inside the running engine at the next step boundary — once the single model call or tool call in progress has completed — and background work stays suspended until the message has been handled; taking the message up neither aborts nor restarts the task being worked on.",
-            "verdict": "pass",
-            "note": "Relies on the existing step-boundary checkpoint (preemption.checkpoint) already in the engine; the respecification itself leaves the running task's status, started_at and result untouched, as asserted by the tests."
-          },
-          {
-            "requirement": "**FR-2**: The chat agent decides from the owner's message that the request changes one task's requirements and respecifies exactly the task the owner named, whether that task is being worked on, is waiting in the queue, or is identified by the owner through its title or its content; a message naming only the task and the change it needs is enough.",
-            "verdict": "pass",
-            "note": "agent.py states task_respec names the task by id, title or content and that no start or restart follows; tasks.resolve_task resolves by id, title, description and now content; work_state lists the queued tasks in order for the chat agent to see them."
-          },
-          {
-            "requirement": "**FR-3**: The owner's reply names the task that was respecified, states that its requirements were replaced, states whether that task continues from where it was or stays queued, and lists the requirements now in force.",
-            "verdict": "pass",
-            "note": "The operation report names the task, says the requirements were replaced, gives the per-state status line ('continues from the step it reached' or 'stays queued with the new requirements') and lists the new requirements; tests assert each phrase."
-          },
-          {
-            "requirement": "**FR-4**: When the owner names the task currently being worked on, the respecification records the new requirements for that task, and the work already in progress continues from the step it reached to completion under them, without the task being requeued, restarted or sent back for rework and without repeating a step already performed.",
-            "verdict": "pass",
-            "note": "runtime_ops leaves a running task in place; coding_agent injects the new terms into the live session at the next step boundary; tests assert no restart, one transcript action and two coding calls."
-          },
-          {
-            "requirement": "**FR-5**: The requirements the owner states replace the earlier ones, unless the owner asks to keep the rest unchanged; the requirements and acceptance criteria recorded for the task are the ones the owner asked for.",
-            "verdict": "pass",
-            "note": "task_respec passes replace=True unless the owner sets replace=false, and _rewrite_specification writes the rewritten requirements and acceptance into the record and the specification document."
-          },
-          {
-            "requirement": "**FR-6**: When the owner names a task waiting in the queue, the respecification records the new requirements while that task stays queued: it is not started as a side effect of the respecification, and its position in the queue and the queue order are unchanged.",
-            "verdict": "pass",
-            "note": "Tests assert status pending, order unchanged, started_at empty and an identical schedule key for the respecified queued task."
-          },
-          {
-            "requirement": "**FR-7**: After a queued task is respecified, control returns to the task that was in progress: that work resumes from the step it reached and continues to completion, and the respecified queued task is not taken ahead of it.",
-            "verdict": "pass",
-            "note": "The daemon tests and the e2e scenario assert the running task completes after the handling and the queued task's new requirements never reach the running session."
-          },
-          {
-            "requirement": "**FR-8**: A queued task whose requirements were rewritten is worked and judged against its new requirements when its turn in the queue comes.",
-            "verdict": "pass",
-            "note": "test_a_respecified_queued_task_runs_under_its_new_requirements lets the daemon take the queued task next and asserts the coding prompt carries the new requirement and acceptance and not the old one."
-          },
-          {
-            "requirement": "**FR-9**: A respecification changes only the named task: no other task's requirements, status, result or queue position changes, no task is created and no task is cancelled, paused, stopped or sent back, and the current release, its plan and the roadmap stay unchanged, with no new planning or volume sizing started as a side effect.",
-            "verdict": "pass",
-            "note": "Asserted by comparing the other tasks, the task-id set, the release record and the product/roadmap file before and after; the e2e scenario also asserts the release task list and order."
-          },
-          {
-            "requirement": "**FR-10**: When the task the owner names matches no task or matches several, nothing is changed and the reply states that the request was not carried out and why.",
-            "verdict": "pass",
-            "note": "resolve_task returns None or raises an ambiguity error before any write; the reply reports the failure and its reason, asserted in tests and in the operation-level test."
-          },
-          {
-            "requirement": "**FR-11**: Both cases — the requirements change of the task being worked on and the requirements change of a queued task, including the return of control to the task in progress and its completion — are covered by checks that pass, and no existing check is removed, skipped or weakened.",
-            "verdict": "pass",
-            "note": "Unit tests cover both cases at the daemon and operation level; the task test command passes and no test removal was detected."
-          },
-          {
-            "requirement": "**FR-12**: The declared real end-to-end verification of this behaviour runs against the real running engine and yields a deterministic outcome, with state fully reset between scenarios; no declared scenario is removed without recorded justification.",
-            "verdict": "pass",
-            "note": "owner_message_task_respec runs the real daemon against a real project, repository and records in its own fresh home (only external model answers are scripted), asserts deterministic facts and a signature; the scenario remains in the declared set in environment.yaml and the environment end-to-end gate passes."
+            "note": "owner_message_task_respec is in the declared end-to-end set and registered in the runner; it runs the real daemon, the real engine command and real project records in a fresh temporary home per scenario, stubs only the external model provider through the scripted bridge, and asserts deterministic facts; QA reports the environment end-to-end gate passing."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The verdict is a pass with every acceptance criterion and requirement marked met and both recorded checks (task test command and the environment e2e gate) passing, so it is consistent with the evidence, and its three notes are explicitly non-blocking.",
+        "reason": "The pass verdict matches the recorded evidence: QA passed, both recorded checks passed, and the change supports every acceptance criterion with no supported blocking defect.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -785,7 +669,7 @@
             },
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
+              "command": "python3 -m unittest tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -800,7 +684,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: With work in progress, a requirements-change message from the owner is taken up at the next step boundary and answered while the task in progress is still running, background work is suspended only for the handling, and no task is aborted or restarted.'; \"**AC-2**: The task whose requirements are rewritten is exactly the one the owner named — the task in progress, a queued task, or a task identified through its title or its content — and no other task's requirements are rewritten.\"; '**AC-3**: After a request that changes the requirements of the task in progress, that task finishes under its rewritten requirements with no restart, no requeue and no repeated step.'; \"**AC-4**: The requirements and acceptance criteria recorded for the task are the owner's stated ones and no longer the replaced ones.\"; '**AC-5**: After a request that changes the requirements of a queued task, that task is still queued with the rewritten requirements, is not started, and keeps its position and the queue order.'; '**AC-6**: The task that was in progress resumes from the step it reached and completes after the handling, and the respecified queued task is not run ahead of it.'; \"**AC-7**: After a respecification, every other task's requirements, status, result and position, the current release, its plan and the roadmap are unchanged, no task is created, and no planning or volume sizing starts.\"; '**AC-8**: A request naming a task that matches none or several changes nothing and the owner is told that the request was not carried out and why.'; '**AC-9**: Passing checks assert the required outcome for both the current-task case and the queued-task case, and no pre-existing check is removed, skipped or weakened.'; '**AC-10**: The declared real end-to-end verification of this behaviour passes and gives the same outcome when run alone, repeatedly and in another order.'"
           ],
-          "at": "2026-12-23T14:43:14+00:00",
+          "at": "2026-12-23T18:15:54+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -828,7 +712,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
+                "command": "python3 -m unittest tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -837,9 +721,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The verdict is a pass with every acceptance criterion and requirement marked met and both recorded checks (task test command and the environment e2e gate) passing, so it is consistent with the evidence, and its three notes are explicitly non-blocking.",
+          "reason": "The pass verdict matches the recorded evidence: QA passed, both recorded checks passed, and the change supports every acceptance criterion with no supported blocking defect.",
           "errors": [],
-          "at": "2026-12-23T14:43:27+00:00",
+          "at": "2026-12-23T18:16:03+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -867,7 +751,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
+                "command": "python3 -m unittest tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite tests.test_owner_message_interruption tests.test_runtime_ops tests.test_tasks tests.test_work_state",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -877,15 +761,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.18.0-alpha.3",
-      "tag": "v0.18.0-alpha.3",
+      "version": "0.18.0-alpha.9",
+      "tag": "v0.18.0-alpha.9",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.18.0-alpha.3"
+        "tag": "v0.18.0-alpha.9"
       },
       "status": "pushed"
     },
