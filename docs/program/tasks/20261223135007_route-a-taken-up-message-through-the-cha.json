@@ -1,0 +1,305 @@
+{
+  "id": "20261223135007_route-a-taken-up-message-through-the-cha",
+  "title": "Route a taken-up message through the chat agent with the live work state",
+  "spec": "docs/program/specs/20261223135007_route-a-taken-up-message-through-the-cha.md",
+  "summary": "When a user message is taken up mid-work, control passes to the chat agent until it finishes handling it, and the background work stays suspended meanwhile. The chat agent answers questions directly from the roadmap, the current release and its stage, the current task and its stage, and the runtime control flow, and decides which operation the request needs. Unit tests cover direct answers from live state and the suspension of background work until the chat agent is done.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Control passes to the chat agent and the background work waits",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The chat agent answers from the live work state",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "The chat agent decides what the request needs",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Proof and no regression",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_owner_message_interruption",
+    "tests.test_work_state"
+  ],
+  "assumptions": [],
+  "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
+  "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_step_boundary"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T14:08:18+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T14:14:40+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T14:14:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T14:25:36+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T13:50:07+00:00",
+  "started_at": "2026-12-23T14:14:41+00:00",
+  "finished_at": "2026-12-23T14:25:36+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-23T14:14:40+00:00",
+    "summary": "Added unit tests that prove a user message taken up mid-work is routed through the chat agent with the live work state, while the suspended background work stays suspended until handling finishes and then resumes from the step it reached. The behaviour was already implemented in the engine (live work state is rendered into the chat agent's context from project records per message, and the preemption controller serves owner messages between steps while keeping background work suspended); no production code change was required, and no test was removed, skipped or weakened. New coverage: a mid-work question's chat prompt carries the roadmap, current release and stage, current task and stage, and the control flow stages with owners and current/next stage read at handling time; an answer changes no release, task or roadmap record and reaches the sender; the suspended agent makes no further step and changes no work record while the chat agent is held; after a roadmap, release and task change the next handled message is built from the changed state only; absent release, task and roadmap are stated plainly without naming unrecorded items; a non-question message carries out only the operation the chat agent decided (a paused queued task) while background work stays suspended, and a message needing no operation changes nothing beyond the task's own completion. The declared owner_message_step_boundary scenario also passes (run with FORGEL_E2E_SCENARIOS=owner_message_step_boundary). Test command: python3 -m unittest tests.test_owner_message_interruption tests.test_work_state (plus tests.test_pending_messages was run and passed).",
+    "files_changed": [
+      "tests/test_owner_message_interruption.py",
+      "tests/test_work_state.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(*sorted(f for f in os.listdir('src/forgel')), sep=' | ')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_work_state",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python",
+          "tests/e2e/run_release_session_e2e.py",
+          "owner_message_step_boundary"
+        ],
+        "exit_code": 127
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py",
+          "owner_message_step_boundary"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing",
+          "tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap",
+          "tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing",
+          "tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap",
+          "tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_work_state",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_work_state"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues (1.102s)\nFORGEL_TEST_EVENT {\"duration\": 1.101803, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once (0.391s)\nFORGEL_TEST_EVENT {\"duration\": 0.390721, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap (0.803s)\nFORGEL_TEST_EVENT {\"duration\": 0.802854, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action (0.700s)\nFORGEL_TEST_EVENT {\"duration\": 0.699708, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing (0.621s)\nFORGEL_TEST_EVENT {\"duration\": 0.620578, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues (0.621s)\nFORGEL_TEST_EVENT {\"duration\": 0.620563, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state (0.790s)\nFORGEL_TEST_EVENT {\"duration\": 0.789806, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled (0.618s)\nFORGEL_TEST_EVENT {\"duration\": 0.618152, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues (0.670s)\nFORGEL_TEST_EVENT {\"duration\": 0.669835, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished (0.628s)\nFORGEL_TEST_EVENT {\"duration\": 0.627549, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task (0.720s)\nFORGEL_TEST_EVENT {\"duration\": 0.719713, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order (0.711s)\nFORGEL_TEST_EVENT {\"duration\": 0.710931, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes (0.707s)\nFORGEL_TEST_EVENT {\"duration\": 0.706869, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state (0.775s)\nFORGEL_TEST_EVENT {\"duration\": 0.774553, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles (0.718s)\nFORGEL_TEST_EVENT {\"duration\": 0.718095, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateInTheChatPromptTest.test_answering_a_question_changes_no_work_record\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_answering_a_question_changes_no_work_record\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateInTheChatPromptTest.test_answering_a_question_changes_no_work_record (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.041698, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_answering_a_question_changes_no_work_record\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_is_built_from_the_live_work_state\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_is_built_from_the_live_work_state\npassed tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_is_built_from_the_live_work_state (0.039s)\nFORGEL_TEST_EVENT {\"duration\": 0.039141, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_is_built_from_the_live_work_state\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly\npassed tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly (0.035s)\nFORGEL_TEST_EVENT {\"duration\": 0.03517, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_chat_prompt_states_an_absent_work_state_plainly\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateInTheChatPromptTest.test_the_context_reads_fresh_work_state_each_time\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_context_reads_fresh_work_state_each_time\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateInTheChatPromptTest.test_the_context_reads_fresh_work_state_each_time (0.037s)\nFORGEL_TEST_EVENT {\"duration\": 0.037341, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_context_reads_fresh_work_state_each_time\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateInTheChatPromptTest.test_the_narrated_status_answer_receives_the_live_work_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_narrated_status_answer_receives_the_live_work_state\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateInTheChatPromptTest.test_the_narrated_status_answer_receives_the_live_work_state (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.025884, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateInTheChatPromptTest.test_the_narrated_status_answer_receives_the_live_work_state\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateTest.test_a_line_of_work_without_later_releases_says_so\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_line_of_work_without_later_releases_says_so\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_line_of_work_without_later_releases_says_so (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002894, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_line_of_work_without_later_releases_says_so\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateTest.test_a_missing_roadmap_is_reported_as_unavailable\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_missing_roadmap_is_reported_as_unavailable\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_missing_roadmap_is_reported_as_unavailable (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000456, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_missing_roadmap_is_reported_as_unavailable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_planned_release_is_at_planning\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_a_planned_release_is_at_planning\npassed tests.test_work_state.WorkStateTest.test_a_planned_release_is_at_planning (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001596, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_planned_release_is_at_planning\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_queued_task_is_not_named_as_a_task_in_progress\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_a_queued_task_is_not_named_as_a_task_in_progress\npassed tests.test_work_state.WorkStateTest.test_a_queued_task_is_not_named_as_a_task_in_progress (0.003s)\nrunning tests.test_work_state.WorkStateTest.test_a_release_without_a_running_task_names_no_task\nFORGEL_TEST_EVENT {\"duration\": 0.002837, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_queued_task_is_not_named_as_a_task_in_progress\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_release_without_a_running_task_names_no_task\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_release_without_a_running_task_names_no_task (0.002s)\nrunning tests.test_work_state.WorkStateTest.test_a_released_release_is_not_reported_as_current_work\nFORGEL_TEST_EVENT {\"duration\": 0.001871, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_release_without_a_running_task_names_no_task\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_released_release_is_not_reported_as_current_work\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_released_release_is_not_reported_as_current_work (0.004s)\nrunning tests.test_work_state.WorkStateTest.test_a_running_release_reports_its_release_task_and_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.003593, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_released_release_is_not_reported_as_current_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_running_release_reports_its_release_task_and_roadmap\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_running_release_reports_its_release_task_and_roadmap (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.00412, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_running_release_reports_its_release_task_and_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_stopped_release_names_the_task_it_stopped_at\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_a_stopped_release_names_the_task_it_stopped_at\npassed tests.test_work_state.WorkStateTest.test_a_stopped_release_names_the_task_it_stopped_at (0.003s)\nrunning tests.test_work_state.WorkStateTest.test_a_stopped_task_is_not_reported_as_current_work\nFORGEL_TEST_EVENT {\"duration\": 0.003446, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_stopped_release_names_the_task_it_stopped_at\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_stopped_task_is_not_reported_as_current_work\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_a_stopped_task_is_not_reported_as_current_work (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.003484, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_a_stopped_task_is_not_reported_as_current_work\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap (0.003s)\nrunning tests.test_work_state.WorkStateTest.test_control_flow_reports_the_current_and_next_stage_with_owners\nFORGEL_TEST_EVENT {\"duration\": 0.003207, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_absent_work_names_no_unrecorded_release_task_or_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_control_flow_reports_the_current_and_next_stage_with_owners\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_control_flow_reports_the_current_and_next_stage_with_owners (0.003s)\nrunning tests.test_work_state.WorkStateTest.test_functionality_moved_between_later_releases_is_reported\nFORGEL_TEST_EVENT {\"duration\": 0.003443, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_control_flow_reports_the_current_and_next_stage_with_owners\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_functionality_moved_between_later_releases_is_reported\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_functionality_moved_between_later_releases_is_reported (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.003481, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_functionality_moved_between_later_releases_is_reported\", \"type\": \"test_finish\"}\nrunning tests.test_work_state.WorkStateTest.test_idle_work_starts_at_intake_and_hands_next_to_product\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_idle_work_starts_at_intake_and_hands_next_to_product\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_idle_work_starts_at_intake_and_hands_next_to_product (0.000s)\nrunning tests.test_work_state.WorkStateTest.test_no_release_and_no_task_report_no_work\nFORGEL_TEST_EVENT {\"duration\": 0.00049, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_idle_work_starts_at_intake_and_hands_next_to_product\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_no_release_and_no_task_report_no_work\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_no_release_and_no_task_report_no_work (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000426, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_no_release_and_no_task_report_no_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_reading_the_state_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_reading_the_state_changes_nothing\npassed tests.test_work_state.WorkStateTest.test_reading_the_state_changes_nothing (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.0072, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_reading_the_state_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_release_and_task\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_release_and_task\npassed tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_release_and_task (0.004s)\nrunning tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.004164, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_release_and_task\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_roadmap\", \"type\": \"test_start\"}\npassed tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_roadmap (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.0036, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_the_next_answer_reflects_a_changed_roadmap\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state.WorkStateTest.test_verification_hands_the_next_stage_to_the_release\", \"type\": \"test_start\"}\nrunning tests.test_work_state.WorkStateTest.test_verification_hands_the_next_stage_to_the_release\npassed tests.test_work_state.WorkStateTest.test_verification_hands_the_next_stage_to_the_release (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.003255, \"status\": \"passed\", \"test\": \"tests.test_work_state.WorkStateTest.test_verification_hands_the_next_stage_to_the_release\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 38 tests in 10.809s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 38, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The live work state and mid-work chat-agent routing were already present in the engine, so this task closed the proof gap by adding unit tests rather than duplicating implementation.",
+      "The declared owner_message_step_boundary end-to-end scenario was exercised only for that scenario with FORGEL_E2E_SCENARIOS and is not part of the task test command."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 68,
+      "estimated_input_tokens": 11992529,
+      "provider_input_tokens": 14484290,
+      "provider_output_tokens": 66925,
+      "cache_hit_tokens": 14271104,
+      "cache_miss_tokens": 213186,
+      "estimated_tokens": 238732,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "57fd4690080ac8c78299ac986a97a811518079e7",
+      "head": "bcaea4f4ba249232702b6c0f284f17a83e42b881",
+      "commit": "bcaea4f4ba249232702b6c0f284f17a83e42b881",
+      "commits": [
+        "bcaea4f4ba249232702b6c0f284f17a83e42b881"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223135007_route-a-taken-up-message-through-the-cha.md"
+  }
+}
