@@ -319,6 +319,44 @@ def _native_supported(client: Any) -> bool:
     )
 
 
+class _ActivityClient:
+    """Wrap a model client to record each scout call as live activity."""
+
+    def __init__(
+        self, inner: Any, layout: ProjectLayout, target: str
+    ) -> None:
+        self.inner = inner
+        self.layout = layout
+        self.target = target
+        self.supports_tools = _native_supported(inner)
+
+    def _activity(self) -> Any:
+        return activity.action(
+            self.layout,
+            actor="dependency scout",
+            stage="planning",
+            action="decide the external dependencies",
+            target=self.target,
+        )
+
+    def complete(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ) -> str:
+        with self._activity():
+            return self.inner.complete(messages, model=model)
+
+    def complete_with_tools(
+        self,
+        messages: Sequence[ModelMessage],
+        tools: Sequence[Mapping[str, Any]],
+        model: str | None = None,
+    ) -> Any:
+        with self._activity():
+            return self.inner.complete_with_tools(
+                messages, tools, model=model
+            )
+
+
 def _missing_required(
     declaration: ActionDeclaration,
     name: str,
@@ -373,6 +411,7 @@ def investigate(
     )
     native = _native_supported(client)
     declaration = dependency_declaration()
+    target = str(intent.get("title") or spec.get("title") or "")
     messages = [
         ModelMessage(
             "system",
@@ -445,14 +484,14 @@ def investigate(
                 {"action": name, **args},
                 actor="dependency scout",
                 stage="planning",
-                title=str(intent.get("title") or spec.get("title") or ""),
+                title=target,
             )
         except RepoActionError as exc:
             return f"error: {exc}"
 
     try:
         result = run_decision(
-            client,
+            _ActivityClient(client, layout, target),
             messages,
             declaration,
             DecisionRule(from_call=from_call, from_text=from_text),

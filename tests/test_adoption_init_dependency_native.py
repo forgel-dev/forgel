@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Any, Sequence
 from unittest import mock
 
-from forgel import adopt_layout, dependencies, product, repo_init, specs
+from forgel import (
+    activity,
+    adopt_layout,
+    dependencies,
+    product,
+    repo_init,
+    specs,
+)
 from forgel.agent import chat_declaration
 from forgel.config import Settings
 from forgel.controller import controller_declaration
@@ -721,6 +728,52 @@ class DependencyNativeTest(unittest.TestCase):
             "declared decision actions",
             client.requests[3][0][-1].content,
         )
+
+    def test_scout_decision_is_recorded_on_both_paths(self) -> None:
+        def scout_records() -> list[dict[str, Any]]:
+            path = activity.journal_path(self.layout)
+            if not path.exists():
+                return []
+            return [
+                record
+                for record in (
+                    json.loads(line)
+                    for line in path.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                )
+                if record.get("state") == activity.STATE_COMPLETED
+            ]
+
+        native = _ToolClient(
+            [
+                _call(
+                    "c1",
+                    dependencies.DEPENDENCY_DECISION,
+                    {"dependencies": [DIRECT_REPORT]},
+                )
+            ]
+        )
+        self._investigate(native)
+        records = scout_records()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["actor"], "dependency scout")
+        self.assertEqual(records[0]["stage"], "planning")
+        self.assertEqual(
+            records[0]["action"], "decide the external dependencies"
+        )
+        self.assertEqual(records[0]["target"], "Use weather")
+        text = ScriptedModelClient(
+            [json.dumps({"dependencies": [DIRECT_REPORT]})]
+        )
+        self._investigate(text)
+        records = scout_records()
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[1]["actor"], "dependency scout")
+        self.assertEqual(records[1]["stage"], "planning")
+        self.assertEqual(
+            records[1]["action"], "decide the external dependencies"
+        )
+        self.assertEqual(records[1]["target"], "Use weather")
 
     def test_no_counter_stops_repeated_unusable_native_answers(self) -> None:
         turns = 25
