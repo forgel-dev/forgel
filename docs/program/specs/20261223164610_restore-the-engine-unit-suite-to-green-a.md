@@ -11,7 +11,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-23T19:11:58+00:00 |
+| Created | 2026-12-23T20:37:04+00:00 |
 | Source | Plan `` |
 | Author | Forgel requirements writer |
 
@@ -21,17 +21,17 @@
 
 ## Overview
 
-Release 0.18.0 changes the engine's daemon behaviour: owner messages and client commands are handled inside the daemon's main loop, command output is delivered complete with a reachable tail, the legacy built-in bot integration is removed, and the daemon's own life-cycle operations stay direct while other client operations are served by the daemon. After that change set the release needs an established, recorded result showing that the engine's complete unit check run is green on the delivered tree, so publication never rests on an assumed state and no behaviour this release changed is left guarded by a check that was removed, skipped or softened. The delivered tree may already pass every check; in that case there is nothing to correct and the task establishes and records the result instead of inventing a change.
+The tree this release delivers leaves the engine's own unit checks red: unit checks that guard behaviour this release deliberately changed — complete command output with a reachable end, owner messages and client commands handled inside the daemon's single main loop, the absence of the legacy built-in bot, and the daemon's direct lifecycle operations with every other client operation served by the daemon — fail or no longer state what the release requires. The release must reach its audit with the complete unit check set green and every existing check intact, so this task restores the delivered tree without removing, skipping or weakening any check.
 
-**Outcome:** On the delivered tree the engine's complete unit check run is established and recorded as passing: one complete run shows every check passed with no failure and no error, and a second complete run of the same set of checks executed in a different order shows the same all-passing result. No check is deleted, skipped, recorded as an expected failure, excluded or relaxed, and the form of the check run is unchanged. The behaviours this release changed are guarded by passing checks. Where a check on the delivered tree does fail, the behaviour it guards is corrected so that the check passes; where every check already passes, no product behaviour, check or test changes.
+**Outcome:** On the delivered tree the complete set of the engine's unit checks passes: no unit check fails or errors. Every unit check present before this task is still present and asserts at least as much as before; none is deleted, disabled, skipped, excluded, marked as an expected failure or relaxed, and the declared form of the complete unit check set is unchanged. Each behaviour this release deliberately changed is asserted by a unit check on the delivered tree: where a check fails, the behaviour it guards is corrected in the product and covered by a passing check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail again on a regression. Where every unit check already passes on the delivered tree, the task's delivered change is empty — no product change, no rewritten check, no added check. The complete unit check set is the repository's own gate and is run once by the release audit on the delivered tree; this task neither runs it as its own check nor delivers any recorded run result, run log, note or report, and no requirement or acceptance criterion of this task depends on one.
 
 ## Product Intent
 
-The release ships a tree whose unit check run is demonstrably green rather than assumed green: the owner and the release audit receive a recorded, reviewable result of the complete engine unit check run on the delivered tree, stable across execution order, with the release's changed behaviour guarded by passing checks and nothing concealed by a removed or weakened check.
+The engine's unit checks are the repository's record of its behaviour: when the release changes behaviour on purpose, the checks that guard that behaviour must state the new behaviour so the gate stays meaningful. The owner's recorded intent for this release — no hard character truncation of command output with the end reachable to every reading role, daemon-owned handling of user messages and client commands with uptake after one completed step for any agent, the documented daemon interface with a direct-only daemon lifecycle, removal of the legacy built-in bot, one uniform way of reporting test progress in real time, and a liveness check that re-asks a missing verdict and stops the process only after repeated missing answers, identically on both paths — must be the behaviour the unit checks assert, without loosening or deleting any check. Unit checks belong to the repository's own gate and are run once by the release audit (recorded project rules).
 
 ## User Experience
 
-The owner and the release audit see a recorded result of the complete engine unit check run for the delivered tree: every check passed, the same all-passing result reproduced with the checks executed in a different order, and the behaviours this release changed shown as guarded by passing checks. When nothing fails, no product change, rewritten check or new test appears; when something does fail, the visible change is the corrected behaviour and the check that now passes, never a check that was removed, skipped or softened.
+Reviewing the task's change set, the owner and the reviewer see either an empty change — when the delivered tree already has every unit check passing — or a change in which the behaviour a failing check guards now matches what the release requires and the check passes without being weakened. On the delivered tree the release audit's single complete unit check run finds no failing or erroring check, so the release can continue to publication with its unit gate meaningful. No check has disappeared, been skipped or been relaxed to get there, and nothing in the change asks anyone to accept a recorded run result as proof.
 
 ## Roadmap
 
@@ -39,87 +39,95 @@ The owner and the release audit see a recorded result of the complete engine uni
 
 ## Goals
 
-- Establish and record that the engine's complete unit check run passes on the delivered tree.
-- Show that the all-passing result does not depend on execution order by recording a second complete execution in a different order.
-- Confirm that the behaviours this release changed are guarded by passing checks rather than by removed or weakened ones.
-- Correct the behaviour guarded by a failing check, and leave product behaviour, checks and tests untouched when nothing fails.
+- Make the tree this release delivers pass the engine's complete unit check set without deleting, skipping, excluding or relaxing any check.
+- Keep the declared form of the complete unit check set unchanged over every unit check.
+- Ensure every behaviour this release deliberately changed is asserted by a unit check on the delivered tree.
+- Correct the guarded behaviour in the product where a check fails, or rewrite a check whose premise the release superseded, at least as strictly as before.
+- Deliver an empty change when every unit check already passes.
+- Keep any changed or added unit check deterministic and independent of check order and of state left by other checks.
+- Deliver no recorded unit check run and add no automated verification of documentation content.
 
 ## Non-Goals
 
-- Changing the form of the unit check run: the set of checks or the way that set is executed and reported.
-- Deleting, skipping, recording as an expected failure, excluding or relaxing any existing check; no check tolerated as a known failure.
-- Adding a new test or rewriting a check when every check already passes on the delivered tree.
-- Requiring any product change when the complete check run already passes on the delivered tree.
-- Adding or changing end-to-end scenarios, or performing end-to-end verification as part of this task.
-- Adding automated verification of documentation content.
-- Redesigning or extending features of this release beyond correcting a behaviour that a failing check guards.
-- Running the repository's unit checks as a further gate of this task rather than as the repository gate performed once by the release audit.
+- Adding new unit checks beyond what asserting the corrected behaviour requires; where every unit check already passes, no check is added.
+- Changing the declared form, selection, ordering or scope of the complete unit check set, including any exclusion, filter, skip or expected-failure marking.
+- Running the engine's complete unit check set as this task's own check, or delivering a recorded run result, run log, note or report.
+- Running, changing, adding or removing any end-to-end scenario or any part of the declared end-to-end set.
+- Changing documentation text, or adding an automated check, guard or assertion that reads documentation text.
+- Changing behaviour this release did not change, reworking unrelated code, or extending the release beyond its recorded scope.
+- Changing the interactive client, or any later release on the roadmap — the SDK, the client on the SDK, the replacement bot, the migration of the daemon interface to a remote network form, and parallel work on several projects inside one daemon.
+- Introducing hard limits or retry counters that interrupt the development loop.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | D-125: the environment contract declares build, setup and end-to-end gates only; unit checks belong to each repository's own gate and the release audit performs each repository's unit checks once. | Forgel rule log (FORGEL.md), recorded user decisions |
-| — | D-136: the built-in Telegram bot in the engine is legacy and must be removed; its replacement lives in a separate repository. | Owner message, first item of the client–daemon interaction refactor request |
-| — | D-138 / D-139: the daemon's own life cycle (start, stop, status) stays a direct operation while all client operations go through the daemon API. | Owner message, second item of the client–daemon interaction refactor request |
-| — | D-140: all user messages and client commands are processed inside the daemon's main loop; the command interface only forwards the call; a user message preempts background work after one completed step for any agent and the chat agent decides routing. | Owner message on moving user-message handling and command processing into the daemon |
-| — | D-141: the engine may be changed if that is required to achieve the goal. | Owner message allowing engine changes |
-| — | D-142: the binding end-to-end rules on deterministic, reliably verifiable outcomes and full state reset apply to every plan, specification, acceptance criterion, implementation, verification, review and release audit. | Owner message introducing the binding end-to-end rules |
-| — | D-143: automated checks that read documentation files are forbidden; documentation correctness is established by review of the text. | Owner messages on the rule prohibiting documentation checks |
-| — | D-144 / D-146: any test at any stage runs only through the single internal wrapper that emits structured real-time progress events for the watchdog. | Owner messages on the test-progress wrapper |
-| — | D-154 / D-155: this release keeps all existing requirements and tasks unchanged and adds that hard character-limit truncation of command output is removed — full command output reaches every reading role completely or page by page with the tail accessible, the full output of a failed command is kept as an artifact, checks prove the tail reaches audit, quality check and the error context, and documentation does not describe truncation as normal. | Owner message replanning the current release |
+| — | All existing requirements and tasks of the current release stay unchanged; only one requirement is added — remove the hard character truncation of command output. | User decision log D-154 (owner's message replanning the current release with the no-truncation requirement) |
+| — | Hard character truncation of command output is removed: full output reaches every reading role — release audit, quality check, coding agent, failure context, reviewer — whole or in accessible parts with access to any part including the end; a failed command keeps its full output as an artifact; the checks assert that the end reaches audit, quality check and context rather than fixing truncation; documentation does not describe truncation as normal; other places cutting the end are checked and fixed. | User decision log D-155 |
+| — | All user messages and all client commands are processed inside the daemon's single main loop and the command surface only forwards the call; a user message interrupts background work after one completed step of any agent, and the chat agent decides where to route the request. | User decision log D-140, D-107, D-108, D-109 |
+| — | The built-in bot in the engine is legacy and must be removed; it is replaced by a new bot in a separate future repository not created in this release. | User decision log D-136, D-110, D-116 |
+| — | A separate documented daemon interface layer is created from the current client–daemon interaction: operations, results, errors, a live event stream, user questions and answers, request interruption and protocol versioning; the daemon's own start, stop and status stay direct operations and every other client operation goes through the daemon. | User decision log D-137, D-138, D-139, D-124, D-127 |
+| — | Any test at any stage reports progress in real time through one uniform structured channel; the rule is that the adapter for a test environment is created first, output streams without accumulated buffering, no presets are offered, and the project's own test environment is brought onto that channel. | User decision log D-129, D-130, D-131, D-144, D-145, D-146 |
+| — | A model answer without a valid verdict is re-asked until a valid verdict is obtained, while a total absence of a model answer stops the process after five calls without an answer; the behaviour is identical on the command-handling path and the model path. | User decision log D-133, D-134, D-135, D-148, D-149, D-150 |
+| — | Automated tests that read documentation files are forbidden; correctness of documentation is established by review of the text. | User decision log D-123, D-143 |
+| — | No hard limits or retry counters that interrupt the development loop may be introduced; the engine may be changed where the work requires it. | User decision log D-085, D-100, D-104, D-141 |
+| — | Unit checks belong to the repository's own gate, and the release audit runs each repository's unit check set once on the delivered tree. | Recorded project rule on unit tests belonging to the repository gate |
 
 ## Functional Requirements
 
-- **FR-1**: R1: The result of the complete engine unit check run on the delivered tree is recorded and shows every check passed, with no failure and no error.
-- **FR-2**: R2: A second complete execution of the same set of checks, with the checks run in a different order, is recorded and shows the same all-passing result over the same set of checks as the first run.
-- **FR-3**: R3: The recorded result shows that this task deleted, skipped, recorded as an expected failure, excluded or relaxed no check, and that the form of the unit check run is unchanged.
-- **FR-4**: R4: Complete command output, including its tail, is delivered to every role that reads command output, with no character-limit truncation that hides the tail, and this behaviour is guarded by passing checks in the complete run.
-- **FR-5**: R5: Owner messages and client commands are processed inside the daemon's main loop with a user message taken up after one completed step of whichever agent is working, and this behaviour is guarded by passing checks in the complete run.
-- **FR-6**: R6: The legacy built-in bot capability is absent from the engine, and that absence together with the removal of its related configuration, health reporting and deployment wiring is guarded by passing checks in the complete run; the documentation text describing the removed capability is a matter of review of that text and is not checked by any automated check.
-- **FR-7**: R7: Daemon start, stop and status remain direct operations while every other client operation is served by the daemon, and this division is guarded by passing checks in the complete run.
-- **FR-8**: R8: Where a check of the complete run fails on the delivered tree, the behaviour it guards is corrected so that the check passes, and the corrected behaviour is covered by a passing check.
-- **FR-9**: R9: Where every check of the complete run already passes on the delivered tree, this task changes no product behaviour and no existing check, and adds no new test.
+- **FR-1**: The complete set of the repository's unit checks keeps its declared form and still covers the entire set of unit checks; this task adds no exclusion, filter, skip, expected-failure marking or other narrowing of that set.
+- **FR-2**: Every unit check present before this task is present on the delivered tree and asserts at least what it asserted before: no check is deleted, disabled, skipped, excluded, marked as an expected failure or relaxed.
+- **FR-3**: On the delivered tree no unit check fails or errors.
+- **FR-4**: Each behaviour this release deliberately changed is asserted by a unit check on the delivered tree: complete command output delivered whole or in accessible parts with its end reachable to every role that reads it; owner messages and all other client commands handled inside the daemon's single main loop, with a user message taken up after one completed step of any agent and routed by the chat agent; the absence of the legacy built-in bot together with its related configuration, health reporting and deployment wiring; and the daemon's own start, stop and status staying direct operations while every other client operation is served by the daemon.
+- **FR-5**: Where a unit check fails on the delivered tree because the behaviour it guards was left out of step with a change this release deliberately made, the behaviour is corrected in the product so the check passes with its assertion unchanged.
+- **FR-6**: Where a unit check fails on the delivered tree only because this release deliberately superseded the premise the check was built on, the check is rewritten to assert the behaviour the release requires, at least as strictly as the assertion it replaced, and would fail again if that behaviour regressed.
+- **FR-7**: Where every unit check already passes on the delivered tree, the delivered change is empty: no product change, no rewritten check and no added check.
+- **FR-8**: Any unit check the task changes or adds is deterministic and independent of the order in which checks run: it establishes the state it needs, does not rely on state left by another check, and leaves no state that changes another check's outcome.
+- **FR-9**: No automated check, guard or assertion that reads documentation text is added, kept as part of this work or relied on; correctness of documentation is established by review of the text alone.
+- **FR-10**: No part of the delivered change records a unit check run, run log, note or report as the basis of the delivered behaviour; what the delivered tree does is asserted by product behaviour and unit checks alone.
 
 ## User Stories
 
-- As the owner, I want a recorded result of the engine's complete unit check run on the delivered tree so that I can see the release ships with a green unit suite rather than an assumed one.
-- As the release audit, I want the all-passing unit result reproduced in a second execution order so that I can trust the result does not depend on the order in which checks run.
-- As the owner, I want the behaviours this release changed guarded by passing checks so that nothing I asked for is protected only by a check that was removed, skipped or softened.
+- As the owner, I want the tree this release delivers to pass the engine's complete unit check set with no check removed, skipped or loosened, so that the release audit's single unit run does not fail and no behaviour the release changed is left unasserted.
+- As the release auditor, I want to see from the delivered repository state and the change set that every behaviour this release changed is asserted by a unit check and that no check was weakened, so that a green unit gate means the required behaviour holds.
+- As a reviewer, I want a task whose delivered tree already has every unit check passing to change nothing, so a green tree is not churned or padded with unnecessary checks.
 
 ## Acceptance Criteria
 
-- **AC-1**: A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).
-- **AC-2**: A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).
-- **AC-3**: A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).
-- **AC-4**: A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).
-- **AC-5**: A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).
-- **AC-6**: A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).
-- **AC-7**: A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review).
+- **AC-1**: Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.
+- **AC-2**: Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.
+- **AC-3**: Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.
+- **AC-4**: Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.
+- **AC-5**: Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.
+- **AC-6**: Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.
+- **AC-7**: Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one.
 
 ## Work Packages
 
-### 1. Recorded all-passing result of the complete engine unit check run, stable across execution order
-- R1: The result of the complete engine unit check run on the delivered tree is recorded and shows every check passed, with no failure and no error.
-- R2: A second complete execution of the same set of checks, with the checks run in a different order, is recorded and shows the same all-passing result over the same set of checks as the first run.
-- R3: The recorded result shows that this task deleted, skipped, recorded as an expected failure, excluded or relaxed no check, and that the form of the unit check run is unchanged.
-- A1: Reviewed recorded result of the complete engine unit check run on the delivered tree shows all checks passed, with counts consistent with no failure and no error (review of the recorded result and the current repository state).
-- A2: A second recorded complete result, produced with the checks executed in a different order, shows the same all-passing result over the same set of checks (review of both recorded results).
-- A3: The current repository state shows no check deleted, skipped, recorded as an expected failure, excluded or relaxed, and shows the form of the unit check run unchanged (review).
+### 1. Restoring the complete unit check set without weakening it
+- The complete set of the repository's unit checks keeps its declared form and still covers the entire set of unit checks; this task adds no exclusion, filter, skip, expected-failure marking or other narrowing of that set.
+- Every unit check present before this task is present on the delivered tree and asserts at least what it asserted before: no check is deleted, disabled, skipped, excluded, marked as an expected failure or relaxed.
+- On the delivered tree no unit check fails or errors.
+- Review of the delivered repository state and the task's change set finds the declared complete unit check set unchanged in form and still covering every unit check, with no exclusion, filter, skip or expected-failure marking added.
+- Review finds no existing unit check deleted, disabled, skipped, excluded, marked as an expected failure or relaxed: every check present before this task is present on the delivered tree and asserts at least as much as before.
 
-### 2. The behaviours this release changed are guarded by passing checks
-- R4: Complete command output, including its tail, is delivered to every role that reads command output, with no character-limit truncation that hides the tail, and this behaviour is guarded by passing checks in the complete run.
-- R5: Owner messages and client commands are processed inside the daemon's main loop with a user message taken up after one completed step of whichever agent is working, and this behaviour is guarded by passing checks in the complete run.
-- R6: The legacy built-in bot capability is absent from the engine, and that absence together with the removal of its related configuration, health reporting and deployment wiring is guarded by passing checks in the complete run; the documentation text describing the removed capability is a matter of review of that text and is not checked by any automated check.
-- R7: Daemon start, stop and status remain direct operations while every other client operation is served by the daemon, and this division is guarded by passing checks in the complete run.
-- A4: The recorded complete result shows passing checks guarding complete command output with a reachable tail, daemon-owned handling of owner messages and client commands with uptake after one completed step, the absence of the legacy built-in bot capability and its related configuration, health reporting and deployment wiring, and direct daemon start, stop and status with the remaining client operations served by the daemon (review).
-- A5: No guard for those behaviours is missing, weakened or replaced by a weaker check, and no automated check reads documentation text (review).
+### 2. Asserting the behaviour this release deliberately changed
+- Each behaviour this release deliberately changed is asserted by a unit check on the delivered tree: complete command output delivered whole or in accessible parts with its end reachable to every role that reads it; owner messages and all other client commands handled inside the daemon's single main loop, with a user message taken up after one completed step of any agent and routed by the chat agent; the absence of the legacy built-in bot together with its related configuration, health reporting and deployment wiring; and the daemon's own start, stop and status staying direct operations while every other client operation is served by the daemon.
+- Where a unit check fails on the delivered tree because the behaviour it guards was left out of step with a change this release deliberately made, the behaviour is corrected in the product so the check passes with its assertion unchanged.
+- Where a unit check fails on the delivered tree only because this release deliberately superseded the premise the check was built on, the check is rewritten to assert the behaviour the release requires, at least as strictly as the assertion it replaced, and would fail again if that behaviour regressed.
+- No part of the delivered change records a unit check run, run log, note or report as the basis of the delivered behaviour; what the delivered tree does is asserted by product behaviour and unit checks alone.
+- Review finds each behaviour this release deliberately changed asserted by a unit check on the delivered tree: complete command output with its end reachable, owner messages and client commands handled inside the daemon's main loop with uptake after one completed step for any agent, the absence of the legacy built-in bot with its configuration, health reporting and deployment wiring, and the daemon's start, stop and status staying direct while every other client operation is served by the daemon.
+- Review finds that where a unit check failed on the delivered tree, the behaviour it guards was corrected in the product and is covered by a passing unit check, or, where the release deliberately superseded that check's premise, the check now asserts the behaviour the release requires at least as strictly as before and would fail on a regression.
 
-### 3. Correct a guarded behaviour only when a check actually fails
-- R8: Where a check of the complete run fails on the delivered tree, the behaviour it guards is corrected so that the check passes, and the corrected behaviour is covered by a passing check.
-- R9: Where every check of the complete run already passes on the delivered tree, this task changes no product behaviour and no existing check, and adds no new test.
-- A6: If any check failed in the recorded complete result, the behaviour it guards is corrected and the recorded result on the delivered tree shows that check passing (review).
-- A7: If every check already passed on the delivered tree, the repository shows no product change, no rewritten check and no added test attributable to this task (review).
+### 3. Empty delivery where the tree is already green
+- Where every unit check already passes on the delivered tree, the delivered change is empty: no product change, no rewritten check and no added check.
+- Review finds that where every unit check already passed on the delivered tree the delivered change is empty — no product change, no rewritten check and no added check — and that no product change was made for behaviour this release did not change.
+
+### 4. Soundness of the checks that are changed or added
+- Any unit check the task changes or adds is deterministic and independent of the order in which checks run: it establishes the state it needs, does not rely on state left by another check, and leaves no state that changes another check's outcome.
+- No automated check, guard or assertion that reads documentation text is added, kept as part of this work or relied on; correctness of documentation is established by review of the text alone.
+- Review finds every unit check this task changes or adds deterministic and independent of check order and of state left behind by another check, establishing the state it needs and leaving none that changes another check's outcome.
+- Review finds no automated check, guard or assertion reading documentation text anywhere in the delivered change, and no recorded unit check run, run log, note or report used as the basis of the delivered behaviour, with no acceptance of this task resting on one.
 
 ## End-to-end Scope
 
@@ -127,28 +135,30 @@ The owner and the release audit see a recorded result of the complete engine uni
 
 ## Scope Boundaries
 
-- Establishing and recording the result of the engine's complete unit check run on the delivered tree.
-- Recording a second complete execution of the same set of checks in a different order and showing the same all-passing result.
-- Showing that the behaviours this release changed are guarded by passing checks: complete command output with a reachable tail; owner messages and client commands handled inside the daemon's main loop with uptake after one completed step; the removed legacy built-in bot; and direct daemon life-cycle operations with the remaining client operations served by the daemon.
-- Correcting the behaviour guarded by a check that fails on the delivered tree, so that the check passes.
-- Changing the form of the unit check run: the set of checks or the way that set is executed and reported.
-- Deleting, skipping, recording as an expected failure, excluding or relaxing any existing check; no check tolerated as a known failure.
-- Adding a new test or rewriting a check when every check already passes on the delivered tree.
-- Requiring any product change when the complete check run already passes on the delivered tree.
-- Adding or changing end-to-end scenarios, or performing end-to-end verification as part of this task.
-- Adding automated verification of documentation content.
-- Redesigning or extending features of this release beyond correcting a behaviour that a failing check guards.
-- Running the repository's unit checks as a further gate of this task rather than as the repository gate performed once by the release audit.
+- Restoring passing state of the engine's complete unit check set on the tree this release delivers, by correcting in the product the behaviour a failing unit check guards.
+- Rewriting a unit check whose premise this release deliberately superseded so that it asserts the behaviour the release requires, at least as strictly as before.
+- Keeping every existing unit check present and at least as strict, and keeping the declared form of the complete unit check set unchanged.
+- Ensuring each behaviour this release deliberately changed is asserted by a unit check on the delivered tree.
+- Leaving the delivered change empty when every unit check already passes.
+- Keeping any unit check the task changes or adds deterministic and independent of the order in which checks run.
+- Adding new unit checks beyond what asserting the corrected behaviour requires; where every unit check already passes, no check is added.
+- Changing the declared form, selection, ordering or scope of the complete unit check set, including any exclusion, filter, skip or expected-failure marking.
+- Running the engine's complete unit check set as this task's own check, or delivering a recorded run result, run log, note or report.
+- Running, changing, adding or removing any end-to-end scenario or any part of the declared end-to-end set.
+- Changing documentation text, or adding an automated check, guard or assertion that reads documentation text.
+- Changing behaviour this release did not change, reworking unrelated code, or extending the release beyond its recorded scope.
+- Changing the interactive client, or any later release on the roadmap — the SDK, the client on the SDK, the replacement bot, the migration of the daemon interface to a remote network form, and parallel work on several projects inside one daemon.
+- Introducing hard limits or retry counters that interrupt the development loop.
 
 ## Risks
 
-- If the second ordering is produced by excluding or altering checks rather than only reordering them, the comparison of the two results is invalid and the acceptance fails.
-- Hidden shared state between checks can make the all-passing result depend on execution order; an order-dependent failure reveals such state and must be fixed in the product, not masked.
-- A failing check invites weakening or removal of the check instead of correcting the behaviour; the requirements and acceptance forbid this.
-- A failure caused by the surroundings could be recorded as a product defect, or a product defect recorded as caused by the surroundings; the record must state the cause and the guarded behaviour must still be proven passing.
-- Because the delivered tree already passes, any requirement demanding a product change would be unsatisfiable; the specification therefore ties every change to an actual failing check.
-- Recording the repository's unit checks as a further gate of this task would duplicate the release audit's repository gate; acceptance is therefore review-based.
-- A guard for a behaviour this release changed may exist only as an end-to-end scenario, in which case the complete unit run cannot demonstrate it and the gap must be stated instead of being covered by a new unrelated check.
+- A unit check failing on the delivered tree could stem from a defect outside this release's change; correcting it broadly would exceed this task and the release's scope.
+- The required behaviour for a failing check may sit between the check's premise and a recorded decision; resolving it wrongly could drop a guarantee a later audit finds missing.
+- Rewriting a superseded check too narrowly could let a regression pass, so the rewritten check must fail again when the required behaviour regresses.
+- Because this task records no run, a latent failure surfaces only in the release audit's single complete unit check run, where a failing check is a release defect; the review must therefore judge the delivered repository state carefully.
+- The complete unit check set is itself part of what this release delivers; a defect there could make the complete run red independently of the guarded behaviour, and correcting it is in scope only as far as it restores the declared form of that set without narrowing it.
+- A reviewer may misread the empty change, required when every check already passes, as work not done.
+- Making a changed check deterministic may expose state shared between checks that previously hid the coupling; fixing it must not weaken what either check asserts.
 
 ## Open Questions
 
@@ -156,21 +166,23 @@ The owner and the release audit see a recorded result of the complete engine uni
 
 ## Assumptions
 
-- The delivered tree is expected to pass its complete unit check run; the task presupposes no failing check and requires no change when none fails.
-- The second recorded result covers the same complete set of checks executed in a different order, without modifying any check.
-- The behaviours treated as changed by this release are the four named: complete command output with a reachable tail, daemon-owned handling of owner messages and client commands, removal of the legacy built-in bot, and direct daemon start, stop and status with the remaining client operations served by the daemon.
-- Evidence for acceptance is the recorded complete results together with the current repository state, judged by review, because the repository's own unit checks are performed once by the release audit.
-- A failure caused by the surroundings rather than by product behaviour is resolved so that the guarded behaviour is still proven passing on the delivered tree, and the record states the cause.
+- A unit check that fails on the tree this release delivers guards behaviour the release changed, or rests on a premise the release deliberately superseded.
+- Whether the release superseded a check's premise, and what the required behaviour is, is judged by review from the check, the product behaviour and the recorded owner decisions.
+- Where every unit check already passes on the delivered tree, an empty delivered change is the correct result and is accepted as such.
+- The complete unit check set is executed once by the release audit on the delivered tree; the review of this task judges the delivered repository state and the change set.
+- The legacy built-in bot is the built-in messaging bot this release removes; its related configuration, health reporting and deployment wiring are removed with it.
+- A unit check changed or added for a corrected behaviour needs nothing outside the product to run.
 
 ## Related Documents
 
+- PLAN.md
+- docs/engine-behaviour.md
 - docs/program/decisions.md
 - docs/program/state.md
-- environment.yaml
 
 ## Revision History
 
-- 1.3.0 — Added titles to every work package and removed the last documentation-reading guard from the requirements and acceptance, so documentation text about the removed legacy bot is judged by review only.
-- 1.2.0 — Grouped the requirements and acceptance criteria into three cohesive work packages with integer indices, each package carrying at most four acceptance criteria; removed remaining implementation wording from requirements, acceptance, constraints, goals, risks and assumptions.
-- 1.1.0 — Rewritten for the delivered tree: outcome is the establishment and recording of the passing unit check run across two runs in different execution order with the release-changed behaviours guarded by passing checks; acceptance judged by review of the recorded result and repository state; no product change, rewritten check or new test when every check already passes.
-- 1.0.0 — Initial specification requiring failing unit checks to be corrected.
+- 1.0.0 — initial specification: required the task to run the engine's complete unit check set and deliver two recorded all-passing run results, one of them in a different execution order, with acceptance anchored on the recorded result.
+- 2.0.0 — rewritten after the planning review rejected 1.0.0: the outcome is now a property of the delivered tree; the requirement to run the complete unit set as the task's own gate, the recorded run results and the reordered-run deliverable are removed; the complete unit check run is stated as the repository's own gate performed once by the release audit; empty delivery is stated as correct when every check already passes.
+- 2.1.0 — requirements and acceptance grouped into cohesive work packages of at most four acceptance criteria; implementation detail (file names, commands, tool and environment names, repository paths) removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions; no recorded run or documentation-reading check required anywhere.
+- 2.2.0 — each work package now carries an explicit title; content otherwise unchanged from 2.1.0.
