@@ -3,11 +3,19 @@
   "title": "Stop cutting command output by character limit and keep full output of a failed command",
   "spec": "docs/program/specs/20261223163325_stop-cutting-command-output-by-character.md",
   "summary": "Command execution in the engine returns the complete output of any command instead of stopping at a fixed character budget, so no leading-only cut exists in local, sandboxed or wrapped command runs. When a command produces very long output the complete text remains obtainable, either directly or page by page with access to any part of it including the tail, and when a command fails its full output is preserved as a durable artifact that the reading roles can open. Tests prove that the tail of a long output is reachable through the engine's command path and that no execution path silently discards it.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "{'package': 'Package 0 — Complete command output with no character cut', 'indices': [0, 1, 2], 'items': [{'index': 0, 'text': \"Every command the engine runs — locally, inside the project sandbox, or as a test command through the project's test-running path — keeps its complete captured output; no fixed character budget cuts the captured text down to a leading or a trailing part, and no step of running a command discards captured text before a reader can reach it.\"}, {'index': 1, 'text': 'A command that exits with a non-zero code, a command stopped because it was judged hung, and a command the sandbox refuses to start each retain their complete captured output alongside any diagnostic text about the failure; the diagnostic text never stands in the place of the command output.'}, {'index': 2, 'text': 'An output spanning many pages keeps its beginning, its middle and its end; no part of it is dropped between the running command and what a reader can obtain.'}]}",
+    "{'package': 'Package 1 — Stored, page-reachable output of any command', 'indices': [3, 4, 5, 6], 'items': [{'index': 3, 'text': 'The complete output of any command whose text is longer than one page — whether the command succeeded or failed — is kept as a durable project record that outlives the command run and the process that ran it, with no limit that hides any part of it.'}, {'index': 4, 'text': 'Stored command output is reachable page by page through the engine: the first page begins the text, the last page carries the tail, and all pages taken together equal the complete output; any page, including the last one, can be requested without running the command again.'}, {'index': 5, 'text': \"Requesting a page of a command's output is answered from the stored record and never re-executes the command.\"}, {'index': 6, 'text': \"A reader shown part of a command's output is told that more output exists, together with the size of the complete output, the number of pages and the way to request any page; output is never presented as ended before the tail can be reached.\"}]}",
+    "{'package': 'Package 2 — Preserved output of a failed command, retained', 'indices': [7, 8], 'items': [{'index': 7, 'text': \"The existing preservation of a failed command's complete output is kept: a command that exits non-zero, a command stopped because it was judged hung, and a command the sandbox refuses to start each store their complete output as a durable project record independent of the run and of the process that ran it.\"}, {'index': 8, 'text': 'The preserved record of a failed command is readable through the engine page by page by every role that reads command output, so the tail of the failed command is reachable from it.'}]}"
+  ],
+  "acceptance": [
+    "{'package': 'Package 0 — Complete command output with no character cut', 'indices': [0, 1, 2], 'checks': [{'index': 0, 'criterion': 'A command whose output spans many pages retains its full text with identifying markers at the beginning, the middle and the end all present, on every execution path the engine offers.', 'check': 'repository test gate'}, {'index': 1, 'criterion': 'A command stopped because it was judged hung and a command the sandbox refuses to start each retain the complete output captured up to that point, not only its leading part.', 'check': 'repository test gate'}, {'index': 2, 'criterion': 'Review finds no fixed character budget applied to command output, no captured text discarded before a reader can reach it, and no check in the repository suite that asserts a cut command output as expected behaviour.', 'check': 'review'}]}",
+    "{'package': 'Package 1 — Stored, page-reachable output of any command', 'indices': [3, 4, 5], 'checks': [{'index': 3, 'criterion': 'After a successful command and after a failed command that each produce output longer than one page, a durable record exists independently of the run and holds the complete text including the tail.', 'check': 'repository test gate'}, {'index': 4, 'criterion': 'For such output, the last page requested through the engine carries the tail, all pages taken together equal the complete output, and the command is not run again.', 'check': 'repository test gate'}, {'index': 5, 'criterion': \"Review confirms every page of a command's output is served from the stored record rather than by re-running the command, and that a reader is told the complete size, the page count and the way to reach any page.\", 'check': 'review'}]}",
+    "{'package': 'Package 2 — Preserved output of a failed command, retained', 'indices': [6, 7], 'checks': [{'index': 6, 'criterion': 'A failing command that produced very long output leaves a durable record holding the complete output including the tail, existing independently of the run.', 'check': 'repository test gate'}, {'index': 7, 'criterion': 'The preserved record of a failed command can be read through the engine far enough to reach the tail, on every execution path the engine offers.', 'check': 'repository test gate'}]}"
+  ],
   "work_packages": [
     {
-      "title": "Complete command output on every execution path",
+      "title": "All requirements",
       "requirements": [
         0,
         1,
@@ -17,43 +25,19 @@
         0,
         1,
         2
-      ]
-    },
-    {
-      "title": "Page-by-page access to very long output",
-      "requirements": [
-        3,
-        4
-      ],
-      "acceptance": [
-        3,
-        4
-      ]
-    },
-    {
-      "title": "Preserved artifact of a failed command",
-      "requirements": [
-        5,
-        6
-      ],
-      "acceptance": [
-        5,
-        6,
-        7
-      ]
-    },
-    {
-      "title": "Tests that prove the tail survives",
-      "requirements": [
-        7
-      ],
-      "acceptance": [
-        8,
-        9
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    "One change in one repository: the engine repository only; the interactive terminal client is untouched.",
+    "Delivering a long single-step observation into a model's context as one unbounded whole chunk is rejected; such an observation is delivered page by page with its first page, its tail page and a manifest, and pages are requested without running the command again. This task provides the storage and page access that delivery rests on.",
+    "The preservation of a failed command's output that already exists must not be removed or weakened; it is extended to cover any command whose output exceeds one page.",
+    "No timeout, retry counter or other hard limit that interrupts the development loop may be introduced.",
+    "Documentation is text verified by review: no automated check reads a documentation file.",
+    "Repository checks assert the presence of the tail of a long output rather than a cut result, and fail if the tail stops being reachable.",
+    "Every end-to-end scenario touched by this work has a deterministic, reliably verifiable outcome, and state is fully reset between scenarios or groups of scenarios with a reset cost proportionate to the goal.",
+    "Retention of old stored records is an implementation choice as long as a command's stored output stays reachable page by page and no per-record limit hides any part of it."
+  ],
   "repo_id": "main",
   "test_command": [
     "python3",
