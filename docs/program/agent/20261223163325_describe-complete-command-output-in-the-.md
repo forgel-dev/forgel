@@ -3,8 +3,8 @@
 - Task: `20261223163325_describe-complete-command-output-in-the-`
 - Status: `done`
 - Repository: `main`
-- Steps: 73
-- Finished: 2026-12-23T22:06:40+00:00
+- Steps: 79
+- Finished: 2026-12-23T22:13:20+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The documentation describes behaviour delivered by the other tasks of this release; I verified the described pagination, manifest, context_page/recall actions and bounded handoff state against the current engine code so the wording agrees with what the product delivers.
-- No volatile implementation details (page sizes, budgets, timings) were added for the new behaviour; 'one page' and 'context budget' are the behaviour boundaries the requirement itself names.
-- No test command is recorded because this is a documentation-only task and the project rules forbid automated checks that read documentation files (D-106, D-123).
+- README.md was already correct from the previous attempt and needed no further edit; the remaining defect was confined to docs/agent-context.md.
+- Documentation is verified by review only, so no test command is provided (D-106, D-143).
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 73
-- Estimated input tokens (all calls): 5123811
-- Provider input/output tokens: 5858975 / 40464
-- Provider cache hit/miss tokens: 5697664 / 161311
-- Estimated prompt at the end: 84209 tokens
+- Model calls: 79
+- Estimated input tokens (all calls): 5368771
+- Provider input/output tokens: 6119384 / 43218
+- Provider cache hit/miss tokens: 5925760 / 193624
+- Estimated prompt at the end: 43364 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261223163325_describe-complete-command-output-in-the-.md`)
@@ -55,7 +54,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-23T20:30:43+00:00 |
+| Created | 2026-12-23T22:12:51+00:00 |
 | Source | Plan `20261223162001_user-messages-handled-inside-the-daemon-` |
 | Author | Forgel requirements writer |
 
@@ -65,17 +64,17 @@
 
 ## Overview
 
-The product documentation that states what the agent working a task is shown still presents a single observation of one step as arriving whole and as being carried whole into the handoff state, describes recall only by step count, and states that every observation in the handoff state arrives whole. The delivered behaviour pages any single observation of one step — command output, file content, search results — that exceeds one page through the same standard pagination mechanism the product uses for its other contexts: the prompt carries the first page, the tail page and a manifest; any page is requested through an action without repeating the work; recall reads observations page by page by character range; and the handoff state never carries an observation that exceeds the context budget. Left uncorrected, the documentation states a behaviour the product does not deliver and hides how the end of a long observation is reached.
+The project documentation still presents command output and step observations as bounded and cut, and the earlier attempt at this documentation task added statements about what other reading roles receive that the delivered product does not provide. The documentation must become an accurate statement of the delivered observation delivery of the working agent, of paginated recall and of the bounded carried state, and must stop contradicting the product.
 
-**Outcome:** The product documentation describes the delivered behaviour for long single-step observations: any observation of one step — command output, file content, search results — that exceeds one page reaches the working agent page by page through the same standard pagination mechanism used for the product's other contexts, with the first and the tail page and a manifest in the prompt; any page is requested through an action without running the command again; the full output stays stored and reachable page by page; recall reads observations page by page by character range rather than only by step count; and the handoff state never carries an observation exceeding the context budget, so an output larger than the context window never causes an endless handoff. No passage still delivers an observation whole into the model's context or into the handoff state. The change contains documentation text only; its correctness is established by reading it.
+**Outcome:** The project documentation describes the delivered behaviour in agreement with the product: a single step observation longer than one page reaches the working agent as its first page and its tail page together with a manifest giving its full size, its page count and how to request any page; any page is requested without running the command or the step again; the full observation stays stored and reachable page by page; the complete output of a command is delivered whole when it fits a page and page by page otherwise, the exit code is always reported, and the complete output of a failed command is retained as a project artifact readable to its end; recall reads stored observations page by page by character range; the carried state never carries an observation exceeding the context budget. Every passage that described command output or observations as cut at a character count, or as delivered whole into the prompt or into the carried state, is removed or corrected. No claim is made about what another role receives unless the delivered product provides exactly that.
 
 ## Product Intent
 
-The product's documentation is the binding statement of its behaviour, and a reader must be able to trust it as what the product really does. The owner requires that documentation describe paginated delivery of long single-step observations to the working agent, paginated recall and the bounded handoff state, and never present an observation as delivered whole into the context or into the handoff state. This task closes the gap between that delivered behaviour and the written statement of it.
+Forgel's documentation must state the product's real behaviour, so a reader can rely on what it says about whether an observation, a command output or a carried state is bounded and what happens at the boundary.
 
 ## User Experience
 
-A reader of the product documentation — the owner, a contributor or a reviewer — reads the account of what the agent working a task observes of a step and learns that a single observation longer than one page arrives as its first page, its tail page and a manifest stating how large it is, how many pages it has and how to ask for any page; that any page is asked for through an action without repeating the work; that recall reads stored observations by character range, page by page, not only by step count; and that the state carried into a new session never holds an observation bigger than the context budget, so an oversized output cannot keep a task handing over forever. The reader finds no passage saying an observation arrives whole in the prompt or sits whole in the handoff state.
+A reader of the project documentation learns from it that command output and step observations are never silently cut: a long observation arrives as its first page and its tail page with a manifest and every remaining page reachable without rerunning the command, recall reads observations page by page by character range, the carried state stays within the context budget, and the complete output of a failed command is kept as an artifact readable to its end. The reader finds no statement the delivered product does not support, and no statement that another role receives material it does not receive.
 
 ## Roadmap
 
@@ -83,79 +82,82 @@ A reader of the product documentation — the owner, a contributor or a reviewer
 
 ## Goals
 
-- State that any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the working agent page by page through the same standard pagination mechanism used for the product's other contexts.
-- State that the prompt carries the first page and the tail page of such an observation together with a manifest giving its full size, its page count and how to request any page.
-- State that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.
-- State that recall reads observations page by page by character range, not only by step count.
-- State that the handoff state never carries an observation that exceeds the context budget, and that an output larger than the context window never causes an endless handoff.
-- Remove or correct every passage that delivers an observation whole into the model's context or into the handoff state.
-- Keep the corrected text in agreement with the delivered behaviour and judged by reading it.
+- State the delivered observation delivery of the working agent accurately: first page, tail page and manifest, any page on request without repeating the step, the full observation stored and reachable page by page.
+- State the complete command output behaviour accurately: whole within one page, page by page with the tail reachable otherwise, the exit code always reported, and the complete output of a failed command retained as a project artifact.
+- State paginated recall by character range and the bounded carried state accurately.
+- Remove or correct every passage that contradicts the delivered behaviour or claims material for another role that the product does not deliver.
+- Keep the verification of the text review-only.
 
 ## Non-Goals
 
-- Changing the product's observation-delivery, recall or handoff behaviour, or any implementation of them; that behaviour is delivered by the other tasks of this release.
-- Changing the product itself in any way; the correction is text only.
-- Rewriting recorded decisions, process rules or project instruction texts.
-- Adding, requiring or accepting any automated check that reads a documentation file.
-- Describing internal structure, layout, algorithm steps, page sizes or budgets, timings, runtime bounds, measurements or local environment specifics beyond the behaviour boundary the statement itself declares.
-- Rewriting documentation of behaviour this release does not change, except where a passage there states or implies that an observation arrives whole in the context or in the handoff state.
-- Requirements of the previous specification the owner did not restate: exit-code reporting, retention of a failed command's output as an artifact, and any other command-output requirement not covered by the shared long-observation requirement.
-- Any change to the separate client product.
-- The other scope of this release — the daemon interface, removal of the legacy bot, test-progress reporting, watchdog behaviour — which belongs to other tasks.
+- Changing product behaviour: this is a documentation change only, and the delivered product is the reference the wording must agree with.
+- Documenting the release-level expectation that command output reaches every reading role; that behaviour belongs to the release's behaviour work, not to documentation claims in this task.
+- Stating what independent QA, the reviewer, the release auditor or any failure context receives of a step observation unless the delivered product actually provides it.
+- Adding, requiring or accepting any automated check that reads documentation.
+- Documenting volatile detail of the current implementation instead of behaviour and contracts.
+- Describing behaviour of other parts of the product that this statement does not cover, or introducing a new documentation surface.
+- Removing or weakening any existing check.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | Any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the model page by page through the same standard pagination mechanism used for the other contexts; the prompt receives the first and the tail page plus a manifest giving full size, page count and how to request any page; any page is requested through an action without re-running the command; the full output stays stored and reachable page by page; recall reads observations page by page by character range, not only by step count; the handoff state never carries an observation that exceeds the context budget; an output larger than the context window never causes an endless handoff. | Owner's respec instruction replacing this task's functional requirements (shared long-observation requirement). |
-| — | The documentation must describe paginated delivery of long observations to the working agent, paginated recall and the bounded handoff state, and must remove wording that contradicts this, such as delivering an observation whole into the context or into the handoff state. | Owner's respec instruction, task-specific work. |
-| — | Documentation is text; automated tests that read documentation files are forbidden and documentation correctness is established by review of the text. | Recorded owner decisions on the rule prohibiting documentation tests (D-123, D-143). |
-| — | Documentation states behaviour and contracts and never volatile implementation detail; a requirements document carries no technical detail at all. | Recorded project documentation rules (D-109, D-110). |
-| — | Hard character-based truncation of command output is removed; the full output reaches every reading role whole or page by page with the tail reachable, a failed command's full output is kept, and documentation must not describe truncation as normal behaviour. | Owner's replan message of the current release (D-155). |
+| — | D-155: Hard character-limit truncation of command output is removed: the full output reaches the reading roles whole or page by page with the tail reachable, the full output of a failed command is kept as an artifact, the checks verify the tail reaches audit, QA and the context rather than fixing truncation, and the documentation does not describe truncation as normal. | Owner message recorded as D-155 in the project decisions. |
+| — | D-154: The current release keeps all existing requirements and tasks and adds only the requirement to remove hard character-limit truncation of command output. | Owner message recorded as D-154. |
+| — | D-143: Automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | Owner messages recorded as D-143 and D-023. |
 
 ## Functional Requirements
 
-- **FR-1**: The product documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the working agent page by page through the same standard pagination mechanism the product uses for its other paged contexts.
-- **FR-2**: The documentation states that the prompt of the working agent carries the first page and the tail page of such an observation together with a manifest giving its full size, its page count and how to request any page.
-- **FR-3**: The documentation states that any page of such an observation is requested through an action without running the command again, and that the full output stays stored and reachable page by page.
-- **FR-4**: The documentation states that recall reads observations page by page by character range, not only by step count.
-- **FR-5**: The documentation states that the handoff state never carries an observation that exceeds the context budget, and that an output larger than the context window never causes an endless handoff.
-- **FR-6**: Every passage in the product documentation that states or implies that an observation is delivered whole into the model's context or into the handoff state is removed or corrected, and the corrected wording agrees with the behaviour the product delivers.
+- **FR-1**: R1: The documentation states that any single observation of one step — command output, file content or search results — exceeding one page reaches the working agent page by page through the same standard paging the product applies to its other paged material: the prompt carries its first page and its tail page together with a manifest giving its full size, its page count and how to request any page.
+- **FR-2**: R2: The documentation states that any page of a stored observation is requested without running the command or the step again, that the full observation stays stored and is reachable page by page while the session continues and later through the transcript, and that an observation within one page arrives whole with nothing cut at a character count.
+- **FR-3**: R3: The documentation states that a command's complete output is delivered whole when it fits one page and stays obtainable in full page by page when it is longer, with the last page carrying the tail; that the exit code of every command is always reported; and that the complete output of a failed command — a non-zero exit, a command stopped as no longer alive, or a command refused by the execution environment — is retained as an artifact of the project, independent of the run and of the process that ran it, readable in full or part by part including its end.
+- **FR-4**: R4: The documentation states that the same command on the same repository state gives the working agent the same output on every run.
+- **FR-5**: R5: The documentation states that recall reads the stored observations of earlier steps page by page by character range and not only by step count, and that a selected range spanning more than one page returns the range's first page and its tail page with a manifest giving the full size of the selected steps, the page count and the character range to request next.
+- **FR-6**: R6: The documentation states that the durable state carried into a new session never carries an observation exceeding the context budget: an observation within one page is carried as itself, a longer one only as a bounded reference giving its full size, its page count and how to request any page, while the full observation stays stored and reachable page by page, so an output larger than the context window never causes an endless handoff.
+- **FR-7**: R7: Every passage that presents command output or a step observation as cut at a character count as normal behaviour, or that states a long observation is placed whole into the prompt or carried whole into the durable state, is removed or corrected so the text agrees with the delivered behaviour.
+- **FR-8**: R8: The documentation makes no statement about what another role — independent QA, the reviewer, the release auditor or a failure context — receives of a step's observation unless the delivered product actually provides exactly that; a passage going beyond the delivered behaviour is removed or corrected, and the expectation that command output reaches every reading role is not stated as delivered by this change.
+- **FR-9**: R9: Correctness of the documentation is established by reading the text; nothing is added that inspects documentation content automatically, and existing checks are neither weakened nor removed.
 
 ## User Stories
 
-- As the owner reading the product documentation, I want the account of what the agent observes of a step to match what the product really does, so that I can trust the statement instead of finding a documented behaviour that no longer holds.
-- As a contributor reading the account of what an agent is shown, I want to read that a long single observation arrives page by page with its tail shown and every page reachable, so that I know how the end of a long output is reached.
-- As a reviewer, I want the documentation to describe paginated recall and a handoff state bounded by the context budget, so that the contract I rely on explains why a huge output does not loop a task through infinite handoffs.
+- As a reader of the project documentation I want the description of what the working agent is shown of a step observation, of paginated recall and of the carried state to match what the product delivers, so that I can rely on whether and where an observation or a command output is bounded and how its tail is reached.
+- As a reviewer I want the documentation to claim nothing about other roles that the product does not deliver, so that reading the text cannot mislead about what verification, review or audit receive.
 
 ## Acceptance Criteria
 
-- **AC-1**: Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.
-- **AC-2**: Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.
-- **AC-3**: Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.
-- **AC-4**: Reading the text: recall is described as reading observations page by page by character range, not only by step count.
-- **AC-5**: Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.
-- **AC-6**: Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers.
+- **AC-1**: A1: By review of the documentation text, the paged delivery of a step observation to the working agent is stated with its first page, its tail page, the manifest naming its full size and page count, and the way to request any page.
+- **AC-2**: A2: By review of the documentation text, requesting any page without repeating the command or the step, the stored observation reachable page by page, and the whole delivery of an observation within one page are stated and agree with the delivered behaviour.
+- **AC-3**: A3: By review of the documentation text, the complete delivery of a command's output, the always-reported exit code, the retained artifact of a failed command's complete output and the statement that the same command on the same repository state gives the same output are present and agree with the delivered behaviour.
+- **AC-4**: A4: By review of the documentation text, recall by character range with its first page, tail page and manifest is stated and agrees with the delivered behaviour.
+- **AC-5**: A5: By review of the documentation text, the bounded carried state is stated so that no passage claims a long observation is carried whole into that state, and the absence of an endless handoff for an output larger than the context window is stated.
+- **AC-6**: A6: By review of the documentation text, no passage describes command output or a step observation as truncated by character count as normal behaviour, and no passage claims whole delivery of a long observation into the prompt or into the carried state.
+- **AC-7**: A7: By review of the documentation text against the delivered product, every remaining statement about what another role receives is one the product actually delivers, and undelivered statements are absent.
+- **AC-8**: A8: The change is judged by reading the documentation text alone: nothing automated inspects the documentation, and existing checks remain in force.
 
 ## Work Packages
 
-### 1. Paginated delivery of a long single-step observation in the documentation
-- The product documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the working agent page by page through the same standard pagination mechanism the product uses for its other paged contexts.
-- The documentation states that the prompt of the working agent carries the first page and the tail page of such an observation together with a manifest giving its full size, its page count and how to request any page.
-- The documentation states that any page of such an observation is requested through an action without running the command again, and that the full output stays stored and reachable page by page.
-- Reading the text: the documentation states that any single observation of one step — command output, file content, search results — that exceeds one page is delivered page by page through the same standard pagination mechanism used for the product's other paged contexts.
-- Reading the text: the documentation states that the prompt carries the first page and the tail page of such an observation, together with a manifest giving its full size, its page count and how to request any page.
-- Reading the text: the documentation states that any page is requested through an action without running the command again, and that the full output stays stored and reachable page by page.
+### 1. Observation delivery and command output as the working agent experiences them
+- R1: The documentation states that any single observation of one step — command output, file content or search results — exceeding one page reaches the working agent page by page through the same standard paging the product applies to its other paged material: the prompt carries its first page and its tail page together with a manifest giving its full size, its page count and how to request any page.
+- R2: The documentation states that any page of a stored observation is requested without running the command or the step again, that the full observation stays stored and is reachable page by page while the session continues and later through the transcript, and that an observation within one page arrives whole with nothing cut at a character count.
+- R3: The documentation states that a command's complete output is delivered whole when it fits one page and stays obtainable in full page by page when it is longer, with the last page carrying the tail; that the exit code of every command is always reported; and that the complete output of a failed command — a non-zero exit, a command stopped as no longer alive, or a command refused by the execution environment — is retained as an artifact of the project, independent of the run and of the process that ran it, readable in full or part by part including its end.
+- R4: The documentation states that the same command on the same repository state gives the working agent the same output on every run.
+- A1: By review of the documentation text, the paged delivery of a step observation to the working agent is stated with its first page, its tail page, the manifest naming its full size and page count, and the way to request any page.
+- A2: By review of the documentation text, requesting any page without repeating the command or the step, the stored observation reachable page by page, and the whole delivery of an observation within one page are stated and agree with the delivered behaviour.
+- A3: By review of the documentation text, the complete delivery of a command's output, the always-reported exit code, the retained artifact of a failed command's complete output and the statement that the same command on the same repository state gives the same output are present and agree with the delivered behaviour.
 
-### 2. Paginated recall and the bounded handoff state
-- The documentation states that recall reads observations page by page by character range, not only by step count.
-- The documentation states that the handoff state never carries an observation that exceeds the context budget, and that an output larger than the context window never causes an endless handoff.
-- Reading the text: recall is described as reading observations page by page by character range, not only by step count.
-- Reading the text: the handoff state is described as never carrying an observation that exceeds the context budget, and an output larger than the context window is described as never causing an endless handoff.
+### 2. Paginated recall and the bounded carried state
+- R5: The documentation states that recall reads the stored observations of earlier steps page by page by character range and not only by step count, and that a selected range spanning more than one page returns the range's first page and its tail page with a manifest giving the full size of the selected steps, the page count and the character range to request next.
+- R6: The documentation states that the durable state carried into a new session never carries an observation exceeding the context budget: an observation within one page is carried as itself, a longer one only as a bounded reference giving its full size, its page count and how to request any page, while the full observation stays stored and reachable page by page, so an output larger than the context window never causes an endless handoff.
+- A4: By review of the documentation text, recall by character range with its first page, tail page and manifest is stated and agrees with the delivered behaviour.
+- A5: By review of the documentation text, the bounded carried state is stated so that no passage claims a long observation is carried whole into that state, and the absence of an endless handoff for an output larger than the context window is stated.
 
-### 3. Contradicting wording removed and agreement with the delivered behaviour
-- Every passage in the product documentation that states or implies that an observation is delivered whole into the model's context or into the handoff state is removed or corrected, and the corrected wording agrees with the behaviour the product delivers.
-- Reading the whole product documentation: no passage still states or implies that an observation is delivered whole into the model's context or into the handoff state, and the corrected wording agrees with the behaviour the product delivers.
+### 3. Removal of contradicting and undelivered statements, with review-only verification
+- R7: Every passage that presents command output or a step observation as cut at a character count as normal behaviour, or that states a long observation is placed whole into the prompt or carried whole into the durable state, is removed or corrected so the text agrees with the delivered behaviour.
+- R8: The documentation makes no statement about what another role — independent QA, the reviewer, the release auditor or a failure context — receives of a step's observation unless the delivered product actually provides exactly that; a passage going beyond the delivered behaviour is removed or corrected, and the expectation that command output reaches every reading role is not stated as delivered by this change.
+- R9: Correctness of the documentation is established by reading the text; nothing is added that inspects documentation content automatically, and existing checks are neither weakened nor removed.
+- A6: By review of the documentation text, no passage describes command output or a step observation as truncated by character count as normal behaviour, and no passage claims whole delivery of a long observation into the prompt or into the carried state.
+- A7: By review of the documentation text against the delivered product, every remaining statement about what another role receives is one the product actually delivers, and undelivered statements are absent.
+- A8: The change is judged by reading the documentation text alone: nothing automated inspects the documentation, and existing checks remain in force.
 
 ## End-to-end Scope
 
@@ -163,30 +165,25 @@ A reader of the product documentation — the owner, a contributor or a reviewer
 
 ## Scope Boundaries
 
-- Correct the product documentation that describes what the agent that works a task is shown, so that its account of a single observation of one step matches the delivered behaviour.
-- State paginated delivery of long single-step observations — command output, file content, search results — through the same standard pagination mechanism as the other contexts: first page, tail page and manifest with full size, page count and how to request any page; access to any page through an action without repeating the work; and the full output stored and reachable page by page.
-- State that recall reads observations page by page by character range, not only by step count.
-- State that the handoff state never carries an observation exceeding the context budget, so an output larger than the context window never causes an endless handoff.
-- Remove or correct every passage that states or implies an observation is delivered whole into the model's context or into the handoff state.
-- Keep the change documentation text only and consistent with the product.
-- Out of scope: changing observation delivery, recall or handoff behaviour or their implementation; requirements the owner did not restate; rewriting recorded decisions, process rules or project instruction texts; any automated check reading documentation; volatile internals beyond the boundary the statement declares; the separate client product; the other scope of this release.
-- Changing the product's observation-delivery, recall or handoff behaviour, or any implementation of them; that behaviour is delivered by the other tasks of this release.
-- Changing the product itself in any way; the correction is text only.
-- Rewriting recorded decisions, process rules or project instruction texts.
-- Adding, requiring or accepting any automated check that reads a documentation file.
-- Describing internal structure, layout, algorithm steps, page sizes or budgets, timings, runtime bounds, measurements or local environment specifics beyond the behaviour boundary the statement itself declares.
-- Rewriting documentation of behaviour this release does not change, except where a passage there states or implies that an observation arrives whole in the context or in the handoff state.
-- Requirements of the previous specification the owner did not restate: exit-code reporting, retention of a failed command's output as an artifact, and any other command-output requirement not covered by the shared long-observation requirement.
-- Any change to the separate client product.
-- The other scope of this release — the daemon interface, removal of the legacy bot, test-progress reporting, watchdog behaviour — which belongs to other tasks.
+- Correcting the project documentation that describes the working agent's observation delivery of command output, file content and search results, its paginated recall and its bounded carried state.
+- Correcting or removing passages that present command output or a step observation as cut at a character count, or as delivered whole into the prompt or the carried state.
+- Correcting or removing passages that state what another role receives of a step observation where that goes beyond the delivered product.
+- Keeping the statement of command output retention for a failed command, of the always-reported exit code and of run-to-run determinism accurate against the delivered product.
+- Changing product behaviour: this is a documentation change only, and the delivered product is the reference the wording must agree with.
+- Documenting the release-level expectation that command output reaches every reading role; that behaviour belongs to the release's behaviour work, not to documentation claims in this task.
+- Stating what independent QA, the reviewer, the release auditor or any failure context receives of a step observation unless the delivered product actually provides it.
+- Adding, requiring or accepting any automated check that reads documentation.
+- Documenting volatile detail of the current implementation instead of behaviour and contracts.
+- Describing behaviour of other parts of the product that this statement does not cover, or introducing a new documentation surface.
+- Removing or weakening any existing check.
 
 ## Risks
 
-- The behaviour tasks of this release may deliver paging whose details differ from what the text says; any boundary or figure must follow the delivered behaviour or be omitted.
-- A partial correction leaves a contradiction: the summary of areas, the closing note or another product document may still say an observation arrives whole in the context or in the handoff state.
-- Restating exact page sizes or budgets reintroduces volatile detail that drifts from the product and is itself a documentation defect.
-- Because the text is verified by reading it, an inaccurate passage can pass if the reader does not compare it with the delivered behaviour.
-- If this task is judged before the behaviour tasks of this release land, the text would describe behaviour that does not exist yet.
+- Any statement about what another role receives that the product does not provide repeats the earlier rejection; the text must be checked against the delivered behaviour, not against the release-level expectation.
+- Because verification is review-only, the wording cannot be proven by an automated check; overstatement is caught only by review, so every claim must be traceable to delivered behaviour.
+- The release-level expectation that command output reaches every reading role may be delivered by other work of the same release; if it lands later, the documentation needs a follow-up task rather than being pre-claimed here.
+- The text may drift toward volatile detail of the current implementation, which the documentation rules prohibit.
+- There is a risk that an automated check reading the documentation is added under the guise of guarding the text, which is prohibited.
 
 ## Open Questions
 
@@ -194,35 +191,30 @@ A reader of the product documentation — the owner, a contributor or a reviewer
 
 ## Assumptions
 
-- The paginated delivery of long single-step observations, the paginated recall and the bounded handoff state are delivered by the other tasks of this release before this documentation correction is judged; this task changes only the text.
-- The product documentation that describes what the agent that works a task is shown is where these statements belong; other product documents are corrected only where they state or imply the contradicting whole-delivery wording.
-- The standard pagination mechanism described is the one the product already uses for its other paged contexts — a manifest with full size, page count and how to request any page, the first and the tail page in the prompt, any page read on demand.
-- The reader of the change compares the corrected text with the delivered behaviour of the product, since no automated check reads documentation.
-- Any figure the statement gives about pages or sizes follows the delivered behaviour or is left out, because a figure the product does not apply is a documentation defect.
+- The documentation in question is the project text stating what the working agent is shown and what other roles read of a step observation; no other passage presenting command output as bounded by character count was found when the project documentation was inspected.
+- Verified by reading the product: an observation exceeding one page reaches the working agent as its first page and its tail page with a manifest, and any further page is requested without repeating the step; the paged view used by other roles shows the first page with a manifest from which every other page, the tail included, is reachable on request; the material handed to the independent reviewer carries the verification outcome summary, the per-criterion verdict and exit lines, the specification, the diff and the changed files, and carries neither the full verification report text, nor a transcript of the recorded actions, nor command output; no role that assembles a failure context exists.
+- Verified by reading the product: the complete output of a failed command — non-zero exit, a command stopped as no longer alive, or a command refused by the execution environment — is preserved as a project artifact readable page by page, and the complete output of any command longer than one page is kept the same way whether it succeeded or failed.
+- The documentation describes the product as delivered when this task runs; if later work of the same release extends what other roles receive, describing that extension is a separate documentation change and not part of this task.
+- Page boundaries and page sizes the product applies may be stated because they are limits the product gives its readers; volatile internals may not.
 
 ## Related Documents
 
 - docs/agent-context.md
 - docs/engine-behaviour.md
-- README.md
-- PLAN.md
-- FORGEL.md
-- AGENTS.md
+- docs/prompts.md
 
 ## Revision History
 
-- 1.0.0 — initial specification for the documentation-correction task of the current release.
-- 1.1.0 — requirements and acceptance grouped into three cohesive work packages of at most four acceptance criteria each; implementation wording removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
-- 1.2.0 — each work package given a title and description; the change confined to documentation text.
-- 1.3.0 — the wording of all fields states that documentation is verified by reading it; the change is confined to documentation text and the product's behaviour is unchanged.
-- 2.0.0 — respecified: the owner replaced the task's functional requirements with the shared long-observation requirement (paginated delivery of any single observation of one step, manifest with first and tail page, page requested through an action without re-running the command, paginated recall by character range, bounded handoff state, no endless handoff); requirements, acceptance, scope, goals, stories, risks and assumptions rewritten around only the stated requirements; requirements the owner did not restate (exit-code reporting, retention of a failed command's output as an artifact) removed and listed as non-goals.
-- 2.1.0 — the owner's decision that command output is no longer cut at a fixed character count recorded among the decisions that apply to this documentation task; no requirement changed.
-- 2.2.0 — requirement and acceptance indices stated as integer positions into the requirement and acceptance lists; every index appears exactly once; each work package covers at most four acceptance criteria.
+- 1.0.0 — 2026-12-23 — Initial documentation requirement added to the release.
+- 1.1.0 — rewritten after rejection: scope confined to the delivered observation delivery of the working agent, paginated recall and the bounded carried state; claims about other roles are excluded unless the delivered product provides them.
+- 1.2.0 — requirements, acceptance and assumptions restated as behaviour without implementation detail; requirements and acceptance grouped into three cohesive work packages with integer indices; review-only verification kept.
+- 1.3.0 — work packages given titles; wording of the verification criterion restated so that nothing automated inspects documentation.
+- 1.4.0 — removed the remaining implementation wording from the constraints and the non-goals.
 
 
 ## Summary
 
-Updated the product documentation to describe the delivered handling of long single-step observations. docs/agent-context.md now states that any single observation of one step — command output, file content or search results — that exceeds one page is delivered page by page through the same standard pagination mechanism the product uses for its other paged contexts: the prompt carries the first page and the tail page with a manifest giving the full size, page count and how to request any page; any page is requested through an action without running the command or step again; and the full observation stays stored in the run record, reachable page by page. It states that recall selects steps by step count and reads stored observations page by page by character range, not only by step count. It states that the handoff state never carries an observation that exceeds the context budget (long observations are carried only as bounded references to stored pages), so an output larger than the context window never causes an endless handoff. The passages that implied observations arrive whole in the model's context or in the handoff state were removed or corrected — the handoff bullets, the failure-context builder bullet, the working-agent/reviewer/auditor role terms — and the areas-at-a-glance table, scope, status line and closing note were updated consistently. README.md's context-and-handoff section and its summary of docs/agent-context.md now state the bounded handoff state, the page-by-page delivery of long step observations and paginated recall by character range. No product code was changed and no tests were added, since documentation correctness is established by reading the text (D-106).
+Removed the remaining unsupported claims about other reading roles from docs/agent-context.md, which was the reviewer's blocking defect: the status line, scope section, section 4's "every role that reads an observation of a step" list (including the false statements about the reviewer, independent QA, the release auditor and a non-existent failure-context builder) and the closing agreement paragraph now confine the statement to the working agent's own observation delivery, paginated recall and the bounded handoff state. The README summary remains consistent and states no unsupported role claims. Documentation-only change; no code or tests were touched, and correctness is established by reading the text (D-106/D-143).
 
 ## Files Changed
 
@@ -243,51 +235,15 @@ not run
 
 ## Actions
 
-- read_file: docs/agent-context.md — re-read the documentation the previous attempt rewrote
-- search_files: page|manifest|tail|char_range|charStart|offset @ src/forgel — find delivered pagination behaviour to verify documentation agreement
-- search_files: class .*Paginat|def .*page|PAGE_|page_request|render_page|observation_page|CONTEXT_PAGE @ src/forgel — locate the pagination mechanism in the engine
-- list_files — list engine modules to spot new pagination module
-- read_file: src/forgel/coding_agent.py — read pagination helpers for observations
-- read_file: src/forgel/context_window.py — read context window pagination mechanism
-- read_file: src/forgel/session_context.py — read handoff state construction for observations
-- search_files: observation|def _recall|recall @ src/forgel/coding_agent.py — locate observation handling and recall
-- read_file: src/forgel/coding_agent.py — read agent instructions about long observations
-- read_file: src/forgel/coding_agent.py — read observation delivery in the step loop
-- read_file: src/forgel/coding_agent.py — read durable state construction
-- search_files: handoff|endless|context budget|exceeds the context|observation @ src/forgel/coding_agent.py — check handoff construction and boundedness for observations
-- search_files: observation|command output|whole|complete|complet|recall|handoff|truncat|cut @ README.md — find passages in README about observations and agent context
-- search_files: observation|command output|whole|complete|complet|recall|handoff|truncat|paged|pagina @ docs *.md — find contradicting passages across product docs
-- read_file: README.md — read README context and handoff passage
-- read_file: README.md — read README summary of agent-context document
-- search_files: handoff|context window|durable state|recall|observation|transcript|agent-context @ docs/engine-behaviour.md — check engine behaviour doc for contradicting passages
-- search_files: handoff|context window|durable state|recall|observation|transcript|agent-context @ PLAN.md — check plan doc for whole-observation wording
-- read_file: PLAN.md — read plan section on context and handoff
-- search_files: observation.*(whole|complete)|(whole|complete).*observation|output.*whole|whole.*output|context_page @ . *.md — find all passages presenting observations as whole
-- search_files: failure.context|_failed_step_detail|def .*failure|_cap_output @ src/forgel — inspect how failure context is built for observations
-- read_file: src/forgel/coding_agent.py — read observation summary and prompt observation helpers
-- search_files: observation|transcript|failed command|command_output @ src/forgel/controller.py — find failure-context builder
-- search_files: observation|_cap_output|transcript|ContextWindow|Item\( @ src/forgel/task_review.py — see how reviewer receives observations
-- search_files: observation|_cap_output|ContextWindow|observation_window @ src/forgel/release_train.py — see how release auditor receives command outputs
-- read_file: src/forgel/controller.py — read controller context builder for observations
-- search_files: ContextWindow|context_page|Item\(|recall|transcript @ src/forgel/task_review.py — check review context paging mechanism
-- search_files: observation @ src/forgel — find all code handling observations
-- search_files: failure context|failure_context|build_context @ src/forgel — locate failure-context builder referred to in documentation
-- search_files: failure context|failure_context @ docs — find documentation references to failure context
-- read_file: src/forgel/coding_agent.py — read previous-attempt failure context construction
-- search_files: previous attempt|Previous attempt|last_qa|qa_report|feedback @ src/forgel/coding_agent.py — find previous-attempt feedback builder with observations
-- read_file: src/forgel/coding_agent.py — read retry/previous-attempt context builder
-- search_files: checkpoint|attempt_history|last_failing @ src/forgel/controller.py — check whether checkpoint observations go through paged context
-- read_file: src/forgel/controller.py — read controller checkpoint context building
-- write_file: docs/agent-context.md — update product documentation to state paginated long observations, paginated recall, bounded handoff
-- edit_file: README.md — state bounded handoff and no endless handoff in README
-- edit_file: README.md — update README summary of the agent-context document
-- search_files: observation.*whole|whole.*observation|delivered whole|arrives whole|complete output every|read it whole|outputs whole @ docs *.md — verify no whole-observation passages remain
-- search_files: observation|command output|paged|handoff @ README.md — review README wording after edits
-- read_file: docs/daemon-api.md — check daemon-api mention of command output
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_docs*'] — confirm no documentation-reading tests exist
-- edit_file: docs/agent-context.md — avoid stating a volatile per-call bound for recall
-- search_files: recall|transcript|context_page|observation @ README.md — check remaining README mentions of observations and recall
-- search_files: delivered whole|arrives whole|read it whole|observations.*whole|whole.*observation|carry every observation @ . *.md — final check for contradicting whole-delivery wording
-- read_file: docs/agent-context.md — verify the edited recall sentence reads correctly
-- edit_file: docs/agent-context.md — tidy the paragraph wrapping
-- edit_file: README.md — tidy README paragraph wrapping
+- read_file: docs/agent-context.md — Need the current text to remove the reviewer-flagged unsupported claims about other reading roles.
+- search_files: reading role|every role|reviewer|auditor|builder|manifest|tail page @ README.md — Check README for similar claims about other roles.
+- read_file: README.md — Check README wording for other-role claims and handoff description.
+- edit_file: docs/agent-context.md — Remove the claim that the statement covers what every other role receives.
+- edit_file: docs/agent-context.md — Drop the scope claim about other roles.
+- edit_file: docs/agent-context.md — Confine the statement to the working agent.
+- edit_file: docs/agent-context.md — Remove the false statements about what other reading roles receive.
+- edit_file: docs/agent-context.md — Correct the closing paragraph to the working agent only.
+- search_files: every role|reading role|failure context|QA report|recorded actions|independent QA|release auditor @ docs/agent-context.md — Verify the unsupported other-role claims are gone.
+- search_files: delivered whole|arrives whole|whole into|truncated by|character limit|reading role|command output @ docs/agent-context.md — Confirm the corrected wording still satisfies the required statements.
+- read_file: docs/agent-context.md — Read section 4 after edits to check coherence.
+- search_files: truncat|character|observation|handoff|recall|command output @ README.md — Confirm README contains no stale whole-delivery or other-role claims.
