@@ -854,15 +854,7 @@
     }
   ],
   "roadmap": {
-    "milestones": [
-      {
-        "title": "New Telegram bot in its own new repository over the SDK",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.",
-        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
-      }
-    ]
+    "milestones": []
   },
   "sizing": {
     "kind": "several_releases",
