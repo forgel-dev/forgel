@@ -2,19 +2,17 @@
   "id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
   "project": "forgel-1d2bf685",
   "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
-  "request": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+  "request": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.\n\nRequirements added to this release during the replan:\nKeep every existing requirement and task of the current release unchanged. Add one new requirement: remove hard character-based truncation of command output.\n\n- Long command output must reach every role that reads it (QA, the release auditor, the coding agent, failure-context builders and the reviewer) in full or paginated with access to any part of it, including the tail.\n- Today long command output (for example a full unit-test run) is cut at a fixed character limit: only the leading characters remain, the tail holding the failure summary is lost, and the full log is discarded, so the audit and QA cannot see why it failed.\n- Required behavior: long output is delivered completely (pagination is acceptable as long as no tail is lost); when a command fails, its full output is preserved as an artifact and is available to the reading roles; no hard character truncation exists in command output or observations.\n- Tests must verify that the tail of long output reaches the audit, QA and failure context, and must not lock in truncation.\n- Documentation must not describe truncation as normal behaviour.\n- Inspect and fix every other place where command output or observations are cut by a limit so that the tail is unreachable even page by page.",
   "release_class": "minor",
-  "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
+  "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
   "scope": {},
   "created_at": "2026-12-23T13:50:07+00:00",
-  "status": "running",
+  "status": "planned",
   "tasks": [
-    "20261223135007_preempt-any-agent-s-background-work-only",
-    "20261223135007_route-a-taken-up-message-through-the-cha",
-    "20261223135007_respec-a-task-named-by-a-user-request-wi",
-    "20261223135007_replan-the-current-release-for-a-request",
-    "20261223135007_record-unrelated-requests-on-the-roadmap",
-    "20261223135007_prove-daemon-owned-user-message-handling"
+    "20261223163325_stop-cutting-command-output-by-character",
+    "20261223163325_deliver-full-command-output-tail-include",
+    "20261223163325_prove-in-a-declared-real-end-to-end-scen",
+    "20261223163325_describe-complete-command-output-in-the-"
   ],
   "repos": {
     "main": {
@@ -49,6 +47,10 @@
     {
       "status": "running",
       "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "planned",
+      "at": "2026-12-23T16:33:25+00:00"
     }
   ],
   "roadmap_entry": {
