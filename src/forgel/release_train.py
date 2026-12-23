@@ -523,6 +523,10 @@ class ReleaseError(RuntimeError):
     """The release cannot be planned or published."""
 
 
+class ReleaseConflict(RuntimeError):
+    """The release changed on disk while a caller held an older copy of it."""
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -1047,6 +1051,13 @@ def sync_release_tasks(
                 or task_id in known
             ):
                 continue
+            if str(task.get("status") or "") == "done":
+                # Completed work is never cancelled by bookkeeping: a task
+                # that finished under an earlier plan belongs to the current
+                # one with its result kept.
+                tasks.update_task(layout, task_id, plan_id=plan_id)
+                changed = True
+                continue
             result = dict(task.get("result") or {})
             if (
                 str(result.get("superseded_by") or "")
@@ -1162,13 +1173,70 @@ def _note_state(release: dict[str, Any]) -> tuple[str, str, int]:
     return status, moment, len(history)
 
 
+def _stored_release_revision(path: Path) -> int:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(data, dict):
+        return 0
+    try:
+        return int(data.get("revision") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _ensure_release_current(
+    layout: ProjectLayout, release: Mapping[str, Any]
+) -> None:
+    """Refuse to work from a copy of a release that changed on disk.
+
+    Owner messages are taken up at a step boundary of the work that runs,
+    so a replan or another release operation can change the same release
+    while a long call still holds the copy it loaded earlier. Comparing the
+    recorded revision before writing keeps that older copy from replacing
+    the newer state.
+    """
+
+    release_id = str(release.get("id") or "")
+    if not release_id:
+        return
+    current = load_release(layout, release_id)
+    if current is None:
+        return
+    known = release.get("revision")
+    if known is None:
+        return
+    if int(current.get("revision") or 0) != int(known):
+        raise ReleaseConflict(
+            f"release {release_id} changed on disk while it was being "
+            f"processed (revision {current.get('revision') or 0}, this "
+            f"copy has {known}); reload it before continuing"
+        )
+
+
 def save_release(
     layout: ProjectLayout,
     release: dict[str, Any],
 ) -> None:
+    path = release_path(layout, str(release["id"]), "release.json")
+    current = _stored_release_revision(path) if path.exists() else 0
+    known = release.get("revision")
+    if known is not None:
+        try:
+            base = int(known)
+        except (TypeError, ValueError):
+            base = -1
+        if base != current:
+            raise ReleaseConflict(
+                f"release {release['id']} changed on disk since it was "
+                f"loaded (revision {current}, this copy has {known}); "
+                "reload it before saving"
+            )
+    release["revision"] = current + 1
     entered, moment, position = _note_state(release)
     write_json(
-        release_path(layout, str(release["id"]), "release.json"),
+        path,
         release,
     )
     write_text(
@@ -3627,6 +3695,7 @@ def audit_release(
 ) -> bool:
     """Run the whole-change-set audit. Returns True when the release passes."""
 
+    _ensure_release_current(layout, release)
     previous = dict(release.get("audit") or {})
     audit = dict(previous)
     current_revisions = {
@@ -4124,12 +4193,22 @@ def audit_release(
             layout, release, "error", [], error=str(exc)
         )
         return False
+    except ReleaseConflict:
+        # The release changed while the audit ran: its outcome belongs to a
+        # plan that no longer applies and is never written over the new one.
+        if reverify is not None:
+            reverify.finish(
+                activity.STATE_COMPLETED,
+                "the release changed while the audit ran",
+            )
+        raise
     except BaseException as exc:  # noqa: BLE001 - the report is the cause
         reason = str(exc) or type(exc).__name__
         if reverify is not None:
             reverify.finish(activity.STATE_FAILED, reason)
         _audit_conclusion(layout, release, "error", [], error=reason)
         raise
+    _ensure_release_current(layout, release)
     audit["rounds"] = int(audit.get("rounds") or 0) + 1
     audit["errors"] = 0
     audit["calls"] = calls
@@ -6537,6 +6616,18 @@ def process_releases(
                     log,
                     ledger=ledger,
                 )
+            except ReleaseConflict as exc:
+                # The release was changed while the audit ran (for example
+                # replanned from an owner message taken up at a step
+                # boundary). The newer state on disk stands; the next cycle
+                # loads it instead of this stale copy.
+                audit_step.finish(
+                    activity.STATE_COMPLETED,
+                    "the release changed while the audit ran",
+                )
+                log(f"[release] {release_id}: {exc}")
+                actions.append(f"changed:{release_id}")
+                continue
             except BaseException as exc:  # noqa: BLE001 - the report is the cause
                 audit_step.finish(activity.STATE_FAILED, str(exc))
                 raise

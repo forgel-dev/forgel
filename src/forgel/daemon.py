@@ -54,6 +54,7 @@ from .model import (
 from .model_profiles import adapter_for
 from .orchestrator import Orchestrator
 from .release_train import (
+    ReleaseConflict,
     eligible_pending_task,
     list_releases,
     load_release,
@@ -2488,12 +2489,23 @@ def run_daemon(
                     return cycles
                 if server is not None:
                     server.serve_pending()
+                changed_while_running = False
                 if is_paused(settings.home):
                     processed = []
                     log("[daemon] paused")
                 else:
                     try:
                         processed = run_once(settings, ledger, log, client)
+                    except ReleaseConflict as exc:
+                        # An owner message changed the same release while a
+                        # background step still held its older copy. The
+                        # newer state on disk stands; reload and continue.
+                        log(
+                            "[daemon] work state changed while the "
+                            f"iteration ran; reloading: {exc}"
+                        )
+                        processed = []
+                        changed_while_running = True
                     except Exception as exc:  # noqa: BLE001 - the loop keeps serving
                         log(
                             "[daemon] iteration failed: "
@@ -2506,7 +2518,9 @@ def run_daemon(
                 if once or (max_cycles is not None and cycles >= max_cycles):
                     return cycles
                 wait = interval
-                if not processed:
+                if changed_while_running:
+                    wait = 0.1
+                elif not processed:
                     retry_wait = next_retry_wait(ledger)
                     if retry_wait is not None:
                         wait = retry_wait

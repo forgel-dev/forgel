@@ -52,6 +52,7 @@ from forgel.release_train import (
     _write_audit_coverage,
     _task_revision,
     _audit_exclude,
+    ReleaseConflict,
     attach_blocked_release,
     audit_release,
     discover_base,
@@ -6869,6 +6870,108 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored is not None
         self.assertNotEqual(stored.get("status"), "blocked")
         self.assertEqual(stored["audit"]["errors"], 20)
+
+    def test_a_stale_release_copy_cannot_replace_a_newer_state(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        release_id = str(release["id"])
+        stale = load_release(self.layout, release_id)
+        assert stale is not None
+        newer = load_release(self.layout, release_id)
+        assert newer is not None
+        newer["plan_id"] = "plan-newer"
+        save_release(self.layout, newer)
+        stale["plan_id"] = "plan-stale"
+
+        with self.assertRaises(ReleaseConflict):
+            save_release(self.layout, stale)
+
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        self.assertEqual(stored["plan_id"], "plan-newer")
+        self.assertEqual(stored["revision"], newer["revision"])
+
+    def test_sync_release_tasks_keeps_a_completed_task_in_the_plan(
+        self,
+    ) -> None:
+        release, task = self._release()
+        release_id = str(release["id"])
+        update_task(
+            self.layout,
+            str(task["id"]),
+            plan_id="plan-earlier",
+        )
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        stored["plan_id"] = "plan-current"
+        save_release(self.layout, stored)
+
+        changed = sync_release_tasks(self.layout, stored)
+
+        self.assertTrue(changed)
+        updated = get_task(self.layout, str(task["id"]))
+        assert updated is not None
+        self.assertEqual(updated["status"], "done")
+        self.assertEqual(updated["plan_id"], "plan-current")
+
+    def test_a_replan_during_the_audit_stands_and_the_audit_is_dropped(
+        self,
+    ) -> None:
+        release, task = self._release()
+        release_id = str(release["id"])
+
+        class ReplanningClient(ScriptedModelClient):
+            def __init__(self, responses, replan) -> None:
+                super().__init__(responses)
+                self.replan = replan
+                self.triggered = False
+
+            def complete(self, messages, model=None):
+                if not self.triggered:
+                    self.triggered = True
+                    self.replan()
+                return super().complete(messages, model=model)
+
+        def replan() -> None:
+            fresh = load_release(self.layout, release_id)
+            assert fresh is not None
+            fresh["plan_id"] = "plan-replanned"
+            fresh["audit"] = {
+                "rounds": 0,
+                "verdict": "",
+                "summary": "",
+                "report": "",
+                "task_ids": [],
+            }
+            save_release(self.layout, fresh)
+
+        client = ReplanningClient(
+            [PASS_AUDIT, GATE_AGREE], replan
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                client,
+                log=lambda _m: None,
+            )
+
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        self.assertEqual(stored["plan_id"], "plan-replanned")
+        self.assertEqual(stored["audit"]["rounds"], 0)
+        kept = get_task(self.layout, str(task["id"]))
+        assert kept is not None
+        self.assertEqual(kept["status"], "done")
 
 
 if __name__ == "__main__":
