@@ -107,7 +107,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -119,6 +119,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T14:55:19+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T14:55:19+00:00"
     }
   ],
@@ -271,6 +275,425 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261223135007_replan-the-current-release-for-a-request.md"
+    "report": "docs/program/agent/20261223135007_replan-the-current-release-for-a-request.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261223135007_replan-the-current-release-for-a-request.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_confined_replan python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_confined_replan tests.test_chat_router tests.test_agent tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_confined_replan python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_confined_replan tests.test_chat_router tests.test_agent tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements the release-change branch of owner-message handling and its confined replan: it resolves the current release as the open one (skipping terminal and stopped releases, so a published release plus a later queued release no longer misdirects the replan), records the replan without touching the product decision log, runs the request refresh only after a plan exists so an unusable replan leaves the release and its records exactly as they were, preserves the runtime's replacement marker on a task superseded while the coding agent's attempt was still finishing, clarifies the routing rule in both plain-text and native prompts and action schemas so a release-level change goes to replanning while a single-task change stays a task respec, and strengthens the declared real end-to-end scenario (unnamed release, step-boundary pickup, running task recorded as replaced, release continuing with the new plan's tasks) without weakening or removing any existing check. The new unit tests cover routing, in-place replanning, confinement of product/roadmap/sizing/other releases/tasks, failure safety and continuation; the documentation update in docs/engine-behaviour.md states the current-release definition correctly and carries no volatile implementation detail. No unrelated, temporary or debug file is in the attributed diff, and no test was deleted or weakened.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.",
+          "verdict": "pass",
+          "note": "The routing rule added to both agent prompts and to CHAT_ACTION_SPECS sends a release-change request to release_replan and excludes task respec, roadmap and unrelated planning; tests/test_chat_router.py proves the router executes release_replan alone for such a message."
+        },
+        {
+          "requirement": "**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.",
+          "verdict": "pass",
+          "note": "_current_release skips TERMINAL_RELEASE_STATUSES and STOPPED_RELEASE_STATUS and picks the open release in progress; covered by test_an_unnamed_replan_targets_the_current_open_release, test_a_finished_or_stopped_release_is_not_the_current_release and test_a_routed_message_replans_the_current_open_release_when_idle."
+        },
+        {
+          "requirement": "**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.",
+          "verdict": "pass",
+          "note": "The prompt rule and action description state it; test_chat_router.py test_a_single_task_change_is_not_routed_to_a_release_replan proves only task_respec runs."
+        },
+        {
+          "requirement": "**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.",
+          "verdict": "pass",
+          "note": "test_a_replan_leaves_sizing_product_and_roadmap_untouched and test_a_replan_updates_the_release_in_place assert the same release id, a new plan_id, and the added requirement in plan.md and in the created tasks."
+        },
+        {
+          "requirement": "**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.",
+          "verdict": "pass",
+          "note": "Completed tasks are kept with their results and moved to the new plan; unfinished tasks become cancelled with superseded_by=release_replan and appear in superseded_tasks; coding_agent now preserves that recorded result when the runtime changes the task mid-attempt."
+        },
+        {
+          "requirement": "**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.",
+          "verdict": "pass",
+          "note": "release[\"tasks\"] is rebuilt from the new plan plus the completed ids; carry-over carries files, diff, spec and state into a new task; asserted by the confined replan tests and the interruption test (carry_over contains produced.py)."
+        },
+        {
+          "requirement": "**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.",
+          "verdict": "pass",
+          "note": "The answer builder emits every element; the failure paths state 'no plan was produced and the release was not changed'; asserted in the unit tests and by the e2e scenario's answer check."
+        },
+        {
+          "requirement": "**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.",
+          "verdict": "pass",
+          "note": "plan_project(confined=True) skips product refresh and sizing; the unit tests and the e2e fact 'no volume sizing step ran' verify zero sizing prompts."
+        },
+        {
+          "requirement": "**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.",
+          "verdict": "pass",
+          "note": "Confined planning plus refresh_request(record_decisions=False) keep the product description and decisions document untouched; the surrounding-state comparison covers product/decisions/roadmap/sizing/other requests in units and e2e."
+        },
+        {
+          "requirement": "**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.",
+          "verdict": "pass",
+          "note": "The surrounding-state and surrounding-release comparisons assert byte-identical other release directories and non-target tasks before and after; also verified in the e2e snapshot."
+        },
+        {
+          "requirement": "**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.",
+          "verdict": "pass",
+          "note": "test_a_release_change_message_replans_the_running_release_at_the_boundary holds the tool step and confirms it completes before the boundary, the task is cancelled with superseded_by, produced.py is carried over, and the e2e scenario asserts the step-boundary and resume log order."
+        },
+        {
+          "requirement": "**AC-12**: With no work running, the same release-change message replans the current release.",
+          "verdict": "pass",
+          "note": "test_a_routed_message_replans_the_current_open_release_when_idle drives the router with no running task and asserts the replan."
+        },
+        {
+          "requirement": "**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.",
+          "verdict": "pass",
+          "note": "The release status is set to planned and eligible_pending_task returns a new-plan task of the release in the unit and interruption tests; the e2e asserts the release is planned with pending new-plan tasks."
+        },
+        {
+          "requirement": "**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.",
+          "verdict": "pass",
+          "note": "Superseding happens only after a successful plan and the request refresh was moved after planning, so nothing is written on a paused or failed plan; the test compares product, other release, the target release.json, tasks, plans and request documents before and after."
+        },
+        {
+          "requirement": "**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.",
+          "verdict": "pass",
+          "note": "Prompt rules are asserted in test_agent.py and the routing behaviour is asserted in test_chat_router.py for both directions."
+        },
+        {
+          "requirement": "**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.",
+          "verdict": "pass",
+          "note": "test_a_replan_leaves_sizing_product_and_roadmap_untouched, test_a_replan_updates_the_release_in_place and the surrounding-state comparisons fail if any of these change; the e2e facts cover the same set."
+        },
+        {
+          "requirement": "**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.",
+          "verdict": "pass",
+          "note": "Continuation and no-plan safety are asserted in units and e2e; the attributed commit removes no test (no removals detected) and the e2e change only adds facts and switches to the unnamed-release path."
+        },
+        {
+          "requirement": "**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged.",
+          "verdict": "pass",
+          "note": "owner_message_confined_replan (in the declared e2e_scenarios set) drives the replan without a release id, asserts the step-boundary pickup and resume, the running task's replacement record, the planned release with pending new-plan tasks and the unchanged surroundings; the environment e2e gate passed."
+        },
+        {
+          "requirement": "Documentation: docs/engine-behaviour.md describes the current-release definition accurately and without volatile implementation detail; no test reads documentation.",
+          "verdict": "pass",
+          "note": "The added paragraph states behaviour only (open release: running, planned, paused or between tasks; finished or stopped not current; unnamed replan targets the current release); no test in the repository reads docs/engine-behaviour.md."
+        },
+        {
+          "requirement": "Prompt rules: the added prompt text states a general routing rule with no concrete scenario, incident, named provider, credential or step script.",
+          "verdict": "pass",
+          "note": "The new paragraph is a generic routing rule referring only to the declared action and parameter names of the agent's own contract."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261223135007_replan-the-current-release-for-a-request.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change implements the release-change branch of owner-message handling and its confined replan: it resolves the current release as the open one (skipping terminal and stopped releases, so a published release plus a later queued release no longer misdirects the replan), records the replan without touching the product decision log, runs the request refresh only after a plan exists so an unusable replan leaves the release and its records exactly as they were, preserves the runtime's replacement marker on a task superseded while the coding agent's attempt was still finishing, clarifies the routing rule in both plain-text and native prompts and action schemas so a release-level change goes to replanning while a single-task change stays a task respec, and strengthens the declared real end-to-end scenario (unnamed release, step-boundary pickup, running task recorded as replaced, release continuing with the new plan's tasks) without weakening or removing any existing check. The new unit tests cover routing, in-place replanning, confinement of product/roadmap/sizing/other releases/tasks, failure safety and continuation; the documentation update in docs/engine-behaviour.md states the current-release definition correctly and carries no volatile implementation detail. No unrelated, temporary or debug file is in the attributed diff, and no test was deleted or weakened.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.",
+            "verdict": "pass",
+            "note": "The routing rule added to both agent prompts and to CHAT_ACTION_SPECS sends a release-change request to release_replan and excludes task respec, roadmap and unrelated planning; tests/test_chat_router.py proves the router executes release_replan alone for such a message."
+          },
+          {
+            "requirement": "**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.",
+            "verdict": "pass",
+            "note": "_current_release skips TERMINAL_RELEASE_STATUSES and STOPPED_RELEASE_STATUS and picks the open release in progress; covered by test_an_unnamed_replan_targets_the_current_open_release, test_a_finished_or_stopped_release_is_not_the_current_release and test_a_routed_message_replans_the_current_open_release_when_idle."
+          },
+          {
+            "requirement": "**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.",
+            "verdict": "pass",
+            "note": "The prompt rule and action description state it; test_chat_router.py test_a_single_task_change_is_not_routed_to_a_release_replan proves only task_respec runs."
+          },
+          {
+            "requirement": "**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.",
+            "verdict": "pass",
+            "note": "test_a_replan_leaves_sizing_product_and_roadmap_untouched and test_a_replan_updates_the_release_in_place assert the same release id, a new plan_id, and the added requirement in plan.md and in the created tasks."
+          },
+          {
+            "requirement": "**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.",
+            "verdict": "pass",
+            "note": "Completed tasks are kept with their results and moved to the new plan; unfinished tasks become cancelled with superseded_by=release_replan and appear in superseded_tasks; coding_agent now preserves that recorded result when the runtime changes the task mid-attempt."
+          },
+          {
+            "requirement": "**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.",
+            "verdict": "pass",
+            "note": "release[\"tasks\"] is rebuilt from the new plan plus the completed ids; carry-over carries files, diff, spec and state into a new task; asserted by the confined replan tests and the interruption test (carry_over contains produced.py)."
+          },
+          {
+            "requirement": "**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.",
+            "verdict": "pass",
+            "note": "The answer builder emits every element; the failure paths state 'no plan was produced and the release was not changed'; asserted in the unit tests and by the e2e scenario's answer check."
+          },
+          {
+            "requirement": "**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.",
+            "verdict": "pass",
+            "note": "plan_project(confined=True) skips product refresh and sizing; the unit tests and the e2e fact 'no volume sizing step ran' verify zero sizing prompts."
+          },
+          {
+            "requirement": "**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.",
+            "verdict": "pass",
+            "note": "Confined planning plus refresh_request(record_decisions=False) keep the product description and decisions document untouched; the surrounding-state comparison covers product/decisions/roadmap/sizing/other requests in units and e2e."
+          },
+          {
+            "requirement": "**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.",
+            "verdict": "pass",
+            "note": "The surrounding-state and surrounding-release comparisons assert byte-identical other release directories and non-target tasks before and after; also verified in the e2e snapshot."
+          },
+          {
+            "requirement": "**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.",
+            "verdict": "pass",
+            "note": "test_a_release_change_message_replans_the_running_release_at_the_boundary holds the tool step and confirms it completes before the boundary, the task is cancelled with superseded_by, produced.py is carried over, and the e2e scenario asserts the step-boundary and resume log order."
+          },
+          {
+            "requirement": "**AC-12**: With no work running, the same release-change message replans the current release.",
+            "verdict": "pass",
+            "note": "test_a_routed_message_replans_the_current_open_release_when_idle drives the router with no running task and asserts the replan."
+          },
+          {
+            "requirement": "**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.",
+            "verdict": "pass",
+            "note": "The release status is set to planned and eligible_pending_task returns a new-plan task of the release in the unit and interruption tests; the e2e asserts the release is planned with pending new-plan tasks."
+          },
+          {
+            "requirement": "**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.",
+            "verdict": "pass",
+            "note": "Superseding happens only after a successful plan and the request refresh was moved after planning, so nothing is written on a paused or failed plan; the test compares product, other release, the target release.json, tasks, plans and request documents before and after."
+          },
+          {
+            "requirement": "**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.",
+            "verdict": "pass",
+            "note": "Prompt rules are asserted in test_agent.py and the routing behaviour is asserted in test_chat_router.py for both directions."
+          },
+          {
+            "requirement": "**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.",
+            "verdict": "pass",
+            "note": "test_a_replan_leaves_sizing_product_and_roadmap_untouched, test_a_replan_updates_the_release_in_place and the surrounding-state comparisons fail if any of these change; the e2e facts cover the same set."
+          },
+          {
+            "requirement": "**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.",
+            "verdict": "pass",
+            "note": "Continuation and no-plan safety are asserted in units and e2e; the attributed commit removes no test (no removals detected) and the e2e change only adds facts and switches to the unnamed-release path."
+          },
+          {
+            "requirement": "**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged.",
+            "verdict": "pass",
+            "note": "owner_message_confined_replan (in the declared e2e_scenarios set) drives the replan without a release id, asserts the step-boundary pickup and resume, the running task's replacement record, the planned release with pending new-plan tasks and the unchanged surroundings; the environment e2e gate passed."
+          },
+          {
+            "requirement": "Documentation: docs/engine-behaviour.md describes the current-release definition accurately and without volatile implementation detail; no test reads documentation.",
+            "verdict": "pass",
+            "note": "The added paragraph states behaviour only (open release: running, planned, paused or between tasks; finished or stopped not current; unnamed replan targets the current release); no test in the repository reads docs/engine-behaviour.md."
+          },
+          {
+            "requirement": "Prompt rules: the added prompt text states a general routing rule with no concrete scenario, incident, named provider, credential or step script.",
+            "verdict": "pass",
+            "note": "The new paragraph is a generic routing rule referring only to the declared action and parameter names of the agent's own contract."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The recorded QA outcome and both checks passed, every acceptance criterion is covered by the attributed change and supporting tests, and the pass verdict carries no unsupported blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.",
+            "**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.",
+            "**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.",
+            "**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.",
+            "**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.",
+            "**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.",
+            "**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.",
+            "**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.",
+            "**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.",
+            "**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.",
+            "**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.",
+            "**AC-12**: With no work running, the same release-change message replans the current release.",
+            "**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.",
+            "**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.",
+            "**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.",
+            "**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.",
+            "**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.",
+            "**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=owner_message_confined_replan python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_confined_replan tests.test_chat_router tests.test_agent tests.test_owner_message_interruption",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.\"; '**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.'; \"**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.\"; \"**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.\"; '**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.'; \"**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.\"; '**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.'; '**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.'; '**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.'; '**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.'; '**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.'; '**AC-12**: With no work running, the same release-change message replans the current release.'; '**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.'; \"**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.\"; \"**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.\"; \"**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.\"; \"**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.\"; \"**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged.\""
+          ],
+          "at": "2026-12-23T14:59:16+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.",
+              "**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.",
+              "**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.",
+              "**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.",
+              "**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.",
+              "**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.",
+              "**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.",
+              "**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.",
+              "**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.",
+              "**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.",
+              "**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.",
+              "**AC-12**: With no work running, the same release-change message replans the current release.",
+              "**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.",
+              "**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.",
+              "**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.",
+              "**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.",
+              "**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.",
+              "**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_confined_replan python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_confined_replan tests.test_chat_router tests.test_agent tests.test_owner_message_interruption",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The recorded QA outcome and both checks passed, every acceptance criterion is covered by the attributed change and supporting tests, and the pass verdict carries no unsupported blocking findings.",
+          "errors": [],
+          "at": "2026-12-23T14:59:31+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: For an owner message asking to change the release in progress, the handling carries out replanning of that release and no other branch: no rewriting of a task's requirements, no roadmap record and no new planning of another release.",
+              "**AC-2**: With the owner naming no release, the release in progress is replanned even when the project holds a published release and a later queued release; a finished or stopped release is not treated as the current release.",
+              "**AC-3**: For an owner message that changes only one task's requirements, the handling remains a task-level request and no release replan is carried out.",
+              "**AC-4**: After a replan of the current release, it is still the same release in the project's records and it carries a new plan in which the added requirement appears, both in the plan and in the tasks the plan created.",
+              "**AC-5**: Completed tasks of that release remain completed with their results inside the release; unfinished tasks — including the one running when the message arrived — are recorded as replaced and receive no further work.",
+              "**AC-6**: The task order recorded for the release afterwards consists of the new plan's tasks together with the completed tasks kept from before, and work done before the replan is carried into the new plan.",
+              "**AC-7**: The answer the owner receives states that the release was replanned, names the added requirement, shows the new task order and lists the completed tasks kept and the tasks recorded as replaced; when no plan was produced, the answer says so and says the release was not changed.",
+              "**AC-8**: No volume sizing step runs as part of a release replanned from an owner message.",
+              "**AC-9**: After the routed replan the product description, the roadmap, and the recorded sizing and recorded requests of other work are identical to what they were before.",
+              "**AC-10**: After the routed replan every other release and every task outside the replanned release is unchanged in record and in state.",
+              "**AC-11**: With background work running, a release-change message is taken up only after the step in progress completes; the work pauses while the message is handled; the unfinished task that was running is recorded as replaced by the new plan and receives no further work, and the work it did before the replan is carried into the new plan.",
+              "**AC-12**: With no work running, the same release-change message replans the current release.",
+              "**AC-13**: After the handling finishes, the work that follows belongs to the tasks of the new plan and the release is neither idle nor stopped because of the replan.",
+              "**AC-14**: When the replan produces no plan, no task is recorded as replaced or cancelled and the release's records are unchanged, so the running work is exactly as it was.",
+              "**AC-15**: The project's own checks reject a change that routes a release-change message to a branch other than replanning of the current release, or that routes a change request to a single task into a release replan.",
+              "**AC-16**: The project's own checks reject a change in which the routed replan runs a volume sizing step or alters the product description, the roadmap, the sizing or requests of other work, or any other release and its tasks.",
+              "**AC-17**: The project's own checks reject a change in which the release does not continue under the new plan after handling, or in which a replan that produced no plan changes the release; everything already proven stays proven, with nothing weakened, skipped or removed.",
+              "**AC-18**: The declared real end-to-end run of the release lifecycle shows a request to change the running release being replanned confined to that release while background work is suspended at a step boundary and the release carries on under the new plan, with the roadmap, product description, other requests' sizing and other releases unchanged."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_confined_replan python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_confined_replan tests.test_chat_router tests.test_agent tests.test_owner_message_interruption",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.4",
+      "tag": "v0.18.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
