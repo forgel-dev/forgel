@@ -9,10 +9,17 @@
   "created_at": "2026-12-23T13:50:07+00:00",
   "status": "planned",
   "tasks": [
+    "20261223164610_restore-the-engine-unit-suite-to-green-a",
+    "20261223135007_preempt-any-agent-s-background-work-only",
     "20261223163325_stop-cutting-command-output-by-character",
+    "20261223135007_route-a-taken-up-message-through-the-cha",
     "20261223163325_deliver-full-command-output-tail-include",
+    "20261223135007_respec-a-task-named-by-a-user-request-wi",
     "20261223163325_prove-in-a-declared-real-end-to-end-scen",
-    "20261223163325_describe-complete-command-output-in-the-"
+    "20261223135007_replan-the-current-release-for-a-request",
+    "20261223163325_describe-complete-command-output-in-the-",
+    "20261223135007_record-unrelated-requests-on-the-roadmap",
+    "20261223135007_prove-daemon-owned-user-message-handling"
   ],
   "repos": {
     "main": {
@@ -58,5 +65,6 @@
     "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
     "index": 1
   },
-  "next_at": ""
+  "next_at": "",
+  "revision": 1
 }

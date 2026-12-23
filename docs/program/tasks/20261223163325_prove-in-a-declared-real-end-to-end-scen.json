@@ -1,0 +1,87 @@
+{
+  "id": "20261223163325_prove-in-a-declared-real-end-to-end-scen",
+  "title": "Prove in a declared real end-to-end scenario that long command output reaches the reading roles",
+  "spec": "docs/program/specs/20261223163325_prove-in-a-declared-real-end-to-end-scen.md",
+  "summary": "A deterministic end-to-end scenario is declared and runs in a real session: a command whose output is far longer than any former character limit fails, and the scenario checks that its full output, including the summary at the tail, is available to QA and to the release audit path. The scenario resets its state between runs so its outcome does not depend on order, and it fails if command output is cut again.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The tail of a long failing command output reaches both reading roles in a real run",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The proof is deterministic, order-independent and selectable on its own",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The declared set stays intact and the end-to-end description names the proof",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+      "scenarios": [
+        "long_output_reaches_reading_roles"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T16:33:25+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-23T17:00:47+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T17:37:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T16:33:25+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

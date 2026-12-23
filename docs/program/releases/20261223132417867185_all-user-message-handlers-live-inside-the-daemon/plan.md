@@ -35,12 +35,13 @@ Keep every existing requirement and task of the current release unchanged. Add o
 - `20261223135007_prove-daemon-owned-user-message-handling` — Prove daemon-owned user-message handling and routing in a real end-to-end run (main, done)
 - `20261223135007_record-unrelated-requests-on-the-roadmap` — Record unrelated requests on the roadmap whenever a release is current (main, done)
 - `20261223135007_replan-the-current-release-for-a-request` — Replan the current release for a request that changes it (main, done)
-- `20261223135007_respec-a-task-named-by-a-user-request-wi` — Respec a task named by a user request without disturbing the queue (main, done)
+- `20261223135007_respec-a-task-named-by-a-user-request-wi` — Respec a task named by a user request without disturbing the queue (main, pending)
 - `20261223135007_route-a-taken-up-message-through-the-cha` — Route a taken-up message through the chat agent with the live work state (main, done)
 - `20261223163325_deliver-full-command-output-tail-include` — Deliver full command output, tail included, to every role that reads it (main, pending)
 - `20261223163325_describe-complete-command-output-in-the-` — Describe complete command output in the project documentation (main, pending)
 - `20261223163325_prove-in-a-declared-real-end-to-end-scen` — Prove in a declared real end-to-end scenario that long command output reaches the reading roles (main, pending)
 - `20261223163325_stop-cutting-command-output-by-character` — Stop cutting command output by character limit and keep full output of a failed command (main, pending)
+- `20261223164610_restore-the-engine-unit-suite-to-green-a` — Restore the engine unit suite to green after this release (main, running)
 
 ## Audit
 

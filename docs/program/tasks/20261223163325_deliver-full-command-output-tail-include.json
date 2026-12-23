@@ -1,0 +1,100 @@
+{
+  "id": "20261223163325_deliver-full-command-output-tail-include",
+  "title": "Deliver full command output, tail included, to every role that reads it",
+  "spec": "docs/program/specs/20261223163325_deliver-full-command-output-tail-include.md",
+  "summary": "Every role that reads command output — independent QA, the release auditor, the reviewer, the coding agent and the builders of failure context — receives that output in full or as pages through which any part, including the tail with the failure summary, is reachable, and no character-based cut remains in the material those roles are given or in the observations they receive. Failure context carries the tail of a failed command rather than only its opening. Tests verify that the tail of a long command output reaches QA, the release audit evidence and the failure context, and no test asserts truncation as expected behaviour.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Command output delivered in full or by reachable pages",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Complete output of a failed command preserved and readable",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Failure context and role materials carry the tail",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Sweep of remaining limits and tests that must not lock in truncation",
+      "requirements": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        10,
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T16:33:25+00:00"
+    },
+    {
+      "status": "cancelled",
+      "at": "2026-12-23T17:00:47+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T17:37:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T16:33:25+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
