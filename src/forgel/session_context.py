@@ -114,16 +114,13 @@ class SessionState:
             if len(text) <= PAGE_CHARS:
                 lines.append(f"- {text}")
                 continue
-            pages = Item(
-                f"observation-{index}", "a long observation", text
-            ).pages
+            key = f"obs-{index}"
+            pages = Item(key, "a long observation", text).pages
             lines.append(
                 f"- [long observation of {len(text)} chars, {pages} "
                 "page(s), not copied into this state; the run record keeps "
                 "it and any page is read with "
-                + CONTEXT_ACTION.replace(
-                    "<item key>", f"observation-{index}"
-                )
+                + CONTEXT_ACTION.replace("<item key>", key)
                 + "]"
             )
         if omitted:

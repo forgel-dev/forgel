@@ -134,6 +134,8 @@ class SessionStateTest(unittest.TestCase):
         self.assertIn(f"{pages} page(s)", text)
         self.assertIn("context_page", text)
         self.assertIn("run record", text)
+        self.assertIn('"key": "obs-1"', text)
+        self.assertNotIn("observation-1", text)
         compact = state.to_markdown(max_tokens=300)
         self.assertLessEqual(count_tokens(compact), 500)
         self.assertIn("long observation", compact)
