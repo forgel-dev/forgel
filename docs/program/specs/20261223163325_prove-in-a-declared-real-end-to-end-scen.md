@@ -11,7 +11,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-23T16:33:25+00:00 |
+| Created | 2026-12-23T19:50:15+00:00 |
 | Source | Plan `20261223162001_user-messages-handled-inside-the-daemon-` |
 | Author | Forgel requirements writer |
 
@@ -21,17 +21,17 @@
 
 ## Overview
 
-Long command output is cut at a fixed character limit, so only the leading characters survive, the tail carrying the failure summary is lost, and neither the quality-check role nor the release audit can see why a run failed. The behaviour itself is corrected by the other tasks of this release; what is missing is a proof, inside a declared real end-to-end run, that the tail of a long command output actually arrives at the roles that read it, and that a regression cutting output again turns that run red.
+A single observation of one step — command output, file content, search results — can be larger than the model's context window. Handing it to the model whole overflows the context and leads to a repeated session handoff; shortening it loses the tail. The product must deliver such an observation page by page through the same standard pagination it already uses for its other contexts: first and tail page plus a manifest in the prompt, any page obtainable without running the command again, the full output kept and reachable page by page, reading an earlier step back by character range, and a state handed to the next session that never carries an observation larger than the context budget. What is missing is a declared real end-to-end proof that this holds on the real product and that a regression makes the run fail.
 
-**Outcome:** The declared end-to-end set contains a scenario that drives a real run through a task whose command fails with output far longer than any former character limit, and observes the failure summary at the tail of that output reaching both the quality-check role and the release audit role, in full or through the pages each role can request. The scenario is deterministic, starts from fully reset state so run order cannot change its result, can be selected on its own, leaves the existing declared set and its outcomes intact, and fails instead of passing or skipping when the tail does not arrive. The place that describes the declared end-to-end set names the new scenario and what it proves.
+**Outcome:** The declared end-to-end set contains a deterministic, order-independent scenario in which one step produces output larger than the context window and the real product is exercised. The scenario observes, as the input actually received: the prompt carries the first page, the tail page and a manifest giving the full size, the page count and how to ask for any page, within the context budget; the distinctive end of the output is reachable by asking for a page without running the command again, and by reading the observation back over a requested character range; the complete output stays kept and reachable page by page; the state handed to the next session carries no observation larger than the context budget; and the oversized output never produces a repeated handoff. The scenario is reported failed — never passed or skipped — whenever any of that does not hold.
 
 ## Product Intent
 
-Command output reaches every role that reads it completely, so the failure summary at the tail of a long run is never lost; the release proves this in a real run, not only in unit-level checks, and guards it against regression in the project's declared end-to-end set.
+Long single-step observations reach the model completely and within the context budget by pagination: first page, tail page and manifest in the prompt, any page on request without repeating the command, reading back by character range, and a bounded handoff state that cannot loop on an oversized observation. The release proves this in a real run, not only in unit-level checks, and guards it in the project's declared end-to-end set.
 
 ## User Experience
 
-A reviewer looking at the declared end-to-end set sees one more scenario whose reported observations state, for the quality-check role and for the release audit role, the failure summary each of them actually received from the tail of a long failing command. Running that scenario alone proves the delivery on the current engine. If a later change cuts command output again, the scenario is reported as failed with the missing tail named, never as passed or skipped.
+A reviewer of the declared end-to-end set sees a scenario whose reported observations state, for a step whose output exceeds the context window, the pages and the manifest the model received, the page asked for and the tail it returned, the character range reading back returned, and that the run continued past the oversized observation without a second handoff. Running that scenario alone proves this on the current product. If a later change hands the oversized observation whole to the model, carries it into the state handed to the next session, shortens it, or loops the handoff, the scenario is reported failed with the broken property named, never passed or skipped.
 
 ## Roadmap
 
@@ -39,84 +39,92 @@ A reviewer looking at the declared end-to-end set sees one more scenario whose r
 
 ## Goals
 
-- Prove in a declared real end-to-end run that the tail of a long failing command output reaches the quality-check role and the release audit role.
-- Make the proof deterministic, order-independent and selectable on its own.
-- Guard against regression: cutting command output again makes the declared scenario fail.
-- Keep the existing declared end-to-end set and its recorded outcomes intact.
-- Describe the new scenario and what it proves where the declared end-to-end set is described.
+- Prove in a declared real end-to-end run that a single step observation larger than the context window is delivered to the model page by page: first page, tail page and manifest within the context budget.
+- Prove the end of that output is reachable by asking for a page without running the command again and by reading the observation back over a character range, with the complete output kept and pageable.
+- Prove the state handed to the next session never carries an observation larger than the context budget and that an output larger than the context window never causes a repeated handoff.
+- Keep the proof deterministic, order-independent and runnable on its own, and make it fail on regression.
 
 ## Non-Goals
 
-- Removing character-based limits from command execution, from the roles that read command output and from failure-context building, and rewriting the checks that assert those limits; those are delivered by other tasks of this release.
-- Correcting project documentation beyond describing the new end-to-end scenario and what it proves; the wider documentation correction — including the statement that cutting command output is not normal behaviour — is a separate later task of this release.
-- Removing, replacing or changing the outcome of any existing declared end-to-end command or scenario.
-- Any change on the client side of the project.
-- Changing release audit rules, review rules, verdict gates or the planning process.
+- Implementing paginated delivery of long single-step observations, keeping the complete output of commands, reading observations back by character range and bounding the state handed to the next session, and the unit-level checks for them — delivered by other tasks of this release.
+- Handing a long single-step observation whole to the model or carrying it whole into the state handed to the next session — the rejected option.
+- Correcting project documentation to describe paginated delivery, reading back by character range and the bounded handoff state — a separate task of this release.
+- Correcting the roles that read command output and rewriting checks that assert output truncation — another task of this release.
+- Removing or changing the recorded outcome of previously declared end-to-end scenarios.
+- Any change on the client side of the product.
+- Changing release audit rules, review rules, verdict gates, the planning process or the watchdog.
 - Introducing a new character limit, cap or bounded excerpt anywhere in order to make the scenario pass.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | The current release is replanned with all existing requirements and tasks unchanged; only the requirement to remove hard character-based truncation of command output is added. | D-154, owner message replanning the current release |
-| — | Hard character-based truncation of command output is removed: full output reaches every role that reads it (quality check, release auditor, coding agent, failure-context builders, reviewer) in full or paged with the tail reachable; a failed command's full output is preserved as an artifact; checks verify the tail reaches audit, quality check and failure context and do not lock in truncation; documentation does not describe truncation as normal behaviour. | D-155, same owner message |
-| — | Every end-to-end scenario has a deterministic, verifiable outcome, and state is fully reset between scenarios or groups with a reset cost proportionate to the goal; a scenario that cannot be verified reliably is changed or removed with recorded justification. | D-122 / D-142, owner message introducing the binding end-to-end rules |
-| — | Automated checks that read documentation files are forbidden; documentation correctness is established by review of the text. | D-143 / D-023, owner messages |
-| — | Verification is a real end-to-end run of the real product path; user behaviour is never replaced by a stand-in, fake screen, recorded transcript or simulated input, and stand-ins are allowed only for genuinely external calls. | D-019 / D-020 / D-071, owner messages and binding end-to-end rules |
-| — | The engine may be changed where that is required to reach the agreed behaviour. | D-141 / D-121, earlier owner messages |
+| — | New shared requirement for long single-step observations: any observation of one step (command output, file content, search results) exceeding one page is delivered to the model page by page through the same standard pagination mechanism used for the other contexts; the prompt receives the first and the tail page plus a manifest (full size, page count, how to ask for any page); any page is obtained by asking for it without running the command again; the full output stays kept and reachable page by page; reading observations back works page by page by character range, not only by step count; the state handed to the next session never carries an observation larger than the context budget; an output larger than the context window never causes an endless handoff. | Owner respec message to this task: «Новое общее требование ко всем четырём задачам…» |
+| — | Task-specific work: the end-to-end scenario must include output larger than the context window and prove paginated delivery, reachability of the tail and the absence of a repeated handoff. The previously chosen option of handing the whole observation of one step to the model is rejected. | Same owner respec message, task-specific part |
+| — | D-155: hard character-based shortening of command output is removed; a failed command's full output is kept as an artifact; checks verify the end of the output reaches the roles that read it and do not lock in shortening. The newer respec narrows a single oversized observation from «in full or paged» to page-by-page delivery and rejects whole-in-prompt delivery. | Owner message replanning the release (D-155), superseded in part by the newer respec |
+| — | D-122 / D-142: every end-to-end scenario has a deterministic, reliably verifiable outcome, and state is fully reset between scenarios or groups with a reset cost proportionate to the goal; otherwise the criterion changes or the scenario is removed with recorded justification. | Binding end-to-end rules from earlier owner messages |
+| — | D-019 / D-020 / D-071: verification is a real end-to-end run of the real product path; user behaviour is never replaced by a stand-in, fake screen, recorded transcript or simulated input; stand-ins are allowed only for genuinely external calls. | Binding end-to-end rules from earlier owner messages |
+| — | D-143 / D-023: automated checks that read documentation files are forbidden; documentation correctness is established by review of the text. | Binding project rules from earlier owner messages |
+| — | D-141 / D-121: the engine may be changed where that is required to reach the agreed behaviour. | Earlier owner messages |
 
 ## Functional Requirements
 
-- **FR-1**: The declared end-to-end set includes a scenario that drives the real product through one task in which a command run for that task fails with a non-zero exit status and produces output far longer than any character limit previously applied to command output, ending with a distinctive failure summary at its tail.
-- **FR-2**: In that scenario the quality-check role and the release audit role each receive the failed command's output so that the distinctive tail failure summary is available to each of them, either delivered in full or reachable through the pages each role can request, and the scenario records what each of them actually received.
-- **FR-3**: The scenario is red whenever the tail failure summary does not reach either of those two roles, and it is never reported as passed or skipped in that case.
-- **FR-4**: The scenario exercises the product's own command execution, task quality checking and release audit behaviour; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.
-- **FR-5**: The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably, its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.
-- **FR-6**: The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.
-- **FR-7**: The scenario is declared in the declared end-to-end set and can be selected on its own by its name, while a name the set does not declare is refused with a clear statement instead of being silently skipped.
-- **FR-8**: Every previously declared end-to-end scenario keeps its declared presence and its outcome, no existing check or unit-level check is removed or weakened, and no check asserts that command output is cut.
-- **FR-9**: Where the declared end-to-end set is described, the new scenario is described together with what it proves about the tail of a long failing command output reaching the quality-check and release audit roles.
+- **FR-1**: Any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the model page by page through the same standard pagination mechanism the product already uses for its other contexts.
+- **FR-2**: For such an observation the prompt carries the first page and the tail page together with a manifest stating the full size, the page count and how to ask for any page, and the prompt stays within the context budget the product gives the model.
+- **FR-3**: Any page of a kept observation is obtained by asking for it, without running again the command that produced the observation.
+- **FR-4**: The complete output of a step stays kept and reachable page by page, including its end.
+- **FR-5**: Reading an earlier step's observation back returns it page by page by character range, not only by step count.
+- **FR-6**: The state handed to the next model session never carries an observation larger than the context budget.
+- **FR-7**: An observation larger than the context window never causes an endless handoff: the work continues within the context budget.
+- **FR-8**: The declared end-to-end set includes a scenario in which a single step produces output larger than the context window — larger than the context budget the product gives the model for one prompt.
+- **FR-9**: The scenario proves paginated delivery, reachability of the end of that output and the absence of a repeated handoff; when any of them does not hold it is reported as failed with the broken property named, and it is never reported as passed or skipped.
+- **FR-10**: The scenario exercises the product's own command execution, observation pagination, page requests, reading back of earlier steps and handoff; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.
+- **FR-11**: The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.
+- **FR-12**: The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.
+- **FR-13**: The scenario is part of the declared end-to-end set and can be run on its own; every previously declared scenario keeps its declared presence and its recorded outcome, and no existing check is removed or weakened.
 
 ## User Stories
 
-- As the owner I want a declared real-run scenario proving that the tail of a long failing command output reaches the quality check and the release audit, so that a regression cutting command output is caught before a release is published.
-- As a reviewer I want the scenario to state what each role actually received, so that the proof is evidence rather than an assumption.
+- As the owner I want a declared real-run scenario proving that an observation of one step larger than the context window is delivered page by page with its end reachable and without a repeated handoff, so that a regression returning to whole-in-prompt delivery, shortening it, or looping the handoff is caught before a release is published.
+- As a reviewer I want the scenario to state what the model actually received, which page it asked for and how much the state handed to the next session carried, so that the proof is evidence rather than an assumption.
 
 ## Acceptance Criteria
 
-- **AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.
-- **AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.
-- **AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.
-- **AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.
-- **AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.
-- **AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.
-- **AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.
-- **AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release.
+- **AC-1**: Running the declared end-to-end scenario against the current product finishes successfully, and its reported observations show that for a single step observation exceeding one page the prompt the model received carried the first page, the tail page and a manifest naming the full size, the page count and how to ask for any page, while the prompt stayed within the context budget.
+- **AC-2**: The scenario's observations show a page obtained by asking for it, carrying the distinctive end marker of the output at its end, and show that the command was not run a second time to obtain it.
+- **AC-3**: The scenario's observations show reading the observation back returning the requested character range of the output, including its end, with the complete output still kept and reachable page by page.
+- **AC-4**: Review confirms the scenario records what the model actually received at each relevant step, that the recorded end text is exact and distinguishable from shortened output, that the recorded state handed to the next session carried no observation larger than the context budget, and that the run did not hand off a second time.
+- **AC-5**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order gives this scenario the same result.
+- **AC-6**: Review confirms the scenario fails — never passes or skips — when the end of the output is withheld, when an observation larger than one page is handed whole to the model or carried into the state handed to the next session, or when a repeated handoff occurs.
+- **AC-7**: Review confirms the product's own command execution, observation pagination, page request, reading back of earlier steps and handoff run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.
+- **AC-8**: The declared end-to-end set still declares every scenario it declared before, and the project's unit-level checks pass with none removed or weakened.
 
 ## Work Packages
 
-### 1. The tail of a long failing command output reaches both reading roles in a real run
-- The declared end-to-end set includes a scenario that drives the real product through one task in which a command run for that task fails with a non-zero exit status and produces output far longer than any character limit previously applied to command output, ending with a distinctive failure summary at its tail.
-- In that scenario the quality-check role and the release audit role each receive the failed command's output so that the distinctive tail failure summary is available to each of them, either delivered in full or reachable through the pages each role can request, and the scenario records what each of them actually received.
-- The scenario is red whenever the tail failure summary does not reach either of those two roles, and it is never reported as passed or skipped in that case.
-- The scenario exercises the product's own command execution, task quality checking and release audit behaviour; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.
-- Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.
-- Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.
-- Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.
+### 1. A single long step observation reaches the model page by page, never as one oversized piece
+- Any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the model page by page through the same standard pagination mechanism the product already uses for its other contexts.
+- For such an observation the prompt carries the first page and the tail page together with a manifest stating the full size, the page count and how to ask for any page, and the prompt stays within the context budget the product gives the model.
+- Any page of a kept observation is obtained by asking for it, without running again the command that produced the observation.
+- The complete output of a step stays kept and reachable page by page, including its end.
+- Reading an earlier step's observation back returns it page by page by character range, not only by step count.
+- The state handed to the next model session never carries an observation larger than the context budget.
+- An observation larger than the context window never causes an endless handoff: the work continues within the context budget.
+- Running the declared end-to-end scenario against the current product finishes successfully, and its reported observations show that for a single step observation exceeding one page the prompt the model received carried the first page, the tail page and a manifest naming the full size, the page count and how to ask for any page, while the prompt stayed within the context budget.
+- The scenario's observations show a page obtained by asking for it, carrying the distinctive end marker of the output at its end, and show that the command was not run a second time to obtain it.
+- The scenario's observations show reading the observation back returning the requested character range of the output, including its end, with the complete output still kept and reachable page by page.
+- Review confirms the scenario records what the model actually received at each relevant step, that the recorded end text is exact and distinguishable from shortened output, that the recorded state handed to the next session carried no observation larger than the context budget, and that the run did not hand off a second time.
 
-### 2. The proof is deterministic, order-independent and selectable on its own
-- The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably, its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.
+### 2. The proof is a declared, deterministic, real-path scenario that fails on regression
+- The declared end-to-end set includes a scenario in which a single step produces output larger than the context window — larger than the context budget the product gives the model for one prompt.
+- The scenario proves paginated delivery, reachability of the end of that output and the absence of a repeated handoff; when any of them does not hold it is reported as failed with the broken property named, and it is never reported as passed or skipped.
+- The scenario exercises the product's own command execution, observation pagination, page requests, reading back of earlier steps and handoff; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.
+- The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.
 - The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.
-- The scenario is declared in the declared end-to-end set and can be selected on its own by its name, while a name the set does not declare is refused with a clear statement instead of being silently skipped.
-- Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.
-- A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.
-- Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.
-
-### 3. The declared set stays intact and the end-to-end description names the proof
-- Every previously declared end-to-end scenario keeps its declared presence and its outcome, no existing check or unit-level check is removed or weakened, and no check asserts that command output is cut.
-- Where the declared end-to-end set is described, the new scenario is described together with what it proves about the tail of a long failing command output reaching the quality-check and release audit roles.
-- Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.
-- Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release.
+- The scenario is part of the declared end-to-end set and can be run on its own; every previously declared scenario keeps its declared presence and its recorded outcome, and no existing check is removed or weakened.
+- Running the scenario on its own passes, and running the declared set with the scenarios in a different order gives this scenario the same result.
+- Review confirms the scenario fails — never passes or skips — when the end of the output is withheld, when an observation larger than one page is handed whole to the model or carried into the state handed to the next session, or when a repeated handoff occurs.
+- Review confirms the product's own command execution, observation pagination, page request, reading back of earlier steps and handoff run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.
+- The declared end-to-end set still declares every scenario it declared before, and the project's unit-level checks pass with none removed or weakened.
 
 ## End-to-end Scope
 
@@ -124,26 +132,28 @@ A reviewer looking at the declared end-to-end set sees one more scenario whose r
 
 ## Scope Boundaries
 
-- A new declared end-to-end scenario that drives a real run through task quality checking and the release audit with a long failing command output.
-- Recording, inside that scenario's observations, what the quality-check role and the release audit role actually received from the tail of that output.
-- Making the scenario order-independent through a full reset of its state, and selectable on its own from the declared end-to-end set.
-- Adding the scenario to the declared end-to-end set and describing the new scenario and what it proves where that set is described.
-- Removing character-based limits from command execution, from the roles that read command output and from failure-context building, and rewriting the checks that assert those limits; those are delivered by other tasks of this release.
-- Correcting project documentation beyond describing the new end-to-end scenario and what it proves; the wider documentation correction — including the statement that cutting command output is not normal behaviour — is a separate later task of this release.
-- Removing, replacing or changing the outcome of any existing declared end-to-end command or scenario.
-- Any change on the client side of the project.
-- Changing release audit rules, review rules, verdict gates or the planning process.
+- Extending the declared real end-to-end scenario so that a single step in its run produces output larger than the context budget the product gives the model for one prompt.
+- Assertions and observations in that scenario proving: paginated delivery (first page, tail page and a manifest stating the full size, the page count and how to ask for any page, with the prompt within the context budget); reachability of the end of the output by asking for a page without running the command again and by reading the observation back over a character range; the complete output kept and reachable page by page; no observation larger than the context budget in the state handed to the next session; no repeated handoff.
+- Making the scenario deterministic, fully state-reset so run order cannot affect its outcome, and red — never passed or skipped — when any proved property does not hold.
+- Driving the real product: its own command execution, observation pagination, page requests, reading back of earlier steps and handoff; only the genuinely external model service is answered deterministically.
+- Implementing paginated delivery of long single-step observations, keeping the complete output of commands, reading observations back by character range and bounding the state handed to the next session, and the unit-level checks for them — delivered by other tasks of this release.
+- Handing a long single-step observation whole to the model or carrying it whole into the state handed to the next session — the rejected option.
+- Correcting project documentation to describe paginated delivery, reading back by character range and the bounded handoff state — a separate task of this release.
+- Correcting the roles that read command output and rewriting checks that assert output truncation — another task of this release.
+- Removing or changing the recorded outcome of previously declared end-to-end scenarios.
+- Any change on the client side of the product.
+- Changing release audit rules, review rules, verdict gates, the planning process or the watchdog.
 - Introducing a new character limit, cap or bounded excerpt anywhere in order to make the scenario pass.
 
 ## Risks
 
-- The scenario depends on the truncation removal landing from the earlier tasks of this release; if that work is incomplete the scenario is red, which is the intended signal but blocks acceptance here.
-- A scenario that only inspects stored artifacts instead of the input each role actually received would not prove delivery to the roles; acceptance requires the observation in the roles' own received input.
-- A tail summary that is not unique or not deterministic could let the scenario pass while output is still cut.
-- Making the whole long output part of what a role reads at once can exceed what the model can take in; the proof relies on paged access and a preserved artifact rather than a hidden cap.
-- The deterministic stand-in for the external model service must tolerate a role asking for further pages, otherwise the scenario measures the stand-in rather than the product.
-- Adding a scenario to an existing declared gate lengthens the full declared run; a heavy reset strategy would grow the run out of proportion and must be replaced.
-- Documentation or checks elsewhere in the project may still describe cutting output as expected until the neighbouring tasks of this release land; the release audit runs the full declared set once and treats leftovers as release defects.
+- The proof depends on paginated observation delivery, reading back by character range and the bounded handoff state landing from the neighbouring tasks of this release; if that work is incomplete the scenario is red — the intended signal, but it blocks acceptance here.
+- A scenario that inspects kept artifacts instead of the input each role actually received would not prove delivery; acceptance requires observing the received prompt, the page asked for and the state handed over.
+- A deterministic answerer for the external model service that cannot answer a request for a page would measure the stand-in rather than the product.
+- An end marker that is not unique or not deterministic could let the scenario pass while output is still shortened; the distinctive end marker must be chosen so shortened output cannot match it.
+- If the whole oversized observation is again handed to the model or carried into the state handed to the next session, the run could loop through handoff indefinitely; the scenario must detect a repeated handoff, not only a missing end.
+- An earlier owner decision allowed delivery of a long command output «in full or paged»; the newest owner decision narrows a single oversized observation to page-by-page delivery and rejects whole-in-prompt delivery. Checks that still assert whole delivery of one step must be rewritten, not kept as a contradiction.
+- Adding this proof to an existing declared gate lengthens the full declared run; a heavy reset strategy would grow out of proportion and must be replaced.
 
 ## Open Questions
 
@@ -151,22 +161,26 @@ A reviewer looking at the declared end-to-end set sees one more scenario whose r
 
 ## Assumptions
 
-- The correction itself — command output and observations no longer cut by character limits, full or paged delivery with the tail reachable, the failed command's full output kept as an artifact, and the roles that read it updated — is delivered by the other tasks of this release; this task adds the declared real-run proof and nothing of that correction, including no documentation correction beyond describing the new scenario.
-- The proof joins the existing declared end-to-end gate that already drives a release through its release audit and publication, because that is the declared entry exercising the release audit in a real run; how the scenario is structured inside that gate is left to the developer.
-- The external model service is answered by the project's existing deterministic stand-in for offline runs, exactly as the other declared gates do; everything inside the product is real.
-- The distinct tail failure summary is an end-of-output line chosen by the scenario and kept unique, so output that was cut cannot be mistaken for complete output.
-- When a role reads a long output page by page, the pages it can request are part of the product's own delivery; the scenario follows that path and adds no cap of its own.
-- The documentation change of this task is limited to the place that describes the declared end-to-end set and the new scenario; the broader documentation correction belongs to another task of the same release.
+- «One page» is the page size of the standard pagination the product already uses for its other contexts; the scenario relies on the product's own page size and adds no pagination of its own.
+- «Output larger than the context window» means output whose size exceeds the context budget the product gives the model for a single prompt; the scenario builds such output through a real step of the run.
+- The declared scenario that already exercises a long command output is the natural carrier of this proof; its internal structure, how the long output is produced and which steps of the real run are observed are left to the developer.
+- The external model service is answered by the deterministic offline answerer the project's other declared gates already use, extended to answer a request for a page; everything inside the product is real.
+- Implementation of the shared paginated-delivery behaviour is delivered by the other tasks of this release; this task adds the declared real-run proof and nothing of the implementation.
+- Documentation changes are not part of this task; the wider documentation correction belongs to a separate task of the same release.
 
 ## Related Documents
 
 - AGENTS.md
 - FORGEL.md
+- docs/program/decisions.md
+- docs/program/state.md
 
 ## Revision History
 
-- 1.0.0 — initial specification of the declared real end-to-end scenario proving the tail of long command output reaches the quality check and the release audit.
-- 1.1.0 — split into three cohesive work packages of at most four acceptance criteria each; implementation details removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
+- 1.0.0 — initial specification of the declared real end-to-end scenario proving the end of long command output reaches the roles that read it.
+- 1.1.0 — split into cohesive work packages with at most four acceptance criteria each; implementation details removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
 - 1.2.0 — work packages given titles as required by review.
-- 1.3.0 — implementation wording removed from the constraints; the declared set is described as scenarios only.
-- 1.4.0 — the documentation acceptance and its matching requirement are narrowed to declaring that the new scenario and what it proves are described where the declared end-to-end set is described; the wider documentation correction, including the statement that cutting command output is not normal behaviour, is left to the separate later documentation task.
+- 1.3.0 — implementation wording removed from the constraints; the declared set described as scenarios only.
+- 1.4.0 — the documentation acceptance and its matching requirement narrowed to describing the new scenario and what it proves where the declared end-to-end set is described.
+- 2.0.0 — rewritten from the owner's respec: governed only by the shared requirement for long single-step observations and by the task-specific work of proving it in a declared real end-to-end scenario with output larger than the context window; requirements not restated by the owner are removed and whole-in-prompt delivery is explicitly rejected.
+- 2.1.0 — requirements and acceptance split into two cohesive work packages of four acceptance criteria each with integer indices; every remaining implementation mention (commands, decision identifiers, provider wording) removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.

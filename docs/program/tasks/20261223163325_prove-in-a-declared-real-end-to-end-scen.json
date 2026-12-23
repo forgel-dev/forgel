@@ -3,49 +3,78 @@
   "title": "Prove in a declared real end-to-end scenario that long command output reaches the reading roles",
   "spec": "docs/program/specs/20261223163325_prove-in-a-declared-real-end-to-end-scen.md",
   "summary": "A deterministic end-to-end scenario is declared and runs in a real session: a command whose output is far longer than any former character limit fails, and the scenario checks that its full output, including the summary at the tail, is available to QA and to the release audit path. The scenario resets its state between runs so its outcome does not depend on order, and it fails if command output is cut again.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Any single observation of one step — command output, file content, search results — that exceeds one page is delivered to the model page by page through the same standard pagination mechanism the product already uses for its other contexts.",
+    "For such an observation the prompt carries the first page and the tail page together with a manifest stating the full size, the page count and how to ask for any page, and the prompt stays within the context budget the product gives the model.",
+    "Any page of a kept observation is obtained by asking for it, without running again the command that produced the observation.",
+    "The complete output of a step stays kept and reachable page by page, including its end.",
+    "Reading an earlier step's observation back returns it page by page by character range, not only by step count.",
+    "The state handed to the next model session never carries an observation larger than the context budget.",
+    "An observation larger than the context window never causes an endless handoff: the work continues within the context budget.",
+    "The declared end-to-end set includes a scenario in which a single step produces output larger than the context window — larger than the context budget the product gives the model for one prompt.",
+    "The scenario proves paginated delivery, reachability of the end of that output and the absence of a repeated handoff; when any of them does not hold it is reported as failed with the broken property named, and it is never reported as passed or skipped.",
+    "The scenario exercises the product's own command execution, observation pagination, page requests, reading back of earlier steps and handoff; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.",
+    "The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.",
+    "The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.",
+    "The scenario is part of the declared end-to-end set and can be run on its own; every previously declared scenario keeps its declared presence and its recorded outcome, and no existing check is removed or weakened."
+  ],
+  "acceptance": [
+    "Running the declared end-to-end scenario against the current product finishes successfully, and its reported observations show that for a single step observation exceeding one page the prompt the model received carried the first page, the tail page and a manifest naming the full size, the page count and how to ask for any page, while the prompt stayed within the context budget.",
+    "The scenario's observations show a page obtained by asking for it, carrying the distinctive end marker of the output at its end, and show that the command was not run a second time to obtain it.",
+    "The scenario's observations show reading the observation back returning the requested character range of the output, including its end, with the complete output still kept and reachable page by page.",
+    "Review confirms the scenario records what the model actually received at each relevant step, that the recorded end text is exact and distinguishable from shortened output, that the recorded state handed to the next session carried no observation larger than the context budget, and that the run did not hand off a second time.",
+    "Running the scenario on its own passes, and running the declared set with the scenarios in a different order gives this scenario the same result.",
+    "Review confirms the scenario fails — never passes or skips — when the end of the output is withheld, when an observation larger than one page is handed whole to the model or carried into the state handed to the next session, or when a repeated handoff occurs.",
+    "Review confirms the product's own command execution, observation pagination, page request, reading back of earlier steps and handoff run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+    "The declared end-to-end set still declares every scenario it declared before, and the project's unit-level checks pass with none removed or weakened."
+  ],
   "work_packages": [
     {
-      "title": "The tail of a long failing command output reaches both reading roles in a real run",
+      "title": "A single long step observation reaches the model page by page, never as one oversized piece",
       "requirements": [
         0,
         1,
         2,
-        3
-      ],
-      "acceptance": [
-        0,
-        1,
-        2
-      ]
-    },
-    {
-      "title": "The proof is deterministic, order-independent and selectable on its own",
-      "requirements": [
+        3,
         4,
         5,
         6
       ],
       "acceptance": [
-        3,
-        4,
-        5
+        0,
+        1,
+        2,
+        3
       ]
     },
     {
-      "title": "The declared set stays intact and the end-to-end description names the proof",
+      "title": "The proof is a declared, deterministic, real-path scenario that fails on regression",
       "requirements": [
         7,
-        8
+        8,
+        9,
+        10,
+        11,
+        12
       ],
       "acceptance": [
+        4,
+        5,
         6,
         7
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    "The rejected option stays rejected: an observation of one step that exceeds one page is never placed whole in the prompt, and the state handed to the next session never carries an observation larger than the context budget; the scenario must fail if either happens.",
+    "No new character limit, cap or bounded excerpt is introduced anywhere to make the scenario pass, and nothing in this task asks for output to be shortened.",
+    "Only the genuinely external model service is answered deterministically; every product stage under test is real.",
+    "The proof lies in the input actually received by the model and by the roles that read command output; stored artifacts alone do not prove delivery.",
+    "The scenario's outcome is deterministic and its state is fully reset between it and other scenarios or groups, with a reset cost proportionate to what it proves.",
+    "No previously declared scenario and no existing check is removed or weakened.",
+    "Documentation correctness is established by reading the text; no automated check reads documentation files.",
+    "Implementing paginated observation delivery, keeping the complete output, reading it back by character range and bounding the state handed to the next session belongs to other tasks of this release; this task adds the declared real-run proof."
+  ],
   "repo_id": "main",
   "test_command": [
     "python3",
@@ -61,7 +90,16 @@
   "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
   "release_class": "minor",
   "order": 3,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "External model service",
+      "interface": "The product sends each model request to the model service that lives outside the product; in declared offline runs a deterministic answerer replies to those requests, including replies that ask for a page of an observation. Nothing else is external.",
+      "docs": "",
+      "mode": "",
+      "evidence": "",
+      "stub": ""
+    }
+  ],
   "e2e": [
     {
       "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
