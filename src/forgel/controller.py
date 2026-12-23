@@ -794,9 +794,9 @@ def _task_id(context: Mapping[str, Any]) -> str:
 
 
 def _transcript_tail(
-    layout: ProjectLayout, task_id: str
+    layout: ProjectLayout, task_id: str, limit: int = 120
 ) -> str:
-    """The agent's actions and observations, as decision evidence."""
+    """The agent's last actions and observations, as decision evidence."""
 
     path = layout.artifact(
         f"docs/program/agent/{task_id}.transcript.jsonl"
@@ -808,7 +808,7 @@ def _transcript_tail(
     except OSError:
         return ""
     entries: list[str] = []
-    for line in lines:
+    for line in lines[-limit:]:
         try:
             data = json.loads(line)
         except json.JSONDecodeError:
@@ -1368,7 +1368,7 @@ def _window(
         for path in sorted(escalations.glob("*.md"))[-5:]:
             text = _read(path)
             if text.strip():
-                blocks.append(f"--- {path.name} ---\n{text}")
+                blocks.append(f"--- {path.name} ---\n{text[:4_000]}")
         if blocks:
             items.append(
                 Item(

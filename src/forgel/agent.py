@@ -1697,7 +1697,7 @@ def build_context(
                 continue
             if text.strip():
                 blocks.append(
-                    f"--- {path.name} ---\n{text}"
+                    f"--- {path.name} ---\n{text[:4_000]}"
                 )
         if blocks:
             parts.append(

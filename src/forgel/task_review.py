@@ -22,7 +22,6 @@ from typing import Any, Callable, Mapping
 from .artifacts import write_text
 from . import activity, contract, git_ops, prerelease, specs, verdict_gate
 from .config import Settings
-from .context_window import ContextWindow, Item
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -60,6 +59,8 @@ from .tasks import (
 )
 
 MAX_DIFF_CHARS = 16_000
+MAX_FILE_CHARS = 12_000
+MAX_QA_CHARS = 2_000
 REMOVAL_REASONS = {"removed", "replaced", "wrong"}
 PUSH_RETRY_SECONDS = 60
 TEST_PATH = re.compile(
@@ -93,10 +94,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _cap(text: str, limit: int = 0) -> str:
-    """Kept for callers; review materials are never cut."""
-
-    return text
+def _cap(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return (
+        text[:limit]
+        + f"\n... [truncated, {len(text)} chars; read the full file "
+        "with read_file]"
+    )
 
 
 def _repo(layout: ProjectLayout, task: Mapping[str, Any]) -> tuple[str, Path]:
@@ -285,9 +290,10 @@ def _reference_text(path: Path) -> str:
     try:
         # A source file may hold bytes that are not valid UTF-8; the
         # reference text must still be readable for the review.
-        return path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+    return _cap(text, MAX_FILE_CHARS)
 
 
 def _current_files_text(
@@ -487,120 +493,11 @@ def test_removals(task: Mapping[str, Any]) -> list[dict[str, str]]:
     return removals
 
 
-def _artifact_text(layout: ProjectLayout, relative: str) -> str:
-    try:
-        return layout.artifact(relative).read_text(encoding="utf-8")
-    except OSError:
-        return ""
-
-
-def _qa_materials(layout: ProjectLayout, task: Mapping[str, Any]) -> str:
-    """The QA report, or the recorded QA checks and their complete outputs."""
-
-    task_id = str(task.get("id") or "")
-    result = task.get("result") or {}
-    qa = result.get("qa") if isinstance(result.get("qa"), Mapping) else {}
-    report_ref = str(qa.get("report") or "").strip()
-    candidates = [f"docs/program/agent/{task_id}.qa.md"]
-    if report_ref:
-        candidates.insert(0, report_ref)
-    for relative in candidates:
-        text = _artifact_text(layout, relative)
-        if text:
-            return text
-    checks = [
-        item
-        for item in (qa.get("checks") or [])
-        if isinstance(item, Mapping)
-    ]
-    if not checks:
-        return ""
-    lines = [f"QA verdict: {qa.get('status') or 'not run'}"]
-    for item in checks:
-        lines.append(
-            f"- {item.get('criterion') or 'check'}: "
-            f"{item.get('verdict') or 'unknown'} "
-            f"(exit {item.get('exit_code')})"
-        )
-        command = str(item.get("command") or "").strip()
-        if command:
-            lines.append(f"  command: {command}")
-        output = str(item.get("output") or "")
-        if output:
-            lines.append("  output:\n" + output)
-    return "\n".join(lines)
-
-
-def _materials_window(
-    layout: ProjectLayout, task: Mapping[str, Any]
-) -> ContextWindow:
-    """Every review material, paged so the tail is always reachable."""
-
-    task_id = str(task.get("id") or "")
-    change = own_change(layout, task)
-    materials: list[tuple[str, str, str]] = [
-        (
-            "diff",
-            "the net change of the attributed work",
-            change.diff,
-        ),
-        (
-            "commit_series",
-            "the commit series",
-            _commit_series(layout, task),
-        ),
-        (
-            "current_files",
-            "the current relevant files",
-            _current_files_text(layout, task, change.files),
-        ),
-        (
-            "commit_evidence",
-            "the commit evidence",
-            _commit_evidence(layout, task),
-        ),
-    ]
-    qa_text = _qa_materials(layout, task)
-    if qa_text:
-        materials.append(
-            ("qa_report", "the QA report and command outputs", qa_text)
-        )
-    transcript = _artifact_text(
-        layout,
-        f"docs/program/agent/{task_id}.transcript.jsonl",
-    )
-    if transcript:
-        materials.append(
-            (
-                "agent_work",
-                "the agent's recorded actions and command output",
-                transcript,
-            )
-        )
-    return ContextWindow(
-        [Item(key, title, text) for key, title, text in materials]
-    )
-
-
-def _review_context_page(
-    window: ContextWindow, key: Any, page: Any
-) -> str:
-    try:
-        number = int(page or 1)
-    except (TypeError, ValueError):
-        number = 0
-    try:
-        return window.read(str(key or ""), number)
-    except (KeyError, ValueError) as exc:
-        return f"cannot read that context: {exc}"
-
-
 def _review_prompt(
     layout: ProjectLayout,
     task: Mapping[str, Any],
     process_role: str = "reviewer",
     note: str = "",
-    window: ContextWindow | None = None,
 ) -> str:
     requirements = "\n".join(
         f"- {item}" for item in task.get("requirements", [])
@@ -638,18 +535,6 @@ def _review_prompt(
     result = dict(task.get("result") or {})
     qa = result.get("qa") if isinstance(result.get("qa"), dict) else {}
     change = own_change(layout, task)
-    if window is None:
-        window = _materials_window(layout, task)
-    qa_section = (
-        window.section("qa_report")
-        if window.has("qa_report")
-        else "(no QA report recorded)"
-    )
-    agent_section = (
-        window.section("agent_work")
-        if window.has("agent_work")
-        else "(no recorded agent transcript)"
-    )
     _attributed_files, attributed_commits = _attributed(task)
     files = ", ".join(change.files) or "none"
     commits = ", ".join(
@@ -752,32 +637,21 @@ Allowed reasons: "removed" (the scenario is gone), "replaced" (behavior
 changed; the replacement must exist in the attributed change), "wrong"
 (incorrect or duplicate test). An unjustified removal is a blocking defect.
 
-Review materials are complete. A long material shows its first and tail pages
-here and every page stays reachable with {{"action": "context_page", "key":
-"<key>", "page": <n>}} (or the declared context_page tool); the reader always
-knows how much exists.
-
 Net change of the attributed work (this task's own commits only: the final
 state from the parent of the first attributed commit through the last one,
 or the task's own commits when other work between them reached these files;
 an empty change means this task has no change of its own):
-{window.section("diff")}
+{_cap(change.diff, MAX_DIFF_CHARS)}
 
 Commit series (history; a later commit may revert an earlier one, and the net
 change above is the final state):
-{window.section("commit_series")}
+{_cap(_commit_series(layout, task), MAX_DIFF_CHARS)}
 
 Current relevant files:
-{window.section("current_files")}
+{_cap(_current_files_text(layout, task, change.files), MAX_FILE_CHARS * 2)}
 
 Commit evidence:
-{window.section("commit_evidence")}
-
-QA report and command outputs (including any failed command's tail):
-{qa_section}
-
-Agent actions and command output (including any failed command's tail):
-{agent_section}
+{_cap(_commit_evidence(layout, task), MAX_FILE_CHARS)}
 """
 
 
@@ -1001,20 +875,6 @@ def review_declaration() -> ActionDeclaration:
     return ActionDeclaration(
         [
             *_REVIEW_RESEARCH_ACTIONS,
-            Action(
-                "context_page",
-                "Read one page of a review material; every page together "
-                "is the complete text.",
-                {
-                    "key": _text_schema(
-                        "The material key from the review context."
-                    ),
-                    "page": _integer_schema(
-                        "The page number to read, starting at 1."
-                    ),
-                },
-                ("key", "page"),
-            ),
             Action(
                 REVIEW_PASS,
                 "Record a passing review verdict: every acceptance criterion "
@@ -1663,12 +1523,11 @@ def _run_task_review(
         )
     native = verdict_gate.supports_native_tools(client)
     tools = REVIEW_DECLARATION.tool_specs() if native else []
-    window = _materials_window(layout, task)
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
         ModelMessage(
             "user",
-            _review_prompt(layout, task, note=note, window=window)
+            _review_prompt(layout, task, note=note)
             + (_native_review_instruction() if native else ""),
         ),
     ]
@@ -1746,18 +1605,6 @@ def _run_task_review(
                         )
                     )
                     continue
-                if action.name == "context_page":
-                    observation = _review_context_page(
-                        window,
-                        action.arguments.get("key"),
-                        action.arguments.get("page"),
-                    )
-                    messages.append(
-                        ModelMessage(
-                            "tool", observation, tool_call_id=call_id
-                        )
-                    )
-                    continue
                 if action.name in REVIEW_DECISION_ACTIONS:
                     decision, error = _review_decision_from_action(
                         action.name, action.arguments
@@ -1786,7 +1633,7 @@ def _run_task_review(
                 messages.append(
                     ModelMessage(
                         "tool",
-                        observation,
+                        _cap(observation, 6_000),
                         tool_call_id=call_id,
                     )
                 )
@@ -1818,31 +1665,6 @@ def _run_task_review(
                     log,
                 )
             objects = json_objects(raw)
-            page_items = [
-                item
-                for item in objects
-                if str(item.get("action", "")) == "context_page"
-            ]
-            if page_items:
-                request = page_items[-1]
-                args = request.get("action_args")
-                args = args if isinstance(args, Mapping) else {}
-                observation = _review_context_page(
-                    window,
-                    request.get("key") or args.get("key"),
-                    request.get("page") or args.get("page"),
-                )
-                messages.append(ModelMessage("assistant", raw.strip()))
-                messages.append(
-                    ModelMessage(
-                        "user",
-                        "Context page:\n"
-                        + observation
-                        + "\n\nReturn another action or the final verdict "
-                        "JSON.",
-                    )
-                )
-                continue
             actions = [
                 item
                 for item in objects
@@ -1879,7 +1701,9 @@ def _run_task_review(
                     ModelMessage(
                         "user",
                         "Observations:\n"
-                        + "\n\n".join(observations)
+                        + "\n\n".join(
+                            _cap(item, 6_000) for item in observations
+                        )
                         + "\n\nReturn another action or the final verdict "
                         "JSON.",
                     )

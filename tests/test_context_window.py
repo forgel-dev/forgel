@@ -20,8 +20,6 @@ class ContextWindowTest(unittest.TestCase):
 
         self.assertIn("3 page(s)", rendered)
         self.assertIn("page 1/3", rendered)
-        self.assertIn("the tail", rendered)
-        self.assertIn("x" * 10, rendered)
         self.assertIn(
             CONTEXT_ACTION.replace("<item key>", "big"), rendered
         )

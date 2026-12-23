@@ -1040,9 +1040,12 @@ def _parse_plan(
 
 
 def _cap(text: str, limit: int = MAX_READ_CHARS) -> str:
-    """Kept for callers; an observation is delivered whole."""
-
-    return text
+    if len(text) <= limit:
+        return text
+    return (
+        text[:limit]
+        + "\n... [truncated; use read_file with offset to read the rest]"
+    )
 
 
 def _tool_arguments(call: Any) -> tuple[dict[str, Any] | None, str]:

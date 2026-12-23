@@ -93,11 +93,6 @@ class ContextWindow:
                     + CONTEXT_ACTION.replace("<item key>", key)
                     + "]"
                 )
-                tail = page_text(item.text, item.pages)
-                block += (
-                    f"\n### {key} — {item.title} "
-                    f"(page {item.pages}/{item.pages} — the tail)\n{tail}"
-                )
             if used + len(block) > budget and used > 0:
                 parts.append(
                     f"### {key} — {item.title}: not shown yet "

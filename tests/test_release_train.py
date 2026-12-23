@@ -6104,32 +6104,6 @@ class ReleaseTrainTest(unittest.TestCase):
             "a decision recorded in FORGEL.md is the owner's decision", text
         )
 
-    def test_a_long_failing_check_tail_reaches_the_audit_evidence(
-        self,
-    ) -> None:
-        release, task = self._release()
-        tail = "-UNIT-FAILURE-TAIL-MARKER"
-        body = "UNIT-BEGIN-" + ("u" * 20_000) + tail
-        client = ScriptedModelClient(
-            [PASS_AUDIT, MINOR_AUDIT, GATE_AGREE]
-        )
-        passed = self._audit_with_results(
-            release,
-            task,
-            client,
-            units=(
-                "$ python3 -m unittest\nexit 1\n" + body,
-                [("python3 -m unittest", 1, body)],
-            ),
-        )
-
-        self.assertTrue(passed)
-        first = client.requests[0][1].content
-        self.assertIn("UNIT-BEGIN-", first)
-        self.assertIn(tail, first)
-        self.assertIn("the tail", first)
-        self.assertIn("context_page", first)
-
     def test_a_pass_contradicting_a_failing_recorded_check_is_returned(
         self,
     ) -> None:
