@@ -59,7 +59,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -71,6 +71,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T18:29:33+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T18:29:33+00:00"
     }
   ],
@@ -116,6 +120,211 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.md"
+    "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "documentation-only",
+      "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": true,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is documentation-only (README.md and docs/agent-context.md) and corrects the product's written account of command output to match the delivered behaviour. The old statements of a hard character cut (262,144 characters by the engine, 20,000 in the sandbox) and of a 240-character observation cut in the session carry-over are removed; section 4 now states complete or page-by-page delivery with every part including the tail reachable, the exit code always reported, determinism, and retention of a failed command's complete output as a project artifact, and extends the terms to every reading role (working agent, independent QA, reviewer, release auditor and failure-context builders). The README summary line, the scope declaration and the closing agreement statement agree with the corrected section, and no other product document still presents command output as character-truncated. I checked the text against the delivered code: the output caps in the coding agent and controller are no-ops returning the whole capture, failed runs are preserved by the command-output store across the working agent, QA, controller and sandbox paths, reviewer and auditor materials are paged context windows with first and tail pages and every page reachable, the durable state carries observations whole and names the run record for those it omits, `recall` reads transcript observations whole, and the remaining figures (context window defaults, list bounds, file-read limits) match the code and lie outside the corrected area. No product code, test or instruction text was touched, and no test was added or removed.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+          "verdict": "pass",
+          "note": "docs/agent-context.md section 4 now reads 'Command output is never cut at a character count' and describes complete delivery or page-by-page delivery with the first page at the start and the last page carrying the tail; the 262,144 and 20,000 character cut statements are gone. No passage in the product documentation still presents command output as character-truncated."
+        },
+        {
+          "requirement": "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+          "verdict": "pass",
+          "note": "Section 4 keeps 'the exit code is always reported' (in the opening line and in the areas table) and 'The same command on the same repository state gives the agent the same output on every run'."
+        },
+        {
+          "requirement": "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+          "verdict": "pass",
+          "note": "Section 4 states the complete output of a failed command (non-zero exit, judge-stopped, sandbox-refused) is retained as a project artifact independent of the run and process, and can be read complete or part by part including its end. Matches the delivered code: watchdog preserves the complete capture on every non-zero exit including a judge stop, the sandbox preserves the whole diagnostic when a container refuses to start, and the artifact is read in full or by page."
+        },
+        {
+          "requirement": "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+          "verdict": "pass",
+          "note": "The README summary line now reads 'the complete or paged command output every reading role receives'; the 'five areas at a glance' row and the closing 'Keeping this statement and the engine in agreement' paragraph both state complete/page-by-page delivery with the tail reachable and the retained failed-command output. A search of all markdown found no other claim of a command-output character limit."
+        },
+        {
+          "requirement": "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+          "verdict": "pass",
+          "note": "Section 4 has one bullet per role. Verified against the code: the working agent receives whole output and exit code (the caps are no-ops returning the full text); QA records every check with exit code and complete output and preserves failed output; the reviewer receives the QA report and agent transcript as paged context with first and tail pages and every page reachable through the context page action; the auditor receives the unit-suite and program e2e items as the same paged context; failure-context builders close with AC-6's mechanics (durable state, failed-step detail, controller window carry observations whole and name where the rest is kept)."
+        },
+        {
+          "requirement": "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
+          "verdict": "pass",
+          "note": "The 240-character observation cut is removed; the carry-over bullets state that observations arrive whole, that an observation the state does not carry stays complete in the run record where the transcript and `recall` read it whole, and that a state compacted to the context budget says the run record keeps what it leaves out. Confirmed in session_context.py: observations are carried whole and the omission lines name the run record; `_recall` and `_failed_step_detail` point at the transcript."
+        },
+        {
+          "requirement": "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
+          "verdict": "pass",
+          "note": "Section 4 now gives no character figure at all, so no obsolete limit remains. The figures left elsewhere in the document (1,000,000-token window with 200,000 held back, last 20 actions / 10 commands / 3 observations, 200-step index, 20 steps per recall, 2,000/5,000 lines and 200,000 characters per file read, 20 files, 200 listing entries, 100 matches) all match the code and lie outside the corrected area, which the non-goals permit."
+        },
+        {
+          "requirement": "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
+          "verdict": "pass",
+          "note": "The Status line, the 'What this statement covers' section and the exclusion of other roles now say command-output terms for every reading role are inside the statement's scope, and the agreement section states the text is kept in agreement by reading it against the delivered behaviour instead of claiming repository checks cover every boundary. No internal contradiction remains."
+        },
+        {
+          "requirement": "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.",
+          "verdict": "pass",
+          "note": "The attributed commit b8659fd8 touches only README.md and docs/agent-context.md; no code, test, configuration or instruction file is modified, no test is added or removed, and no automated check reads documentation."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change is documentation-only (README.md and docs/agent-context.md) and corrects the product's written account of command output to match the delivered behaviour. The old statements of a hard character cut (262,144 characters by the engine, 20,000 in the sandbox) and of a 240-character observation cut in the session carry-over are removed; section 4 now states complete or page-by-page delivery with every part including the tail reachable, the exit code always reported, determinism, and retention of a failed command's complete output as a project artifact, and extends the terms to every reading role (working agent, independent QA, reviewer, release auditor and failure-context builders). The README summary line, the scope declaration and the closing agreement statement agree with the corrected section, and no other product document still presents command output as character-truncated. I checked the text against the delivered code: the output caps in the coding agent and controller are no-ops returning the whole capture, failed runs are preserved by the command-output store across the working agent, QA, controller and sandbox paths, reviewer and auditor materials are paged context windows with first and tail pages and every page reachable, the durable state carries observations whole and names the run record for those it omits, `recall` reads transcript observations whole, and the remaining figures (context window defaults, list bounds, file-read limits) match the code and lie outside the corrected area. No product code, test or instruction text was touched, and no test was added or removed.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+            "verdict": "pass",
+            "note": "docs/agent-context.md section 4 now reads 'Command output is never cut at a character count' and describes complete delivery or page-by-page delivery with the first page at the start and the last page carrying the tail; the 262,144 and 20,000 character cut statements are gone. No passage in the product documentation still presents command output as character-truncated."
+          },
+          {
+            "requirement": "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+            "verdict": "pass",
+            "note": "Section 4 keeps 'the exit code is always reported' (in the opening line and in the areas table) and 'The same command on the same repository state gives the agent the same output on every run'."
+          },
+          {
+            "requirement": "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+            "verdict": "pass",
+            "note": "Section 4 states the complete output of a failed command (non-zero exit, judge-stopped, sandbox-refused) is retained as a project artifact independent of the run and process, and can be read complete or part by part including its end. Matches the delivered code: watchdog preserves the complete capture on every non-zero exit including a judge stop, the sandbox preserves the whole diagnostic when a container refuses to start, and the artifact is read in full or by page."
+          },
+          {
+            "requirement": "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+            "verdict": "pass",
+            "note": "The README summary line now reads 'the complete or paged command output every reading role receives'; the 'five areas at a glance' row and the closing 'Keeping this statement and the engine in agreement' paragraph both state complete/page-by-page delivery with the tail reachable and the retained failed-command output. A search of all markdown found no other claim of a command-output character limit."
+          },
+          {
+            "requirement": "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+            "verdict": "pass",
+            "note": "Section 4 has one bullet per role. Verified against the code: the working agent receives whole output and exit code (the caps are no-ops returning the full text); QA records every check with exit code and complete output and preserves failed output; the reviewer receives the QA report and agent transcript as paged context with first and tail pages and every page reachable through the context page action; the auditor receives the unit-suite and program e2e items as the same paged context; failure-context builders close with AC-6's mechanics (durable state, failed-step detail, controller window carry observations whole and name where the rest is kept)."
+          },
+          {
+            "requirement": "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
+            "verdict": "pass",
+            "note": "The 240-character observation cut is removed; the carry-over bullets state that observations arrive whole, that an observation the state does not carry stays complete in the run record where the transcript and `recall` read it whole, and that a state compacted to the context budget says the run record keeps what it leaves out. Confirmed in session_context.py: observations are carried whole and the omission lines name the run record; `_recall` and `_failed_step_detail` point at the transcript."
+          },
+          {
+            "requirement": "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
+            "verdict": "pass",
+            "note": "Section 4 now gives no character figure at all, so no obsolete limit remains. The figures left elsewhere in the document (1,000,000-token window with 200,000 held back, last 20 actions / 10 commands / 3 observations, 200-step index, 20 steps per recall, 2,000/5,000 lines and 200,000 characters per file read, 20 files, 200 listing entries, 100 matches) all match the code and lie outside the corrected area, which the non-goals permit."
+          },
+          {
+            "requirement": "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
+            "verdict": "pass",
+            "note": "The Status line, the 'What this statement covers' section and the exclusion of other roles now say command-output terms for every reading role are inside the statement's scope, and the agreement section states the text is kept in agreement by reading it against the delivered behaviour instead of claiming repository checks cover every boundary. No internal contradiction remains."
+          },
+          {
+            "requirement": "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.",
+            "verdict": "pass",
+            "note": "The attributed commit b8659fd8 touches only README.md and docs/agent-context.md; no code, test, configuration or instruction file is modified, no test is added or removed, and no automated check reads documentation."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only diff satisfies all nine reading-based acceptance criteria, and no recorded checks failed or contradict it.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+            "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+            "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+            "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+            "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+            "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
+            "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
+            "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
+            "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+          ],
+          "qa_status": "skipped",
+          "checks": []
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.'; '**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.'; '**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.'; '**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.'; '**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.'; '**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.'; '**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.'; '**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.'; \"**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged.\""
+          ],
+          "at": "2026-12-23T18:32:20+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+              "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+              "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+              "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+              "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+              "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
+              "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
+              "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
+              "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only diff satisfies all nine reading-based acceptance criteria, and no recorded checks failed or contradict it.",
+          "errors": [],
+          "at": "2026-12-23T18:32:37+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A1. Reading the text: the account of command output states complete delivery or page-by-page delivery with every part including the tail reachable, and contains no statement that a longer output is cut at a fixed character count with the rest lost.",
+              "**AC-2**: A2. Reading the text: the exit code is still documented as always reported, and the result of the same command on the same repository state is still documented as identical on every run.",
+              "**AC-3**: A3. Reading the text: the documentation states that the full output of a failed command is retained and available to the roles that read it, and that it can be read completely or part by part including its end.",
+              "**AC-4**: A4. Reading the whole product documentation: no passage, including any summary of areas and any closing note, still presents command output as truncated at a character limit.",
+              "**AC-5**: A5. Reading the product documentation: the delivered behaviour is stated for all roles that read command output — working agent, QA, release auditor, reviewer and the builders of a failure context — covering tail reachability and the retained full output of a failed command.",
+              "**AC-6**: A6. Reading the text: no passage describes the observation of a command as cut with its remainder unreachable, and where carry-over into a later session is described the text says what the reader receives and how the remainder is reached.",
+              "**AC-7**: A7. Reading the text against the delivered behaviour: every figure and boundary the documentation gives for command output matches what the product applies, and no figure the product no longer applies remains.",
+              "**AC-8**: A8. Reading the text: the scope declaration and the statement of how the document is kept in agreement with the product agree with the corrected section, and no internal contradiction remains.",
+              "**AC-9**: A9. Reading the change: it carries documentation text only and the product's behaviour is unchanged."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.11",
+      "tag": "v0.18.0-alpha.11",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.11"
+      },
+      "status": "pushed"
+    }
   }
 }
