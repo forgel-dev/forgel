@@ -3,8 +3,8 @@
 - Task: `20261223163325_stop-cutting-command-output-by-character`
 - Status: `done`
 - Repository: `main`
-- Steps: 90
-- Finished: 2026-12-23T16:56:03+00:00
+- Steps: 121
+- Finished: 2026-12-23T17:41:31+00:00
 
 ## Requirements
 
@@ -20,28 +20,22 @@
 
 ## Assumptions
 
-- Preserved failed-command outputs live with the project's other generated records (docs/program/command-output, following the configured control path) and are pruned to the newest 200 per project as a retention policy; nothing inside a preserved artifact is cut.
-- Paging reuses the existing context-window page size; pages are numbered from 1, their concatenation is the complete output, and the last page carries the tail.
-- The bounded sample of a running command's output used by the liveness judge stays at its existing bound because it is input to that judgement, not delivered output; the complete output is still returned and preserved.
-- Rewiring how individual roles (independent quality check, coding agent prompt, reviewer, auditor, failure-context builders) assemble prompts and reports from command output stays out of scope; they now read complete output through the execution layer, and the preserved artifact is reachable through the engine's CommandOutputStore.
-- Documentation wording about cutting output was left untouched, as the later documentation task of this release corrects it; no automated check reads documentation.
+- The controller's `run` tool is the remaining engine command-execution path named by review; its runner-backed branch already runs through the sandbox session that carries the project store, and the local branch now passes the project store as well.
 
 ## Test Removals
 
-- tests/test_watchdog.py::WatchedCommandTest::test_a_long_output_is_bounded_and_marked: replaced -> tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole (sibling tests added for the preserved artifact and for a judge-stopped command)
-- tests/test_sandbox.py::SessionTest::test_a_long_output_is_marked_and_the_same_on_every_call: replaced -> tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call (with new tests for a failed setup command, a preserved failed sandbox command and a sandbox refusing to start)
-- tests/test_coding_agent.py::CodingAgentTest::test_a_command_output_beyond_its_bound_says_so: replaced -> tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole and test_a_failed_command_keeps_its_complete_output_in_the_project
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 90
-- Estimated input tokens (all calls): 16409856
-- Provider input/output tokens: 19428184 / 61162
-- Provider cache hit/miss tokens: 19171968 / 256216
-- Estimated prompt at the end: 261526 tokens
+- Model calls: 121
+- Estimated input tokens (all calls): 19366008
+- Provider input/output tokens: 22589248 / 71353
+- Provider cache hit/miss tokens: 22238464 / 350784
+- Estimated prompt at the end: 144701 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261223163325_stop-cutting-command-output-by-character.md`)
@@ -225,18 +219,7 @@ When a long run fails, the end of its output — the summary that names the fail
 
 ## Summary
 
-Removed the hard character truncation from command output in the execution layer, made very long output pageable, and preserved the complete output of failed commands as durable project artifacts.
-
-Execution layer changes:
-- New `src/forgel/command_output.py`: page helpers over the existing context-window paging (`page_count`, `page`, `render_page` — 1-based pages whose concatenation is the complete text, last page carries the tail, a rendered page names the total and the pages still to read) and `CommandOutputStore` (writes the complete output of a failed command into the project's control records under `docs/program/command-output`, reads it whole or page by page, keeps the newest 200 artifacts).
-- `watchdog.py`: `_Capture` now keeps every captured character for the caller (the liveness judge keeps its own bounded sample, unchanged), and `run_command`/`watch_process` accept a `CommandOutputStore` that preserves the complete captured output whenever the command fails — non-zero exit, judge-stopped (137), or judge-unavailable stop — before the temporary log is removed.
-- `sandbox.py`: dropped `_cap`/`MAX_OUTPUT` so sandbox command, setup and test runs return complete output; failure diagnostics of docker checks, image builds and container start are no longer sliced; sessions carry the project's store so failed sandbox commands (exec, setup, build, refused start) are preserved.
-- `task_qa.py`, `coding_agent.py`, `orchestrator.py`, `repo_init.py`, `adopt.py`: every command path (local, sandbox, QA test-running, project QA e2e, repository setup) passes the project store; removed the trailing cut of setup output and the dead `MAX_OUTPUT` budgets.
-- `coding_agent.py`: the shortened progress line of a failed step now names the complete text's location (transcript via `recall`), so a shortened view says where the rest is.
-
-Tests: rewrote the three tests that asserted a cut output as expected behaviour into tests that assert the complete output with begin/middle/tail markers; added tests proving the tail survives and the preserved artifact is reachable to the tail on the local, sandbox, coding-agent and QA test paths, plus paging/artifact tests in the new `tests/test_command_output.py`. No documentation was edited and no test that reads documentation was added.
-
-Verified with: tests.test_command_output, tests.test_watchdog, tests.test_sandbox, tests.test_task_qa, tests.test_coding_agent, tests.test_repo_init, tests.test_adopt, tests.test_live, tests.test_activity_stream, tests.test_qa_env_command, tests.test_repo_create, and `python3 -m compileall -q -x templates src tests` — all green.
+Wired the project's `CommandOutputStore` into the controlling agent's `run` tool (`src/forgel/controller.py`, `_tool_observation`), so a failing command executed there — including a failing test command wrapped by the test wrapper — now preserves its complete captured output as a durable project artifact, matching the local, sandbox, coding-agent, task-QA and repository-initialisation paths. Added `test_a_failed_controller_run_keeps_its_complete_output` in `tests/test_controller.py`, which runs a real failing test command through the controller's `run` tool with output far exceeding one page, asserts the complete output with beginning, middle and tail markers is returned, and asserts the preserved artifact exists and holds the complete text including the tail. Ran `tests.test_controller`, `tests.test_command_output`, `tests.test_watchdog`, `tests.test_sandbox`, `tests.test_task_qa`, `tests.test_coding_agent`, `tests.test_repo_init` and `tests.test_adopt` (243 tests) — all pass.
 
 ## Files Changed
 
@@ -245,6 +228,7 @@ This task's own work only; work another task recorded is not part of it.
 - `src/forgel/adopt.py`
 - `src/forgel/coding_agent.py`
 - `src/forgel/command_output.py`
+- `src/forgel/controller.py`
 - `src/forgel/orchestrator.py`
 - `src/forgel/repo_init.py`
 - `src/forgel/sandbox.py`
@@ -252,6 +236,7 @@ This task's own work only; work another task recorded is not part of it.
 - `src/forgel/watchdog.py`
 - `tests/test_coding_agent.py`
 - `tests/test_command_output.py`
+- `tests/test_controller.py`
 - `tests/test_sandbox.py`
 - `tests/test_task_qa.py`
 - `tests/test_watchdog.py`
@@ -269,680 +254,692 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_repo_init", "tests.test_adopt", "tests.test_repo_create", "-q"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_coding_agent", "-q"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_command_output", "tests.test_watchdog", "tests.test_sandbox", "tests.test_task_qa", "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "tests.test_repo_init", "tests.test_adopt"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_controller", "tests.test_command_output", "tests.test_watchdog", "tests.test_sandbox", "tests.test_task_qa", "tests.test_coding_agent", "tests.test_repo_init", "tests.test_adopt", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_controller", "tests.test_command_output", "tests.test_watchdog", "tests.test_sandbox", "tests.test_task_qa", "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "tests.test_repo_init", "tests.test_adopt"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_controller.ControllerTest.test_a_decision_is_parsed
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_decision_is_parsed", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_a_decision_is_parsed (0.016s)
+FORGEL_TEST_EVENT {"duration": 0.016482, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_decision_is_parsed", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output (0.197s)
+FORGEL_TEST_EVENT {"duration": 0.197164, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole
+passed tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.017021, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_failure_context_carries_all_three_long_texts_whole", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_non_json_answer_ends_the_decision", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_a_non_json_answer_ends_the_decision
+passed tests.test_controller.ControllerTest.test_a_non_json_answer_ends_the_decision (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.014224, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_non_json_answer_ends_the_decision", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_a_non_json_answer_is_never_asked_again
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_non_json_answer_is_never_asked_again", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_a_non_json_answer_is_never_asked_again (0.013s)
+running tests.test_controller.ControllerTest.test_a_release_review_is_a_review_and_not_a_fix
+FORGEL_TEST_EVENT {"duration": 0.01321, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_non_json_answer_is_never_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_release_review_is_a_review_and_not_a_fix", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_a_release_review_is_a_review_and_not_a_fix (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.007872, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_release_review_is_a_review_and_not_a_fix", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_a_review_rework_carries_the_reviewers_blocking
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_review_rework_carries_the_reviewers_blocking", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_a_review_rework_carries_the_reviewers_blocking (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.008002, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_review_rework_carries_the_reviewers_blocking", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_stopped_release_carries_every_task_spec", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_a_stopped_release_carries_every_task_spec
+passed tests.test_controller.ControllerTest.test_a_stopped_release_carries_every_task_spec (0.018s)
+FORGEL_TEST_EVENT {"duration": 0.018333, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_stopped_release_carries_every_task_spec", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_a_transport_error_is_retried", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_a_transport_error_is_retried
+passed tests.test_controller.ControllerTest.test_a_transport_error_is_retried (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013521, "status": "passed", "test": "tests.test_controller.ControllerTest.test_a_transport_error_is_retried", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_an_agent_style_action_is_accepted", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_an_agent_style_action_is_accepted
+passed tests.test_controller.ControllerTest.test_an_agent_style_action_is_accepted (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012903, "status": "passed", "test": "tests.test_controller.ControllerTest.test_an_agent_style_action_is_accepted", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_an_empty_decision_ends_the_decision
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_an_empty_decision_ends_the_decision", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_an_empty_decision_ends_the_decision (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.012477, "status": "passed", "test": "tests.test_controller.ControllerTest.test_an_empty_decision_ends_the_decision", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_an_unanswered_decision_ends_without_asking_again
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_an_unanswered_decision_ends_without_asking_again", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_an_unanswered_decision_ends_without_asking_again (0.013s)
+running tests.test_controller.ControllerTest.test_an_unknown_operation_ends_the_decision
+FORGEL_TEST_EVENT {"duration": 0.013179, "status": "passed", "test": "tests.test_controller.ControllerTest.test_an_unanswered_decision_ends_without_asking_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_an_unknown_operation_ends_the_decision", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_an_unknown_operation_ends_the_decision (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012757, "status": "passed", "test": "tests.test_controller.ControllerTest.test_an_unknown_operation_ends_the_decision", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_an_unknown_operation_is_not_asked_again", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_an_unknown_operation_is_not_asked_again
+passed tests.test_controller.ControllerTest.test_an_unknown_operation_is_not_asked_again (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.013144, "status": "passed", "test": "tests.test_controller.ControllerTest.test_an_unknown_operation_is_not_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_dsml_markup_is_asked_again", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_dsml_markup_is_asked_again
+passed tests.test_controller.ControllerTest.test_dsml_markup_is_asked_again (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013584, "status": "passed", "test": "tests.test_controller.ControllerTest.test_dsml_markup_is_asked_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_every_operation_maps_for_both_stages", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_every_operation_maps_for_both_stages
+passed tests.test_controller.ControllerTest.test_every_operation_maps_for_both_stages (0.007s)
+FORGEL_TEST_EVENT {"duration": 0.007347, "status": "passed", "test": "tests.test_controller.ControllerTest.test_every_operation_maps_for_both_stages", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_finish_is_a_progress_operation", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_finish_is_a_progress_operation
+passed tests.test_controller.ControllerTest.test_finish_is_a_progress_operation (0.007s)
+FORGEL_TEST_EVENT {"duration": 0.006995, "status": "passed", "test": "tests.test_controller.ControllerTest.test_finish_is_a_progress_operation", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_invalid_decisions_do_not_repeat_the_request
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_invalid_decisions_do_not_repeat_the_request", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_invalid_decisions_do_not_repeat_the_request (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012818, "status": "passed", "test": "tests.test_controller.ControllerTest.test_invalid_decisions_do_not_repeat_the_request", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_rework_feedback_cannot_ask_for_artifact_work
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_rework_feedback_cannot_ask_for_artifact_work", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_rework_feedback_cannot_ask_for_artifact_work (0.007s)
+running tests.test_controller.ControllerTest.test_the_controller_can_inspect_a_file
+FORGEL_TEST_EVENT {"duration": 0.007367, "status": "passed", "test": "tests.test_controller.ControllerTest.test_rework_feedback_cannot_ask_for_artifact_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_the_controller_can_inspect_a_file", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_the_controller_can_inspect_a_file (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013922, "status": "passed", "test": "tests.test_controller.ControllerTest.test_the_controller_can_inspect_a_file", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_the_controller_can_page_the_context", "type": "test_start"}
+running tests.test_controller.ControllerTest.test_the_controller_can_page_the_context
+passed tests.test_controller.ControllerTest.test_the_controller_can_page_the_context (0.014s)
+running tests.test_controller.ControllerTest.test_the_controller_keeps_every_context_page_it_reads
+FORGEL_TEST_EVENT {"duration": 0.013694, "status": "passed", "test": "tests.test_controller.ControllerTest.test_the_controller_can_page_the_context", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_the_controller_keeps_every_context_page_it_reads", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_the_controller_keeps_every_context_page_it_reads (0.015s)
+running tests.test_controller.ControllerTest.test_the_controller_run_tool_is_read_only
+FORGEL_TEST_EVENT {"duration": 0.014674, "status": "passed", "test": "tests.test_controller.ControllerTest.test_the_controller_keeps_every_context_page_it_reads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_the_controller_run_tool_is_read_only", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_the_controller_run_tool_is_read_only (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.008196, "status": "passed", "test": "tests.test_controller.ControllerTest.test_the_controller_run_tool_is_read_only", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_the_task_context_carries_the_agent_state_and_actions
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_the_task_context_carries_the_agent_state_and_actions", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_the_task_context_carries_the_agent_state_and_actions (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.016645, "status": "passed", "test": "tests.test_controller.ControllerTest.test_the_task_context_carries_the_agent_state_and_actions", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_three_transport_errors_stop_as_model_unavailable
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_three_transport_errors_stop_as_model_unavailable", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_three_transport_errors_stop_as_model_unavailable (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012716, "status": "passed", "test": "tests.test_controller.ControllerTest.test_three_transport_errors_stop_as_model_unavailable", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_tool_markup_is_asked_again
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_tool_markup_is_asked_again", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_tool_markup_is_asked_again (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013514, "status": "passed", "test": "tests.test_controller.ControllerTest.test_tool_markup_is_asked_again", "type": "test_finish"}
+running tests.test_controller.ControllerTest.test_xml_markup_is_asked_again
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ControllerTest.test_xml_markup_is_asked_again", "type": "test_start"}
+passed tests.test_controller.ControllerTest.test_xml_markup_is_asked_again (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013584, "status": "passed", "test": "tests.test_controller.ControllerTest.test_xml_markup_is_asked_again", "type": "test_finish"}
+running tests.test_controller.ReplanOperationTest.test_release_replan_is_a_controller_operation
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller.ReplanOperationTest.test_release_replan_is_a_controller_operation", "type": "test_start"}
+passed tests.test_controller.ReplanOperationTest.test_release_replan_is_a_controller_operation (0.000s)
+FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_controller.ReplanOperationTest.test_release_replan_is_a_controller_operation", "type": "test_finish"}
 running tests.test_command_output.PagingTest.test_a_page_outside_the_output_is_an_error
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_a_page_outside_the_output_is_an_error", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000178, "status": "passed", "test": "tests.test_command_output.PagingTest.test_a_page_outside_the_output_is_an_error", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000103, "status": "passed", "test": "tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_an_empty_output_is_one_page", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.5e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_an_empty_output_is_one_page", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output", "type": "test_start"}
 passed tests.test_command_output.PagingTest.test_a_page_outside_the_output_is_an_error (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_a_page_outside_the_output_is_an_error", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output", "type": "test_start"}
 running tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output
 passed tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output (0.000s)
+FORGEL_TEST_EVENT {"duration": 9.2e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_a_shortened_view_names_the_rest_of_the_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_an_empty_output_is_one_page", "type": "test_start"}
 running tests.test_command_output.PagingTest.test_an_empty_output_is_one_page
 passed tests.test_command_output.PagingTest.test_an_empty_output_is_one_page (0.000s)
+FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_an_empty_output_is_one_page", "type": "test_finish"}
 running tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output", "type": "test_start"}
 passed tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output (0.000s)
-FORGEL_TEST_EVENT {"duration": 5.8e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 4.6e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_pages_together_are_the_complete_output", "type": "test_finish"}
 running tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail
 passed tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail", "type": "test_start"}
 running tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output
+FORGEL_TEST_EVENT {"duration": 4e-05, "status": "passed", "test": "tests.test_command_output.PagingTest.test_the_last_page_carries_the_tail", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output", "type": "test_start"}
-passed tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output (0.003s)
+passed tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001408, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output", "type": "test_finish"}
 running tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest
-FORGEL_TEST_EVENT {"duration": 0.002902, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_a_failed_command_keeps_its_complete_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest", "type": "test_start"}
-passed tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest (0.004s)
+passed tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002995, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest", "type": "test_finish"}
 running tests.test_command_output.PreservedArtifactTest.test_the_artifact_lives_in_the_project_records
-FORGEL_TEST_EVENT {"duration": 0.003514, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_artifacts_are_pruned_to_the_kept_newest", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_lives_in_the_project_records", "type": "test_start"}
 passed tests.test_command_output.PreservedArtifactTest.test_the_artifact_lives_in_the_project_records (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000302, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_lives_in_the_project_records", "type": "test_finish"}
 running tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it
-FORGEL_TEST_EVENT {"duration": 0.000345, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_lives_in_the_project_records", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it", "type": "test_start"}
-passed tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it (0.002s)
-running tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page
-FORGEL_TEST_EVENT {"duration": 0.001523, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it", "type": "test_finish"}
+passed tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001373, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_artifact_outlives_the_store_that_wrote_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page", "type": "test_start"}
+running tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page
 passed tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001822, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001806, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_the_tail_is_reachable_page_by_page", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_output.PreservedArtifactTest.test_two_failures_of_one_command_keep_separate_artifacts", "type": "test_start"}
 running tests.test_command_output.PreservedArtifactTest.test_two_failures_of_one_command_keep_separate_artifacts
 passed tests.test_command_output.PreservedArtifactTest.test_two_failures_of_one_command_keep_separate_artifacts (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001836, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_two_failures_of_one_command_keep_separate_artifacts", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001658, "status": "passed", "test": "tests.test_command_output.PreservedArtifactTest.test_two_failures_of_one_command_keep_separate_artifacts", "type": "test_finish"}
 running tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_start"}
 passed tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000337, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000274, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_a_judge_call_that_fails_returns_no_answer", "type": "test_finish"}
 running tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_start"}
 passed tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000798, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_finish"}
 running tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict
-FORGEL_TEST_EVENT {"duration": 0.000967, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_an_answer_without_a_verdict_is_not_a_verdict", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_start"}
 passed tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_start"}
 running tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval
+FORGEL_TEST_EVENT {"duration": 4.1e-05, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_no_client_means_no_verdict", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_start"}
 passed tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000195, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000207, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_client_is_bounded_by_the_interval", "type": "test_finish"}
 running tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_start"}
 passed tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000296, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000208, "status": "passed", "test": "tests.test_watchdog.DiagnoserTest.test_the_judge_returns_the_last_verdict_it_was_given", "type": "test_finish"}
 running tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_start"}
-passed tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped (0.172s)
-FORGEL_TEST_EVENT {"duration": 0.171666, "status": "passed", "test": "tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_start"}
+passed tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped (0.173s)
+FORGEL_TEST_EVENT {"duration": 0.173226, "status": "passed", "test": "tests.test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped", "type": "test_finish"}
 running tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress
-passed tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress (0.186s)
-FORGEL_TEST_EVENT {"duration": 0.185746, "status": "passed", "test": "tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_start"}
+passed tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress (0.178s)
+FORGEL_TEST_EVENT {"duration": 0.177986, "status": "passed", "test": "tests.test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress", "type": "test_finish"}
 running tests.test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_start"}
 passed tests.test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process (0.001s)
 running tests.test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps
-FORGEL_TEST_EVENT {"duration": 0.001199, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000708, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_a_socket_without_an_owner_is_not_credited_to_a_process", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.1e-05, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.4e-05, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_start"}
 passed tests.test_watchdog.ProcessTreeTest.test_cpu_time_is_parsed_from_ps (0.000s)
 running tests.test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process
 passed tests.test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process (0.000s)
 running tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples
-FORGEL_TEST_EVENT {"duration": 0.00029, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000193, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_network_bytes_are_attributed_to_their_process", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_start"}
-passed tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000743, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_finish"}
+passed tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000327, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_the_observer_reports_changes_between_samples", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_start"}
 running tests.test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers
 passed tests.test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000342, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000233, "status": "passed", "test": "tests.test_watchdog.ProcessTreeTest.test_the_tree_is_recursive_and_excludes_strangers", "type": "test_finish"}
 running tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding
-passed tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding (0.245s)
-FORGEL_TEST_EVENT {"duration": 0.244647, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_start"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding (0.271s)
+FORGEL_TEST_EVENT {"duration": 0.270802, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding", "type": "test_finish"}
 running tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends
-passed tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends (0.492s)
-FORGEL_TEST_EVENT {"duration": 0.492447, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_start"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends (0.498s)
+FORGEL_TEST_EVENT {"duration": 0.498062, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_judged_alive_keeps_running_until_it_ends", "type": "test_finish"}
 running tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped", "type": "test_start"}
-passed tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped (0.740s)
-FORGEL_TEST_EVENT {"duration": 0.73951, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped", "type": "test_finish"}
-running tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact
+passed tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped (0.736s)
+FORGEL_TEST_EVENT {"duration": 0.736425, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_command_that_ended_before_the_stopping_check_is_not_stopped", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact", "type": "test_start"}
-passed tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact (0.096s)
-FORGEL_TEST_EVENT {"duration": 0.095968, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact", "type": "test_finish"}
+running tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact
+passed tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact (0.095s)
+FORGEL_TEST_EVENT {"duration": 0.094966, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_failed_command_keeps_its_complete_output_as_an_artifact", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge
-passed tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge (0.098s)
-FORGEL_TEST_EVENT {"duration": 0.097784, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge (0.093s)
+FORGEL_TEST_EVENT {"duration": 0.092707, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_fast_command_runs_without_the_judge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason
-passed tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason (0.417s)
-FORGEL_TEST_EVENT {"duration": 0.416984, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason (0.416s)
+FORGEL_TEST_EVENT {"duration": 0.416035, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_is_stopped_with_the_judges_reason", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop
-passed tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop (0.924s)
-FORGEL_TEST_EVENT {"duration": 0.923539, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop (0.925s)
+FORGEL_TEST_EVENT {"duration": 0.925106, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_hung_command_returns_the_output_captured_up_to_the_stop", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call
-passed tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call (0.750s)
-FORGEL_TEST_EVENT {"duration": 0.750447, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_start"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call (0.759s)
+FORGEL_TEST_EVENT {"duration": 0.758708, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_cannot_answer_does_not_stop_the_call", "type": "test_finish"}
 running tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command
-passed tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command (0.627s)
-FORGEL_TEST_EVENT {"duration": 0.627218, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_start"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command (0.632s)
+FORGEL_TEST_EVENT {"duration": 0.631818, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_judge_that_never_answers_stops_the_command", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole
-passed tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole (0.184s)
-FORGEL_TEST_EVENT {"duration": 0.183924, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole (0.188s)
+FORGEL_TEST_EVENT {"duration": 0.187618, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_long_output_is_delivered_whole", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls
-passed tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls (0.684s)
-FORGEL_TEST_EVENT {"duration": 0.683845, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls (0.860s)
+FORGEL_TEST_EVENT {"duration": 0.859726, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_valid_verdict_clears_the_count_of_unanswered_calls", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log
-passed tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log (0.702s)
-FORGEL_TEST_EVENT {"duration": 0.702062, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log (0.711s)
+FORGEL_TEST_EVENT {"duration": 0.710859, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log", "type": "test_finish"}
 running tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_start"}
-passed tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted (0.610s)
-FORGEL_TEST_EVENT {"duration": 0.609825, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted (0.814s)
+FORGEL_TEST_EVENT {"duration": 0.813609, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_answers_without_a_verdict_are_asked_again_and_never_counted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle
-passed tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle (0.661s)
-FORGEL_TEST_EVENT {"duration": 0.661281, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle (0.674s)
+FORGEL_TEST_EVENT {"duration": 0.673592, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable
-passed tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable (0.420s)
-FORGEL_TEST_EVENT {"duration": 0.419809, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable (0.520s)
+FORGEL_TEST_EVENT {"duration": 0.519587, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_five_calls_without_an_answer_stop_the_command_as_unavailable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks
-passed tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks (1.087s)
-FORGEL_TEST_EVENT {"duration": 1.087265, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks", "type": "test_finish"}
-running tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command
+passed tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks (1.103s)
+FORGEL_TEST_EVENT {"duration": 1.102743, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_start"}
-passed tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command (1.201s)
-FORGEL_TEST_EVENT {"duration": 1.201212, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_finish"}
-running tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack
+running tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command
+passed tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command (1.200s)
+FORGEL_TEST_EVENT {"duration": 1.199599, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_repeated_answers_without_a_verdict_never_stop_a_running_command", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_start"}
-passed tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack (0.249s)
-FORGEL_TEST_EVENT {"duration": 0.248825, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_finish"}
+running tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack
+passed tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack (0.277s)
+FORGEL_TEST_EVENT {"duration": 0.276529, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_busiest_process_stack", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced
-passed tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced (0.418s)
-FORGEL_TEST_EVENT {"duration": 0.417503, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced (0.413s)
+FORGEL_TEST_EVENT {"duration": 0.413198, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_judge_sees_the_output_the_command_produced", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge
-passed tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge (0.640s)
-FORGEL_TEST_EVENT {"duration": 0.640199, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge (0.641s)
+FORGEL_TEST_EVENT {"duration": 0.640684, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge
-passed tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge (0.089s)
-FORGEL_TEST_EVENT {"duration": 0.088893, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge (0.093s)
+FORGEL_TEST_EVENT {"duration": 0.093292, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_without_a_judge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_start"}
 running tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded
-passed tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded (0.413s)
-FORGEL_TEST_EVENT {"duration": 0.413166, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_finish"}
+passed tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded (0.418s)
+FORGEL_TEST_EVENT {"duration": 0.418307, "status": "passed", "test": "tests.test_watchdog.WatchedCommandTest.test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded", "type": "test_finish"}
 running tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_start"}
-passed tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns (0.413s)
-FORGEL_TEST_EVENT {"duration": 0.413487, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns (0.407s)
 running tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped
-passed tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped (0.404s)
-FORGEL_TEST_EVENT {"duration": 0.40353, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.40672, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_call_judged_alive_is_judged_again_and_returns", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped (0.409s)
+FORGEL_TEST_EVENT {"duration": 0.409138, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_hung_model_call_is_stopped", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls
-passed tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls (0.621s)
-FORGEL_TEST_EVENT {"duration": 0.621382, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_finish"}
+passed tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls (0.625s)
+FORGEL_TEST_EVENT {"duration": 0.624647, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_valid_verdict_clears_the_count_of_unanswered_judge_calls", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget
-passed tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget (0.404s)
-FORGEL_TEST_EVENT {"duration": 0.403582, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_finish"}
+passed tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget (0.407s)
+FORGEL_TEST_EVENT {"duration": 0.407397, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_a_verdict_renews_the_model_call_budget", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path
-passed tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path (0.633s)
-FORGEL_TEST_EVENT {"duration": 0.632761, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_finish"}
+passed tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path (0.622s)
+FORGEL_TEST_EVENT {"duration": 0.621825, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_answers_without_a_verdict_are_asked_again_on_the_model_path", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable
-passed tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable (0.437s)
-FORGEL_TEST_EVENT {"duration": 0.437128, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable (0.431s)
+FORGEL_TEST_EVENT {"duration": 0.43136, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_five_calls_without_an_answer_stop_the_model_call_as_unavailable", "type": "test_finish"}
 running tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path
-passed tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path (0.620s)
-FORGEL_TEST_EVENT {"duration": 0.620482, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path (0.637s)
+FORGEL_TEST_EVENT {"duration": 0.637218, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_see_fresh_evidence_on_the_model_path", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call
-passed tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call (0.973s)
-FORGEL_TEST_EVENT {"duration": 0.97334, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call (0.995s)
+FORGEL_TEST_EVENT {"duration": 0.994878, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_repeated_answers_without_a_verdict_never_stop_a_model_call", "type": "test_finish"}
 running tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call
-passed tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call (0.174s)
-FORGEL_TEST_EVENT {"duration": 0.17382, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_start"}
+passed tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call (0.176s)
+FORGEL_TEST_EVENT {"duration": 0.1758, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_step_gate_is_asked_before_every_call", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_start"}
 running tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client
-passed tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client (0.090s)
-FORGEL_TEST_EVENT {"duration": 0.090419, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_finish"}
+passed tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client (0.087s)
+FORGEL_TEST_EVENT {"duration": 0.087133, "status": "passed", "test": "tests.test_watchdog.WatchedModelClientTest.test_the_wrapper_delegates_the_inner_client", "type": "test_finish"}
 running tests.test_sandbox.DaemonPathTest.test_a_path_outside_projects_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.DaemonPathTest.test_a_path_outside_projects_is_rejected", "type": "test_start"}
 passed tests.test_sandbox.DaemonPathTest.test_a_path_outside_projects_is_rejected (0.001s)
 running tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path
-FORGEL_TEST_EVENT {"duration": 0.000994, "status": "passed", "test": "tests.test_sandbox.DaemonPathTest.test_a_path_outside_projects_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000946, "status": "passed", "test": "tests.test_sandbox.DaemonPathTest.test_a_path_outside_projects_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path", "type": "test_start"}
-passed tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001607, "status": "passed", "test": "tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home", "type": "test_start"}
+passed tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001185, "status": "passed", "test": "tests.test_sandbox.DaemonPathTest.test_projects_root_maps_the_daemon_path", "type": "test_finish"}
 running tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home", "type": "test_start"}
 passed tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home (0.001s)
-running tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded
-FORGEL_TEST_EVENT {"duration": 0.000855, "status": "passed", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000821, "status": "passed", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_an_unwritable_home_falls_back_to_the_forgel_home", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded", "type": "test_start"}
+running tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded
 passed tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded (0.000s)
 running tests.test_sandbox.ImagePolicyTest.test_allowlist_accepts_a_prefix_and_rejects_others
-FORGEL_TEST_EVENT {"duration": 0.000489, "status": "passed", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000479, "status": "passed", "test": "tests.test_sandbox.DockerCliEnvironmentTest.test_endpoint_and_config_are_forwarded", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.ImagePolicyTest.test_allowlist_accepts_a_prefix_and_rejects_others", "type": "test_start"}
 passed tests.test_sandbox.ImagePolicyTest.test_allowlist_accepts_a_prefix_and_rejects_others (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000464, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_allowlist_accepts_a_prefix_and_rejects_others", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required", "type": "test_start"}
 running tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required
+FORGEL_TEST_EVENT {"duration": 0.000338, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_allowlist_accepts_a_prefix_and_rejects_others", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required", "type": "test_start"}
 passed tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000415, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000287, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_an_image_or_build_is_required", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.ImagePolicyTest.test_build_context_is_passed_to_docker", "type": "test_start"}
 running tests.test_sandbox.ImagePolicyTest.test_build_context_is_passed_to_docker
 passed tests.test_sandbox.ImagePolicyTest.test_build_context_is_passed_to_docker (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001223, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_build_context_is_passed_to_docker", "type": "test_finish"}
 running tests.test_sandbox.ImagePolicyTest.test_digest_pinning_is_enforced
+FORGEL_TEST_EVENT {"duration": 0.001046, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_build_context_is_passed_to_docker", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.ImagePolicyTest.test_digest_pinning_is_enforced", "type": "test_start"}
 passed tests.test_sandbox.ImagePolicyTest.test_digest_pinning_is_enforced (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000367, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_digest_pinning_is_enforced", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000284, "status": "passed", "test": "tests.test_sandbox.ImagePolicyTest.test_digest_pinning_is_enforced", "type": "test_finish"}
 running tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported", "type": "test_start"}
 passed tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000379, "status": "passed", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000317, "status": "passed", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_unreachable_daemon_is_reported", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_version_is_reported", "type": "test_start"}
 running tests.test_sandbox.SandboxAvailabilityTest.test_version_is_reported
 passed tests.test_sandbox.SandboxAvailabilityTest.test_version_is_reported (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000297, "status": "passed", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_version_is_reported", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000285, "status": "passed", "test": "tests.test_sandbox.SandboxAvailabilityTest.test_version_is_reported", "type": "test_finish"}
 running tests.test_sandbox.SessionTest.test_a_command_the_judge_stops_ends_the_session
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_command_the_judge_stops_ends_the_session", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_a_command_the_judge_stops_ends_the_session (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000669, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_command_the_judge_stops_ends_the_session", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00064, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_command_the_judge_stops_ends_the_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output
-passed tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output (0.093s)
-FORGEL_TEST_EVENT {"duration": 0.093189, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output", "type": "test_finish"}
+passed tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output (0.096s)
+FORGEL_TEST_EVENT {"duration": 0.096297, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failed_sandbox_command_preserves_its_complete_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_failed_setup_command_delivers_its_complete_output", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_a_failed_setup_command_delivers_its_complete_output
 passed tests.test_sandbox.SessionTest.test_a_failed_setup_command_delivers_its_complete_output (0.001s)
 running tests.test_sandbox.SessionTest.test_a_failing_command_returns_its_exit_code
-FORGEL_TEST_EVENT {"duration": 0.001026, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failed_setup_command_delivers_its_complete_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000898, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failed_setup_command_delivers_its_complete_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_failing_command_returns_its_exit_code", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_a_failing_command_returns_its_exit_code (0.001s)
 running tests.test_sandbox.SessionTest.test_a_failing_setup_stops_the_container
-FORGEL_TEST_EVENT {"duration": 0.000795, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failing_command_returns_its_exit_code", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000576, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failing_command_returns_its_exit_code", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_failing_setup_stops_the_container", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_a_failing_setup_stops_the_container (0.001s)
 running tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call
-FORGEL_TEST_EVENT {"duration": 0.000668, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failing_setup_stops_the_container", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000695, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_failing_setup_stops_the_container", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call (0.001s)
 running tests.test_sandbox.SessionTest.test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic
-FORGEL_TEST_EVENT {"duration": 0.001169, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001099, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_long_output_is_delivered_whole_and_the_same_on_every_call", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002295, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic", "type": "test_finish"}
 running tests.test_sandbox.SessionTest.test_an_unknown_sibling_mount_is_rejected
+FORGEL_TEST_EVENT {"duration": 0.001954, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_a_sandbox_that_refuses_to_start_keeps_the_whole_diagnostic", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_an_unknown_sibling_mount_is_rejected", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_an_unknown_sibling_mount_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000614, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_an_unknown_sibling_mount_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000586, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_an_unknown_sibling_mount_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_container_is_isolated_and_mounts_only_the_repository", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_container_is_isolated_and_mounts_only_the_repository
 passed tests.test_sandbox.SessionTest.test_container_is_isolated_and_mounts_only_the_repository (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000681, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_container_is_isolated_and_mounts_only_the_repository", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000647, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_container_is_isolated_and_mounts_only_the_repository", "type": "test_finish"}
 running tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000297, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled", "type": "test_finish"}
-running tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container
+FORGEL_TEST_EVENT {"duration": 0.000278, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_container_names_are_stable_and_labelled", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container", "type": "test_start"}
+running tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container
 passed tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000679, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000603, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_contract_env_is_passed_to_the_container", "type": "test_finish"}
 running tests.test_sandbox.SessionTest.test_network_may_be_enabled_explicitly
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_network_may_be_enabled_explicitly", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_network_may_be_enabled_explicitly (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000603, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_network_may_be_enabled_explicitly", "type": "test_finish"}
 running tests.test_sandbox.SessionTest.test_read_only_can_be_disabled
+FORGEL_TEST_EVENT {"duration": 0.000667, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_network_may_be_enabled_explicitly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_read_only_can_be_disabled", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_read_only_can_be_disabled (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000628, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_read_only_can_be_disabled", "type": "test_finish"}
-running tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands
+FORGEL_TEST_EVENT {"duration": 0.000553, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_read_only_can_be_disabled", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands", "type": "test_start"}
+running tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands
 passed tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000641, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only
+FORGEL_TEST_EVENT {"duration": 0.000656, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_setup_runs_before_the_commands", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001046, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit
+FORGEL_TEST_EVENT {"duration": 0.001022, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_sibling_repositories_are_mounted_read_only", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000629, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository", "type": "test_start"}
 running tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository
+FORGEL_TEST_EVENT {"duration": 0.000548, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_the_container_is_stopped_on_exit", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository", "type": "test_start"}
 passed tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000484, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000446, "status": "passed", "test": "tests.test_sandbox.SessionTest.test_the_sandbox_requires_one_repository", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output (2.075s)
-FORGEL_TEST_EVENT {"duration": 2.075235, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output (1.872s)
+FORGEL_TEST_EVENT {"duration": 1.871551, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failed_test_command_keeps_its_complete_output", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure
-passed tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure (0.153s)
-FORGEL_TEST_EVENT {"duration": 0.152621, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure (0.136s)
+FORGEL_TEST_EVENT {"duration": 0.135638, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_declared_step_is_still_a_failure", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task", "type": "test_start"}
 running tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task
-passed tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task (0.147s)
-FORGEL_TEST_EVENT {"duration": 0.14748, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task", "type": "test_finish"}
-running tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa
+passed tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task (0.141s)
+FORGEL_TEST_EVENT {"duration": 0.14144, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_task_test_fails_the_task", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa (0.149s)
-FORGEL_TEST_EVENT {"duration": 0.149422, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa", "type": "test_finish"}
+running tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa
+passed tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa (0.142s)
+FORGEL_TEST_EVENT {"duration": 0.141774, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_failing_test_command_fails_qa", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole", "type": "test_start"}
 running tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole
-passed tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole (0.198s)
-FORGEL_TEST_EVENT {"duration": 0.197739, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole", "type": "test_finish"}
-running tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails
+passed tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole (0.150s)
+FORGEL_TEST_EVENT {"duration": 0.149682, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_long_failing_qa_output_reaches_the_failure_context_whole", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails (0.016s)
-FORGEL_TEST_EVENT {"duration": 0.016113, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository", "type": "test_start"}
+running tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails
+passed tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.014738, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_missing_mobile_e2e_fails", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository", "type": "test_start"}
 passed tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository (0.198s)
-FORGEL_TEST_EVENT {"duration": 0.198376, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.197847, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_a_task_module_check_runs_in_the_task_repository", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder", "type": "test_start"}
 running tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder
-passed tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder (0.149s)
-FORGEL_TEST_EVENT {"duration": 0.148883, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder", "type": "test_finish"}
+passed tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder (0.148s)
+FORGEL_TEST_EVENT {"duration": 0.148433, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_an_e2e_failure_returns_to_the_coder", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure", "type": "test_start"}
 running tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure
-passed tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure (0.014s)
+passed tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.014592, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks
-FORGEL_TEST_EVENT {"duration": 0.014126, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_an_unavailable_mobile_e2e_is_not_a_code_failure", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks (0.013s)
-FORGEL_TEST_EVENT {"duration": 0.013266, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks (0.011s)
+FORGEL_TEST_EVENT {"duration": 0.011292, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_documentation_only_task_skips_executable_checks", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output
-FORGEL_TEST_EVENT {"duration": 0.144697, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output", "type": "test_finish"}
-passed tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output (0.145s)
-running tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output (0.144s)
+FORGEL_TEST_EVENT {"duration": 0.143901, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_failure_feedback_carries_the_command_and_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment (0.192s)
-FORGEL_TEST_EVENT {"duration": 0.191669, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment", "type": "test_finish"}
+running tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment
+passed tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment (0.141s)
+FORGEL_TEST_EVENT {"duration": 0.14109, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_local_checks_do_not_inherit_forgel_environment", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks (0.196s)
-FORGEL_TEST_EVENT {"duration": 0.196117, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks", "type": "test_finish"}
-running tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run
+passed tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks (0.144s)
+FORGEL_TEST_EVENT {"duration": 0.14424, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_mounts_expose_sibling_repositories_to_checks", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run (0.260s)
-FORGEL_TEST_EVENT {"duration": 0.260309, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository", "type": "test_start"}
+running tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run
+passed tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run (0.196s)
+FORGEL_TEST_EVENT {"duration": 0.195885, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_only_the_tasks_changed_test_modules_run", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository
-passed tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository (0.145s)
-FORGEL_TEST_EVENT {"duration": 0.145147, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_executed", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository (0.146s)
+FORGEL_TEST_EVENT {"duration": 0.146379, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_checks_run_in_the_task_repository", "type": "test_finish"}
 running tests.test_task_qa.TaskQATest.test_task_test_command_is_executed
-passed tests.test_task_qa.TaskQATest.test_task_test_command_is_executed (0.142s)
-FORGEL_TEST_EVENT {"duration": 0.1418, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_executed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_executed", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_task_test_command_is_executed (0.154s)
+FORGEL_TEST_EVENT {"duration": 0.15442, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_executed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback", "type": "test_start"}
 running tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback
-passed tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback (0.144s)
-FORGEL_TEST_EVENT {"duration": 0.144302, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback", "type": "test_finish"}
-running tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green
+passed tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback (0.147s)
+FORGEL_TEST_EVENT {"duration": 0.14735, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_task_test_command_is_the_fallback", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green (0.014s)
-FORGEL_TEST_EVENT {"duration": 0.01409, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code", "type": "test_start"}
+running tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green
+passed tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green (0.015s)
 running tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code
-passed tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code (0.086s)
-FORGEL_TEST_EVENT {"duration": 0.085961, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code", "type": "test_finish"}
-running tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped
+FORGEL_TEST_EVENT {"duration": 0.014947, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_the_project_flag_skips_e2e_and_keeps_the_task_green", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code", "type": "test_start"}
+passed tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code (0.081s)
+FORGEL_TEST_EVENT {"duration": 0.080975, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_the_task_own_uncommitted_files_fail_qa_as_code", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped", "type": "test_start"}
-passed tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped (0.014s)
-FORGEL_TEST_EVENT {"duration": 0.013834, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped", "type": "test_finish"}
+running tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped
+passed tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.012805, "status": "passed", "test": "tests.test_task_qa.TaskQATest.test_without_anything_to_run_qa_is_skipped", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole (0.483s)
-FORGEL_TEST_EVENT {"duration": 0.483101, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole (0.456s)
+FORGEL_TEST_EVENT {"duration": 0.455827, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project (0.381s)
-FORGEL_TEST_EVENT {"duration": 0.380542, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project (0.368s)
+FORGEL_TEST_EVENT {"duration": 0.368435, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_finish"}
 running tests.test_repo_init.RepoInitAgentTest.test_a_command_not_run_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_command_not_run_is_rejected", "type": "test_start"}
 passed tests.test_repo_init.RepoInitAgentTest.test_a_command_not_run_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001212, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_command_not_run_is_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001092, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_command_not_run_is_rejected", "type": "test_finish"}
 running tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite
-passed tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite (0.189s)
-FORGEL_TEST_EVENT {"duration": 0.188923, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite", "type": "test_start"}
+passed tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite (0.194s)
+FORGEL_TEST_EVENT {"duration": 0.193769, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_new_repository_can_set_up_and_run_an_empty_suite", "type": "test_finish"}
 running tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted
-passed tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted (0.096s)
-FORGEL_TEST_EVENT {"duration": 0.096472, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted", "type": "test_start"}
+passed tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted (0.093s)
+FORGEL_TEST_EVENT {"duration": 0.092949, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_run_command_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command", "type": "test_start"}
 running tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command
-passed tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command (0.097s)
-FORGEL_TEST_EVENT {"duration": 0.096776, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command", "type": "test_finish"}
+passed tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command (0.092s)
+FORGEL_TEST_EVENT {"duration": 0.092391, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_a_test_failure_still_counts_as_a_run_command", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_an_existing_repository_cannot_be_written", "type": "test_start"}
 running tests.test_repo_init.RepoInitAgentTest.test_an_existing_repository_cannot_be_written
 passed tests.test_repo_init.RepoInitAgentTest.test_an_existing_repository_cannot_be_written (0.001s)
 running tests.test_repo_init.RepoInitAgentTest.test_no_model_client_returns_an_empty_list
-FORGEL_TEST_EVENT {"duration": 0.001018, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_an_existing_repository_cannot_be_written", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001046, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_an_existing_repository_cannot_be_written", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_repo_init.RepoInitAgentTest.test_no_model_client_returns_an_empty_list", "type": "test_start"}
 passed tests.test_repo_init.RepoInitAgentTest.test_no_model_client_returns_an_empty_list (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000528, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_no_model_client_returns_an_empty_list", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000597, "status": "passed", "test": "tests.test_repo_init.RepoInitAgentTest.test_no_model_client_returns_an_empty_list", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted", "type": "test_start"}
-passed tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted (0.294s)
-FORGEL_TEST_EVENT {"duration": 0.293836, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted (0.286s)
+FORGEL_TEST_EVENT {"duration": 0.286036, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_a_contract_without_a_unit_test_step_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_add_repository_records_dependencies", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_add_repository_records_dependencies
-passed tests.test_adopt.AdoptTest.test_add_repository_records_dependencies (0.896s)
-FORGEL_TEST_EVENT {"duration": 0.895582, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_add_repository_records_dependencies", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_add_repository_records_dependencies (0.767s)
+FORGEL_TEST_EVENT {"duration": 0.76673, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_add_repository_records_dependencies", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths
-passed tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths (0.327s)
-FORGEL_TEST_EVENT {"duration": 0.326903, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths (0.265s)
+FORGEL_TEST_EVENT {"duration": 0.265043, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_adopt_artifacts_do_not_contain_local_paths", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place
-passed tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place (0.297s)
-FORGEL_TEST_EVENT {"duration": 0.297177, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place (0.271s)
+FORGEL_TEST_EVENT {"duration": 0.27094, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_adopt_links_the_source_folder_in_place", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent
-passed tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent (0.244s)
-FORGEL_TEST_EVENT {"duration": 0.243744, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent (0.227s)
+FORGEL_TEST_EVENT {"duration": 0.226745, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_an_occupied_proposal_is_sent_back_to_the_layout_agent", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback
-passed tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback (0.850s)
-FORGEL_TEST_EVENT {"duration": 0.850058, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback (0.720s)
+FORGEL_TEST_EVENT {"duration": 0.720091, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_brownfield_sync_accept_and_rollback", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created
-passed tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.006956, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created (0.006s)
+FORGEL_TEST_EVENT {"duration": 0.006215, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_credentials_are_rejected_before_a_project_is_created", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared
-passed tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared (0.619s)
-FORGEL_TEST_EVENT {"duration": 0.618833, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared (0.547s)
+FORGEL_TEST_EVENT {"duration": 0.546915, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_dependency_edges_can_be_changed_and_cleared", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected
-passed tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected (0.479s)
-FORGEL_TEST_EVENT {"duration": 0.47949, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected (0.414s)
+FORGEL_TEST_EVENT {"duration": 0.414365, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_duplicate_or_self_dependency_is_rejected", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back", "type": "test_start"}
-passed tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back (0.784s)
-FORGEL_TEST_EVENT {"duration": 0.784054, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back (0.778s)
+FORGEL_TEST_EVENT {"duration": 0.778133, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_linked_siblings_are_synced_and_rolled_back", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_local_environment_content_is_refused", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_local_environment_content_is_refused
-passed tests.test_adopt.AdoptTest.test_local_environment_content_is_refused (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.063873, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_local_environment_content_is_refused", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_local_environment_content_is_refused (0.065s)
+FORGEL_TEST_EVENT {"duration": 0.065295, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_local_environment_content_is_refused", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin", "type": "test_start"}
-passed tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin (0.257s)
-FORGEL_TEST_EVENT {"duration": 0.257302, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin (0.240s)
+FORGEL_TEST_EVENT {"duration": 0.240315, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_local_folder_name_is_the_default_without_origin", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent
-passed tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent (0.282s)
-FORGEL_TEST_EVENT {"duration": 0.281805, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent (0.234s)
+FORGEL_TEST_EVENT {"duration": 0.233881, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_occupied_paths_use_the_layout_agent", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos
-passed tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos (0.483s)
-FORGEL_TEST_EVENT {"duration": 0.483464, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos (0.416s)
+FORGEL_TEST_EVENT {"duration": 0.41616, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_project_metadata_lists_both_repos", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder", "type": "test_start"}
-passed tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder (0.307s)
-FORGEL_TEST_EVENT {"duration": 0.307065, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder (0.263s)
+FORGEL_TEST_EVENT {"duration": 0.262613, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_project_name_comes_from_the_remote_not_the_folder", "type": "test_finish"}
 running tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent
-passed tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent (0.277s)
-FORGEL_TEST_EVENT {"duration": 0.27714, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.243801, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository", "type": "test_start"}
+passed tests.test_adopt.AdoptTest.test_standard_paths_need_no_layout_agent (0.244s)
 running tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository
-passed tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository (0.682s)
-FORGEL_TEST_EVENT {"duration": 0.681845, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository (0.519s)
+FORGEL_TEST_EVENT {"duration": 0.518648, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_state_can_move_to_a_separate_repository", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories", "type": "test_start"}
 running tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories
-passed tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories (0.097s)
-FORGEL_TEST_EVENT {"duration": 0.097039, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories", "type": "test_finish"}
+passed tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories (0.066s)
+FORGEL_TEST_EVENT {"duration": 0.065921, "status": "passed", "test": "tests.test_adopt.AdoptTest.test_template_projects_reject_added_repositories", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 128 tests in 29.963s
+Ran 156 tests in 29.690s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 128, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 156, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: ls -la docs/program/agent/ | tail -20; wc -l docs/program/agent/20261223163325_stop-cutting-command-output-by-character.transcript.jsonl 2>/dev/null — check whether an earlier session already recorded progress for this task
-- search_files: MAX_OUTPUT|truncate|\[:\s*\d+\]|max_chars|OUTPUT_LIMIT @ src/forgel
-- read_file: src/forgel/sandbox.py
-- search_files: def run_command|def run_shell|def _run|subprocess\.run|Popen @ src/forgel
-- read_file: src/forgel/sandbox.py
-- search_files: _cap\(|MAX_OUTPUT @ src/forgel
-- read_file: src/forgel/watchdog.py
-- read_file: src/forgel/context_window.py
-- read_file: src/forgel/watchdog.py
-- search_files: MAX_LOG_BYTES|EVIDENCE_TAIL|def _read_output|log\.unlink|remove\(\) @ src/forgel/watchdog.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/task_qa.py
-- read_file: src/forgel/task_qa.py
-- search_files: MAX_OUTPUT|\[-?MAX|_cap\( @ src/forgel/task_qa.py
-- search_files: truncat|\.\.\. \[|\[MAX_OUTPUT|\[-MAX_OUTPUT|MAX_OUTPUT @ tests
-- read_file: tests/test_watchdog.py
-- read_file: tests/test_sandbox.py
-- read_file: tests/test_coding_agent.py
-- search_files: _cap_output|MAX_OBSERVATION|PROMPT_READ_OBSERVATION @ src/forgel/coding_agent.py
-- search_files: output_caps|_cap_output|MAX_OUTPUT @ tests
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent', 'tests.test_watchdog', 'tests.test_sandbox', '-q'] — see which command-output tests currently pass or fail before changing anything
-- run: ['tail', '-5', 'docs/program/agent/20261223163325_stop-cutting-command-output-by-character.transcript.jsonl'] — check whether this task's transcript already contains earlier work
-- read_file: src/forgel/artifacts.py
-- read_file: src/forgel/layout.py
-- search_files: context_page @ src/forgel
-- read_file: src/forgel/activity.py
-- search_files: def _recall|def _step_index|\"recall\"|transcript @ src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/repo_init.py
-- read_file: src/forgel/task_qa.py
-- read_file: src/forgel/orchestrator.py
-- read_file: src/forgel/orchestrator.py
-- read_file: src/forgel/test_wrapper.py
-- read_file: tests/test_sandbox.py
-- search_files: MAX_LOG_BYTES|watch_process\(|MAX_OUTPUT @ tests
-- run: ['ls', 'tests'] — list the test modules to see where task QA and command-output tests live
-- read_file: tests/test_watchdog.py
-- search_files: _run_local|_run_sandbox|def test_ @ tests/test_task_qa.py
-- read_file: tests/test_task_qa.py
-- read_file: tests/test_task_qa.py
-- search_files: _run_watched\( @ src/forgel/orchestrator.py
-- search_files: watch_process\(|^import |^from  @ src/forgel/watchdog.py
-- read_file: src/forgel/repo_init.py
-- search_files: class .*Setup|def __init__|layout @ src/forgel/repo_init.py
-- read_file: src/forgel/repo_init.py
-- search_files: RepoInitAgent\( @ src/forgel
-- read_file: src/forgel/adopt.py
-- search_files: _init_test_commands\( @ src/forgel/adopt.py
-- read_file: src/forgel/adopt.py
-- search_files: \[-\d|\[:\s*\d{2,}|\[:\s*\w+\]|limit.*chars|char.*limit @ src/forgel
-- read_file: src/forgel/dependencies.py
-- read_file: src/forgel/dependencies.py
-- write_file: src/forgel/command_output.py — add the paging and preserved-artifact module for command output
-- edit_file: src/forgel/command_output.py — drop an unused parameter from the preserve call
-- edit_file: src/forgel/watchdog.py — keep the complete captured output instead of cutting it at a character budget
-- edit_file: src/forgel/watchdog.py — thread the preserved-output store through the watched command path
-- edit_file: src/forgel/watchdog.py — fix the preservation helper to only keep the artifact and return nothing
-- read_file: src/forgel/watchdog.py
-- edit_file: src/forgel/watchdog.py — preserve the complete output when the judge stops a command as unavailable
-- edit_file: src/forgel/watchdog.py — preserve the complete output when the judge stops a hung command or the command exits non-zero
-- edit_file: src/forgel/watchdog.py — import the command-output module and shlex for the watched command path
-- edit_file: src/forgel/sandbox.py — import the command-output store and drop the sandbox output budget
-- edit_file: src/forgel/sandbox.py — remove the character budget that cut sandbox command output
-- edit_file: src/forgel/sandbox.py — let sandbox CLI calls preserve the complete output of a failed command
-- edit_file: src/forgel/sandbox.py — deliver the complete diagnostic of a failed sandbox CLI check
-- edit_file: src/forgel/sandbox.py — deliver and preserve the complete output of a failed sandbox image build
-- edit_file: src/forgel/sandbox.py — give the sandbox session the project's preserved-output store
-- edit_file: src/forgel/sandbox.py — hold the preserved-output store on the live sandbox session
-- edit_file: src/forgel/sandbox.py — preserve and deliver the complete output when the sandbox refuses to start a container
-- edit_file: src/forgel/sandbox.py — deliver the complete output of a failed setup command
-- edit_file: src/forgel/sandbox.py — return the complete sandbox command output and preserve it when the command fails
-- edit_file: src/forgel/task_qa.py — import the preserved-output store in the test-running path
-- edit_file: src/forgel/task_qa.py — drop the dead command-output character budget in the test-running path
-- edit_file: src/forgel/task_qa.py — preserve the complete output of a failed QA check on the local test path
-- search_files: ^from \. import|^from \. |^import  @ src/forgel/coding_agent.py
-- edit_file: src/forgel/coding_agent.py — import the preserved-output store in the coding agent's command path
-- edit_file: src/forgel/coding_agent.py — preserve the complete output of a failed command the coding agent runs locally
-- read_file: src/forgel/orchestrator.py
-- edit_file: src/forgel/orchestrator.py — let project QA commands preserve the complete output of a failure
-- search_files: ^from \. import|^from \.\w+ import @ src/forgel/orchestrator.py
-- edit_file: src/forgel/orchestrator.py — import the preserved-output store in the orchestrator
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed e2e environment command
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed local QA script
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed compose start
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed compose shutdown
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed runner install
-- edit_file: src/forgel/orchestrator.py — preserve the complete output of a failed browser QA runner
-- edit_file: src/forgel/repo_init.py — drop the repository setup command-output budget
-- edit_file: src/forgel/repo_init.py — deliver the complete output of a repository setup command
-- read_file: src/forgel/runtime_ops.py
-- read_file: src/forgel/daemon.py
-- search_files: (stdout|stderr|result\.output|\.stdout or)\s*\[|text\s*\[\s*-?[:]?\s*\d|output\.strip\(\)\s*\[ @ src/forgel
-- search_files: def wrap_local|def is_test_command @ src/forgel/test_wrapper.py
-- search_files: class CodingAgentTest @ tests/test_coding_agent.py
-- read_file: src/forgel/test_wrapper.py
-- read_file: tests/test_coding_agent.py
-- search_files: def detect_adapter|def adapter_for|class .*Adapter @ src/forgel/test_wrapper.py
-- read_file: src/forgel/test_wrapper.py
-- edit_file: tests/test_watchdog.py — import the command-output store for the preserved-artifact tests
-- edit_file: tests/test_watchdog.py — let the watched-command tests pass the preserved-output store
-- edit_file: tests/test_watchdog.py — assert the complete output and the tail instead of a cut, and prove the preserved artifact of a failed command
-- edit_file: tests/test_sandbox.py — import the command-output store and watchdog for the sandbox output tests
-- edit_file: tests/test_sandbox.py — let the sandbox test double produce long output and run a real failing command through the watched path
-- edit_file: tests/test_sandbox.py — assert the complete sandbox output and its preserved artifact instead of a cut
-- edit_file: tests/test_sandbox.py — assert the sandbox output equals the complete text character for character
-- edit_file: tests/test_sandbox.py — prove a sandbox that refuses to start delivers and preserves its complete output
-- edit_file: tests/test_sandbox.py — read the preserved artifact while the temporary project still exists
-- edit_file: tests/test_sandbox.py — read the preserved artifact while the temporary project still exists
-- read_file: tests/test_coding_agent.py
-- edit_file: tests/test_coding_agent.py — import the command-output store for the coding agent output tests
-- edit_file: tests/test_coding_agent.py — assert the complete command output and the preserved artifact of a failed command instead of a cut
-- read_file: tests/test_task_qa.py
-- edit_file: tests/test_task_qa.py — import the command-output store for the test-running path test
-- edit_file: tests/test_task_qa.py — prove the test-running path delivers the complete output and preserves it for the tail
-- write_file: tests/test_command_output.py — add tests for paging and the preserved artifacts of failed commands
-- edit_file: tests/test_command_output.py — drop an unused import from the new test module
-- run: ['python3', '-m', 'unittest', 'tests.test_command_output', '-v'] — run the new command-output tests
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog', 'tests.test_sandbox', 'tests.test_task_qa', 'tests.test_command_output', '-q'] — verify the changed execution-path tests pass
-- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole', 'tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project', 'tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary', 'tests.test_repo_init', '-q'] — verify the coding agent and repository setup tests after the change
-- search_files: \[:500\]|observation\)\[:|\"detail\"\] @ tests
-- edit_file: src/forgel/coding_agent.py — name the rest of a shortened progress line so a caller can obtain the tail
-- edit_file: src/forgel/coding_agent.py — use the detail helper for a failed step's shortened progress line
-- search_files: _cap\(|MAX_OUTPUT|_Capture|\.kept @ src/forgel
-- search_files: sandbox\._cap|MAX_OUTPUT|sandbox import|from forgel\.sandbox @ tests
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_qa_env_command', 'tests.test_activity_stream', '-q'] — verify the activity journal and QA environment tests after the detail change
-- read_file: src/forgel/command_output.py
-- read_file: src/forgel/watchdog.py
-- search_files: ^lint:|^test:|^\t @ Makefile
-- read_file: Makefile
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — run the repository lint step over the changed sources
-- bash: sed -n '900,940p;1025,1045p;1140,1160p;1475,1500p' src/forgel/adopt.py — see whether the adoption call sites have a project layout to hand
-- read_files: 4 file(s) — see whether adoption call sites have a layout for preserved output
-- edit_file: src/forgel/repo_init.py — import the preserved-output store in the repository setup role
-- edit_file: src/forgel/repo_init.py — hold the project's preserved-output store in the repository setup role
-- edit_file: src/forgel/repo_init.py — preserve the complete output of a failed repository setup command
-- edit_file: src/forgel/adopt.py — give repository setup the project's preserved-output store
-- search_files: ^from \. import|^from \.\w+ import @ src/forgel/adopt.py
-- edit_file: src/forgel/adopt.py — import the preserved-output store in adoption
-- edit_file: src/forgel/adopt.py — give single-folder adoption the preserved-output store
-- edit_file: src/forgel/adopt.py — give project adoption the preserved-output store
-- edit_file: src/forgel/adopt.py — give adding a local repository the preserved-output store
-- edit_file: src/forgel/adopt.py — give adding a remote repository the preserved-output store
-- edit_file: src/forgel/adopt.py — give creating a new repository the preserved-output store
-- run: ['python3', '-m', 'unittest', 'tests.test_repo_init', 'tests.test_adopt', 'tests.test_repo_create', '-q'] — verify adoption and repository setup after wiring the preserved-output store
-- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent', '-q'] — verify the whole coding agent suite after the failed-step detail change
+- search_files: run_command|_tool_observation|CommandOutputStore @ src/forgel/controller.py — Locate the controlling agent's run tool output path
+- search_files: run_command\( @ src/forgel — Check every run_command call site for the store
+- read_file: src/forgel/controller.py — Read `_tool_observation` and its run command path
+- read_file: src/forgel/controller.py — Read first `_tool_observation` call site
+- read_file: src/forgel/controller.py — Read second `_tool_observation` call site
+- search_files: CommandOutputStore @ src/forgel — See how the store is constructed and passed elsewhere
+- search_files: _tool_observation\(|runner= @ src/forgel/controller.py — Find where the controller runner is created
+- read_file: src/forgel/command_output.py — Read the store API to wire it correctly
+- read_file: src/forgel/controller.py — Read imports at top of controller.py
+- search_files: runner @ src/forgel/controller.py — Trace the runner used by the controller and its command paths
+- search_files: ^def |^class  @ src/forgel/controller.py — Find the controller entry points and options
+- read_file: src/forgel/controller.py — Read controller driver signature around runner default
+- search_files: controller\.decide\(|runner= @ src/forgel — Find what runner the controller receives and whether it preserves output
+- read_file: src/forgel/coding_agent.py — Inspect runner passed to controller.decide
+- search_files: class Sandbox|def run_test|def run\( @ src/forgel/sandbox.py — Confirm the runner interface a sandbox session offers
+- edit_file: src/forgel/controller.py — Import the command output store in the controller
+- edit_file: src/forgel/controller.py — Preserve the complete output of a failed command run by the controller's run tool
+- search_files: _tool_observation|"action": "run" @ tests — Find existing controller run-tool tests
+- search_files: def test_.*tool|class .*Test @ tests/test_controller.py — Find test class names in controller tests
+- read_file: tests/test_controller.py — Read the existing run tool test for style and setup
+- read_file: tests/test_test_progress.py — Read the other _tool_observation test for expected calls
+- read_file: tests/test_controller.py — Read test setup helpers in controller tests
+- search_files: repo_path|_tool_observation @ tests/test_controller.py — See how tests find the project repo
+- read_file: tests/test_controller.py — Read the existing run action test near line 712
+- search_files: def repo_path|repo_id @ src/forgel/layout.py — Understand repo_path resolution for test fixture
+- read_file: tests/test_command_output.py — Review the new command output tests for helpers I can match
+- read_file: src/forgel/controller.py — Read allowed read-only commands for the controller run tool
+- search_files: PAGE_CHARS =|def wrap_local|def is_test_command|def _unittest_cli|adapter @ src/forgel — Check page size and test wrapper behavior for the test
+- read_file: src/forgel/test_wrapper.py — Read test wrapper entry points
+- read_file: src/forgel/test_wrapper.py — Read the wrapper runner to see if raw environment output is preserved
+- read_file: src/forgel/test_wrapper.py — Read the unittest adapter details
+- search_files: stderr|stdout|PIPE|os\.write @ src/forgel/test_wrapper.py — Check how the wrapper forwards raw child output
+- read_file: src/forgel/test_wrapper.py — Read wrapper run loop to know what output is emitted
+- search_files: def unittest_arguments|def _unit_fixture @ src/forgel/test_wrapper.py — Check argument handling for the wrapped unittest command
+- read_file: src/forgel/test_wrapper.py — Read rest of the unittest runner source
+- read_file: src/forgel/layout.py — Check repo_path resolution in a legacy project layout
+- read_file: src/forgel/watchdog.py — Check run_command capture and preserve behavior
+- search_files: subprocess\.run\(|Popen\( @ src/forgel — Check for command execution paths not going through watchdog with the store
+- read_file: src/forgel/coding_agent.py — Check the remaining subprocess run in coding agent
+- read_file: src/forgel/coding_agent.py — Check the other subprocess run in coding agent
+- read_file: src/forgel/agent.py — Check the subprocess run in agent.py
+- search_files: def write_text @ src/forgel/artifacts.py — Confirm write_text creates parent directories
+- read_file: src/forgel/artifacts.py — Read write_text implementation
+- read_file: src/forgel/test_wrapper.py — Read is_test_command and wrap_local
+- edit_file: tests/test_controller.py — Add a test proving the controller run tool preserves failed command output to the tail
+- run: ['python3', '-m', 'unittest', 'tests.test_controller.ControllerTest.test_a_failed_controller_run_keeps_its_complete_output', '-v'] — Run the new controller preserve test
+- run: ['python3', '-m', 'unittest', 'tests.test_controller', 'tests.test_command_output', 'tests.test_watchdog', 'tests.test_sandbox', 'tests.test_task_qa', 'tests.test_coding_agent', 'tests.test_repo_init', 'tests.test_adopt', '-q'] — Run the affected test modules after wiring the controller store
