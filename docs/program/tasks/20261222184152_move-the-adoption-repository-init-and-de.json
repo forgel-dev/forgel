@@ -86,7 +86,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -135,11 +135,15 @@
     {
       "status": "running",
       "at": "2026-12-23T11:35:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T11:36:56+00:00"
     }
   ],
   "created_at": "2026-12-22T18:41:52+00:00",
   "started_at": "2026-12-23T11:34:03+00:00",
-  "finished_at": "2026-12-23T11:35:49+00:00",
+  "finished_at": "2026-12-23T11:36:56+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on the native conversion of the adoption, repository-init and dependency roles.\n\n- Restored the dependency scout's activity record in `src/forgel/dependencies.py`: `investigate()` now drives the shared decision runner through a small `_ActivityClient` wrapper that opens `activity.action(layout, actor=\"dependency scout\", stage=\"planning\", action=\"decide the external dependencies\", target=<intent/spec title>)` around each model call on both the native tool-calling path and the plain-text path, so the record is complete and fails if the model call raises, exactly as before the conversion.\n- Added a role-level test in `tests/test_adoption_init_dependency_native.py` asserting the completed scout activity record (actor, stage, action, target) is written for a native-capable model service and for a plain-text model service.\n- Re-checked the other roles moved onto the shared native decision runner: the adoption layout role, the repository-init role and the selection role had no activity record before their conversion, so nothing was lost or left unused for them.\n\nThe new test module and the existing dependency role tests pass.",
     "plan_note": "the release requirements review failed: the release review failed: model request failed after 1 attempt(s): HTTP 402",
@@ -442,7 +446,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
