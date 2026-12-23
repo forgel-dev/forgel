@@ -1,0 +1,125 @@
+{
+  "id": "20261223135007_preempt-any-agent-s-background-work-only",
+  "title": "Preempt any agent's background work only at a step boundary inside the daemon",
+  "spec": "docs/program/specs/20261223135007_preempt-any-agent-s-background-work-only.md",
+  "summary": "Deliver the foundation: every user-message handler lives inside the daemon's main loop, and a user message that arrives while background work is running is taken up only after the current step completes — one model call or one tool call — for every agent, not only the coding agent, without aborting the task; once the message has been handled the interrupted work resumes from the step it reached. Unit tests cover the step boundary across several agent roles and the order in which messages are taken up while a task is still running.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Step boundary for every agent role and every kind of work the daemon runs",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Resumption of the interrupted work from the step it reached",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Message order, exactly-once handling and direct handling when nothing runs",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Visible take-up and resumption, with existing behaviour untouched",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        11
+      ]
+    },
+    {
+      "title": "Real run of the step boundary for the coding agent and for another agent role",
+      "requirements": [
+        12
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
+  "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_step_boundary",
+        "owner_message_other_agent"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T13:50:07+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-23T13:55:16+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T13:55:46+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T13:50:07+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "agent crashed: 'bool' object is not iterable",
+    "last_failure": {
+      "kind": "external",
+      "message": "'bool' object is not iterable",
+      "retryable": false,
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/okalistratov/.local/share/forgel/versions/0.17.0-61197/src/forgel/daemon.py\", line 1434, in _run_task_in_scope\n    result = CodingAgent(settings, ledger, model).run(\n        project, task, log\n    )\n  File \"/Users/okalistratov/.local/share/forgel/versions/0.17.0-61197/src/forgel/coding_agent.py\", line 1029, in run\n    ) = self._converse(\n        ~~~~~~~~~~~~~~^\n        layout,\n        ^^^^^^^\n    ...<7 lines>...\n        log,\n        ^^^^\n    )\n    ^\n  File \"/Users/okalistratov/.local/share/forgel/versions/0.17.0-61197/src/forgel/coding_agent.py\", line 2466, in _converse\n    _observation_summary(action, observation, command)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/okalistratov/.local/share/forgel/versions/0.17.0-61197/src/forgel/coding_agent.py\", line 772, in _observation_summary\n    argv = [str(item) for item in (action.get(\"command\") or [])]\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: 'bool' object is not iterable\n"
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1
+  }
+}
