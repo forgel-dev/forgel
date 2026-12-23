@@ -59,15 +59,63 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-23T16:33:25+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-23T18:26:56+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T18:29:33+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-23T18:26:56+00:00",
+  "finished_at": "2026-12-23T18:29:33+00:00",
+  "result": {
+    "summary": "Corrected the product documentation so the account of command output matches the delivered behaviour (D-155). docs/agent-context.md now states that command output is never cut at a character count: a command delivers its complete output from the first character to the tail, or page by page with the first page, the tail and every remaining page reachable without rerunning the command; the exit code is always reported; the same command on the same repository state yields the same output on every run; and the complete output of a failed command (non-zero exit, a command the liveness judge stopped, or a command the sandbox refused) is retained as a project artifact readable complete or part by part including its end. Removed the obsolete statements about the 262,144- and 20,000-character cuts and the 240-character observation cut, and described that durable session state carries observations whole, that omitted entries stay complete in the run record reachable through the transcript and the `recall` action, and that compaction names the observations it leaves out. Widened the statement's scope declaration to cover command-output behaviour for every reading role — working agent, independent QA, reviewer, release auditor and failure-context builders — and updated the areas-at-a-glance row, status line and closing note consistently. Updated the README summary of that document so it no longer claims a bound on the command output the agent observes. Documentation text only; no product code changed and no tests were added (documentation correctness is established by reading, D-106).",
+    "files_changed": [
+      "README.md",
+      "docs/agent-context.md"
+    ],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [
+      "The command-output behaviour of this release (complete/paged delivery, preserved failed-command artifacts, role context paging) is already present in the repository from the other tasks of the release, so the text was written against that delivered implementation.",
+      "To satisfy the reading-role requirement, the existing agent-context statement was widened to cover command output for every reading role rather than creating a separate document; its other roles' material remains outside the statement.",
+      "No figures are given for command output boundaries, avoiding volatile details that could drift from the product."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 45,
+      "estimated_input_tokens": 3139766,
+      "provider_input_tokens": 3556478,
+      "provider_output_tokens": 19569,
+      "cache_hit_tokens": 3468160,
+      "cache_miss_tokens": 88318,
+      "estimated_tokens": 98335,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "684a636f40e64baf1b774c7a27331c3926fb59e7",
+      "head": "b8659fd8b0cc7b6390fefb4b751b6c3ddd3459fc",
+      "commit": "b8659fd8b0cc7b6390fefb4b751b6c3ddd3459fc",
+      "commits": [
+        "b8659fd8b0cc7b6390fefb4b751b6c3ddd3459fc"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261223163325_describe-complete-command-output-in-the-.md"
+  }
 }
