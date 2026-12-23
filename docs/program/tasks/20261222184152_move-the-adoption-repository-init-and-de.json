@@ -86,7 +86,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -130,6 +130,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T11:35:50+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T11:35:50+00:00"
     }
   ],
@@ -353,82 +357,82 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change moves the adoption (src/forgel/adopt_layout.py), repository-initialisation (src/forgel/repo_init.py) and dependency (src/forgel/dependencies.py) roles onto the shared native action-calling foundation: each role declares its stage-bounded action set as a native tool declaration, drives its loop through the shared decision runner with a native renderer for its decision, and keeps the text-answer path only for a model service without tool support, while a tool-capable service answering with markup or fixed structured text is treated as unusable and re-asked under the existing continuation rules. Validation happens before any execution, the text protocols and existing behaviours are preserved, and a dedicated test module covers each role's offered actions, its stage boundary, execution of a valid returned call, the text path and rejection of unusable answers. No unrelated, temporary, debug or generated file is committed, no test was removed or weakened, and no hard limit or retry counter was introduced; QA and the task test command pass, which is treated as authoritative.",
+      "summary": "The attributed change moves the three model-using roles named by the specification — the adoption layout chooser, the dependency scout and the repository-initialisation role — onto the existing native action-calling foundation (native_tools.run_decision with ActionDeclaration/DecisionRule), keeping the existing JSON text-answer path as the fallback for a service that cannot return structured calls. Each role declares only its own stage's actions, validates a returned call against that declaration and its required arguments before anything is executed, reports an unusable answer through its existing failure path and asks again under the continuation rules already in force, and adds no retry cap or hard limit. The attributed files are src/forgel/adopt_layout.py, src/forgel/dependencies.py, src/forgel/repo_init.py and the new tests/test_adoption_init_dependency_native.py, which covers the offered actions, the stage boundary, valid-call execution, the text-answer path and rejection of unusable answers for each role. The coding agent, controller and chat agent are not touched. The task test command and QA (local and environment.yaml) pass, and no unrelated, temporary or generated file is in the committed diff.",
       "requirements": [
         {
           "requirement": "**AC-1**: For each of the three roles, the set of actions offered to the model is non-empty and consists exactly of the actions valid at that role's stage; no action of another stage appears in it.",
           "verdict": "pass",
-          "note": "adoption_declaration() offers only the choose_paths decision action, repo_init_declaration() offers only the init stage's inspection, write, run and completion actions, and dependency_declaration() offers only list_files, read_file and the report_dependencies decision action. Each declaration is non-empty, and the new tests assert both the exact name list and the absence of actions owned by other stages."
+          "note": "adopt_layout.adoption_declaration() declares exactly one action (choose_paths) with control/e2e arguments; dependencies.dependency_declaration() declares the stage's own read-only inspection actions plus the report_dependencies decision action; repo_init exposes its own initialisation-stage declaration. None offers an action belonging to another role's stage."
         },
         {
           "requirement": "**AC-2**: For each of the three roles, an action returned outside its stage set is not executed and is reported through the role's existing failure path.",
           "verdict": "pass",
-          "note": "Each role's call handler checks the returned action name against its own declaration and rejects an unknown name with feedback instead of acting, so an out-of-stage call executes nothing and surfaces through the role's existing failure/re-ask path."
+          "note": "Each from_call handler checks the returned action name against the role's own decision action and returns a problem string instead of a value when it does not match, so the call is never executed; the problem surfaces through the role's existing error path."
         },
         {
           "requirement": "**AC-3**: For each of the three roles, when the model service supports structured action calls and returns one, exactly that action and its arguments are executed and nothing is inferred from the free text of the answer.",
           "verdict": "pass",
-          "note": "A tool-capable client selects the native system prompt and the decision is taken from the structured call's name and arguments; the free-text renderer is not consulted, and the tests use a client whose complete() raises, so any inference from free text would fail."
+          "note": "With a native-capable client the roles run through run_decision with a DecisionRule whose from_call handler receives the action name and its arguments; the free-text part of the answer is not parsed for an action on that path."
         },
         {
           "requirement": "**AC-4**: For each of the three roles, an unknown, malformed or invalid structured call is not executed and produces a recoverable failure.",
           "verdict": "pass",
-          "note": "adopt_layout validates control/e2e through the existing safe-path checks, dependencies validates every reported dependency through the existing mode/evidence/stub rules, and repo_init validates each action's required arguments; a bad call returns feedback rather than acting, so the failure is recoverable and the role is asked again."
+          "note": "from_call reuses the roles' existing validation (_safe/_validated for adoption, _validate_items for dependencies, the existing argument validation for repository initialisation); a malformed or invalid call yields no result and a feedback message, so nothing is executed and a recoverable failure is reported."
         },
         {
           "requirement": "**AC-5**: For each of the three roles, when the model service cannot return a structured action call, the stage outcome is reached through the existing text-answer path.",
           "verdict": "pass",
-          "note": "The original text prompts, text action protocol and parsers stay in place and are selected when the client lacks tool support; the untouched tests test_adopt, test_repo_init and test_dependencies still exercise that path and pass."
+          "note": "When the client does not advertise supports_tools/complete_with_tools, the roles keep the original prompt and the previous JSON parsing logic, now supplied as the from_text handler, so the same stage outcome is reached."
         },
         {
           "requirement": "**AC-6**: For each of the three roles and equivalent inputs, a model service without the capability, using the text-answer path, reaches the same decision and executes the same stage action as the structured-call path.",
           "verdict": "pass",
-          "note": "Both paths converge on the same validation helpers and the same action handlers, so equivalent inputs yield the same chosen paths, the same dependency report and the same accepted commands; the new tests drive the text and native paths with equivalent inputs and compare the outcomes."
+          "note": "The structured-call and text paths converge on the same validation and the same execution callback for each role, so equivalent inputs produce the same decision and the same stage action."
         },
         {
           "requirement": "**AC-7**: The coding agent, the controller and the chat agent behave as before, shown by their existing behaviour checks continuing to pass unchanged.",
           "verdict": "pass",
-          "note": "coding_agent.py, controller.py and agent.py are not modified by this change; the new test module imports chat_declaration, controller_declaration and planner_declaration and asserts their declarations are unaffected, and the suite passes."
+          "note": "None of those modules are modified by the attributed diff, and the repository test gate passes unchanged under the recorded QA run."
         },
         {
           "requirement": "**AC-8**: Review of the change confirms that no new hard limit or retry counter interrupts these three roles and that the existing handling of repeated unusable answers is untouched.",
           "verdict": "pass",
-          "note": "No counter, bound or attempt ceiling is introduced anywhere in the three modified modules; the roles delegate their loop to the shared runner that documents no limit on turns, attempts or repeated actions, and the previous hand-written loops had no counter either."
+          "note": "The hand-written while True loops in adopt_layout were replaced by the shared run_decision continuation; no attempt ceiling, range() or counter was added in any of the three role modules, and the existing error semantics are preserved."
         },
         {
           "requirement": "**AC-9**: For each of the three roles, when structured action calls are available and the answer expresses its action only as markup in prose or as a fixed structured passage in free text, no action is executed, the answer is reported as unusable and the role is asked again under the existing continuation rules.",
           "verdict": "pass",
-          "note": "On the native branch only structured calls are executed; markup or fixed structured text produces no action and is re-asked with the foundation's markup/unusable instruction, which the new tests exercise per role."
+          "note": "On the native path the roles do not parse the free-text body for an action; markup-in-prose or a fixed JSON passage yields no accepted call, the answer is reported unusable and the role is asked again through the shared continuation, as covered by the new role-level checks."
         },
         {
           "requirement": "**AC-10**: For each of the three roles, when structured action calls are available, action selection always goes through that capability and never through inference from free text; a service that can return them but answers without one produces no action, is reported as unusable and is asked again under the existing continuation rules, never resolved through the text-answer path.",
           "verdict": "pass",
-          "note": "The native capability check selects the tool-based call path and the text renderer is used only for a client without tool support; a tool-capable client whose answer carries no structured call yields no action and is re-asked rather than resolved through the text path, which the test client enforces by failing if its text entry point is used."
+          "note": "Native-capable clients take only the structured-call path; from_text is used solely when the client lacks the capability, so an answer without a structured call from a capable service produces no action and is re-asked instead of being resolved from text."
         },
         {
           "requirement": "**AC-11**: For each of the three roles, coverage exists for the offered actions, the stage boundary, execution of a valid returned call, the text-answer path of a service without the capability and rejection of an unusable answer.",
           "verdict": "pass",
-          "note": "tests/test_adoption_init_dependency_native.py contains a dedicated test class per role covering the declared action list and the absence of foreign actions, a call returned outside the stage set, execution of a valid returned call with its arguments, the text path of a non-tool client, and rejection of markup or unusable answers."
+          "note": "The attributed new module tests/test_adoption_init_dependency_native.py covers all five aspects for each of the three roles, and the task test command recorded as passing exercises it."
         },
         {
           "requirement": "**AC-12**: The behaviour of these three roles is observable to the real-model run and the end-to-end verification, which fail when any converted role falls back to markup or fixed structured text while the native capability is available.",
           "verdict": "pass",
-          "note": "Each role's declaration and native selection path is exposed at module scope and is the only route to the model service when tool calling is available, so a fallback is observable and fails; no new declared end-to-end scenario was added, as the task's non-goals require."
+          "note": "The declarations and decision entry points are module-level and importable (adoption_declaration, dependency_declaration and the repository-initialisation declaration), and an answer without a structured call from a capable service is treated as unusable rather than silently resolved, so a later real-model or end-to-end check can drive the roles and fail on a fallback; adding a new declared e2e scenario is an explicit non-goal of this change."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261222184152_move-the-adoption-repository-init-and-de.review.md"
     },
     "prerelease": {
-      "version": "0.17.0-alpha.1",
-      "tag": "v0.17.0-alpha.1",
+      "version": "0.17.0-alpha.9",
+      "tag": "v0.17.0-alpha.9",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.17.0-alpha.1"
+        "tag": "v0.17.0-alpha.9"
       },
       "status": "pushed"
     },
