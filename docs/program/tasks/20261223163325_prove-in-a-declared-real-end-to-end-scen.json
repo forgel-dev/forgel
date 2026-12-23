@@ -72,7 +72,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -92,6 +92,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-23T18:23:39+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-23T18:23:39+00:00"
     }
   ],
@@ -258,6 +262,365 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261223163325_prove-in-a-declared-real-end-to-end-scen.md"
+    "report": "docs/program/agent/20261223163325_prove-in-a-declared-real-end-to-end-scen.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261223163325_prove-in-a-declared-real-end-to-end-scen.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=long_output_reaches_reading_roles python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_e2e tests.test_e2e_layout tests.test_project_test_environment",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=long_output_reaches_reading_roles python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_e2e tests.test_e2e_layout tests.test_project_test_environment",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a third declared scenario, `long_output_reaches_reading_roles`, to the control e2e gate and registers it beside the existing two, so the declared set and its selection surface stay intact. The scenario builds a fresh home, project and repository, drives the product's own task QA over a real command that exits non-zero after ~300 KB of output ending in a unique tail summary, and then runs the product's own `audit_release` with a deterministic stand-in for the external model service that requests the last page of the recorded unit output through the product's own paged-context mechanism. The reported observations state the exact tail line the quality-check result received and the exact tail line the release audit received in the page it fetched, and any missing tail turns the scenario red rather than green or skipped. The scenario uses its own temp tree so it is order-independent and selectable by name, and unknown names are refused clearly. The environment contract comment and `tests/e2e/README.md` describe the scenario and what it proves. Existing scenarios, commands and outcomes are untouched, no unit check was removed or weakened, and no committed file is unrelated, temporary or generated. QA and the declared environment e2e passed.",
+      "requirements": [
+        {
+          "requirement": "The declared end-to-end set includes a scenario that drives the real product through one task in which a command run for that task fails with a non-zero exit status and produces output far longer than any character limit previously applied to command output, ending with a distinctive failure summary at its tail.",
+          "verdict": "pass",
+          "note": "`run_long_output_reading_roles` in tests/e2e/run_control_e2e.py executes a real `long_failure.py` (300 lines of 1000 chars, exit 1, unique tail line) through `run_task_qa`; its first check requires status fail, the begin marker, at least 300 filler lines and the tail beyond the former 262144-char limit."
+        },
+        {
+          "requirement": "In that scenario the quality-check role and the release audit role each receive the failed command's output so that the distinctive tail failure summary is available to each of them, either delivered in full or reachable through the pages each role can request, and the scenario records what each of them actually received.",
+          "verdict": "pass",
+          "note": "The QA observation records the exact tail line found in `qa.output`; the audit observation records the exact tail line extracted from the user message the product returned to the audit role for its `context_page` request (messages after the initial pair, so the initially rendered prompt cannot mask the result)."
+        },
+        {
+          "requirement": "The scenario is red whenever the tail failure summary does not reach either of those two roles, and it is never reported as passed or skipped in that case.",
+          "verdict": "pass",
+          "note": "`qa_ok` and `audit_ok` require exact tail-line equality; `audit_ok` additionally requires more than one page, a manifest larger than the former limit and the last page requested; unexpected prompts, a missing paged manifest or any exception become a failing check, and `passed` requires every check to be true."
+        },
+        {
+          "requirement": "The scenario exercises the product's own command execution, task quality checking and release audit behaviour; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.",
+          "verdict": "pass",
+          "note": "It calls the real `run_task_qa`, `plan_release` and `audit_release` from src/forgel; `LongOutputAuditClient` answers only the external model turns (audit and verdict-gate prompts) and raises on any other prompt; paging, artifact recording and gating are product code."
+        },
+        {
+          "requirement": "The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably, its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.",
+          "verdict": "pass",
+          "note": "Fixed script, fixed unique markers, deterministic scripted model answers and exact assertions on lines, page counts and sizes; no timing, network or external service dependence."
+        },
+        {
+          "requirement": "The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.",
+          "verdict": "pass",
+          "note": "`main()` gives each selected scenario its own temporary directory and this scenario creates its own home, project and bare repository inside it, sharing no state with the other scenarios; the reset is one small temp tree and one command run."
+        },
+        {
+          "requirement": "The scenario is declared in the declared end-to-end set and can be selected on its own by its name, while a name the set does not declare is refused with a clear statement instead of being silently skipped.",
+          "verdict": "pass",
+          "note": "Registered in `SCENARIOS`, `SCENARIO_RUNNERS` and the `e2e_scenarios` entry of environment.yaml; `scenario_selection` raises `unknown e2e scenario(s): <name>` and `main()` reports a failing check and exits non-zero."
+        },
+        {
+          "requirement": "Every previously declared end-to-end scenario keeps its declared presence and its outcome, no existing check or unit-level check is removed or weakened, and no check asserts that command output is cut.",
+          "verdict": "pass",
+          "note": "The diff of run_control_e2e.py is additive; `control_extraction` and `acceptance_e2e` and their runners are unchanged and still declared; the edits to tests/test_e2e.py and tests/test_e2e_layout.py only extend the declared scenario lists; no test was removed and no check asserts a cut."
+        },
+        {
+          "requirement": "Where the declared end-to-end set is described, the new scenario is described together with what it proves about the tail of a long failing command output reaching the quality-check and release audit roles.",
+          "verdict": "pass",
+          "note": "tests/e2e/README.md gains a Control gate section describing the scenario, its fresh state, the exact tail each role receives and the fail-on-missing-tail behaviour, and the environment.yaml comment documents the same; no volatile implementation detail is stated."
+        },
+        {
+          "requirement": "**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.",
+          "verdict": "pass",
+          "note": "QA verdict pass and the declared environment e2e exit 0; the observation details print `quality-check received tail: ...` and `release audit received tail: ...` with the exact tail line."
+        },
+        {
+          "requirement": "**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.",
+          "verdict": "pass",
+          "note": "Comparison is exact line equality against the unique tail string; a cut tail yields an empty or partial line and fails the page/char assertions; no path turns a failure into a pass or skip."
+        },
+        {
+          "requirement": "**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+          "verdict": "pass",
+          "note": "Real `run_task_qa`, real `audit_release` including its unit-suite run, paged context window and verdict gate; the scripted client answers only the model turns."
+        },
+        {
+          "requirement": "**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.",
+          "verdict": "pass",
+          "note": "The scenario runs in its own fresh temporary tree with no shared state; the unit test exercises selection in a reordered sequence, and the declared e2e run passed."
+        },
+        {
+          "requirement": "**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.",
+          "verdict": "pass",
+          "note": "`scenario_selection` raises `unknown e2e scenario(s): unknown`, asserted in tests/test_e2e.py; `main()` reports it as a failed check and returns non-zero."
+        },
+        {
+          "requirement": "**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.",
+          "verdict": "pass",
+          "note": "Only its own temp home, workspace and bare repository are used; the cost is one small repository and a single 300 KB command run."
+        },
+        {
+          "requirement": "**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.",
+          "verdict": "pass",
+          "note": "`e2e_scenarios` still declares control_extraction and acceptance_e2e with unchanged commands; the task test command passed; no test removals were detected in the attributed commit."
+        },
+        {
+          "requirement": "**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release.",
+          "verdict": "pass",
+          "note": "tests/e2e/README.md and environment.yaml describe the scenario and its proof accurately; no other documentation beyond that was changed or judged."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261223163325_prove-in-a-declared-real-end-to-end-scen.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds a third declared scenario, `long_output_reaches_reading_roles`, to the control e2e gate and registers it beside the existing two, so the declared set and its selection surface stay intact. The scenario builds a fresh home, project and repository, drives the product's own task QA over a real command that exits non-zero after ~300 KB of output ending in a unique tail summary, and then runs the product's own `audit_release` with a deterministic stand-in for the external model service that requests the last page of the recorded unit output through the product's own paged-context mechanism. The reported observations state the exact tail line the quality-check result received and the exact tail line the release audit received in the page it fetched, and any missing tail turns the scenario red rather than green or skipped. The scenario uses its own temp tree so it is order-independent and selectable by name, and unknown names are refused clearly. The environment contract comment and `tests/e2e/README.md` describe the scenario and what it proves. Existing scenarios, commands and outcomes are untouched, no unit check was removed or weakened, and no committed file is unrelated, temporary or generated. QA and the declared environment e2e passed.",
+        "requirements": [
+          {
+            "requirement": "The declared end-to-end set includes a scenario that drives the real product through one task in which a command run for that task fails with a non-zero exit status and produces output far longer than any character limit previously applied to command output, ending with a distinctive failure summary at its tail.",
+            "verdict": "pass",
+            "note": "`run_long_output_reading_roles` in tests/e2e/run_control_e2e.py executes a real `long_failure.py` (300 lines of 1000 chars, exit 1, unique tail line) through `run_task_qa`; its first check requires status fail, the begin marker, at least 300 filler lines and the tail beyond the former 262144-char limit."
+          },
+          {
+            "requirement": "In that scenario the quality-check role and the release audit role each receive the failed command's output so that the distinctive tail failure summary is available to each of them, either delivered in full or reachable through the pages each role can request, and the scenario records what each of them actually received.",
+            "verdict": "pass",
+            "note": "The QA observation records the exact tail line found in `qa.output`; the audit observation records the exact tail line extracted from the user message the product returned to the audit role for its `context_page` request (messages after the initial pair, so the initially rendered prompt cannot mask the result)."
+          },
+          {
+            "requirement": "The scenario is red whenever the tail failure summary does not reach either of those two roles, and it is never reported as passed or skipped in that case.",
+            "verdict": "pass",
+            "note": "`qa_ok` and `audit_ok` require exact tail-line equality; `audit_ok` additionally requires more than one page, a manifest larger than the former limit and the last page requested; unexpected prompts, a missing paged manifest or any exception become a failing check, and `passed` requires every check to be true."
+          },
+          {
+            "requirement": "The scenario exercises the product's own command execution, task quality checking and release audit behaviour; only the genuinely external model service is answered deterministically, and no stage under test is replaced by a stand-in, a faked result, a recorded transcript or simulated input.",
+            "verdict": "pass",
+            "note": "It calls the real `run_task_qa`, `plan_release` and `audit_release` from src/forgel; `LongOutputAuditClient` answers only the external model turns (audit and verdict-gate prompts) and raises on any other prompt; paging, artifact recording and gating are product code."
+          },
+          {
+            "requirement": "The scenario has a deterministic outcome that can be verified reliably; where any part of its outcome cannot be verified reliably, its criterion is changed to one that can be, and where that is not possible the scenario is removed from the declared end-to-end set with the reason recorded instead of being dropped silently.",
+            "verdict": "pass",
+            "note": "Fixed script, fixed unique markers, deterministic scripted model answers and exact assertions on lines, page counts and sizes; no timing, network or external service dependence."
+          },
+          {
+            "requirement": "The scenario starts from fully reset state, so neither state left by another scenario nor the order in which the declared scenarios run can change its outcome, at a reset cost proportionate to what it proves.",
+            "verdict": "pass",
+            "note": "`main()` gives each selected scenario its own temporary directory and this scenario creates its own home, project and bare repository inside it, sharing no state with the other scenarios; the reset is one small temp tree and one command run."
+          },
+          {
+            "requirement": "The scenario is declared in the declared end-to-end set and can be selected on its own by its name, while a name the set does not declare is refused with a clear statement instead of being silently skipped.",
+            "verdict": "pass",
+            "note": "Registered in `SCENARIOS`, `SCENARIO_RUNNERS` and the `e2e_scenarios` entry of environment.yaml; `scenario_selection` raises `unknown e2e scenario(s): <name>` and `main()` reports a failing check and exits non-zero."
+          },
+          {
+            "requirement": "Every previously declared end-to-end scenario keeps its declared presence and its outcome, no existing check or unit-level check is removed or weakened, and no check asserts that command output is cut.",
+            "verdict": "pass",
+            "note": "The diff of run_control_e2e.py is additive; `control_extraction` and `acceptance_e2e` and their runners are unchanged and still declared; the edits to tests/test_e2e.py and tests/test_e2e_layout.py only extend the declared scenario lists; no test was removed and no check asserts a cut."
+          },
+          {
+            "requirement": "Where the declared end-to-end set is described, the new scenario is described together with what it proves about the tail of a long failing command output reaching the quality-check and release audit roles.",
+            "verdict": "pass",
+            "note": "tests/e2e/README.md gains a Control gate section describing the scenario, its fresh state, the exact tail each role receives and the fail-on-missing-tail behaviour, and the environment.yaml comment documents the same; no volatile implementation detail is stated."
+          },
+          {
+            "requirement": "**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.",
+            "verdict": "pass",
+            "note": "QA verdict pass and the declared environment e2e exit 0; the observation details print `quality-check received tail: ...` and `release audit received tail: ...` with the exact tail line."
+          },
+          {
+            "requirement": "**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.",
+            "verdict": "pass",
+            "note": "Comparison is exact line equality against the unique tail string; a cut tail yields an empty or partial line and fails the page/char assertions; no path turns a failure into a pass or skip."
+          },
+          {
+            "requirement": "**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+            "verdict": "pass",
+            "note": "Real `run_task_qa`, real `audit_release` including its unit-suite run, paged context window and verdict gate; the scripted client answers only the model turns."
+          },
+          {
+            "requirement": "**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.",
+            "verdict": "pass",
+            "note": "The scenario runs in its own fresh temporary tree with no shared state; the unit test exercises selection in a reordered sequence, and the declared e2e run passed."
+          },
+          {
+            "requirement": "**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.",
+            "verdict": "pass",
+            "note": "`scenario_selection` raises `unknown e2e scenario(s): unknown`, asserted in tests/test_e2e.py; `main()` reports it as a failed check and returns non-zero."
+          },
+          {
+            "requirement": "**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.",
+            "verdict": "pass",
+            "note": "Only its own temp home, workspace and bare repository are used; the cost is one small repository and a single 300 KB command run."
+          },
+          {
+            "requirement": "**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.",
+            "verdict": "pass",
+            "note": "`e2e_scenarios` still declares control_extraction and acceptance_e2e with unchanged commands; the task test command passed; no test removals were detected in the attributed commit."
+          },
+          {
+            "requirement": "**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release.",
+            "verdict": "pass",
+            "note": "tests/e2e/README.md and environment.yaml describe the scenario and its proof accurately; no other documentation beyond that was changed or judged."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded checks (the declared environment e2e run and the task test command) exited 0, every acceptance criterion is recorded as met, and the verdict carries no blocking findings that would need support.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.",
+            "**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.",
+            "**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+            "**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.",
+            "**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.",
+            "**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.",
+            "**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.",
+            "**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=long_output_reaches_reading_roles python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_e2e tests.test_e2e_layout tests.test_project_test_environment",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.'; '**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.'; \"**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.\"; '**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.'; '**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.'; '**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.'; \"**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.\"; '**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release.'"
+          ],
+          "at": "2026-12-23T18:26:18+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.",
+              "**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.",
+              "**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+              "**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.",
+              "**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.",
+              "**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.",
+              "**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.",
+              "**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=long_output_reaches_reading_roles python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_e2e tests.test_e2e_layout tests.test_project_test_environment",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded checks (the declared environment e2e run and the task test command) exited 0, every acceptance criterion is recorded as met, and the verdict carries no blocking findings that would need support.",
+          "errors": [],
+          "at": "2026-12-23T18:26:43+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the new scenario against the current product finishes successfully, and its reported observations state the distinctive tail failure summary as received by the quality-check role and as received by the release audit role.",
+              "**AC-2**: Review confirms that the scenario records what each role actually received, that the recorded tail text is exact and distinguishable from cut output, and that a missing tail makes the scenario fail rather than pass or be skipped.",
+              "**AC-3**: Review confirms that the product's own command execution, task quality checking and release audit run inside the scenario, with only the external model service answered deterministically and no stage replaced by a stand-in, a transcript or simulated input.",
+              "**AC-4**: Running the scenario on its own passes, and running the declared set with the scenarios in a different order produces the same result for this scenario.",
+              "**AC-5**: A run that asks for a scenario name the declared set does not contain fails with a clear refusal naming the unknown scenario.",
+              "**AC-6**: Review confirms that the scenario depends on no state produced by another scenario and that the cost of its reset is proportionate to what it proves.",
+              "**AC-7**: Every previously declared end-to-end scenario is still declared and keeps its recorded outcome, and the project's unit-level checks pass with no check removed or weakened.",
+              "**AC-8**: Review of the end-to-end description confirms that the new scenario and what it proves are described where the declared end-to-end set is described; no other documentation statement is judged by this criterion, because the wider documentation correction belongs to a separate later task of this release."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=long_output_reaches_reading_roles python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_e2e tests.test_e2e_layout tests.test_project_test_environment",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.10",
+      "tag": "v0.18.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   }
 }
