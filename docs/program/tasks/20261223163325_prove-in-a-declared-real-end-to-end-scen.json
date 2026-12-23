@@ -110,7 +110,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -139,11 +139,15 @@
     {
       "status": "done",
       "at": "2026-12-23T18:26:50+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-23T19:50:15+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
-  "started_at": "2026-12-23T18:16:16+00:00",
-  "finished_at": "2026-12-23T18:26:50+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Added the declared real end-to-end scenario `long_output_reaches_reading_roles` to the control e2e gate (`tests/e2e/run_control_e2e.py`) and declared it in `environment.yaml` and the end-to-end description. The scenario starts from its own fresh home, project and repository, runs a real task check command that exits non-zero with >300k characters of output ending in a distinctive failure summary, drives the real task quality check and the real release audit, and records the exact tail summary each role actually received (the release auditor receives it through the last page it requests of the recorded output). Missing tail makes the checks fail, never pass or skip. Updated the declaration/selection tests for the new scenario and the unknown-scenario refusal check. Verified the scenario alone through the declared wrapper command, verified the declared control scenario set in reverse order gives the same passing outcome, and ran the affected unit tests (80 tests, all passing).",
     "files_changed": [
@@ -303,7 +307,6 @@
         "be303ab0ff0c2c70e8a52595ab387fc160e712be"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261223163325_prove-in-a-declared-real-end-to-end-scen.md",
     "qa": {
       "status": "pass",
