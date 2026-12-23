@@ -93,7 +93,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -122,11 +122,15 @@
     {
       "status": "running",
       "at": "2026-12-23T14:05:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T14:08:13+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
   "started_at": "2026-12-23T13:55:48+00:00",
-  "finished_at": "2026-12-23T14:05:38+00:00",
+  "finished_at": "2026-12-23T14:08:13+00:00",
   "result": {
     "summary": "Closed the remaining gap in the daemon's step-boundary preemption and proved the boundary for the roles and step kinds the task names.\n\nWhat changed:\n- Preemption controller (`src/forgel/preemption.py`): the shared counter that tells whether another owner message is being handled was incremented for *every* request the daemon served at a step boundary, so an owner message arriving while the daemon executed work for a submitted command (for example a plan command running a planner step) was deferred until that whole command finished. The counter now tracks only owner messages in flight: another owner message still waits for the one being handled (arrival order, one at a time), while work the daemon performs for a submitted command yields to a waiting message at its own next step boundary and resumes from the step it reached.\n- Unit tests (`tests/test_owner_message_interruption.py`) extended and added:\n  - a role working on a command submitted to the daemon (the planner reached through a forwarded `plan` command) completes its step, the owner message is handled before that role's next step, the command's caller still gets its outcome and the running task finishes `done` — this case fails without the change;\n  - a tool-call step (a held `read_file` action of the coding agent) runs to its end before the message is handled, and the agent's next model step starts only after the message; the recorded event order proves take-up, suspension and resumption around the interrupted step, and the transcript holds the completed step exactly once;\n  - a message sent while nothing runs for the project is handled at once with no step involved;\n  - the ordering test now also asserts each waiting message is recorded exactly once.\n\nVerification:\n- `python3 -m unittest tests.test_owner_message_interruption tests.test_command_forwarding tests.test_daemon_request_failures` — 39 tests pass.\n- The two declared end-to-end scenarios affected by this task (`owner_message_step_boundary`, `owner_message_other_agent`) were run in the real release-session e2e and pass, including the reverse-order replay and the state-reset check. This run is not part of the task test command.",
     "last_failure": {
@@ -696,6 +700,15 @@
         "tag": "v0.18.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
