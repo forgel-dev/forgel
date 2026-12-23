@@ -105,7 +105,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -234,11 +234,15 @@
     {
       "status": "failed",
       "at": "2026-12-23T23:46:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T23:53:59+00:00"
     }
   ],
   "created_at": "2026-12-23T16:33:25+00:00",
   "started_at": "2026-12-23T23:36:05+00:00",
-  "finished_at": "2026-12-23T23:39:52+00:00",
+  "finished_at": "2026-12-23T23:53:59+00:00",
   "result": {
     "summary": "Addressed both blocking review defects on the working-agent paged observation delivery. First, restored the three working-agent tests that the earlier attempt removed without justification — CodingAgentTest.test_read_files_returns_every_requested_file, test_search_files_returns_every_match and test_list_files_returns_every_entry — in tests/test_coding_agent.py; they pass and cover the uncut batch-read, search and list observations of the working agent. Second, fixed the long-observation reference in src/forgel/session_context.py so the bounded handoff reference names the working agent's resolvable observation key (`obs-N`) instead of `observation-N`, and added an assertion for that in tests/test_session_context.py. Ran the task test command (tests.test_coding_agent and tests.test_session_context): 115 tests pass.; task review failed",
     "files_changed": [
@@ -1734,7 +1738,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "feedback": [
