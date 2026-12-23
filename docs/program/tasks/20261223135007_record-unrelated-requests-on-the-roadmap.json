@@ -67,7 +67,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -84,11 +84,15 @@
     {
       "status": "running",
       "at": "2026-12-23T15:04:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T15:07:35+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
   "started_at": "2026-12-23T14:59:45+00:00",
-  "finished_at": "2026-12-23T15:04:49+00:00",
+  "finished_at": "2026-12-23T15:07:35+00:00",
   "result": {
     "summary": "Implemented the routing boundary so an unrelated owner request is recorded on the roadmap whenever any release is current, including a planned, not-started release, running, between tasks, paused, blocked, failed or awaiting publication. Added a separate current-release notion for routing while leaving selection's active-release notion and candidate behaviour unchanged. Updated the owner-facing reply wording to name the current release and updated docs/engine-behaviour.md to describe the behavior. Added unit coverage for current-release states, free-text and kept-message paths, refused duplicates, no-current-release cases (none, finished, stopped), and next-release selection behaviour.",
     "files_changed": [
@@ -491,6 +495,15 @@
         "tag": "v0.18.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
