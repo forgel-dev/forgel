@@ -19,7 +19,7 @@ from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.tasks import create_task, get_task
+from forgel.tasks import create_task, get_task, update_task
 from tests import pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +54,7 @@ class StepClient:
         self.plans = list(plans or [])
         self.gates = list(gates or [])
         self.calls: list[str] = []
+        self.prompts: list[tuple[str, str]] = []
         self.started = threading.Event()
         self.message_sent = threading.Event()
         self.agent_started = threading.Event()
@@ -89,6 +90,11 @@ class StepClient:
         else:
             role = "coding"
             answers = self.coding
+        content = ""
+        for message in messages or []:
+            if getattr(message, "role", "") == "user":
+                content = str(getattr(message, "content", ""))
+        self.prompts.append((role, content))
         self.calls.append(role)
         if self.order is not None:
             self.order.append(f"model:{role}")
@@ -309,6 +315,83 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
                 break
             __import__("time").sleep(0.01)
         return thread, errors
+
+    def _running_release(
+        self, release_id: str, title: str
+    ) -> dict:
+        from forgel import release_train
+
+        release = release_train.plan_release(
+            self.layout,
+            self.project,
+            release_id,
+            title,
+            f"run {title}",
+            "minor",
+            [],
+        )
+        release["status"] = "running"
+        release_train.save_release(self.layout, release)
+        return release
+
+    def _roadmap(self, items: list[tuple[str, str]]) -> None:
+        from forgel import product
+
+        product.save(
+            self.layout,
+            {
+                "goal": "A live product.",
+                "stacks": [],
+                "repositories": [],
+                "decisions": [],
+                "roadmap": {
+                    "milestones": [
+                        {
+                            "title": title,
+                            "status": product.RECORDED_RELEASE,
+                            "functionality": functionality,
+                        }
+                        for title, functionality in items
+                    ]
+                },
+            },
+        )
+
+    def _handle_prompts(self, client: StepClient) -> list[str]:
+        return [
+            content
+            for role, content in client.prompts
+            if role == "agent" and "New message:" in content
+        ]
+
+    def _work_records(self, task_id: str) -> dict[str, bytes]:
+        paths: list[Path] = []
+        for relative in ("docs/program/releases", "docs/program/tasks"):
+            directory = self.layout.artifact(relative)
+            if directory.is_dir():
+                paths.extend(
+                    sorted(
+                        path
+                        for path in directory.rglob("*.json")
+                        if path.is_file()
+                    )
+                )
+        for relative in (
+            "docs/program/product.json",
+            "docs/program/product.md",
+        ):
+            path = self.layout.artifact(relative)
+            if path.is_file():
+                paths.append(path)
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task_id}.transcript.jsonl"
+        )
+        if transcript.is_file():
+            paths.append(transcript)
+        return {
+            path.relative_to(self.layout.root).as_posix(): path.read_bytes()
+            for path in paths
+        }
 
     def test_a_question_is_handled_after_one_step_and_work_continues(
         self,
@@ -1034,6 +1117,491 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)
+
+    def test_a_question_taken_up_mid_work_is_answered_from_live_state(
+        self,
+    ) -> None:
+        from forgel import product, release_train
+        from forgel.runtime_model import PROCESS
+
+        release = self._running_release(
+            "20260101000000000000_live-release", "The live release"
+        )
+        task = create_task(
+            self.layout,
+            "The live task",
+            ["The live task runs"],
+            ["The live task is verified"],
+            repo_id="main",
+            task_id="20260101000009_live",
+            release_id=str(release["id"]),
+        )
+        self._roadmap([("Later release", "Later release functionality.")])
+        client = StepClient(
+            coding=[
+                json.dumps(
+                    {
+                        "action": "write_file",
+                        "path": "feature.py",
+                        "content": "value = 1\n",
+                    }
+                ),
+                json.dumps({"action": "done", "summary": "wrote the feature"}),
+                json.dumps(
+                    {
+                        "commit": ["feature.py"],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "The live release runs the live task.",
+                    }
+                )
+            ],
+            hold_role="coding",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10), "coding step did not start")
+        connection = self._open_say("Where does the work stand?")
+        client.message_sent.set()
+        reply = self._read_say(connection)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn(
+            "The live release runs the live task.", reply.get("text", "")
+        )
+        prompts = self._handle_prompts(client)
+        self.assertEqual(len(prompts), 1, client.prompts)
+        prompt = prompts[0]
+        owners = {stage: owner for stage, owner, _detail in PROCESS}
+        wanted = [
+            "Live work state (read from the project's records",
+            f"Current release: {release['id']} — The live release",
+            "Release stage: execution",
+            f"Current task: {task['id']} — The live task",
+            "Task status: running",
+            "Task stage: execution (developer)",
+            "Later release — Later release functionality.",
+            "Control flow, in order:",
+            f"Current stage: execution — owner: {owners['execution']}",
+            f"Next stage: verification — owner: {owners['verification']}",
+        ]
+        for item in wanted:
+            self.assertIn(item, prompt)
+        positions = [
+            prompt.index(f"- {stage}: {owner}")
+            for stage, owner, _detail in PROCESS
+        ]
+        self.assertEqual(positions, sorted(positions), prompt)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(task)],
+            ["write_file"],
+        )
+        written = self.repo / "feature.py"
+        self.assertTrue(written.is_file())
+        self.assertEqual(written.read_text(encoding="utf-8"), "value = 1\n")
+        # Two coding steps and the completion decision; no step was repeated.
+        self.assertEqual(client.calls.count("coding"), 3, client.calls)
+        self.assertEqual(
+            [item["status"] for item in stored["state_history"]].count(
+                "running"
+            ),
+            1,
+        )
+        release_after = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        assert release_after is not None
+        self.assertEqual(release_after.get("status"), "running")
+        milestones = product.load(self.layout)["roadmap"]["milestones"]
+        self.assertEqual(
+            [
+                (item["title"], item["functionality"])
+                for item in milestones
+            ],
+            [("Later release", "Later release functionality.")],
+        )
+
+    def test_the_suspended_work_stays_suspended_while_the_chat_agent_handles(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Add a feature module",
+            ["The feature module exists"],
+            ["The feature module can be imported"],
+            repo_id="main",
+            task_id="20260101000010_suspended",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps(
+                    {
+                        "action": "write_file",
+                        "path": "feature.py",
+                        "content": "value = 1\n",
+                    }
+                ),
+                json.dumps({"action": "done", "summary": "wrote the feature"}),
+                json.dumps(
+                    {
+                        "commit": ["feature.py"],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Still working on the feature.",
+                    }
+                )
+            ],
+            hold_role="coding",
+            hold_first_agent=True,
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        before = self._work_records(str(task["id"]))
+        connection = self._open_say("what is the current step?")
+        client.message_sent.set()
+        self.assertTrue(
+            client.agent_started.wait(10), "the chat agent did not start"
+        )
+        self.assertEqual(client.calls, ["coding", "agent"], client.calls)
+        self.assertEqual(
+            self._work_records(str(task["id"])), before
+        )
+        self.assertFalse((self.repo / "feature.py").exists())
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+        started_at = str(stored.get("started_at") or "")
+        client.continue_agent.set()
+        reply = self._read_say(connection)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn(
+            "Still working on the feature.", reply.get("text", "")
+        )
+        self.assertEqual(
+            client.calls[:3], ["coding", "agent", "coding"], client.calls
+        )
+        finished = get_task(self.layout, str(task["id"]))
+        assert finished is not None
+        self.assertEqual(finished["status"], "done", finished)
+        self.assertEqual(str(finished.get("started_at") or ""), started_at)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(task)],
+            ["write_file"],
+        )
+        self.assertEqual(
+            (self.repo / "feature.py").read_text(encoding="utf-8"),
+            "value = 1\n",
+        )
+        # Two coding steps and the completion decision; no step was repeated.
+        self.assertEqual(client.calls.count("coding"), 3, client.calls)
+
+    def test_the_next_message_is_answered_from_the_changed_work_state(
+        self,
+    ) -> None:
+        from forgel import release_train
+
+        release_id = "20260101000000000000_changing-release"
+        release = self._running_release(release_id, "The first release title")
+        task = create_task(
+            self.layout,
+            "The first task title",
+            ["It runs"],
+            ["It is verified"],
+            repo_id="main",
+            task_id="20260101000011_changing",
+            release_id=str(release["id"]),
+        )
+        self._roadmap([("Old later release", "old functionality")])
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps({"kind": "answer", "reply": "First answer."}),
+                json.dumps({"kind": "answer", "reply": "Second answer."}),
+            ],
+            hold_role="coding",
+            hold_first_agent=True,
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        first = self._open_say("first question")
+        client.message_sent.set()
+        self.assertTrue(
+            client.agent_started.wait(10), "the chat agent did not start"
+        )
+        second = self._open_say("second question")
+        update_task(self.layout, str(task["id"]), title="The renamed task")
+        loaded = release_train.load_release(self.layout, release_id)
+        assert loaded is not None
+        loaded["title"] = "The renamed release"
+        release_train.save_release(self.layout, loaded)
+        self._roadmap([("New later release", "new functionality")])
+        client.continue_agent.set()
+        first_reply = self._read_say(first)
+        second_reply = self._read_say(second)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(first_reply.get("text"), "First answer.")
+        self.assertEqual(second_reply.get("text"), "Second answer.")
+        prompts = self._handle_prompts(client)
+        self.assertEqual(len(prompts), 2, prompts)
+        first_prompt, second_prompt = prompts
+        self.assertIn(
+            f"Current release: {release_id} — The first release title",
+            first_prompt,
+        )
+        self.assertIn(
+            "Current task: 20260101000011_changing — The first task title",
+            first_prompt,
+        )
+        self.assertIn(
+            "Old later release — old functionality", first_prompt
+        )
+        self.assertNotIn("New later release", first_prompt)
+        self.assertIn(
+            f"Current release: {release_id} — The renamed release",
+            second_prompt,
+        )
+        self.assertIn(
+            "Current task: 20260101000011_changing — The renamed task",
+            second_prompt,
+        )
+        self.assertIn(
+            "New later release — new functionality", second_prompt
+        )
+        self.assertNotIn("Old later release", second_prompt)
+        self.assertNotIn("The first release title", second_prompt)
+        self.assertNotIn("The first task title", second_prompt)
+        self.assertEqual(
+            client.calls[:4],
+            ["coding", "agent", "agent", "coding"],
+            client.calls,
+        )
+        finished = get_task(self.layout, str(task["id"]))
+        assert finished is not None
+        self.assertEqual(finished["status"], "done", finished)
+
+    def test_a_non_question_message_carries_out_only_the_decided_action(
+        self,
+    ) -> None:
+        from forgel import product, release_train
+
+        release = self._running_release(
+            "20260101000000000000_action-release", "The action release"
+        )
+        running = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It is verified"],
+            repo_id="main",
+            task_id="20260101000012_running",
+            release_id=str(release["id"]),
+        )
+        queued = create_task(
+            self.layout,
+            "The queued task",
+            ["It waits"],
+            ["It is verified later"],
+            repo_id="main",
+            task_id="20260101000013_queued",
+            release_id=str(release["id"]),
+        )
+        self._roadmap([("Later release", "later functionality")])
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_pause",
+                            "task_id": str(queued["id"]),
+                            "reason": "held for now",
+                        },
+                    }
+                ),
+                "The queued task is paused.",
+            ],
+            hold_role="coding",
+            hold_first_agent=True,
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        connection = self._open_say("pause the queued task")
+        client.message_sent.set()
+        self.assertTrue(
+            client.agent_started.wait(10), "the chat agent did not start"
+        )
+        self.assertEqual(client.calls, ["coding", "agent"], client.calls)
+        held = get_task(self.layout, str(queued["id"]))
+        assert held is not None
+        self.assertEqual(held["status"], "pending")
+        client.continue_agent.set()
+        reply = self._read_say(connection)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("ok"), True, reply)
+        self.assertIn("The queued task is paused.", reply.get("text", ""))
+        paused = get_task(self.layout, str(queued["id"]))
+        assert paused is not None
+        self.assertEqual(paused["status"], "paused", paused)
+        finished = get_task(self.layout, str(running["id"]))
+        assert finished is not None
+        self.assertEqual(finished["status"], "done", finished)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(running)],
+            ["read_file"],
+        )
+        self.assertEqual(client.calls.count("coding"), 2, client.calls)
+        release_after = release_train.load_release(
+            self.layout, str(release["id"])
+        )
+        assert release_after is not None
+        self.assertEqual(release_after.get("status"), "running")
+        milestones = product.load(self.layout)["roadmap"]["milestones"]
+        self.assertEqual(
+            [
+                (item["title"], item["functionality"])
+                for item in milestones
+            ],
+            [("Later release", "later functionality")],
+        )
+        prompts = self._handle_prompts(client)
+        self.assertEqual(len(prompts), 1, prompts)
+        prompt = prompts[0]
+        for item in (
+            f"Current release: {release['id']} — The action release",
+            "Release stage: execution",
+            f"Current task: {running['id']} — The running task",
+            "Task status: running",
+            "Task stage: execution (developer)",
+            "Control flow, in order:",
+            "Current stage: execution",
+            "Next stage: verification",
+        ):
+            self.assertIn(item, prompt)
+
+    def test_a_non_question_message_that_needs_no_operation_changes_nothing(
+        self,
+    ) -> None:
+        running = create_task(
+            self.layout,
+            "The running task",
+            ["It runs"],
+            ["It is verified"],
+            repo_id="main",
+            task_id="20260101000014_running",
+        )
+        queued = create_task(
+            self.layout,
+            "The queued task",
+            ["It waits"],
+            ["It is verified later"],
+            repo_id="main",
+            task_id="20260101000015_queued",
+        )
+        client = StepClient(
+            coding=[
+                json.dumps({"action": "read_file", "path": "README.md"}),
+                json.dumps({"action": "done", "summary": "read the readme"}),
+                json.dumps(
+                    {
+                        "commit": [],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                ),
+            ],
+            agent=[
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Nothing needs to be done.",
+                    }
+                )
+            ],
+            hold_role="coding",
+            hold_first_agent=True,
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10))
+        before = self._work_records(str(running["id"]))
+        connection = self._open_say("just checking in")
+        client.message_sent.set()
+        self.assertTrue(
+            client.agent_started.wait(10), "the chat agent did not start"
+        )
+        self.assertEqual(client.calls, ["coding", "agent"], client.calls)
+        self.assertEqual(
+            self._work_records(str(running["id"])), before
+        )
+        client.continue_agent.set()
+        reply = self._read_say(connection)
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(reply.get("kind"), "answer", reply)
+        self.assertIn("Nothing needs to be done.", reply.get("text", ""))
+        finished = get_task(self.layout, str(running["id"]))
+        assert finished is not None
+        self.assertEqual(finished["status"], "done", finished)
+        waiting = get_task(self.layout, str(queued["id"]))
+        assert waiting is not None
+        self.assertEqual(waiting["status"], "pending", waiting)
+        self.assertEqual(
+            [entry["action"] for entry in self._transcript(running)],
+            ["read_file"],
+        )
+        self.assertEqual(client.calls.count("coding"), 2, client.calls)
 
     def _transcript(self, task: dict) -> list[dict]:
         path = self.layout.artifact(

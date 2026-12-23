@@ -253,6 +253,34 @@ class WorkStateTest(unittest.TestCase):
         self.assertIn("this information is not available", text)
         self.assertNotIn("single release", text)
 
+    def test_absent_work_names_no_unrecorded_release_task_or_roadmap(
+        self,
+    ) -> None:
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: no release is in progress.", text)
+        self.assertIn("Current task: no task is in progress.", text)
+        self.assertIn("Work in progress: none.", text)
+        self.assertIn("the roadmap is not recorded", text)
+        self.assertNotIn("Release stage:", text)
+        self.assertNotIn("Task status:", text)
+        self.assertNotIn("Task stage:", text)
+        self.assertNotIn("Later releases, in recorded order:", text)
+
+        self._release(
+            status="released", release_id="r9", title="Released release"
+        )
+        task = self._task(title="Finished task", status="done", release_id="r9")
+        after = work_state.render(self.layout)
+
+        self.assertIn("Current release: no release is in progress.", after)
+        self.assertIn("Current task: no task is in progress.", after)
+        self.assertIn("Work in progress: none.", after)
+        self.assertNotIn("r9", after)
+        self.assertNotIn("Released release", after)
+        self.assertNotIn(str(task["id"]), after)
+        self.assertNotIn("Finished task", after)
+
     # -------------------------------------------------------- control flow
 
     def test_control_flow_reports_the_current_and_next_stage_with_owners(
@@ -486,6 +514,72 @@ class WorkStateInTheChatPromptTest(unittest.TestCase):
 
         self.assertIn("Task stage: verification (review)", warm)
         self.assertNotIn("Task stage: execution", warm)
+
+    def test_answering_a_question_changes_no_work_record(self) -> None:
+        task = self._live_work()
+
+        def snapshot() -> dict[str, bytes]:
+            paths: list[Path] = []
+            for relative in ("docs/program/releases", "docs/program/tasks"):
+                directory = self.layout.artifact(relative)
+                if directory.is_dir():
+                    paths.extend(
+                        sorted(
+                            path
+                            for path in directory.rglob("*.json")
+                            if path.is_file()
+                        )
+                    )
+            for relative in (
+                "docs/program/product.json",
+                "docs/program/product.md",
+            ):
+                path = self.layout.artifact(relative)
+                if path.is_file():
+                    paths.append(path)
+            return {
+                path.relative_to(self.layout.root).as_posix(): path.read_bytes()
+                for path in paths
+            }
+
+        before = snapshot()
+        client = ScriptedModelClient(
+            [json.dumps({"kind": "answer", "reply": "Here is the state."})]
+        )
+        agent = ProjectAgent(self.settings, self.ledger, client)
+
+        result = agent.handle(self.project, "Where are we?", "@tester")
+
+        self.assertEqual(result.text, "Here is the state.")
+        self.assertEqual(snapshot(), before)
+        stored = tasks.get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+
+    def test_the_chat_prompt_states_an_absent_work_state_plainly(self) -> None:
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {"kind": "answer", "reply": "No work is recorded."}
+                )
+            ]
+        )
+        agent = ProjectAgent(self.settings, self.ledger, client)
+
+        agent.handle(self.project, "Where are we?", "@tester")
+
+        user = client.requests[1][1].content
+        self.assertIn("Current release: no release is in progress.", user)
+        self.assertIn("Current task: no task is in progress.", user)
+        self.assertIn("Work in progress: none.", user)
+        self.assertIn(
+            "Later releases: none recorded — this line of work is a single "
+            "release.",
+            user,
+        )
+        self.assertNotIn("Release stage:", user)
+        self.assertNotIn("Task status:", user)
+        self.assertNotIn("Task stage:", user)
 
 
 if __name__ == "__main__":
