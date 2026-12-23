@@ -856,13 +856,6 @@
   "roadmap": {
     "milestones": [
       {
-        "title": "Forgel Code rewritten on the SDK",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path.",
-        "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a"
-      },
-      {
         "title": "New Telegram bot in its own new repository over the SDK",
         "status": "recorded later release",
         "release": "",

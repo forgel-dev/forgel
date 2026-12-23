@@ -168,5 +168,4 @@ The later releases are recorded on the roadmap and are not planned until the own
 
 ## Roadmap
 
-- **Forgel Code rewritten on the SDK**: Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path. — recorded later release
 - **New Telegram bot in its own new repository over the SDK**: A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API. — recorded later release
