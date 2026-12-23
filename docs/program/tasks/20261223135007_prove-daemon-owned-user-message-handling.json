@@ -1,0 +1,130 @@
+{
+  "id": "20261223135007_prove-daemon-owned-user-message-handling",
+  "title": "Prove daemon-owned user-message handling and routing in a real end-to-end run",
+  "spec": "docs/program/specs/20261223135007_prove-daemon-owned-user-message-handling.md",
+  "summary": "Add a declared real-run end-to-end scenario over the real daemon and chat path with background work on several agents: messages are taken up only after the step in progress and the task resumes, the chat agent answers a question from live state, a respec of the current task and of a queued task behaves as specified, a current-release change replans that release, and an unrelated request is recorded on the roadmap with a current release but starts immediately when none is current. The scenario has deterministic outcomes, resets state between cases in proportion to the goal, runs through the declared end-to-end set, and fails on regression.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Step-level uptake and resumption in a real run",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Answering from live state while work continues",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Requirement changes routed to a task",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Replanning the current release, confined to it",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The unrelated-request boundary in every current-release and no-current-release state",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "The proof is real, deterministic, isolated, declared and red on regression",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261223132519_all-user-message-handlers-live-inside-th",
+  "plan_goal": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "External model service",
+      "interface": "The engine builds its client in src/forgel/model.py:_build_model_client from FORGEL_MODEL_MODE. The declared daemon/chat scenario runs with the engine's own local answer interfaces (LOCAL_ANSWER_MODES = {\"script\", \"bridge\", \"subagent\"}), so no provider endpoint, credential or network is touched. For the daemon/chat e2e gate the scenario harness supplies the answers: either FORGEL_MODEL_MODE=bridge with a deterministic local responder answering <id>.request.json by writing <id>.response.json / <id>.response.txt in $FORGEL_HOME/model-bridge (or FORGEL_MODEL_BRIDGE_DIR), or FORGEL_MODEL_MODE=script with answers in $FORGEL_HOME/model-script.json served by ScriptedModelClient. The e2e scenario code itself sets the mode and provides the answer fixtures, and the scenario runs through the declared e2e commands in environment.yaml.",
+      "docs": "environment.yaml (e2e commands using FORGEL_MODEL_MODE=script and the e2e_scenarios list declaring owner_message_step_boundary, owner_message_other_agent, owner_message_task_respec, owner_message_confined_replan, owner_message_roadmap_request, owner_message_new_request, owner_message_work_actions); docs/scenarios.md (\"The model endpoint is the only external service a scenario may call. Use a scripted model client or FORGEL_MODEL_MODE=script when the run must be fully offline.\"); tests/e2e/README.md (release-session and daemon-API gates: only the external model service's answers come from outside the stack, through the engine's file bridge; a deterministic stand-in answers the provider); src/forgel/model.py (LOCAL_ANSWER_MODES, BridgeModelClient, ScriptedModelClient, _build_model_client).",
+      "mode": "direct",
+      "evidence": "environment.yaml lines 85-87: \"Every scenario starts from a fresh engine home, so its outcome does not depend on the order of the set. No command touches the network, Docker or cloud resources.\" Lines 91-97 declare the e2e commands, e.g. line 91 \"env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py\" and line 95 \"env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py\"; line 102 declares in e2e_scenarios the owner_message_* scenarios for run_release_session_e2e.py. docs/scenarios.md lines 21-23: \"The model endpoint is the only external service a scenario may call. Use a scripted model client or FORGEL_MODEL_MODE=script when the run must be fully offline.\" tests/e2e/README.md lines 124-127: \"It runs the real forgel live session as another program's child on a real terminal device, with a real project behind it, and the real runtime loop in a second child process. Only the answers of the external model service come from outside the stack, through the engine's file bridge.\" Lines 440-441: \"The real daemon keeps its real storage and services; only the external model provider is answered by a deterministic stand-in outside the product.\" tests/e2e/run_release_session_e2e.py lines 6-8: \"The external model's answers are supplied through the engine's file bridge, so the run is offline; everything the engine does with those answers is the engine's own.\" src/forgel/model.py lines 33-36: LOCAL_ANSWER_MODES = frozenset({\"script\", \"bridge\", \"subagent\"}) with the comment that none of them asks the model provider or spends provider budget; lines 654-680 class BridgeModelClient (writes a request file and waits for a response file, constructed with directory = Path(env.get(\"FORGEL_MODEL_BRIDGE_DIR\", home / \"model-bridge\")) in lines 1076-1080); lines 740-797 _complete_once writes <id>.request.json and reads <id>.response.txt, <id>.response.json (data.get(\"content\")) or <id>.error.json; lines 1018-1046 class ScriptedModelClient returns canned responses from a list and records prompts; lines 1081-1098 _build_model_client selects script mode from home / \"model-script.json\" with {\"responses\": [...]}. tests/e2e/scripted_responder.py lines 1-37 give an existing deterministic responder pattern (reads the prompt on stdin, prints the next scripted answer) usable as a fixture.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_step_boundary",
+        "owner_message_other_agent",
+        "owner_message_task_respec",
+        "owner_message_confined_replan",
+        "owner_message_roadmap_request",
+        "owner_message_new_request",
+        "owner_message_planned_release_request",
+        "owner_message_paused_release_request",
+        "owner_message_between_tasks_request",
+        "owner_message_after_finished_release",
+        "owner_message_after_stopped_release"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T13:50:07+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T13:50:07+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
