@@ -775,8 +775,12 @@ def _recall(
         if first <= int(entry.get("step") or 0) < first + size
     ]
     if not selected:
+        recorded = [int(entry.get("step") or 0) for entry in entries]
+        if not recorded:
+            return "no transcript steps are recorded yet"
         return (
-            f"no transcript entries in steps {first}..{first + size - 1}"
+            f"recall range is empty: steps {first}..{first + size - 1} are "
+            f"outside the recorded steps {min(recorded)}..{max(recorded)}"
         )
     text = "\n\n".join(
         f"step {entry.get('step')} [{entry.get('action')}]\n"
@@ -796,11 +800,7 @@ def _recall(
         except (TypeError, ValueError):
             low = 1
         try:
-            high = (
-                min(total, int(char_end))
-                if char_end is not None
-                else total
-            )
+            high = int(char_end) if char_end is not None else total
         except (TypeError, ValueError):
             high = total
         if high < low:
@@ -808,6 +808,13 @@ def _recall(
                 "recall needs end >= start; the selected steps contain "
                 f"{total} chars in steps {steps_label}"
             )
+        if low > total:
+            return (
+                f"recall range is empty: characters {low}..{high} lie past "
+                f"the {total} chars in steps {steps_label}; request any "
+                f"character range with {request}"
+            )
+        high = min(total, high)
         shown = text[low - 1 : high]
         manifest = (
             f"[recall: {total} chars in steps {steps_label}; showing "

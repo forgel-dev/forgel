@@ -3405,6 +3405,70 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("request any character range with", recalled)
         self.assertIn('"action": "recall"', recalled)
 
+    def test_recall_reports_an_empty_range_past_the_recorded_steps(
+        self,
+    ) -> None:
+        (self.repo / "small.txt").write_text(
+            "SMALL-STEP-BODY\n", encoding="utf-8"
+        )
+        responses = [
+            json.dumps({"action": "read_file", "path": "small.txt"}),
+            json.dumps({"action": "recall", "from": 99, "count": 2}),
+            json.dumps(
+                {
+                    "action": "recall",
+                    "from": 1,
+                    "count": 1,
+                    "start": 100_000,
+                    "end": 200_000,
+                }
+            ),
+            json.dumps(
+                {
+                    "action": "recall",
+                    "from": 1,
+                    "count": 1,
+                    "start": 1,
+                    "end": 200_000,
+                }
+            ),
+            json.dumps({"action": "done", "summary": "recalled"}),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["small.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        task = create_task(
+            self.layout,
+            "Recall past the recorded steps",
+            ["Ask for an empty range"],
+            ["The run continues to done"],
+            repo_id="main",
+            test_command=[],
+        )
+        client = ScriptedModelClient(responses)
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        past = client.requests[2][-1].content
+        self.assertIn("recall range is empty", past)
+        self.assertIn("99..100", past)
+        self.assertIn("recorded steps 1..1", past)
+        wider = client.requests[3][-1].content
+        self.assertIn("recall range is empty", wider)
+        self.assertIn("100000..200000", wider)
+        self.assertIn("steps 1..1", wider)
+        self.assertIn("request any character range with", wider)
+        self.assertIn('"action": "recall"', wider)
+        clamped = client.requests[4][-1].content
+        self.assertIn("characters 1..", clamped)
+        self.assertIn("SMALL-STEP-BODY", clamped)
+
     def test_an_oversized_observation_keeps_every_prompt_within_budget(
         self,
     ) -> None:
