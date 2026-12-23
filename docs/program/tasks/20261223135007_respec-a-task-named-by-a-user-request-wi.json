@@ -111,7 +111,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -148,11 +148,15 @@
     {
       "status": "running",
       "at": "2026-12-23T18:13:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-23T18:16:10+00:00"
     }
   ],
   "created_at": "2026-12-23T13:50:07+00:00",
   "started_at": "2026-12-23T18:09:16+00:00",
-  "finished_at": "2026-12-23T18:13:02+00:00",
+  "finished_at": "2026-12-23T18:16:10+00:00",
   "result": {
     "summary": "Addressed the review feedback on the task-respecification branch: the coding agent no longer refreshes rewritten task requirements inside the per-action loop, so a user message carrying the new requirements is never inserted between an assistant tool_calls message and its tool results. The refresh now happens only at the model-turn boundary, after every action of the current tool-call batch has executed and its result has been recorded, and before the next model call; a turn that ends in completion delivers no update mid-turn. Added two unit tests with native tool calls proving that a respec arriving while several tool calls of one turn are in flight reaches the session at the next turn boundary after all tool results, that the assistant tool_calls message is immediately followed by its tool results in the conversation sent to the model, and that a completion action in the same turn is not split by the rewrite. The declared real end-to-end scenario still passes when run repeatedly in another order.",
     "files_changed": [
@@ -779,7 +783,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
