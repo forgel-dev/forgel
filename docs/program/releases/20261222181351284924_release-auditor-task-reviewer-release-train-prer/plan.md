@@ -27,10 +27,11 @@ Release auditor, task reviewer, release train, prerelease, adoption, repository-
 - `20261222184152_move-the-release-train-and-prerelease-ro` — Move the release train and prerelease roles onto native tool calling (main, done)
 - `20261222184152_move-the-task-reviewer-onto-native-tool-` — Move the task reviewer onto native tool calling (main, done)
 - `20261222184152_move-the-watchdog-judge-and-selection-ag` — Move the watchdog judge and selection agent onto native tool calling (main, done)
-- `20261222184152_prove-in-a-real-run-and-an-end-to-end-ch` — Prove in a real run and an end-to-end check that no converted role falls back to markup or fixed JSON (main, pending)
+- `20261222184152_prove-in-a-real-run-and-an-end-to-end-ch` — Prove in a real run and an end-to-end check that no converted role falls back to markup or fixed JSON (main, done)
+- `20261223000055_make-the-engine-unit-suite-green-for-thi` — Make the engine unit suite green for this release (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261222181351284924_release-auditor-task-reviewer-release-train-prer/audit.md`
