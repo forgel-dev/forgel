@@ -856,13 +856,6 @@
   "roadmap": {
     "milestones": [
       {
-        "title": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
-        "request_digest": "ad0e487b0dda7bbfc934756cf60e5104dc0ed223ae432fdf98d65d90a5e11551"
-      },
-      {
         "title": "SDK for the daemon API in its own new repository",
         "status": "recorded later release",
         "release": "",

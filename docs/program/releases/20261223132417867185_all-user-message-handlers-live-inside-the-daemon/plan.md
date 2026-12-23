@@ -1,9 +1,9 @@
 # Release plan 20261223132417867185_all-user-message-handlers-live-inside-the-daemon
 
 - Project: `forgel-1d2bf685`
-- Request: All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.
+- Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-23T13:50:07+00:00
 - Plan: `20261223132519_all-user-message-handlers-live-inside-th`
 
@@ -17,7 +17,7 @@ All user-message handlers live inside the daemon: a user message interrupts any 
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.17.0
+- `main` — pending, preset python, base 0.17.0, releases 0.18.0
 
 ## Tasks
 
