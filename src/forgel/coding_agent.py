@@ -58,6 +58,13 @@ from .pricing import token_cost
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
 from .coding_tools import TOOL_NAMES, TOOL_SPECS
+from .context_window import (
+    CONTEXT_ACTION,
+    PAGE_CHARS,
+    ContextWindow,
+    Item,
+    page_text,
+)
 from .release_train import load_release
 from .repo_tools import READ_DEFAULT_LINES, read_text_page
 from .runtime_model import process_model
@@ -83,6 +90,7 @@ ALLOWED_ACTIONS = {
     "read_files",
     "search_files",
     "recall",
+    "context_page",
     "edit_file",
     "write_file",
     "delete_file",
@@ -365,7 +373,8 @@ runtime understands only the JSON actions below.
 {"action": "read_file", "path": "relative/path", "offset": 1, "limit": 2000}
 {"action": "read_files", "files": ["relative/path", {"path": "other/path", "offset": 40, "limit": 80}]}
 {"action": "search_files", "pattern": "text or POSIX extended regex", "path": ".", "glob": "*.py", "literal": false, "context": 2}
-{"action": "recall", "from": 1, "count": 5}
+{"action": "recall", "from": 1, "count": 5, "start": 1, "end": 8000}
+{"action": "context_page", "key": "obs-1", "page": 2}
 {"action": "edit_file", "path": "relative/path", "old": "exact current text", "new": "replacement text", "expected_sha256": "value shown by read_file"}
 {"action": "write_file", "path": "relative/path", "content": "..."}
 {"action": "delete_file", "path": "relative/path"}
@@ -384,10 +393,13 @@ Context:
   state to a new session. Do not estimate tokens, warn about context limits or
   ask to continue; just keep working from the task, the repository and any
   SESSION HANDOFF you receive.
+- An observation longer than one page is delivered as its first page, its
+  tail page and a manifest naming its size, its page count and how to request
+  any page with context_page; nothing is cut down.
 - Every step is recorded in the task transcript and the prompt lists the
   earlier steps. When you need a result that is no longer in the conversation,
-  read it with recall from its step number; never repeat an action only to see
-  its result again.
+  read it with recall from its step number, or read any character range of it
+  with start and end; never repeat an action only to see its result again.
 
 Autonomy (D-075):
 - Work autonomously. The task is the source of truth. You cannot ask the user
@@ -691,17 +703,71 @@ def _transcript_index(
     return "\n".join(lines)
 
 
+def _observation_key(index: int) -> str:
+    """The stable key of one transcript observation, 1-based."""
+
+    return f"obs-{index}"
+
+
+def _observation_window(
+    entries: Sequence[Mapping[str, Any]]
+) -> ContextWindow:
+    return ContextWindow(
+        Item(
+            _observation_key(index),
+            f"step {entry.get('step')} {entry.get('action')} observation",
+            str(entry.get("observation") or ""),
+        )
+        for index, entry in enumerate(entries, start=1)
+    )
+
+
+def _paged_text(text: str, key: str, title: str) -> str:
+    """Whole within one page, else first and tail page with a manifest."""
+
+    if len(text) <= PAGE_CHARS:
+        return text
+    return ContextWindow([Item(key, title, text)]).section(key)
+
+
+def _context_page(
+    entries: Sequence[Mapping[str, Any]], key: Any, page: Any
+) -> str:
+    """One stored observation page; the producing action is not repeated."""
+
+    name = str(key or "").strip()
+    if not name:
+        return (
+            "error: context_page needs the observation key from the manifest"
+        )
+    try:
+        number = int(page)
+    except (TypeError, ValueError):
+        number = 0
+    try:
+        return _observation_window(entries).read(name, number)
+    except (KeyError, ValueError) as exc:
+        return f"cannot read that context page: {exc}"
+
+
 def _recall(
-    entries: Sequence[Mapping[str, Any]], start: Any, count: Any
+    entries: Sequence[Mapping[str, Any]],
+    start: Any,
+    count: Any = None,
+    char_start: Any = None,
+    char_end: Any = None,
 ) -> str:
     try:
         first = max(1, int(start))
     except (TypeError, ValueError):
         first = 1
+    ranged = char_start is not None or char_end is not None
     try:
-        requested = int(count)
+        requested = (
+            int(count) if count is not None else (1 if ranged else 5)
+        )
     except (TypeError, ValueError):
-        requested = 5
+        requested = 1 if ranged else 5
     size = max(1, min(requested, 20))
     selected = [
         entry
@@ -717,12 +783,69 @@ def _recall(
         f"{entry.get('observation') or ''}"
         for entry in selected
     )
+    total = len(text)
+    steps_label = f"{selected[0].get('step')}..{selected[-1].get('step')}"
+    request = (
+        '{"action": "recall", '
+        f'"from": {selected[0].get("step")}, "count": {size}, '
+        '"start": <first char>, "end": <last char>}'
+    )
+    if ranged:
+        try:
+            low = max(1, int(char_start)) if char_start is not None else 1
+        except (TypeError, ValueError):
+            low = 1
+        try:
+            high = (
+                min(total, int(char_end))
+                if char_end is not None
+                else total
+            )
+        except (TypeError, ValueError):
+            high = total
+        if high < low:
+            return (
+                "recall needs end >= start; the selected steps contain "
+                f"{total} chars in steps {steps_label}"
+            )
+        shown = text[low - 1 : high]
+        manifest = (
+            f"[recall: {total} chars in steps {steps_label}; showing "
+            f"characters {low}..{high} of {total}; request any range with "
+            f"{request}]"
+        )
+        pages = max(1, (len(shown) + PAGE_CHARS - 1) // PAGE_CHARS)
+        if pages == 1:
+            result = manifest + "\n" + shown
+        else:
+            next_start = low + PAGE_CHARS
+            result = (
+                f"{manifest}\n"
+                f"[page 1 of {pages}]\n{page_text(shown, 1)}\n"
+                f"[page {pages} of {pages} — the tail]\n"
+                f"{page_text(shown, pages)}\n"
+                f"[more exists: characters {next_start}..{high} come next; "
+                f"request any range with {request}]"
+            )
+    elif total <= PAGE_CHARS:
+        result = text
+    else:
+        pages = max(1, (total + PAGE_CHARS - 1) // PAGE_CHARS)
+        result = (
+            f"[recall: {total} chars in steps {steps_label}, "
+            f"{pages} page(s)]\n"
+            f"[page 1 of {pages}]\n{page_text(text, 1)}\n"
+            f"[page {pages} of {pages} — the tail]\n"
+            f"{page_text(text, pages)}\n"
+            f"[more exists: request any character range with {request}; "
+            "characters are 1-based positions in the selected steps' text]"
+        )
     if requested > size:
-        text += (
+        result += (
             f"\n\n... [recall returned {size} steps; it returns at most 20 "
             "at a time]"
         )
-    return text
+    return result
 
 
 def _transcript_section(
@@ -736,8 +859,11 @@ def _transcript_section(
         "## Transcript",
         f"Every step is recorded in `{ref}`.",
         "When an earlier step is no longer in the conversation, read it with "
-        '{"action": "recall", "from": <step>, "count": <n>} '
-        "instead of repeating the action.",
+        '{"action": "recall", "from": <step>, "count": <n>} or read any '
+        "character range of it with \"start\" and \"end\"; a long observation "
+        "is paged and its pages can also be read with "
+        '{"action": "context_page", "key": "obs-<n>", "page": <n>} instead '
+        "of repeating the action.",
     ]
     index = _transcript_index(entries)
     if index:
@@ -785,10 +911,14 @@ def _cap_output(text: str, limit: int = 8_000, tail: int = 4_000) -> str:
     return text
 
 
-def _prompt_observation(kind: str, observation: str) -> str:
-    """The observation for the prompt, whole; the transcript keeps it too."""
+def _prompt_observation(
+    kind: str, observation: str, key: str = "observation"
+) -> str:
+    """Whole within one page, else first and tail page with a manifest."""
 
-    return observation
+    return _paged_text(
+        observation, key, f"the {kind} observation of this step"
+    )
 
 
 def _failed_step_detail(observation: str) -> str:
@@ -2452,7 +2582,26 @@ class CodingAgent:
                             observation = _recall(
                                 transcript,
                                 action.get("from", 1),
-                                action.get("count", 5),
+                                action.get("count"),
+                                action.get("start"),
+                                action.get("end"),
+                            )
+                        command = None
+                    elif kind == "context_page":
+                        with activity.action(
+                            layout,
+                            actor="coding agent",
+                            stage="execution",
+                            action="read a page of an earlier observation",
+                            target=action_summary,
+                            work="task",
+                            work_id=str(task["id"]),
+                            title=str(task.get("title") or ""),
+                        ):
+                            observation = _context_page(
+                                transcript,
+                                action.get("key"),
+                                action.get("page", 1),
                             )
                         command = None
                     else:
@@ -2525,11 +2674,9 @@ class CodingAgent:
                         )
                     if command is not None:
                         commands.append(command)
-                    recent.append(
-                        _observation_summary(action, observation, command)
-                    )
-                    recent = recent[-6:]
-                    if kind != "recall":
+                    paged_kind = kind not in {"recall", "context_page"}
+                    observation_key = ""
+                    if paged_kind:
                         entry = {
                             "step": steps,
                             "action": kind,
@@ -2540,11 +2687,44 @@ class CodingAgent:
                         }
                         transcript.append(entry)
                         _append_transcript(transcript_path, entry)
+                        observation_key = _observation_key(len(transcript))
+                    if paged_kind and len(observation) > PAGE_CHARS:
+                        pages = Item(
+                            observation_key,
+                            "the observation of this step",
+                            observation,
+                        ).pages
+                        summary = (
+                            f"[long observation of {len(observation)} chars, "
+                            f"{pages} page(s) from step {steps}; read any "
+                            'page with {"action": "context_page", '
+                            f'"key": "{observation_key}", "page": <n>}}]'
+                        )
+                    elif paged_kind:
+                        summary = (
+                            f"step {steps}: "
+                            + _observation_summary(
+                                action, observation, command
+                            )
+                        )
+                    else:
+                        summary = _observation_summary(
+                            action, observation, command
+                        )
+                    recent.append(summary)
+                    recent = recent[-6:]
+                    delivered = (
+                        _prompt_observation(
+                            kind, observation, observation_key
+                        )
+                        if paged_kind
+                        else observation
+                    )
                     if tool_calls:
                         messages.append(
                             ModelMessage(
                                 "tool",
-                                _prompt_observation(kind, observation),
+                                delivered,
                                 tool_call_id=call_id,
                             )
                         )
@@ -2552,8 +2732,7 @@ class CodingAgent:
                         messages.append(
                             ModelMessage(
                                 "user",
-                                "OBSERVATION:\n"
-                                + _prompt_observation(kind, observation),
+                                "OBSERVATION:\n" + delivered,
                             )
                         )
                     if repeats >= 3:
@@ -3858,6 +4037,13 @@ Files:
             return f"run: {action.get('command')}"
         if kind == "bash":
             return f"bash: {action.get('command')}"
+        if kind == "recall":
+            return f"recall: from {action.get('from', 1)}"
+        if kind == "context_page":
+            return (
+                f"context_page: {action.get('key')} "
+                f"page {action.get('page', 1)}"
+            )
         return str(kind)
 
     # --------------------------------------------------------------- output

@@ -104,12 +104,33 @@ TOOL_SPECS: list[dict[str, Any]] = [
     ),
     _function(
         "recall",
-        "Read earlier transcript entries when the recent context is not enough.",
+        (
+            "Read earlier transcript entries when the recent context is not "
+            "enough. A long observation is returned as its first page, its "
+            "tail page and a manifest; request any character range of the "
+            "recalled text with start and end (1-based, inclusive)."
+        ),
         {
             "from": {"type": "integer"},
             "count": {"type": "integer"},
+            "start": {"type": "integer"},
+            "end": {"type": "integer"},
             "reason": REASON,
         },
+    ),
+    _function(
+        "context_page",
+        (
+            "Read one page of a long observation of an earlier step. The "
+            "manifest of a paged observation names its key and page count; "
+            "reading a page does not repeat the action that produced it."
+        ),
+        {
+            "key": {"type": "string"},
+            "page": {"type": "integer"},
+            "reason": REASON,
+        },
+        ["key", "page"],
     ),
     _function(
         "edit_file",

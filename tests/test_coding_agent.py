@@ -24,6 +24,7 @@ from forgel.coding_agent import (
     _safe_env,
 )
 from forgel.config import Settings
+from forgel.context_window import PAGE_CHARS, page_text
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -2241,10 +2242,25 @@ class CodingAgentTest(unittest.TestCase):
         numbered = first.splitlines()[-1]
         self.assertEqual(numbered, "0001| " + ("a" * 250_000))
 
-    def test_prompt_observation_is_delivered_in_full(self) -> None:
-        observation = "begin" + ("x" * 100_000) + "end"
-        rendered = _prompt_observation("run", observation)
-        self.assertEqual(rendered, observation)
+    def test_prompt_observation_pages_a_long_one(self) -> None:
+        observation = (
+            "BEGIN-MARKER-"
+            + "x" * 20_000
+            + "-MIDDLE-MARKER-"
+            + "y" * 20_000
+            + "-TAIL-MARKER"
+        )
+        pages = (len(observation) + PAGE_CHARS - 1) // PAGE_CHARS
+        rendered = _prompt_observation("run", observation, "obs-7")
+        self.assertIn("BEGIN-MARKER-", rendered)
+        self.assertIn("-TAIL-MARKER", rendered)
+        self.assertNotIn("-MIDDLE-MARKER-", rendered)
+        self.assertIn(f"{len(observation)} chars", rendered)
+        self.assertIn(f"{pages} page(s)", rendered)
+        self.assertIn("page 1 of", rendered)
+        self.assertIn("the tail", rendered)
+        self.assertIn("context_page", rendered)
+        self.assertIn('"key": "obs-7"', rendered)
         self.assertEqual(
             _prompt_observation("run", "short output"),
             "short output",
@@ -3016,6 +3032,618 @@ class CodingAgentTest(unittest.TestCase):
         recalled = client.requests[2][-1].content
         self.assertIn("step 1", recalled)
         self.assertIn("source", recalled)
+
+    def test_long_step_observations_are_delivered_paged_in_the_prompt(
+        self,
+    ) -> None:
+        cases = ["command", "file", "search", "short"]
+        for index, name in enumerate(cases):
+            with self.subTest(observation=name):
+                dirty: list[str] = []
+                if name == "command":
+                    body = (
+                        "BEGIN-COMMAND-"
+                        + "a" * 10_000
+                        + "-MIDDLE-COMMAND-"
+                        + "b" * 10_000
+                        + "-TAIL-COMMAND"
+                    )
+                    (self.repo / "emit.txt").write_text(
+                        body, encoding="utf-8"
+                    )
+                    (self.repo / "emit.py").write_text(
+                        "import sys\n"
+                        "from pathlib import Path\n"
+                        "sys.stdout.write("
+                        "Path('emit.txt').read_text(encoding='utf-8'))\n",
+                        encoding="utf-8",
+                    )
+                    dirty = ["emit.py", "emit.txt"]
+                    action = {
+                        "action": "run",
+                        "command": [sys.executable, "emit.py"],
+                    }
+                    first, middle, tail = (
+                        "BEGIN-COMMAND-",
+                        "-MIDDLE-COMMAND-",
+                        "-TAIL-COMMAND",
+                    )
+                elif name == "file":
+                    body = (
+                        "BEGIN-FILE-"
+                        + "c" * 10_000
+                        + "-MIDDLE-FILE-"
+                        + "d" * 10_000
+                        + "-TAIL-FILE\n"
+                    )
+                    (self.repo / "big-file.txt").write_text(
+                        body, encoding="utf-8"
+                    )
+                    dirty = ["big-file.txt"]
+                    action = {"action": "read_file", "path": "big-file.txt"}
+                    first, middle, tail = (
+                        "BEGIN-FILE-",
+                        "-MIDDLE-FILE-",
+                        "-TAIL-FILE",
+                    )
+                elif name == "search":
+                    lines = ["needle BEGIN-SEARCH"]
+                    for number in range(300):
+                        marker = (
+                            " MIDDLE-SEARCH" if number == 140 else ""
+                        )
+                        lines.append(
+                            f"line {number:04d} needle{marker} "
+                            + "s" * 45
+                        )
+                    lines.append("needle TAIL-SEARCH")
+                    (self.repo / "needles.txt").write_text(
+                        "\n".join(lines) + "\n", encoding="utf-8"
+                    )
+                    dirty = ["needles.txt"]
+                    action = {
+                        "action": "search_files",
+                        "pattern": "needle",
+                    }
+                    first, middle, tail = (
+                        "BEGIN-SEARCH",
+                        "MIDDLE-SEARCH",
+                        "TAIL-SEARCH",
+                    )
+                else:
+                    action = {"action": "read_file", "path": "README.md"}
+                    first = middle = tail = "source"
+                task = create_task(
+                    self.layout,
+                    f"Inspect a {name} observation {index}",
+                    ["Run the inspection"],
+                    ["The observation is delivered"],
+                    repo_id="main",
+                    test_command=[],
+                )
+                client = ScriptedModelClient(
+                    [
+                        json.dumps(action),
+                        json.dumps(
+                            {"action": "done", "summary": "inspected"}
+                        ),
+                        json.dumps(
+                            {
+                                "commit": [],
+                                "revert": list(dirty),
+                                "ignore": [],
+                                "escalate": [],
+                            }
+                        ),
+                    ]
+                )
+                result = CodingAgent(
+                    self.settings, self.ledger, client
+                ).run(self.project, task, log=lambda _m: None)
+                self.assertEqual(result.status, "done", result.summary)
+                prompt = client.requests[1][-1].content
+                self.assertIn(first, prompt)
+                if name == "short":
+                    self.assertIn("0001| source", prompt)
+                    self.assertNotIn("page 1 of", prompt)
+                    self.assertNotIn("context_page", prompt)
+                    continue
+                self.assertIn(tail, prompt)
+                self.assertNotIn(middle, prompt)
+                self.assertIn("page 1 of", prompt)
+                self.assertIn("the tail", prompt)
+                self.assertIn("context_page", prompt)
+                self.assertRegex(prompt, r"\d+ chars, \d+ page\(s\)")
+                self.assertIn('"key": "obs-1"', prompt)
+
+    def test_context_page_returns_every_page_without_repeating_the_action(
+        self,
+    ) -> None:
+        body = (
+            "BEGIN-PAGES-"
+            + "p" * 10_000
+            + "-MIDDLE-PAGES-"
+            + "q" * 10_000
+            + "-TAIL-PAGES\n"
+        )
+        path = self.repo / "pages.txt"
+        path.write_text(body, encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        expected = (
+            f"sha256:{digest}\n"
+            + read_text_page(path, 1, 2000, display="pages.txt")
+        )
+        pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
+        self.assertGreaterEqual(pages, 3)
+        responses = [
+            json.dumps({"action": "read_file", "path": "pages.txt"}),
+            json.dumps({"action": "list_files", "path": "."}),
+        ]
+        responses += [
+            json.dumps(
+                {
+                    "action": "context_page",
+                    "key": "obs-1",
+                    "page": number,
+                }
+            )
+            for number in range(1, pages + 1)
+        ]
+        responses += [
+            json.dumps({"action": "done", "summary": "read every page"}),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["pages.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        task = create_task(
+            self.layout,
+            "Read a long observation page by page",
+            ["Read every page"],
+            ["Every page is obtainable"],
+            repo_id="main",
+            test_command=[],
+        )
+        client = ScriptedModelClient(responses)
+        executed: list[str] = []
+        original = CodingAgent._execute
+
+        def counting(agent, layout, repo, action, *args, **kwargs):
+            executed.append(str(action.get("action")))
+            return original(agent, layout, repo, action, *args, **kwargs)
+
+        with patch.object(CodingAgent, "_execute", counting):
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertEqual(executed.count("read_file"), 1)
+        self.assertNotIn("context_page", executed)
+        for number in range(1, pages + 1):
+            message = client.requests[2 + number][-1].content
+            portion = page_text(expected, number)
+            self.assertIn(portion, message)
+            if number == pages:
+                self.assertTrue(portion.endswith("-TAIL-PAGES"))
+                self.assertTrue(message.endswith(portion))
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        entries = [
+            json.loads(line)
+            for line in transcript.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["step"], 1)
+        self.assertEqual(entries[1]["action"], "list_files")
+
+    def test_native_context_page_reads_a_long_observation_page(self) -> None:
+        body = (
+            "BEGIN-NATIVE-"
+            + "n" * 10_000
+            + "-MIDDLE-NATIVE-"
+            + "m" * 10_000
+            + "-NATIVE-TAIL\n"
+        )
+        path = self.repo / "native.txt"
+        path.write_text(body, encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        expected = (
+            f"sha256:{digest}\n"
+            + read_text_page(path, 1, 2000, display="native.txt")
+        )
+        pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
+        self.assertGreaterEqual(pages, 3)
+
+        class ToolClient:
+            supports_tools = True
+
+            def __init__(self) -> None:
+                self.requests: list[list[object]] = []
+                self.offered: list[str] = []
+                self.last_usage = None
+                self._replies = [
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "r",
+                                "read_file",
+                                json.dumps({"path": "native.txt"}),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "p",
+                                "context_page",
+                                json.dumps(
+                                    {"key": "obs-1", "page": pages}
+                                ),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "d",
+                                "done",
+                                json.dumps({"summary": "read the tail"}),
+                            ),
+                        ),
+                    ),
+                ]
+
+            def complete(self, messages, model=None):
+                return json.dumps(
+                    {
+                        "commit": [],
+                        "revert": ["native.txt"],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                )
+
+            def complete_with_tools(self, messages, tools, model=None):
+                self.requests.append(list(messages))
+                self.offered = [
+                    tool["function"]["name"] for tool in tools
+                ]
+                return self._replies.pop(0)
+
+        client = ToolClient()
+        task = create_task(
+            self.layout,
+            "Read a stored page natively",
+            ["Read it"],
+            ["The page is returned"],
+            repo_id="main",
+            test_command=[],
+        )
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertIn("context_page", client.offered)
+        tail = page_text(expected, pages)
+        last = client.requests[2][-1]
+        self.assertEqual(getattr(last, "role", ""), "tool")
+        self.assertTrue(str(last.content).endswith(tail))
+
+    def test_recall_pages_a_long_step_and_reads_any_character_range(
+        self,
+    ) -> None:
+        body = (
+            "BEGIN-RECALL-"
+            + "r" * 9_000
+            + "-MIDDLE-RECALL-"
+            + "s" * 9_000
+            + "-RECALL-TAIL\n"
+        )
+        path = self.repo / "recall.txt"
+        path.write_text(body, encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        expected = (
+            f"sha256:{digest}\n"
+            + read_text_page(path, 1, 2000, display="recall.txt")
+        )
+        recalled = f"step 1 [read_file]\n{expected}"
+        total = len(recalled)
+        pages = (total + PAGE_CHARS - 1) // PAGE_CHARS
+        self.assertGreaterEqual(pages, 3)
+        tail = "-RECALL-TAIL"
+        start = total - len(tail) + 1
+        responses = [
+            json.dumps({"action": "read_file", "path": "recall.txt"}),
+            json.dumps({"action": "recall", "from": 1, "count": 1}),
+            json.dumps(
+                {
+                    "action": "recall",
+                    "from": 1,
+                    "count": 1,
+                    "start": start,
+                    "end": total,
+                }
+            ),
+            json.dumps({"action": "done", "summary": "recalled"}),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["recall.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        task = create_task(
+            self.layout,
+            "Recall a long earlier step",
+            ["Read it back"],
+            ["Any range is obtainable"],
+            repo_id="main",
+            test_command=[],
+        )
+        client = ScriptedModelClient(responses)
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        paged = client.requests[2][-1].content
+        self.assertIn(f"{total} chars", paged)
+        self.assertIn(f"{pages} page(s)", paged)
+        self.assertIn("page 1 of", paged)
+        self.assertIn("the tail", paged)
+        self.assertIn("BEGIN-RECALL-", paged)
+        self.assertIn(tail, paged)
+        self.assertNotIn("-MIDDLE-RECALL-", paged)
+        self.assertIn("request any character range with", paged)
+        self.assertIn('"action": "recall"', paged)
+        ranged = client.requests[3][-1].content
+        self.assertIn(f"{total} chars", ranged)
+        self.assertIn(f"characters {start}..{total}", ranged)
+        self.assertIn(tail, ranged)
+        self.assertTrue(ranged.endswith(tail))
+        self.assertNotIn("-MIDDLE-RECALL-", ranged)
+        self.assertIn("request any range with", ranged)
+
+    def test_recall_reports_when_selected_steps_exceed_one_page(
+        self,
+    ) -> None:
+        one = (
+            "ONE-START-" + "u" * 9_000 + "-ONE-MIDDLE-"
+            + "w" * 3_000 + "-ONE-END\n"
+        )
+        two = "TWO-START-" + "v" * 6_000 + "-TWO-END\n"
+        (self.repo / "one.txt").write_text(one, encoding="utf-8")
+        (self.repo / "two.txt").write_text(two, encoding="utf-8")
+        responses = [
+            json.dumps({"action": "read_file", "path": "one.txt"}),
+            json.dumps({"action": "read_file", "path": "two.txt"}),
+            json.dumps({"action": "recall", "from": 1, "count": 2}),
+            json.dumps({"action": "done", "summary": "recalled both"}),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["one.txt", "two.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        task = create_task(
+            self.layout,
+            "Recall several steps",
+            ["Read them back"],
+            ["The rest is named"],
+            repo_id="main",
+            test_command=[],
+        )
+        client = ScriptedModelClient(responses)
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        recalled = client.requests[3][-1].content
+        self.assertIn("page 1 of", recalled)
+        self.assertIn("the tail", recalled)
+        self.assertIn("ONE-START-", recalled)
+        self.assertIn("TWO-END", recalled)
+        self.assertNotIn("-ONE-MIDDLE-", recalled)
+        self.assertRegex(recalled, r"\[recall: \d+ chars in steps 1\.\.2")
+        self.assertIn("request any character range with", recalled)
+        self.assertIn('"action": "recall"', recalled)
+
+    def test_an_oversized_observation_keeps_every_prompt_within_budget(
+        self,
+    ) -> None:
+        from forgel.session_context import budget_for
+        from forgel.tokens import count_tokens
+
+        window = 32_768
+        write_text(
+            self.layout.control / "forgel.toml",
+            render_project_config(
+                "Test project", model_context_window=window
+            ),
+        )
+        body = (
+            "BEGIN-OVERSIZED-"
+            + "h" * 50_000
+            + "-MIDDLE-OVERSIZED-"
+            + "k" * 50_000
+            + "-OVERSIZED-TAIL"
+        )
+        (self.repo / "huge.txt").write_text(body, encoding="utf-8")
+        (self.repo / "huge.py").write_text(
+            "import sys\n"
+            "from pathlib import Path\n"
+            "sys.stdout.write("
+            "Path('huge.txt').read_text(encoding='utf-8'))\n",
+            encoding="utf-8",
+        )
+        observation = "exit code 0\n" + body
+        self.assertGreater(count_tokens(observation), window)
+        pages = (len(observation) + PAGE_CHARS - 1) // PAGE_CHARS
+        budget = budget_for(window)
+        task = create_task(
+            self.layout,
+            "Handle an observation larger than the window",
+            ["Run the command"],
+            ["The run reaches done"],
+            repo_id="main",
+            test_command=[],
+        )
+        responses = [
+            json.dumps(
+                {
+                    "action": "run",
+                    "command": [sys.executable, "huge.py"],
+                }
+            ),
+            json.dumps(
+                {
+                    "action": "context_page",
+                    "key": "obs-1",
+                    "page": pages,
+                }
+            ),
+            json.dumps(
+                {"action": "done", "summary": "reached the tail"}
+            ),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["huge.py", "huge.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        client = ScriptedModelClient(responses)
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        context = stored["result"]["context"]
+        self.assertEqual(context["sessions"], 1)
+        self.assertEqual(context["compactions"], 0)
+        for request in client.requests:
+            self.assertLessEqual(
+                budget.usage(request), budget.usable
+            )
+        paged = client.requests[1][-1].content
+        self.assertIn("BEGIN-OVERSIZED-", paged)
+        self.assertIn("-OVERSIZED-TAIL", paged)
+        self.assertNotIn("-MIDDLE-OVERSIZED-", paged)
+        self.assertIn(f"{len(observation)} chars", paged)
+        self.assertIn(f"{pages} page(s)", paged)
+        self.assertIn('"key": "obs-1"', paged)
+        tail = page_text(observation, pages)
+        self.assertTrue(tail.endswith("-OVERSIZED-TAIL"))
+        self.assertTrue(client.requests[2][-1].content.endswith(tail))
+
+    def test_handoff_state_is_bounded_and_pages_survive_handover(
+        self,
+    ) -> None:
+        from forgel.session_context import budget_for
+        from forgel.tokens import count_tokens
+
+        window = 12_000
+        write_text(
+            self.layout.control / "forgel.toml",
+            render_project_config(
+                "Test project", model_context_window=window
+            ),
+        )
+        body = (
+            "BEGIN-HANDOFF-"
+            + "m" * 30_000
+            + "-MIDDLE-HANDOFF-"
+            + "n" * 30_000
+            + "-HANDOFF-TAIL"
+        )
+        (self.repo / "big.txt").write_text(body, encoding="utf-8")
+        (self.repo / "big.py").write_text(
+            "import sys\n"
+            "from pathlib import Path\n"
+            "sys.stdout.write("
+            "Path('big.txt').read_text(encoding='utf-8'))\n",
+            encoding="utf-8",
+        )
+        observation = "exit code 0\n" + body
+        self.assertGreater(count_tokens(observation), window)
+        pages = (len(observation) + PAGE_CHARS - 1) // PAGE_CHARS
+        budget = budget_for(window)
+        task = create_task(
+            self.layout,
+            "Keep the handoff state bounded",
+            ["Run the command"],
+            ["The run reaches done"],
+            repo_id="main",
+            test_command=[],
+        )
+        responses = [
+            json.dumps(
+                {
+                    "action": "run",
+                    "command": [sys.executable, "big.py"],
+                }
+            ),
+            json.dumps(
+                {
+                    "action": "context_page",
+                    "key": "obs-1",
+                    "page": pages,
+                }
+            ),
+            json.dumps({"action": "delete_file", "path": "big.py"}),
+            json.dumps({"action": "delete_file", "path": "big.txt"}),
+            json.dumps({"action": "done", "summary": "kept the tail"}),
+        ]
+        client = ScriptedModelClient(responses)
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        context = stored["result"]["context"]
+        self.assertGreaterEqual(context["sessions"], 2)
+        self.assertLessEqual(context["sessions"], 4)
+        state = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.state.md"
+        ).read_text(encoding="utf-8")
+        max_state = max(512, int(window * 0.05))
+        self.assertLessEqual(count_tokens(state), max_state + 32)
+        self.assertNotIn("BEGIN-HANDOFF-", state)
+        self.assertNotIn("m" * 100, state)
+        self.assertIn("long observation", state)
+        self.assertIn("obs-1", state)
+        self.assertIn("context_page", state)
+        for index, request in enumerate(client.requests):
+            self.assertLessEqual(
+                budget.usage(request),
+                budget.usable,
+                f"request {index}",
+            )
+        tail = page_text(observation, pages)
+        self.assertTrue(tail.endswith("-HANDOFF-TAIL"))
+        self.assertTrue(
+            any(
+                request[-1].content.endswith(tail)
+                for request in client.requests
+            )
+        )
 
     def test_a_failed_run_reports_the_changed_files(self) -> None:
         task = self._task()

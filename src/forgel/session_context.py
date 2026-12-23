@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Sequence
 
+from .context_window import CONTEXT_ACTION, PAGE_CHARS, Item
 from .tokens import count_tokens
 
 DEFAULT_WINDOW = 1_000_000
@@ -102,6 +103,36 @@ class SessionState:
     last_test_outcome: str = ""
     failing_check: str = ""
 
+    def _observation_lines(self) -> str:
+        """Recent observations, with a long one only as a bounded reference."""
+
+        omitted = max(0, len(self.observations) - KEEP_RECENT)
+        shown = self.observations[-KEEP_RECENT:]
+        lines: list[str] = []
+        for index, value in enumerate(shown, start=omitted + 1):
+            text = str(value)
+            if len(text) <= PAGE_CHARS:
+                lines.append(f"- {text}")
+                continue
+            pages = Item(
+                f"observation-{index}", "a long observation", text
+            ).pages
+            lines.append(
+                f"- [long observation of {len(text)} chars, {pages} "
+                "page(s), not copied into this state; the run record keeps "
+                "it and any page is read with "
+                + CONTEXT_ACTION.replace(
+                    "<item key>", f"observation-{index}"
+                )
+                + "]"
+            )
+        if omitted:
+            lines.append(
+                f"- ... [{omitted} earlier observations omitted from this "
+                "state; the run record keeps them]"
+            )
+        return "\n".join(lines) or "- none"
+
     def to_markdown(
         self,
         max_tokens: int | None = None,
@@ -134,19 +165,7 @@ class SessionState:
                 f"\n- ... [{omitted_commands} earlier commands omitted from "
                 "this state; the run record keeps them]"
             )
-        observation_lines = (
-            "\n".join(
-                f"- {item}"
-                for item in self.observations[-KEEP_RECENT:]
-            )
-            or "- none"
-        )
-        omitted_observations = max(0, len(self.observations) - KEEP_RECENT)
-        if omitted_observations:
-            observation_lines += (
-                f"\n- ... [{omitted_observations} earlier observations "
-                "omitted from this state; the run record keeps them]"
-            )
+        observation_lines = self._observation_lines()
         action_values = self.actions[-MAX_ACTION_LINES:]
         omitted_actions = max(0, len(self.actions) - MAX_ACTION_LINES)
         text = f"""# Session State: {self.title}
@@ -214,6 +233,13 @@ truth; re-read files with read_file when needed.
             return text
         # The state is a compact progress summary, not a transcript. Drop the
         # duplicated task sections first, then trim with an explicit notice.
+        # A long observation is already only a bounded reference; keep that
+        # reference so its pages stay reachable from the next session.
+        compact_observations = "\n".join(
+            line
+            for line in observation_lines.splitlines()
+            if line.startswith("- [long observation")
+        ) or "- ... [omitted from this compact state; the run record keeps them]"
         compact = f"""# Session State: {self.title}
 
 - Task: `{self.task_id}`
@@ -246,7 +272,7 @@ truth; re-read files with read_file when needed.
 
 ## Recent Observations
 
-- ... [omitted from this compact state; the run record keeps them]
+{compact_observations}
 
 ## Next Step
 

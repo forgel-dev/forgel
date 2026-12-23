@@ -259,7 +259,9 @@ class ControllerNativeTest(unittest.TestCase):
                 )
                 self.assertIn("context_page", names)
                 self.assertTrue(
-                    names.isdisjoint(CODING_TOOLS - INSPECTION_NAMES)
+                    names.isdisjoint(
+                        CODING_TOOLS - INSPECTION_NAMES - {"context_page"}
+                    )
                 )
                 self.assertTrue(decisions.isdisjoint(CODING_TOOLS))
                 self.assertTrue(decisions.isdisjoint(chat_only))

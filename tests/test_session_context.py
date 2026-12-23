@@ -116,9 +116,9 @@ class SessionStateTest(unittest.TestCase):
         self.assertIn("action 29", text)
         self.assertEqual(text.count("- action 29"), 1)
 
-    def test_a_long_observation_is_carried_whole(self) -> None:
+    def test_a_long_observation_is_a_bounded_reference(self) -> None:
         observation = "OBSERVATION-START-" + (
-            "o" * 2_000
+            "o" * 20_000
         ) + "-OBSERVATION-TAIL"
         state = SessionState(
             task_id="t1",
@@ -127,8 +127,17 @@ class SessionStateTest(unittest.TestCase):
             observations=[observation],
         )
         text = state.to_markdown()
-        self.assertIn(observation, text)
-        self.assertNotIn("truncated", text)
+        self.assertNotIn(observation, text)
+        self.assertNotIn("o" * 100, text)
+        self.assertIn(f"{len(observation)} chars", text)
+        pages = (len(observation) + 8_000 - 1) // 8_000
+        self.assertIn(f"{pages} page(s)", text)
+        self.assertIn("context_page", text)
+        self.assertIn("run record", text)
+        compact = state.to_markdown(max_tokens=300)
+        self.assertLessEqual(count_tokens(compact), 500)
+        self.assertIn("long observation", compact)
+        self.assertNotIn("o" * 100, compact)
 
     def test_state_is_bounded(self) -> None:
         state = SessionState(
