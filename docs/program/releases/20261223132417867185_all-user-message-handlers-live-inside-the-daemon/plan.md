@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
-- Status: finalizing
+- Status: failed
 - Created: 2026-12-23T13:50:07+00:00
 - Plan: `20261223162001_user-messages-handled-inside-the-daemon-`
 

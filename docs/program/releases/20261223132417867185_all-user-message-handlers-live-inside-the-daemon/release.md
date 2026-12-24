@@ -4,17 +4,13 @@
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
 - Status: failed
-- Finalized: 2026-12-24T20:38:04+00:00
+- Finalized: 2026-12-24T20:39:09+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
-| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | 6cf79df635865942041b8b9f66ac31c1c94a5e16 | — | branch push failed: push failed (no force-push is attempted): Connection closed by 140.82.121.3 port 22
-fatal: Не удалось прочитать из внешнего репозитория.
-
-Удостоверьтесь, что у вас есть необходимые права доступа
-и репозиторий существует. |
+| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | b2f120576467d01ba51ef122bf65beba2f44504c | — | tag v0.18.0 already exists at 6cf79df635865942041b8b9f66ac31c1c94a5e16, not b2f120576467d01ba51ef122bf65beba2f44504c |
 
 ## Release audit
 
