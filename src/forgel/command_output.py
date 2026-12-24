@@ -68,6 +68,53 @@ def render_page(
     return "\n".join(lines)
 
 
+def closing_part(text: str, size: int = PAGE_CHARS) -> str:
+    """The part of ``text`` that carries its end.
+
+    It is the whole text when it fits one page, and its tail page otherwise.
+    """
+
+    if not text:
+        return ""
+    total = page_count(text, size)
+    if total <= 1:
+        return text
+    return page(text, total, size)
+
+
+def tail_withheld(text: str, material: str, size: int = PAGE_CHARS) -> bool:
+    """True when ``material`` lacks the closing part of ``text``."""
+
+    ending = closing_part(text, size)
+    return bool(ending) and ending not in material
+
+
+def missing_tail_message(
+    *,
+    role: str,
+    kind: str,
+    command: str,
+    exit_code: object,
+    output: str,
+    size: int = PAGE_CHARS,
+) -> str:
+    """Name the closing part of an output that did not reach a role."""
+
+    total = page_count(output, size)
+    if total > 1:
+        return (
+            f"missing tail: the complete output of {kind} `{command}` "
+            f"(exit {exit_code}, {len(output)} chars, {total} page(s)) was "
+            f"withheld from the {role}; tail page {total} of {total} is "
+            "missing"
+        )
+    return (
+        f"missing output: the complete output of {kind} `{command}` "
+        f"(exit {exit_code}, {len(output)} chars) was withheld from the "
+        f"{role}"
+    )
+
+
 def _slug(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return slug[:40] or "command"

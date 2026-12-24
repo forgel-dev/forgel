@@ -60,9 +60,16 @@ from forgel.program_manifest import (  # noqa: E402
 )
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
-from forgel.release_train import _run_program_e2e, list_releases  # noqa: E402
+from forgel.release_train import (  # noqa: E402
+    _run_program_e2e,
+    audit_release,
+    list_releases,
+    load_release,
+    save_release,
+)
 from forgel.session_context import budget_for  # noqa: E402
 from forgel.task_qa import run_task_qa  # noqa: E402
+from forgel.task_review import run_task_review  # noqa: E402
 from forgel.tokens import count_tokens  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
 import scenario_progress  # noqa: E402
@@ -107,6 +114,8 @@ _RECALL_MANIFEST = re.compile(r"\[recall: (?P<chars>\d+) chars in steps")
 _HANDOFF_MARKER = (
     "SESSION HANDOFF. A previous session of this task ran out of context."
 )
+_AUDIT_TAIL_PAGE = re.compile(r'"tail_page": (?P<page>\d+)')
+_AUDIT_OUTPUT_KEY = re.compile(r'"output_key": "(?P<key>[^"]+)"')
 
 
 def _long_output_text() -> str:
@@ -298,6 +307,113 @@ class ControlFinalizerClient(ScriptedModelClient):
                 {"commit": paths, "revert": [], "ignore": []}
             )
         return super().complete(messages, model=model)
+
+
+class LongOutputAuditClient(ScriptedModelClient):
+    """Deterministic external model answers for the real release audit path.
+
+    The audit, the command execution, the stored command output and the page
+    serving stay real; only the external model's answers are produced here.
+    The client reads the output key and the tail page from the audit material
+    it actually receives, asks for that page, then reports the failure seen
+    at the end of the output.
+    """
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.initial_prompt = ""
+        self.material = ""
+        self.page_response = ""
+        self.key = ""
+        self.page = 0
+        self.scanned = 1
+        self.stage = "initial"
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        system = str(messages[0].content) if messages else ""
+        last = str(messages[-1].content) if messages else ""
+        if "You audit a completed release" in system:
+            if self.stage in {"initial", "scan"}:
+                if self.stage == "initial":
+                    self.initial_prompt = last
+                    self.material = last
+                else:
+                    self.material = self.material + "\n" + last
+                page = _AUDIT_TAIL_PAGE.search(self.material)
+                key = _AUDIT_OUTPUT_KEY.search(self.material)
+                if page is None or key is None:
+                    self.stage = "scan"
+                    self.scanned += 1
+                    if self.scanned > 20:
+                        self.stage = "unparsed"
+                        return json.dumps(
+                            {
+                                "action": "context_page",
+                                "key": "observation",
+                                "page": 1,
+                            }
+                        )
+                    return json.dumps(
+                        {
+                            "action": "context_page",
+                            "key": "observation",
+                            "page": self.scanned,
+                        }
+                    )
+                self.page = int(page.group("page"))
+                self.key = key.group("key")
+                self.stage = "after_page"
+                return json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": self.key,
+                        "page": self.page,
+                    }
+                )
+            if self.stage == "after_page":
+                self.page_response = last
+                self.stage = "verdict"
+                return json.dumps(
+                    {
+                        "verdict": "fail",
+                        "summary": (
+                            "The recorded long unit check fails with its "
+                            "closing failure summary."
+                        ),
+                        "findings": [
+                            {
+                                "severity": "minor",
+                                "issue": (
+                                    "The recorded unit check still fails: "
+                                    + LONG_OUTPUT_TAIL
+                                ),
+                                "suggestion": "Fix the failing check.",
+                            }
+                        ],
+                    }
+                )
+        if "You review one release audit result" in system:
+            return json.dumps(
+                {
+                    "decision": "agree",
+                    "reason": (
+                        "The failing recorded check supports the minor "
+                        "finding."
+                    ),
+                    "findings": [
+                        {
+                            "index": 1,
+                            "supported": True,
+                            "reason": (
+                                "The recorded failing check supports it."
+                            ),
+                            "evidence": LONG_OUTPUT_TAIL,
+                        }
+                    ],
+                    "errors": [],
+                }
+            )
+        return json.dumps({"action": "done", "summary": "unexpected"})
 
 
 class LongOutputModelClient(ScriptedModelClient):
@@ -1691,6 +1807,551 @@ def run_acceptance_e2e(
     return checks
 
 
+def _long_output_project(
+    base: Path,
+    name: str,
+    *,
+    test_commands: Sequence[str] = (),
+) -> tuple[Settings, Ledger, dict[str, Any], ProjectLayout, Path, str]:
+    """A fresh project whose one real command produces the long failure."""
+
+    base.mkdir(parents=True)
+    home = base / "home"
+    home.mkdir()
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="off_peak",
+        peak_hours="0-24",
+        task_qa=True,
+        task_review=True,
+    )
+    ledger = Ledger(settings.db_path)
+    project_id = create_project(
+        settings,
+        ledger,
+        name,
+        "A project whose check output is long.",
+        mode="brownfield",
+    )
+    project = ledger.get_project(project_id)
+    assert project is not None
+    layout = ProjectLayout.detect(project["workspace"])
+    write_text(
+        layout.control / "forgel.toml",
+        render_project_config(
+            name,
+            qa_runtime="local",
+            model_context_window=LONG_OUTPUT_WINDOW,
+            model_peak_policy="off_peak",
+        ),
+    )
+    bare = home / "main.git"
+    git(home, "init", "--bare", "-q", str(bare))
+    git(bare, "symbolic-ref", "HEAD", "refs/heads/main")
+    set_entries(
+        layout,
+        [
+            {
+                "id": "main",
+                "role": "application",
+                "provider": "local",
+                "url": str(bare),
+                "depends_on": [],
+                "test": list(test_commands),
+            }
+        ],
+    )
+    write_program(layout, name, "")
+    repo = layout.repo_path("main")
+    git(home, "clone", "-q", str(bare), str(repo))
+    (repo / "README.md").write_text("# Long output\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".forgel/\n", encoding="utf-8")
+    (repo / "long_failure.py").write_text(LONG_OUTPUT_SCRIPT, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(
+        repo,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    git(repo, "push", "-q", "origin", "main")
+    sha = git(repo, "rev-parse", "HEAD").stdout.strip()
+    return settings, ledger, project, layout, repo, sha
+
+
+def _long_output_review_case(
+    base: Path, name: str
+) -> tuple[
+    Settings,
+    Ledger,
+    dict[str, Any],
+    ProjectLayout,
+    dict[str, Any],
+    Path,
+]:
+    settings, ledger, project, layout, _repo, sha = _long_output_project(
+        base, name
+    )
+    counter = base / "command-runs.txt"
+    criterion = (
+        "The long check keeps its failure summary at the end of its output."
+    )
+    task = create_task(
+        layout,
+        "Run a long failing check",
+        ["The project runs a check whose output is longer than one page."],
+        [criterion],
+        repo_id="main",
+        test_command=["python3", "long_failure.py", str(counter)],
+    )
+    update_task(
+        layout,
+        task["id"],
+        result={
+            "summary": "A task whose check fails with a long output.",
+            "files_changed": ["long_failure.py"],
+            "git": {"base": sha, "head": sha},
+        },
+    )
+    qa = run_task_qa(settings, ledger, project, task, log=lambda _m: None)
+    if qa.status != "fail":
+        raise AssertionError(
+            f"the long check did not fail as expected: {qa.status}"
+        )
+    stored = get_task(layout, task["id"]) or task
+    return settings, ledger, project, layout, stored, counter
+
+
+def _long_output_review_proof(
+    base: Path,
+) -> list[tuple[str, bool, str]]:
+    """The real review path with a real long failed check and its tail."""
+
+    checks: list[tuple[str, bool, str]] = []
+    criterion = (
+        "The long check keeps its failure summary at the end of its output."
+    )
+    (
+        settings,
+        ledger,
+        project,
+        _layout,
+        stored,
+        counter,
+    ) = _long_output_review_case(base / "review", "long-review")
+    try:
+        failing = next(
+            item
+            for item in stored["result"]["qa"]["checks"]
+            if item["verdict"] == "fail"
+        )
+        output = str(failing["output"])
+        total = command_output.page_count(output)
+        first = command_output.page(output, 1)
+        tail = command_output.page(output, total)
+        runs = (
+            len(counter.read_text(encoding="utf-8").splitlines())
+            if counter.is_file()
+            else 0
+        )
+        page_request = json.dumps(
+            {
+                "action": "context_page",
+                "key": "check-output:1",
+                "page": total,
+            }
+        )
+        fail_reply = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": (
+                    "The long failing check ends with its failure summary."
+                ),
+                "requirements": [
+                    {
+                        "requirement": criterion,
+                        "verdict": "fail",
+                        "note": "the check failed",
+                    }
+                ],
+                "blocking": [
+                    "The long check still fails: " + LONG_OUTPUT_TAIL
+                ],
+            }
+        )
+        gate_reply = json.dumps(
+            {
+                "decision": "agree",
+                "reason": (
+                    "The recorded failing check supports the finding."
+                ),
+                "findings": [
+                    {
+                        "index": 1,
+                        "supported": True,
+                        "reason": (
+                            "The recorded failing check supports it."
+                        ),
+                        "evidence": LONG_OUTPUT_TAIL,
+                    }
+                ],
+                "errors": [],
+            }
+        )
+        client = ScriptedModelClient(
+            [page_request, fail_reply, gate_reply]
+        )
+        result = run_task_review(
+            settings,
+            ledger,
+            project,
+            stored,
+            client,
+            log=lambda _m: None,
+        )
+        prompt = (
+            str(client.requests[0][1].content)
+            if client.requests
+            else ""
+        )
+        page_reply = (
+            str(client.requests[1][-1].content)
+            if len(client.requests) > 1
+            else ""
+        )
+        failed_section = (
+            prompt.split("Failed check output:", 1)[1].split(
+                "Test removals detected", 1
+            )[0]
+            if "Failed check output:" in prompt
+            else ""
+        )
+        material_ok = bool(
+            total > 1
+            and first in failed_section
+            and tail in failed_section
+            and f"{len(output)} chars" in failed_section
+            and f"{total} page(s)" in failed_section
+            and '"key": "check-output:1"' in failed_section
+            and "context_page" in failed_section
+            and LONG_OUTPUT_BEGIN in failed_section
+            and LONG_OUTPUT_TAIL in failed_section
+            and LONG_OUTPUT_MIDDLE not in failed_section
+            and output not in failed_section
+        )
+        checks.append(
+            (
+                "the reviewer material carries a long failed check's first "
+                "page, tail page and manifest",
+                material_ok,
+                (
+                    f"first page {len(first)} chars, tail page {len(tail)} "
+                    f"chars, full size {len(output)} chars, {total} page(s), "
+                    "tail named, middle outside the material"
+                    if material_ok
+                    else "missing tail or an undivided long output in the "
+                    f"reviewer material: total={total}, "
+                    f"first={first in failed_section}, "
+                    f"tail={tail in failed_section}, "
+                    f"size={f'{len(output)} chars' in failed_section}, "
+                    f"pages={f'{total} page(s)' in failed_section}, "
+                    f"undivided={output in failed_section}, "
+                    f"middle={LONG_OUTPUT_MIDDLE in failed_section}"
+                ),
+            )
+        )
+        page_ok = bool(
+            result.status == "fail"
+            and total > 1
+            and f"(page {total}/{total})" in page_reply
+            and tail in page_reply
+            and LONG_OUTPUT_TAIL in page_reply
+            and "context_page" in failed_section
+            and runs == 1
+        )
+        checks.append(
+            (
+                "the reviewer reads the stored tail page without running "
+                "the check again",
+                page_ok,
+                (
+                    f"requested page {total} of {total}; exact tail received="
+                    f"{tail in page_reply}; end line="
+                    f"{LONG_OUTPUT_TAIL in page_reply}; status="
+                    f"{result.status}; command executions={runs}"
+                ),
+            )
+        )
+    finally:
+        ledger.close()
+    (
+        settings2,
+        ledger2,
+        project2,
+        layout2,
+        stored2,
+        counter2,
+    ) = _long_output_review_case(base / "review-withheld", "long-review-withheld")
+    try:
+        runs2 = (
+            len(counter2.read_text(encoding="utf-8").splitlines())
+            if counter2.is_file()
+            else 0
+        )
+        client2 = ScriptedModelClient([])
+        with patch(
+            "forgel.task_review._review_material_text",
+            return_value="(withheld)",
+        ):
+            withheld = run_task_review(
+                settings2,
+                ledger2,
+                project2,
+                stored2,
+                client2,
+                log=lambda _m: None,
+            )
+        final = get_task(layout2, stored2["id"]) or stored2
+        review = dict((final.get("result") or {}).get("review") or {})
+        withheld_ok = bool(
+            withheld.status == "fail"
+            and "missing tail" in withheld.summary
+            and any("missing tail" in item for item in withheld.blocking)
+            and "missing tail" in str(review.get("summary") or "")
+            and not client2.requests
+            and runs2 == 1
+            and final.get("status") != "done"
+        )
+        checks.append(
+            (
+                "a withheld reviewer tail is reported as failed naming the "
+                "missing tail",
+                withheld_ok,
+                (
+                    f"status={withheld.status}, missing tail named="
+                    f"{'missing tail' in withheld.summary}, "
+                    f"model calls={len(client2.requests)}, command "
+                    f"executions={runs2}, summary={withheld.summary!r}"
+                ),
+            )
+        )
+    finally:
+        ledger2.close()
+    return checks
+
+
+def _long_output_audit_proof(
+    base: Path,
+) -> list[tuple[str, bool, str]]:
+    """The real release audit path with a real long failed unit command."""
+
+    checks: list[tuple[str, bool, str]] = []
+    counter = base / "audit-runs.txt"
+    (
+        settings,
+        ledger,
+        project,
+        layout,
+        _repo,
+        sha,
+    ) = _long_output_project(
+        base / "audit",
+        "long-audit",
+        test_commands=[f"python3 long_failure.py {counter}"],
+    )
+    try:
+        release_id = "20990101000000_long-output-audit"
+        criterion = (
+            "The long check keeps its failure summary at the end of its "
+            "output."
+        )
+        task = create_task(
+            layout,
+            "Run a long failing check",
+            ["The project runs a check whose output is longer than one page."],
+            [criterion],
+            repo_id="main",
+            release_id=release_id,
+        )
+        update_task(
+            layout,
+            task["id"],
+            status="done",
+            result={
+                "summary": "A task whose check fails with a long output.",
+                "files_changed": ["long_failure.py"],
+                "git": {"base": sha, "head": sha},
+                "qa": {"status": "pass"},
+                "review": {"status": "pass"},
+            },
+        )
+        stored_task = get_task(layout, task["id"]) or task
+        release = {
+            "id": release_id,
+            "project": "long-audit",
+            "title": "Long output audit",
+            "request": "Deliver a long failing check.",
+            "status": "running",
+            "release_class": "minor",
+            "plan_id": "",
+            "created_at": "2026-12-24T00:00:00+00:00",
+            "repos": {
+                "main": {
+                    "base_sha": sha,
+                    "base_version": "0.1.0",
+                    "version": "0.1.0",
+                    "status": "pending",
+                }
+            },
+            "tasks": [stored_task["id"]],
+            "scope": {},
+        }
+        save_release(layout, release)
+        loaded = load_release(layout, release_id) or release
+        client = LongOutputAuditClient()
+        passed = audit_release(
+            settings,
+            layout,
+            project,
+            loaded,
+            [stored_task],
+            client,
+            log=lambda _m: None,
+            ledger=ledger,
+        )
+        runs = (
+            len(counter.read_text(encoding="utf-8").splitlines())
+            if counter.is_file()
+            else 0
+        )
+        material = client.material
+        total = client.page
+        material_ok = bool(
+            passed
+            and total > 1
+            and LONG_OUTPUT_BEGIN in material
+            and LONG_OUTPUT_TAIL in material
+            and LONG_OUTPUT_MIDDLE not in material
+            and f'"tail_page": {total}' in material
+            and f'"output_pages": {total}' in material
+            and '"output_key": "output:unit:1"' in material
+            and "chars" in material
+            and "context_page" in material
+        )
+        checks.append(
+            (
+                "the audit material carries a long failed command's first "
+                "page, tail page, full size, page count and tail page record",
+                material_ok,
+                (
+                    f"parsed output {client.key or '(none)'} tail page "
+                    f"{total}; first and tail present="
+                    f"{LONG_OUTPUT_BEGIN in material and LONG_OUTPUT_TAIL in material}; "
+                    f"record tail_page={f'\"tail_page\": {total}' in material}; "
+                    f"middle outside the material="
+                    f"{LONG_OUTPUT_MIDDLE not in material}; "
+                    f"command executions={runs}"
+                    if material_ok
+                    else f"missing tail or undivided output in the audit "
+                    f"material (missing tail named by tail_page={total}): "
+                    f"passed={passed}, key={client.key!r}, total={total}, "
+                    f"begin={LONG_OUTPUT_BEGIN in material}, "
+                    f"tail={LONG_OUTPUT_TAIL in material}, "
+                    f"middle={LONG_OUTPUT_MIDDLE in material}, "
+                    f"record_tail={f'\"tail_page\": {total}' in material}, "
+                    f"page_response_has_tail={LONG_OUTPUT_TAIL in client.page_response}"
+                ),
+            )
+        )
+        page_ok = bool(
+            passed
+            and total > 1
+            and f"(page {total}/{total})" in client.page_response
+            and LONG_OUTPUT_TAIL in client.page_response
+            and runs == 1
+        )
+        checks.append(
+            (
+                "the auditor reads the stored tail page without running the "
+                "command again",
+                page_ok,
+                (
+                    f"requested {client.key} page {total} of {total}; exact "
+                    f"end line received={LONG_OUTPUT_TAIL in client.page_response}; "
+                    f"command executions={runs}"
+                ),
+            )
+        )
+        loaded2 = load_release(layout, release_id) or loaded
+        client2 = ScriptedModelClient([])
+        with patch(
+            "forgel.release_train._audit_material",
+            side_effect=lambda window: window.render(),
+        ):
+            withheld = audit_release(
+                settings,
+                layout,
+                project,
+                loaded2,
+                [stored_task],
+                client2,
+                log=lambda _m: None,
+                ledger=ledger,
+            )
+        final = load_release(layout, release_id) or {}
+        audit = dict(final.get("audit") or {})
+        report_path = layout.artifact(
+            f"docs/program/releases/{release_id}/audit.md"
+        )
+        report = (
+            report_path.read_text(encoding="utf-8")
+            if report_path.is_file()
+            else ""
+        )
+        runs_after = (
+            len(counter.read_text(encoding="utf-8").splitlines())
+            if counter.is_file()
+            else 0
+        )
+        withheld_ok = bool(
+            not withheld
+            and audit.get("verdict") == "fail"
+            and "missing tail" in str(audit.get("summary") or "")
+            and f"tail page {total} of {total}" in str(audit.get("summary") or "")
+            and "missing tail" in report
+            and not client2.requests
+            and runs_after == runs
+            and final.get("status") not in {"ready", "tagged", "released"}
+        )
+        checks.append(
+            (
+                "a withheld release audit tail is reported as failed naming "
+                "the missing tail",
+                withheld_ok,
+                (
+                    f"verdict={audit.get('verdict')}, missing tail named="
+                    f"{'missing tail' in str(audit.get('summary') or '')}, "
+                    f"report names it={'missing tail' in report}, model "
+                    f"calls={len(client2.requests)}, command executions="
+                    f"{runs_after}, summary={audit.get('summary')!r}"
+                ),
+            )
+        )
+    finally:
+        ledger.close()
+    return checks
+
+
 def run_long_output_reading_roles(
     tmp: Path,
 ) -> list[tuple[str, bool, str]]:
@@ -1835,6 +2496,8 @@ def run_long_output_reading_roles(
             "command_runs": command_runs,
         }
         checks.extend(judge_long_output_scenario(observed))
+        checks.extend(_long_output_review_proof(tmp / "review-proof"))
+        checks.extend(_long_output_audit_proof(tmp / "audit-proof"))
     except Exception:
         checks.append(
             (

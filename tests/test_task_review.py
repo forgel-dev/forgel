@@ -5,7 +5,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from forgel import command_output
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.daemon import run_once
@@ -34,6 +36,7 @@ from forgel.task_review import (
     run_task_review,
     task_diff,
 )
+from forgel.task_qa import run_task_qa
 from forgel.tasks import create_task, get_task, retry_task, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -2318,6 +2321,255 @@ class TaskReviewTest(unittest.TestCase):
         )
         self.assertEqual(
             native_stored["status"], fallback_stored["status"]
+        )
+
+    def test_review_prompt_carries_long_failed_check_first_and_tail(
+        self,
+    ) -> None:
+        task = self._task()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "fail",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c fail",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                    "output": body,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        prompt = _review_prompt(self.layout, stored)
+        total = command_output.page_count(body)
+        self.assertIn(command_output.page(body, 1), prompt)
+        self.assertIn(command_output.page(body, total), prompt)
+        self.assertIn(f"{len(body)} chars", prompt)
+        self.assertIn(f"{total} page(s)", prompt)
+        self.assertIn('"key": "check-output:1"', prompt)
+        self.assertIn("context_page", prompt)
+        self.assertNotIn("-MIDDLE-MARKER-", prompt)
+        self.assertNotIn(body, prompt)
+
+    def test_review_prompt_carries_short_failed_check_output_whole(
+        self,
+    ) -> None:
+        task = self._task()
+        body = "SHORT-FAILURE-BEGIN-MARKER-SHORT-FAILURE-TAIL-MARKER"
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "fail",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c fail",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                    "output": body,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        prompt = _review_prompt(self.layout, stored)
+        self.assertIn(body, prompt)
+
+    def test_a_failed_check_pages_reach_the_reviewer_without_rerun(
+        self,
+    ) -> None:
+        counter = self.home / "review-runs.txt"
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        script_path = self.repo / "long_check.py"
+        script_path.write_text(
+            "import sys\n"
+            "from pathlib import Path\n"
+            f"Path({str(counter)!r}).open('a').write('run\\n')\n"
+            f"sys.stdout.write({body!r})\n"
+            "sys.exit(1)\n",
+            encoding="utf-8",
+        )
+        self._git("add", "-A")
+        self._git(
+            "-c", "user.name=T", "-c", "user.email=t@example.com",
+            "commit", "-q", "-m", "long check",
+        )
+        task = create_task(
+            self.layout,
+            "Run the long check",
+            ["The check runs."],
+            ["It is done"],
+            repo_id="main",
+            test_command=["python3", "long_check.py"],
+        )
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        update_task(
+            self.layout,
+            task["id"],
+            result={
+                "summary": "implemented",
+                "files_changed": ["app.py"],
+                "git": {"base": sha, "head": sha},
+            },
+        )
+        qa = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(qa.status, "fail", qa.output)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        failing = next(
+            item
+            for item in stored["result"]["qa"]["checks"]
+            if item["verdict"] == "fail"
+        )
+        output = str(failing["output"])
+        total = command_output.page_count(output)
+        self.assertGreater(total, 1)
+        tail = command_output.page(output, total)
+        self.assertIn("-TAIL-MARKER", tail)
+        self.assertEqual(
+            len(counter.read_text(encoding="utf-8").splitlines()), 1
+        )
+        page_request = json.dumps(
+            {
+                "action": "context_page",
+                "key": "check-output:1",
+                "page": total,
+            }
+        )
+        first_client = ScriptedModelClient(
+            [page_request, FAIL, GATE_AGREE_BLOCKING]
+        )
+        first = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            first_client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(first.status, "fail", first.summary)
+        prompt = first_client.requests[0][1].content
+        self.assertIn(command_output.page(output, 1), prompt)
+        self.assertIn(tail, prompt)
+        self.assertIn(f"{len(output)} chars", prompt)
+        self.assertIn(f"{total} page(s)", prompt)
+        self.assertIn("context_page", prompt)
+        self.assertNotIn("-MIDDLE-MARKER-", prompt)
+        page_reply = first_client.requests[1][-1].content
+        self.assertIn(f"(page {total}/{total})", page_reply)
+        observation = page_reply.split("Observations:\n", 1)[-1].split(
+            "\n\nReturn another", 1
+        )[0]
+        self.assertTrue(observation.endswith(tail))
+        self.assertEqual(
+            len(counter.read_text(encoding="utf-8").splitlines()), 1
+        )
+        later = get_task(self.layout, task["id"])
+        assert later is not None
+        second_client = ScriptedModelClient(
+            [page_request, FAIL, GATE_AGREE_BLOCKING]
+        )
+        second = run_task_review(
+            self.settings,
+            self.ledger,
+            self.project,
+            later,
+            second_client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(second.status, "fail")
+        self.assertIn(tail, second_client.requests[0][1].content)
+        self.assertIn(tail, second_client.requests[1][-1].content)
+        self.assertEqual(
+            len(counter.read_text(encoding="utf-8").splitlines()), 1
+        )
+
+    def test_a_withheld_failed_check_tail_fails_the_review_naming_it(
+        self,
+    ) -> None:
+        task = self._task()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "fail",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c fail",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                    "output": body,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        client = ScriptedModelClient([])
+        with patch(
+            "forgel.task_review._review_material_text",
+            return_value="(withheld)",
+        ):
+            result = run_task_review(
+                self.settings,
+                self.ledger,
+                self.project,
+                stored,
+                client,
+                log=lambda _m: None,
+            )
+        self.assertEqual(result.status, "fail")
+        self.assertIn("missing tail", result.summary)
+        self.assertTrue(
+            any("missing tail" in item for item in result.blocking)
+        )
+        self.assertEqual(client.requests, [])
+        final = get_task(self.layout, task["id"])
+        assert final is not None
+        self.assertEqual(final["status"], "failed")
+        self.assertEqual(final["result"]["review"]["status"], "fail")
+        self.assertIn(
+            "missing tail", final["result"]["review"]["summary"]
+        )
+        self.assertIn(
+            "missing tail", final["result"]["failure"]["message"]
         )
 
 

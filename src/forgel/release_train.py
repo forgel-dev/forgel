@@ -28,6 +28,7 @@ from typing import Any, Callable, Mapping
 
 from . import (
     activity,
+    command_output,
     git_ops,
     prerelease,
     questions as question_store,
@@ -198,11 +199,15 @@ Check:
   that only a stub satisfies is a finding.
 - the unit suites and program e2e commands the runtime ran once for this
   audit: `run_results` in the context lists every recorded command with its
-  exit code, its working directory when captured, and the output page that
-  holds its full result. A nonzero exit is a release defect when the check
-  belongs to this release's scope. Report it as a finding — code_defect for
-  a unit failure, code_defect when a task broke an e2e behaviour,
-  requirement_gap when a required behaviour is missing.
+  exit code, its working directory when captured, the output key that holds
+  its complete output, the output's full size, its page count and the tail
+  page that carries its end. An output that fits one page is in the context
+  whole; a longer output is delivered as its first page and its tail page
+  with the way to request any page through `context_page`. A nonzero exit is
+  a release defect when the check belongs to this release's scope. Report it
+  as a finding — code_defect for a unit failure, code_defect when a task
+  broke an e2e behaviour, requirement_gap when a required behaviour is
+  missing.
 - documentation is text: judge it by reading. Never propose a test, guard or
   automated check for a documentation file, and never report the absence of
   such a test as a defect.
@@ -3277,15 +3282,21 @@ _AUDIT_CHECK_RESULT = re.compile(
 )
 
 
-def _recorded_runs(
+def _command_output_key(kind: str, index: int) -> str:
+    """The paged context key that holds one recorded command's output."""
+
+    return f"output:{kind}:{index}"
+
+
+def _recorded_command_outputs(
     text: str | None, kind: str
 ) -> list[dict[str, Any]]:
-    """Every recorded check of one run output with its exit code and page."""
+    """Every recorded command of one run output with its complete output."""
 
     if not text:
         return []
     matches = list(_AUDIT_CHECK_RESULT.finditer(text))
-    runs: list[dict[str, Any]] = []
+    entries: list[dict[str, Any]] = []
     for index, match in enumerate(matches, 1):
         end = (
             matches[index].start()
@@ -3299,12 +3310,76 @@ def _recorded_runs(
             "index": index,
             "command": match.group("command"),
             "exit_code": int(match.group("code")),
-            "output_page": match.start() // PAGE_CHARS + 1,
+            "output": body.strip(),
+            "cwd": (
+                cwd_match.group(1).strip()
+                if cwd_match is not None
+                else ""
+            ),
         }
-        if cwd_match is not None:
-            entry["cwd"] = cwd_match.group(1).strip()
-        runs.append(entry)
+        entries.append(entry)
+    return entries
+
+
+def _recorded_runs(
+    text: str | None, kind: str
+) -> list[dict[str, Any]]:
+    """Every recorded check with its exit code and its paged output record."""
+
+    runs: list[dict[str, Any]] = []
+    for entry in _recorded_command_outputs(text, kind):
+        output = entry["output"]
+        total = command_output.page_count(output)
+        run: dict[str, Any] = {
+            "kind": entry["kind"],
+            "index": entry["index"],
+            "command": entry["command"],
+            "exit_code": entry["exit_code"],
+            "output_key": _command_output_key(entry["kind"], entry["index"]),
+            "output_chars": len(output),
+            "output_pages": total,
+            "tail_page": total,
+        }
+        if entry["cwd"]:
+            run["cwd"] = entry["cwd"]
+        runs.append(run)
     return runs
+
+
+def _audit_output_keys(window: ContextWindow) -> list[str]:
+    return [
+        key for key in window.keys() if key.startswith("output:")
+    ]
+
+
+def _audit_material(window: ContextWindow) -> str:
+    """The audit material: command outputs whole or as first and tail pages."""
+
+    return window.render(tails=_audit_output_keys(window))
+
+
+def _audit_missing_outputs(
+    entries: list[dict[str, Any]], material: str
+) -> list[str]:
+    missing: list[str] = []
+    for entry in entries:
+        output = str(entry.get("output") or "")
+        if not command_output.tail_withheld(output, material):
+            continue
+        code = int(entry.get("exit_code") or 0)
+        label = f"{entry.get('kind') or 'recorded'} command"
+        if code != 0:
+            label = "failed " + label
+        missing.append(
+            command_output.missing_tail_message(
+                role="release audit material",
+                kind=label,
+                command=str(entry.get("command") or ""),
+                exit_code=code,
+                output=output,
+            )
+        )
+    return missing
 
 
 def _recorded_failures(
@@ -3529,7 +3604,7 @@ def _audit_verdict_gate(
     from .runtime_model import process_model
 
     context = (
-        window.render()
+        _audit_material(window)
         + (("\n\n" + extra_context) if extra_context else "")
         + "\n\nRuntime process and role for the audit verdict gate:\n"
         + process_model(layout, project, role="audit verdict gate")
@@ -3683,6 +3758,38 @@ def _audit_conclusion(
     )
 
 
+def _audit_missing_tail_result(
+    layout: ProjectLayout,
+    release: dict[str, Any],
+    audit: dict[str, Any],
+    missing: list[str],
+    log: Callable[[str], None],
+) -> bool:
+    """Report a release audit whose material lost a required command tail."""
+
+    summary = "the release audit is not verified: " + "; ".join(missing)
+    audit["verdict"] = "fail"
+    audit["summary"] = summary
+    audit["findings"] = []
+    audit["coverage"] = []
+    audit["phase"] = "done"
+    audit["at"] = _now()
+    audit["missing_tail"] = list(missing)
+    report = f"{RELEASES_DIR}/{release['id']}/audit.md"
+    write_text(
+        release_path(layout, str(release["id"]), "audit.md"),
+        _render_audit(release, audit),
+    )
+    audit["report"] = report
+    release["audit"] = audit
+    release["status"] = "blocked"
+    release["detail"] = summary
+    save_release(layout, release)
+    log(f"[release] {release['id']}: {summary}")
+    _audit_conclusion(layout, release, "fail", [], error=summary)
+    return False
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -3808,6 +3915,9 @@ def audit_release(
     run_results = _recorded_runs(
         unit_text, "unit"
     ) + _recorded_runs(e2e_text, "e2e")
+    command_entries = _recorded_command_outputs(
+        unit_text, "unit"
+    ) + _recorded_command_outputs(e2e_text, "e2e")
     audit["phase"] = "model"
     audit["calls"] = 0
     audit["verdict_gate_history"] = []
@@ -3844,6 +3954,24 @@ def audit_release(
             activity.STATE_COMPLETED,
             f"{len(diffs)} repository diff(s), {len(items)} task(s)",
         )
+    command_items = [
+        Item(
+            _command_output_key(entry["kind"], int(entry["index"])),
+            f"the output of the {entry['kind']} command "
+            f"{entry['command']!r} (exit {entry['exit_code']})",
+            str(entry["output"]),
+        )
+        for entry in command_entries
+    ]
+    fallback_items = []
+    if not any(entry["kind"] == "unit" for entry in command_entries):
+        fallback_items.append(
+            Item("units", "the unit suite results", unit_text)
+        )
+    if not any(entry["kind"] == "e2e" for entry in command_entries):
+        fallback_items.append(
+            Item("e2e", "the program e2e results", e2e_text)
+        )
     window = ContextWindow(
         [
             Item(
@@ -3851,8 +3979,8 @@ def audit_release(
                 "the release record",
                 observation_text,
             ),
-            Item("units", "the unit suite results", unit_text),
-            Item("e2e", "the program e2e results", e2e_text),
+            *command_items,
+            *fallback_items,
             *[
                 Item(
                     f"diff:{repo_id}",
@@ -3863,6 +3991,12 @@ def audit_release(
             ],
         ]
     )
+    material = _audit_material(window)
+    missing_outputs = _audit_missing_outputs(command_entries, material)
+    if missing_outputs:
+        return _audit_missing_tail_result(
+            layout, release, audit, missing_outputs, log
+        )
     model_name = project_model_name(layout.control)
     audit_window = _audit_window(settings, layout)
     native = _native_tool_supported(client)
@@ -3917,13 +4051,13 @@ def audit_release(
             )
         if native:
             initial = (
-                window.render()
+                material
                 + extra_context
                 + _AUDIT_NATIVE_INSTRUCTION
             )
         else:
             initial = (
-                window.render()
+                material
                 + text_ending
                 + extra_context
             )

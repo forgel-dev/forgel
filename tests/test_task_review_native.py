@@ -171,6 +171,7 @@ class ReviewDeclarationTest(unittest.TestCase):
                 "search_files",
                 "web_search",
                 "web_fetch",
+                "context_page",
                 "pass",
                 "fail",
             },
@@ -216,6 +217,12 @@ class ReviewDeclarationTest(unittest.TestCase):
         )
         self.assertIn(
             "url", tools["web_fetch"]["parameters"]["properties"]
+        )
+        self.assertIn(
+            "key", tools["context_page"]["parameters"]["properties"]
+        )
+        self.assertIn(
+            "page", tools["context_page"]["parameters"]["properties"]
         )
 
 
@@ -346,6 +353,78 @@ class TaskReviewNativeTest(unittest.TestCase):
             [{"requirement": "It is done", "verdict": "pass", "note": ""}],
         )
         self.assertEqual(review["blocking"], [])
+
+    def test_native_context_page_serves_a_failed_check_tail(self) -> None:
+        task = self._task()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        data = dict(task.get("result") or {})
+        data["qa"] = {
+            "status": "fail",
+            "runtime": "local",
+            "checks": [
+                {
+                    "criterion": "task test command",
+                    "command": "python -c fail",
+                    "verdict": "fail",
+                    "exit_code": 1,
+                    "output": body,
+                }
+            ],
+        }
+        update_task(self.layout, task["id"], result=data)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        from forgel import command_output
+
+        total = command_output.page_count(body)
+        tail = command_output.page(body, total)
+        judgements = [
+            {
+                "index": 1,
+                "supported": True,
+                "reason": "The recorded failing check supports it.",
+                "evidence": "the recorded failed check output",
+            }
+        ]
+        client = _NativeReviewerClient(
+            [
+                ModelReply(
+                    "",
+                    tool_calls=(
+                        ToolCall(
+                            "page-tail",
+                            "context_page",
+                            json.dumps(
+                                {
+                                    "key": "check-output:1",
+                                    "page": total,
+                                }
+                            ),
+                        ),
+                    ),
+                ),
+                _reviewer_fail(),
+            ],
+            [_gate_agree(findings=judgements)],
+        )
+        result = self._review(stored, client)
+
+        self.assertEqual(result.status, "fail")
+        initial = client.reviewer_requests[0][1].content
+        self.assertIn(command_output.page(body, 1), initial)
+        self.assertIn(tail, initial)
+        self.assertIn(f"{total} page(s)", initial)
+        self.assertIn("context_page", initial)
+        self.assertNotIn("-MIDDLE-MARKER-", initial)
+        page_reply = client.reviewer_requests[1][-1].content
+        self.assertIn(f"(page {total}/{total})", page_reply)
+        self.assertIn(tail, page_reply)
 
     def test_native_fail_records_findings_from_the_call_not_prose(
         self,

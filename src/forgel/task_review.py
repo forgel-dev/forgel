@@ -20,8 +20,17 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .artifacts import write_text
-from . import activity, contract, git_ops, prerelease, specs, verdict_gate
+from . import (
+    activity,
+    command_output,
+    contract,
+    git_ops,
+    prerelease,
+    specs,
+    verdict_gate,
+)
 from .config import Settings
+from .context_window import ContextWindow, Item
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -62,6 +71,7 @@ MAX_DIFF_CHARS = 16_000
 MAX_FILE_CHARS = 12_000
 MAX_QA_CHARS = 2_000
 REMOVAL_REASONS = {"removed", "replaced", "wrong"}
+REVIEW_ACTION_NAMES = RESEARCH_ACTIONS | {"context_page"}
 PUSH_RETRY_SECONDS = 60
 TEST_PATH = re.compile(
     r"(^|/)(tests?|spec|__tests__)/"
@@ -493,11 +503,118 @@ def test_removals(task: Mapping[str, Any]) -> list[dict[str, str]]:
     return removals
 
 
+def _failed_check_entries(
+    task: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """The task's failed checks with their complete stored output."""
+
+    result = dict(task.get("result") or {})
+    qa = result.get("qa") if isinstance(result.get("qa"), Mapping) else {}
+    entries: list[dict[str, Any]] = []
+    for position, item in enumerate(qa.get("checks") or [], 1):
+        if not isinstance(item, Mapping):
+            continue
+        verdict = str(item.get("verdict") or "").strip().lower()
+        exit_code = item.get("exit_code")
+        if verdict == "fail":
+            failed = True
+        elif verdict in {"pass", "review", "skipped"}:
+            failed = False
+        else:
+            try:
+                failed = exit_code is not None and int(exit_code) != 0
+            except (TypeError, ValueError):
+                failed = False
+        if not failed:
+            continue
+        output = str(item.get("output") or "")
+        command = str(
+            item.get("command") or item.get("criterion") or "check"
+        )
+        criterion = str(item.get("criterion") or command)
+        key = f"check-output:{position}"
+        title = (
+            f"the output of failed check {criterion!r} "
+            f"(command {command!r}, exit "
+            f"{exit_code if exit_code is not None else 'unknown'})"
+        )
+        entries.append(
+            {
+                "key": key,
+                "title": title,
+                "output": output,
+                "command": command,
+                "criterion": criterion,
+                "exit_code": exit_code,
+            }
+        )
+    return entries
+
+
+def _review_check_window(
+    task: Mapping[str, Any],
+) -> tuple[ContextWindow, list[dict[str, Any]]]:
+    entries = _failed_check_entries(task)
+    window = ContextWindow(
+        [
+            Item(entry["key"], entry["title"], entry["output"])
+            for entry in entries
+        ]
+    )
+    return window, entries
+
+
+def _review_material_text(window: ContextWindow) -> str:
+    keys = window.keys()
+    if not keys:
+        return "- none"
+    return "\n\n".join(window.section(key) for key in keys)
+
+
+def _review_missing_outputs(
+    entries: list[dict[str, Any]], material: str
+) -> list[str]:
+    missing: list[str] = []
+    for entry in entries:
+        output = str(entry.get("output") or "")
+        if not command_output.tail_withheld(output, material):
+            continue
+        missing.append(
+            command_output.missing_tail_message(
+                role="task reviewer material",
+                kind=f"failed check {entry['criterion']!r}",
+                command=str(entry["command"]),
+                exit_code=(
+                    entry["exit_code"]
+                    if entry["exit_code"] is not None
+                    else "unknown"
+                ),
+                output=output,
+            )
+        )
+    return missing
+
+
+def _review_page_text(
+    window: ContextWindow, key: Any, page: Any
+) -> str:
+    name = str(key or "")
+    try:
+        number = int(page or 1)
+    except (TypeError, ValueError):
+        number = 0
+    try:
+        return window.read(name, number)
+    except (KeyError, ValueError) as exc:
+        return f"cannot read that failed check output page: {exc}"
+
+
 def _review_prompt(
     layout: ProjectLayout,
     task: Mapping[str, Any],
     process_role: str = "reviewer",
     note: str = "",
+    check_window: ContextWindow | None = None,
 ) -> str:
     requirements = "\n".join(
         f"- {item}" for item in task.get("requirements", [])
@@ -571,6 +688,12 @@ def _review_prompt(
         )
         or "- none"
     )
+    window = (
+        check_window
+        if check_window is not None
+        else _review_check_window(task)[0]
+    )
+    failed_output = _review_material_text(window)
     detected = "\n".join(
         f"- {item}"
         for item in detected_test_removals(layout, task)
@@ -629,6 +752,9 @@ QA verdict: {qa.get('status', 'not run')} ({qa.get('runtime', 'n/a')})
 Acceptance checks:
 {check_lines}
 
+Failed check output:
+{failed_output}
+
 Test removals detected in the attributed commits:
 {detected}
 Developer justifications:
@@ -684,7 +810,11 @@ JSON text, tool-call markup or provider-specific function calls. When native
 tools are not available, reply with exactly one action per turn:
 {"action": "list_files", "path": ".", "repo_id": "main"}
 {"action": "read_file", "path": "README.md", "repo_id": "main"}
-When you have enough context, return the verdict object.
+When the material carries a failed check's output longer than one page, it
+names the output's key, its full size, its page count and how to request any
+page; request a page with the declared context_page action, and reading a
+page never runs the check again. When you have enough context, return the
+verdict object.
 
 Scope of responsibility:
 - Follow the project and repository instructions in the prompt. Repository
@@ -836,6 +966,20 @@ _REVIEW_RESEARCH_ACTIONS: tuple[Action, ...] = (
         "Fetch the readable text of one web page.",
         {"url": _text_schema("The page address.")},
         ("url",),
+    ),
+    Action(
+        "context_page",
+        "Read one page of a paged failed-check output from the stored "
+        "review material; read-only.",
+        {
+            "key": _text_schema(
+                "The paged item key named by the review material."
+            ),
+            "page": _integer_schema(
+                "The 1-based page number of that item."
+            ),
+        },
+        ("key", "page"),
     ),
 )
 
@@ -1368,8 +1512,9 @@ def _review_verdict_gate(
 def _native_review_instruction() -> str:
     return (
         "\n\nUse the declared native tools: call the declared read tools to "
-        "inspect the repository, then record the verdict by calling pass or "
-        "fail with the summary, requirements and blocking findings. Never "
+        "inspect the repository, call context_page to read any page of a "
+        "paged failed-check output, then record the verdict by calling pass "
+        "or fail with the summary, requirements and blocking findings. Never "
         "write an action or verdict as JSON text, tool-call markup or "
         "provider-specific function calls."
     )
@@ -1400,7 +1545,17 @@ def _review_observation(
     task: Mapping[str, Any],
     name: str,
     arguments: Mapping[str, Any],
+    check_window: ContextWindow | None = None,
 ) -> str:
+    if name == "context_page":
+        window = (
+            check_window
+            if check_window is not None
+            else _review_check_window(task)[0]
+        )
+        return _review_page_text(
+            window, arguments.get("key"), arguments.get("page")
+        )
     try:
         return execute_repo_action(
             layout,
@@ -1527,12 +1682,32 @@ def _run_task_review(
         )
     native = verdict_gate.supports_native_tools(client)
     tools = REVIEW_DECLARATION.tool_specs() if native else []
+    check_window, check_entries = _review_check_window(task)
+    prompt = _review_prompt(
+        layout, task, note=note, check_window=check_window
+    )
+    missing_outputs = _review_missing_outputs(check_entries, prompt)
+    if missing_outputs:
+        summary = "the task review is not verified: " + "; ".join(
+            missing_outputs
+        )
+        return _record_review(
+            ledger,
+            layout,
+            project,
+            task,
+            ReviewResult(
+                status="fail",
+                summary=summary,
+                blocking=list(missing_outputs),
+            ),
+            log,
+        )
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
         ModelMessage(
             "user",
-            _review_prompt(layout, task, note=note)
-            + (_native_review_instruction() if native else ""),
+            prompt + (_native_review_instruction() if native else ""),
         ),
     ]
     parsed: dict[str, Any] | None = None
@@ -1632,7 +1807,11 @@ def _run_task_review(
                         )
                     continue
                 observation = _review_observation(
-                    layout, task, action.name, action.arguments
+                    layout,
+                    task,
+                    action.name,
+                    action.arguments,
+                    check_window=check_window,
                 )
                 messages.append(
                     ModelMessage(
@@ -1672,24 +1851,43 @@ def _run_task_review(
             actions = [
                 item
                 for item in objects
-                if str(item.get("action", "")) in RESEARCH_ACTIONS
+                if str(item.get("action", "")) in REVIEW_ACTION_NAMES
             ]
             finals = [
                 item
                 for item in objects
-                if str(item.get("action", "")) not in RESEARCH_ACTIONS
+                if str(item.get("action", "")) not in REVIEW_ACTION_NAMES
             ]
             observations: list[str] = []
             for data in actions:
                 args = dict(data.get("action_args") or {})
-                for key in ("path", "repo_id"):
+                for key in (
+                    "path",
+                    "repo_id",
+                    "key",
+                    "page",
+                    "pattern",
+                    "glob",
+                    "query",
+                    "limit",
+                    "url",
+                    "offset",
+                ):
                     if key in data and key not in args:
                         args[key] = data[key]
+                name = str(data["action"])
+                if name == "context_page":
+                    observations.append(
+                        _review_page_text(
+                            check_window, args.get("key"), args.get("page")
+                        )
+                    )
+                    continue
                 try:
                     observation = execute_repo_action(
                         layout,
                         manifest_entries(layout),
-                        {"action": str(data["action"]), **args},
+                        {"action": name, **args},
                         actor="reviewer",
                         stage="review",
                         work="task",

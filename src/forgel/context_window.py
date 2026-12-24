@@ -78,12 +78,51 @@ class ContextWindow:
         )
         return "\n".join(lines)
 
-    def render(self, budget: int = 60_000) -> str:
-        """The first pages that fit, plus the manifest of everything."""
+    def _paged_block(self, key: str, item: Item) -> str:
+        """One item delivered whole, or as its first page and its tail page."""
 
+        total = item.pages
+        if total <= 1:
+            body = item.text or "(empty)"
+            return (
+                f"### {key} — {item.title} "
+                f"(page 1/1; {len(item.text)} chars, 1 page(s))\n{body}"
+            )
+        action = CONTEXT_ACTION.replace("<item key>", key)
+        return (
+            f"### {key} — {item.title} (page 1 of {total} and page "
+            f"{total} of {total} — the tail; {len(item.text)} chars, "
+            f"{total} page(s))\n"
+            f"{page_text(item.text, 1)}\n"
+            f"[page {total} of {total} — the tail]\n"
+            f"{page_text(item.text, total)}\n"
+            "[more output exists: request any page 1.."
+            f"{total} with {action} instead of running the command again]"
+        )
+
+    def render(
+        self,
+        budget: int = 60_000,
+        *,
+        tails: Iterable[str] = (),
+    ) -> str:
+        """The first pages that fit, plus the manifest of everything.
+
+        Items named in ``tails`` are delivered whole when they fit one page
+        and otherwise as their first page and their tail page with the way
+        to request every other page. They are always shown, so a required
+        command output never disappears from the material.
+        """
+
+        tail_keys = set(tails)
         parts = [self.manifest(), ""]
         used = 0
         for key, item in self._items.items():
+            if key in tail_keys:
+                block = self._paged_block(key, item)
+                parts.append(block)
+                used += len(block)
+                continue
             header = f"### {key} — {item.title} (page 1/{item.pages})"
             first = page_text(item.text, 1) if item.text else "(empty)"
             block = f"{header}\n{first}"

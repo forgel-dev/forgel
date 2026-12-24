@@ -30,9 +30,10 @@ reachable page by page. The behaviour is deterministic: the same input, the
 same repository state and the same deployment give the agent the same view and
 the same write outcome on every run.
 
-The engine's other roles — the planner, the requirements writer, independent QA,
-the reviewer, the release auditor and the product agent — receive their own
-material and are outside this statement.
+The engine's other roles — the planner, the requirements writer, independent QA
+and the product agent — receive their own material and are outside this
+statement. The command output that reaches the release auditor and the task
+reviewer is stated in section 6.
 
 ## The five areas at a glance
 
@@ -198,6 +199,32 @@ as it was:
 The same content on the same repository state gives the agent the same outcome
 on every run.
 
+## 6. Long command output in the release auditor's and task reviewer's material
+
+The release auditor's material and the task reviewer's material carry the
+complete output of a command recorded for the audit or of a task's failed check
+when that output fits one page. When the output is longer, the role receives it
+page by page: its first page, its tail page, and a statement of the output's
+full size, its page count and how to request any page. An output longer than one
+page is never presented to either role as one undivided block.
+
+Every part of the output, including the closing failure summary at its end, is
+obtainable by requesting pages. For a failing command recorded in the release
+audit's material, the record of that command points to the page carrying the
+end of its output, so the auditor reaches the failure without paging through the
+whole output first. Reading a page never runs the command again: the page is
+served from the retained complete output. The complete output of a failed
+command stays retained after the run, so a later audit pass over the same change
+set and a later review attempt of the same task still reach its tail without
+running the command again.
+
+When the tail of a long failed command's output is withheld from the release
+audit's material or from the task reviewer's material, the outcome is not
+treated as verified: it is reported as failed and the report names the missing
+tail instead of passing or skipping. This behaviour never depends on cutting
+command output at a character count or on losing its end; such a loss is a
+reported failure, never normal behaviour.
+
 ## Keeping this statement and the engine in agreement
 
 The five areas above are the whole of what this statement declares. The text is
@@ -210,5 +237,7 @@ observation stays stored and reachable page by page,
 a failed command's complete output stays retained, the handoff state never
 carries an observation that exceeds the context budget so an output larger than
 the context window never causes an endless handoff, recall reads observations
-page by page by character range, and a write is applied whole at every size
-while a write that cannot be applied fails with its cause.
+page by page by character range, a long command output reaches the release
+auditor and the task reviewer whole or page by page with every part reachable
+and a withheld tail reported as failed naming it, and a write is applied whole
+at every size while a write that cannot be applied fails with its cause.

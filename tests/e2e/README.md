@@ -142,6 +142,15 @@ A run in which the end is withheld, an observation larger than one page is
 handed whole or carried into the handoff state, or a handoff repeats is
 reported as failed with the broken property named, never as passed or skipped.
 
+The same scenario also drives the real task review and the real release audit
+with a real command producing the same long failure. It records the first page,
+the tail page and the manifest each role's material carries, the exact end text
+served when that role requests the stored tail page, and one command execution.
+Separately it withholds the tail from the reviewer's material and from the
+audit's material and records that each outcome is reported as failed naming the
+missing tail, never as passed or skipped; those cases also confirm the command
+runs once and the stored tail stays reachable on a later pass.
+
 ## Release session gate
 
 The fifth `e2e` command proves the whole release behaviour in one real

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from forgel import command_output
 from forgel.context_window import (
     CONTEXT_ACTION,
     PAGE_CHARS,
@@ -26,6 +27,20 @@ class ContextWindowTest(unittest.TestCase):
         third = window.read("big", 3)
         self.assertIn("page 3/3", third)
         self.assertTrue(third.endswith("x" * 10))
+
+    def test_named_tail_items_deliver_first_and_tail_with_the_manifest(
+        self,
+    ) -> None:
+        body = "BEGIN-" + "a" * 10_000 + "-MIDDLE-" + "b" * 10_000 + "-TAIL"
+        window = ContextWindow([Item("output:unit:1", "a check", body)])
+        rendered = window.render(tails=["output:unit:1"])
+        total = command_output.page_count(body)
+        self.assertIn(command_output.page(body, 1), rendered)
+        self.assertIn(command_output.page(body, total), rendered)
+        self.assertIn(f"{len(body)} chars", rendered)
+        self.assertIn(f"{total} page(s)", rendered)
+        self.assertIn("context_page", rendered)
+        self.assertNotIn("-MIDDLE-", rendered)
 
     def test_the_manifest_lists_every_item_under_a_tight_budget(self) -> None:
         window = ContextWindow(

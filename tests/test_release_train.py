@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from forgel import command_output
 from forgel import product
 from forgel import questions
 from forgel.artifacts import write_text
@@ -6363,6 +6364,192 @@ class ReleaseTrainTest(unittest.TestCase):
             "exit code 3",
         ):
             self.assertIn(marker, correction)
+
+    def test_a_long_failed_command_reaches_the_auditor_first_and_tail(
+        self,
+    ) -> None:
+        release, task = self._release()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        total = command_output.page_count(body)
+        self.assertGreater(total, 1)
+        units_text = "$ python3 -m unittest\nexit 1\n" + body
+        page_request = json.dumps(
+            {
+                "action": "context_page",
+                "key": "output:unit:1",
+                "page": total,
+            }
+        )
+        client = ScriptedModelClient(
+            [page_request, MINOR_AUDIT, GATE_AGREE]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                units_text,
+                [("python3 -m unittest", 1, body)],
+            ),
+        ) as unit_mock, patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        self.assertEqual(unit_mock.call_count, 1)
+        prompt = client.requests[0][1].content
+        first = command_output.page(body, 1)
+        tail = command_output.page(body, total)
+        self.assertIn(first, prompt)
+        self.assertIn(tail, prompt)
+        self.assertIn(f"{len(body)} chars", prompt)
+        self.assertIn(f"{total} page(s)", prompt)
+        self.assertIn('"output_key": "output:unit:1"', prompt)
+        self.assertIn(f'"output_pages": {total}', prompt)
+        self.assertIn(f'"tail_page": {total}', prompt)
+        self.assertIn("context_page", prompt)
+        self.assertNotIn("-MIDDLE-MARKER-", prompt)
+        self.assertNotIn(body, prompt)
+        page_reply = client.requests[1][-1].content
+        self.assertIn(f"(page {total}/{total})", page_reply)
+        self.assertIn(tail, page_reply)
+        self.assertIn("-TAIL-MARKER", page_reply)
+
+    def test_a_later_audit_pass_reaches_the_stored_tail_without_rerun(
+        self,
+    ) -> None:
+        release, task = self._release()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        total = command_output.page_count(body)
+        tail = command_output.page(body, total)
+        units_text = "$ python3 -m unittest\nexit 1\n" + body
+        page_request = json.dumps(
+            {
+                "action": "context_page",
+                "key": "output:unit:1",
+                "page": total,
+            }
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                units_text,
+                [("python3 -m unittest", 1, body)],
+            ),
+        ) as unit_mock, patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ) as e2e_mock:
+            first = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                _BrokenClient(),
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+            self.assertFalse(first)
+            self.assertEqual(unit_mock.call_count, 1)
+            client = ScriptedModelClient(
+                [page_request, MINOR_AUDIT, GATE_AGREE]
+            )
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        self.assertEqual(unit_mock.call_count, 1)
+        self.assertEqual(e2e_mock.call_count, 1)
+        prompt = client.requests[0][1].content
+        self.assertIn(command_output.page(body, 1), prompt)
+        self.assertIn(tail, prompt)
+        self.assertIn(f"{len(body)} chars", prompt)
+        self.assertIn(f"{total} page(s)", prompt)
+        self.assertIn(f'"tail_page": {total}', prompt)
+        page_reply = client.requests[1][-1].content
+        self.assertIn(f"(page {total}/{total})", page_reply)
+        self.assertIn(tail, page_reply)
+
+    def test_a_withheld_audit_tail_fails_the_audit_naming_it(self) -> None:
+        release, task = self._release()
+        body = (
+            "BEGIN-MARKER-"
+            + "Q" * 9_000
+            + "-MIDDLE-MARKER-"
+            + "R" * 9_000
+            + "-TAIL-MARKER"
+        )
+        total = command_output.page_count(body)
+        self.assertGreater(total, 1)
+        units_text = "$ python3 -m unittest\nexit 1\n" + body
+        client = ScriptedModelClient([])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                units_text,
+                [("python3 -m unittest", 1, body)],
+            ),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._audit_material",
+            side_effect=lambda window: window.render(),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertFalse(passed)
+        self.assertEqual(client.requests, [])
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "fail")
+        self.assertIn("missing tail", str(audit.get("summary") or ""))
+        self.assertIn(f"tail page {total} of {total}", str(audit.get("summary") or ""))
+        self.assertNotIn(stored.get("status"), {"ready", "tagged", "released"})
+        report = self.layout.artifact(
+            f"docs/program/releases/{release['id']}/audit.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("missing tail", report)
 
     def test_a_pass_while_the_result_records_a_blocking_finding_is_returned(
         self,

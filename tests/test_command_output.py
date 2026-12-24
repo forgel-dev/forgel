@@ -58,6 +58,33 @@ class PagingTest(unittest.TestCase):
         self.assertEqual(command_output.page_count(""), 1)
         self.assertEqual(command_output.page("", 1), "")
 
+    def test_the_closing_part_is_whole_when_it_fits_one_page(self) -> None:
+        short = "all of a short result"
+        self.assertEqual(command_output.closing_part(short), short)
+        self.assertFalse(
+            command_output.tail_withheld(short, f"material: {short}")
+        )
+
+    def test_a_withheld_tail_is_named_with_its_page(self) -> None:
+        total = command_output.page_count(self.body)
+        first_only = command_output.page(self.body, 1)
+        self.assertTrue(command_output.tail_withheld(self.body, first_only))
+        self.assertFalse(
+            command_output.tail_withheld(
+                self.body, command_output.page(self.body, total)
+            )
+        )
+        message = command_output.missing_tail_message(
+            role="release audit material",
+            kind="failed unit command",
+            command="python3 -m unittest",
+            exit_code=1,
+            output=self.body,
+        )
+        self.assertIn("missing tail", message)
+        self.assertIn(f"tail page {total} of {total}", message)
+        self.assertIn("python3 -m unittest", message)
+
 
 class PreservedArtifactTest(unittest.TestCase):
     def setUp(self) -> None:
