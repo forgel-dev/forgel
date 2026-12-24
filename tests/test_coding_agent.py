@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,7 @@ from forgel.ledger import Ledger
 from forgel.model import ModelReply, ScriptedModelClient, ToolCall
 from forgel.planner import plan_project
 from forgel.project_config import render_project_config
-from forgel.repo_tools import read_text_range
+from forgel.repo_tools import read_text_page
 from forgel.runtime_model import process_model
 from forgel.tasks import (
     create_task,
@@ -2212,20 +2213,63 @@ class CodingAgentTest(unittest.TestCase):
         self.assertEqual(stored["status"], "done")
         self.assertTrue((self.repo / "feature.py").exists())
 
-    def test_read_file_returns_large_files_without_slicing(self) -> None:
-        (self.repo / "big.py").write_text(
-            "x" * 10_000 + "\n", encoding="utf-8"
-        )
+    def test_a_working_read_is_bounded_to_one_page_and_complete(
+        self,
+    ) -> None:
+        body = "START-" + "x" * 10_000 + "-END"
+        (self.repo / "big.py").write_text(body, encoding="utf-8")
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
-        observation, _ = agent._execute(
-            self.layout,
-            self.repo,
-            {"action": "read_file", "path": "big.py"},
-            set(),
-        )
-        self.assertGreater(len(observation), 9_000)
+        chunks: dict[int, str] = {}
+        pages: list[str] = []
+        action: dict[str, object] = {
+            "action": "read_file",
+            "path": "big.py",
+        }
+        seen: set[int] = set()
+        while True:
+            observation, _ = agent._execute(
+                self.layout, self.repo, action, set()
+            )
+            pages.append(observation)
+            self.assertNotIn("line truncated", observation)
+            lines = observation.splitlines()
+            self.assertTrue(lines[0].startswith("sha256:"))
+            self.assertIn("lines 1-1 of 1", lines[1])
+            content = [
+                line
+                for line in lines[2:]
+                if not line.startswith("... ")
+            ]
+            self.assertLessEqual(
+                sum(len(line) for line in content)
+                + max(0, len(content) - 1),
+                PAGE_CHARS,
+            )
+            for line in content:
+                self.assertTrue(line.startswith("0001| "))
+                chunks[1] = chunks.get(1, "") + line[len("0001| "):]
+            match = re.search(r"page=(\d+)", observation)
+            if not match:
+                break
+            wanted = int(match.group(1))
+            self.assertNotIn(wanted, seen)
+            seen.add(wanted)
+            offset = re.search(r"offset=(\d+)", observation)
+            limit = re.search(r"limit=(\d+)", observation)
+            action = {
+                "action": "read_file",
+                "path": "big.py",
+                "page": wanted,
+            }
+            if offset:
+                action["offset"] = int(offset.group(1))
+            if limit:
+                action["limit"] = int(limit.group(1))
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(chunks[1], body)
+        self.assertTrue(chunks[1].endswith("-END"))
 
     def test_a_read_is_the_same_view_on_every_call(self) -> None:
         body = "a" * 250_000 + "END"
@@ -2240,6 +2284,8 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("lines 1-1 of 1", first)
         self.assertNotIn("line truncated", first)
         self.assertTrue(first.splitlines()[0].startswith("sha256:"))
+        self.assertRegex(first, r"page 1 of \d+")
+        self.assertIn("page=2", first)
         pages = (len(first) + PAGE_CHARS - 1) // PAGE_CHARS
         joined = ""
         for number in range(1, pages + 1):
@@ -2259,10 +2305,38 @@ class CodingAgentTest(unittest.TestCase):
             self.assertLessEqual(len(text), PAGE_CHARS)
             joined += text
         self.assertEqual(joined, first)
-        numbered = first.splitlines()[-1]
+        numbered = first.splitlines()[2]
         self.assertTrue(numbered.startswith("0001| "))
-        self.assertTrue(numbered.endswith("END"))
-        self.assertIn(body, first)
+        self.assertLessEqual(len(numbered), PAGE_CHARS)
+
+        seen: set[int] = set()
+        tail_parts: list[str] = []
+        page_action: dict[str, object] = dict(action)
+        while True:
+            observation, _ = agent._execute(
+                self.layout, self.repo, page_action, set()
+            )
+            lines = observation.splitlines()
+            content = [
+                line
+                for line in lines[2:]
+                if not line.startswith("... ")
+            ]
+            tail_parts = [line[len("0001| "):] for line in content]
+            match = re.search(r"page=(\d+)", observation)
+            if not match:
+                break
+            wanted = int(match.group(1))
+            self.assertNotIn(wanted, seen)
+            seen.add(wanted)
+            page_action = {
+                "action": "read_file",
+                "path": "one-line.txt",
+                "page": wanted,
+            }
+        self.assertEqual(tail_parts, [body[-len(tail_parts[0]):]])
+        self.assertTrue(body.endswith(tail_parts[0]))
+        self.assertTrue(tail_parts[0].endswith("END"))
 
     def test_prompt_observation_pages_a_long_one(self) -> None:
         observation = (
@@ -2359,27 +2433,67 @@ class CodingAgentTest(unittest.TestCase):
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
-        first, _ = agent._execute(
-            self.layout,
-            self.repo,
-            {"action": "read_file", "path": "big.txt"},
-            set(),
-        )
-        self.assertIn("lines 1-2000 of 2500", first)
-        self.assertIn("line 1999", first)
-        self.assertIn("offset=2001", first)
-        second, _ = agent._execute(
-            self.layout,
-            self.repo,
-            {
-                "action": "read_file",
-                "path": "big.txt",
-                "offset": 2001,
-            },
-            set(),
-        )
-        self.assertIn("lines 2001-2500 of 2500", second)
-        self.assertIn("line 2499", second)
+        action: dict[str, object] = {
+            "action": "read_file",
+            "path": "big.txt",
+        }
+        collected: dict[int, str] = {}
+        first = ""
+        seen: set[tuple[object, ...]] = set()
+        for _ in range(50):
+            observation, _ = agent._execute(
+                self.layout, self.repo, action, set()
+            )
+            if not first:
+                first = observation
+                self.assertIn("lines 1-", observation)
+                self.assertIn("of 2500 (page 1 of", observation)
+                self.assertNotIn("line 1999", observation)
+            lines_out = observation.splitlines()[2:]
+            content = [
+                line for line in lines_out if not line.startswith("... ")
+            ]
+            self.assertLessEqual(
+                sum(len(line) for line in content)
+                + max(0, len(content) - 1),
+                PAGE_CHARS,
+            )
+            for line in content:
+                number, _, text = line.partition("| ")
+                collected[int(number)] = (
+                    collected.get(int(number), "") + text
+                )
+            page = re.search(r"page=(\d+)", observation)
+            if page:
+                next_action: dict[str, object] = {
+                    "action": "read_file",
+                    "path": "big.txt",
+                    "page": int(page.group(1)),
+                }
+                offset = re.search(r"offset=(\d+)", observation)
+                limit = re.search(r"limit=(\d+)", observation)
+                if offset:
+                    next_action["offset"] = int(offset.group(1))
+                if limit:
+                    next_action["limit"] = int(limit.group(1))
+            else:
+                following = re.search(r"offset=(\d+)", observation)
+                if not following:
+                    break
+                next_action = {
+                    "action": "read_file",
+                    "path": "big.txt",
+                    "offset": int(following.group(1)),
+                }
+            marker = tuple(
+                sorted((key, str(value)) for key, value in next_action.items())
+            )
+            self.assertNotIn(marker, seen)
+            seen.add(marker)
+            action = next_action
+        self.assertEqual(sorted(collected), list(range(1, 2501)))
+        self.assertEqual(collected[1], "line 0")
+        self.assertEqual(collected[2500], "line 2499")
 
     def test_read_files_returns_every_requested_file(self) -> None:
         for index in range(25):
@@ -3106,7 +3220,7 @@ class CodingAgentTest(unittest.TestCase):
                     first, middle, tail = (
                         "BEGIN-FILE-",
                         "-MIDDLE-FILE-",
-                        "-TAIL-FILE",
+                        "page=2",
                     )
                 elif name == "search":
                     lines = ["needle BEGIN-SEARCH"]
@@ -3193,10 +3307,10 @@ class CodingAgentTest(unittest.TestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         expected = (
             f"sha256:{digest}\n"
-            + read_text_range(path, 1, 2000, display="pages.txt")
+            + read_text_page(path, 1, 2000, display="pages.txt", page=1)
         )
         pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
-        self.assertGreaterEqual(pages, 3)
+        self.assertGreaterEqual(pages, 2)
         responses = [
             json.dumps({"action": "read_file", "path": "pages.txt"}),
             json.dumps({"action": "list_files", "path": "."}),
@@ -3250,7 +3364,7 @@ class CodingAgentTest(unittest.TestCase):
             portion = page_text(expected, number)
             self.assertIn(portion, message)
             if number == pages:
-                self.assertTrue(portion.endswith("-TAIL-PAGES"))
+                self.assertIn("page=2", portion)
                 self.assertTrue(message.endswith(portion))
         transcript = self.layout.artifact(
             f"docs/program/agent/{task['id']}.transcript.jsonl"
@@ -3277,10 +3391,10 @@ class CodingAgentTest(unittest.TestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         expected = (
             f"sha256:{digest}\n"
-            + read_text_range(path, 1, 2000, display="native.txt")
+            + read_text_page(path, 1, 2000, display="native.txt", page=1)
         )
         pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
-        self.assertGreaterEqual(pages, 3)
+        self.assertGreaterEqual(pages, 2)
 
         class ToolClient:
             supports_tools = True
@@ -3368,23 +3482,25 @@ class CodingAgentTest(unittest.TestCase):
             + "r" * 9_000
             + "-MIDDLE-RECALL-"
             + "s" * 9_000
-            + "-RECALL-TAIL\n"
+            + "-RECALL-TAIL"
         )
-        path = self.repo / "recall.txt"
-        path.write_text(body, encoding="utf-8")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-        expected = (
-            f"sha256:{digest}\n"
-            + read_text_range(path, 1, 2000, display="recall.txt")
+        (self.repo / "emit.py").write_text(
+            f"print({body!r})\n", encoding="utf-8"
         )
-        recalled = f"step 1 [read_file]\n{expected}"
+        expected = f"exit code 0\n{body}\n"
+        recalled = f"step 1 [run]\n{expected}"
         total = len(recalled)
         pages = (total + PAGE_CHARS - 1) // PAGE_CHARS
         self.assertGreaterEqual(pages, 3)
         tail = "-RECALL-TAIL"
-        start = total - len(tail) + 1
+        start = total - len(tail)
         responses = [
-            json.dumps({"action": "read_file", "path": "recall.txt"}),
+            json.dumps(
+                {
+                    "action": "run",
+                    "command": [sys.executable, "emit.py"],
+                }
+            ),
             json.dumps({"action": "recall", "from": 1, "count": 1}),
             json.dumps(
                 {
@@ -3399,7 +3515,7 @@ class CodingAgentTest(unittest.TestCase):
             json.dumps(
                 {
                     "commit": [],
-                    "revert": ["recall.txt"],
+                    "revert": [],
                     "ignore": [],
                     "escalate": [],
                 }
@@ -3432,7 +3548,7 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn(f"{total} chars", ranged)
         self.assertIn(f"characters {start}..{total}", ranged)
         self.assertIn(tail, ranged)
-        self.assertTrue(ranged.endswith(tail))
+        self.assertTrue(ranged.rstrip("\n").endswith(tail))
         self.assertNotIn("-MIDDLE-RECALL-", ranged)
         self.assertIn("request any range with", ranged)
 

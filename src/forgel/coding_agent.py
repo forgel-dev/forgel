@@ -66,7 +66,7 @@ from .context_window import (
     page_text,
 )
 from .release_train import load_release
-from .repo_tools import READ_DEFAULT_LINES, read_text_range
+from .repo_tools import READ_DEFAULT_LINES, read_text_page
 from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
 
@@ -370,7 +370,7 @@ the next turn. `done` and `fail` end the turn and must be the last action.
 Do not emit tool-call markup, XML or provider-specific function calls; the
 runtime understands only the JSON actions below.
 {"action": "list_files", "path": "."}
-{"action": "read_file", "path": "relative/path", "offset": 1, "limit": 2000}
+{"action": "read_file", "path": "relative/path", "offset": 1, "limit": 2000, "page": 1}
 {"action": "read_files", "files": ["relative/path", {"path": "other/path", "offset": 40, "limit": 80}]}
 {"action": "search_files", "pattern": "text or POSIX extended regex", "path": ".", "glob": "*.py", "literal": false, "context": 2}
 {"action": "recall", "from": 1, "count": 5, "start": 1, "end": 8000}
@@ -1118,7 +1118,7 @@ class CodingAgent:
         self.ledger = ledger
         self.client = client
         self._allowed_scripts: set[str] = set()
-        self._read_cache: dict[tuple[str, str, str, str], str] = {}
+        self._read_cache: dict[tuple[str, str, str, str, str], str] = {}
         # The last sha256 the runtime returned to the agent for each file.
         # An edit or rewrite may rely on it instead of carrying the digest;
         # the runtime still compares the actual file before writing.
@@ -3453,6 +3453,7 @@ Files:
                     str(path),
                     str(action.get("offset", 1)),
                     str(action.get("limit", READ_DEFAULT_LINES)),
+                    str(action.get("page", 1)),
                     digest,
                 )
                 cached = self._read_cache.get(cache_key)
@@ -3460,11 +3461,12 @@ Files:
                     return cached, None
                 rendered = (
                     f"sha256:{digest}\n"
-                    + read_text_range(
+                    + read_text_page(
                         path,
                         action.get("offset", 1),
                         action.get("limit", READ_DEFAULT_LINES),
                         display=str(action.get("path") or ""),
+                        page=action.get("page", 1),
                     )
                 )
                 self._read_cache[cache_key] = rendered

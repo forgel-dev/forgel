@@ -48,12 +48,15 @@ TOOL_SPECS: list[dict[str, Any]] = [
         (
             "Read a text file. Returns line-numbered text and the file's "
             "sha256 prefix; pass that prefix to edit_file or write_file. "
-            "No line is cut; use offset and limit to read another range."
+            "A read returns at most one page of content and no line is cut; "
+            "when more exists the result names the next page and offset, "
+            "limit and page continue from it."
         ),
         {
             "path": {"type": "string"},
             "offset": {"type": "integer"},
             "limit": {"type": "integer"},
+            "page": {"type": "integer"},
             "reason": REASON,
         },
         ["path"],
@@ -62,7 +65,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "read_files",
         (
             "Read several files in one call. Each item is a path or an "
-            "object with path, offset and limit."
+            "object with path, offset, limit and page."
         ),
         {
             "files": {
@@ -76,6 +79,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
                                 "path": {"type": "string"},
                                 "offset": {"type": "integer"},
                                 "limit": {"type": "integer"},
+                                "page": {"type": "integer"},
                             },
                             "required": ["path"],
                         },

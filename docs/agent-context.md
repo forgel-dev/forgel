@@ -134,8 +134,8 @@ observation longer than one page is delivered to the working agent under
 section 4 as its first page, its tail page and a summary naming its full size,
 its page count and how to request any page, through the same standard pagination
 mechanism the product uses for its other paged contexts. Any page is requested
-without repeating the read, and all pages together equal the complete file
-content.
+without repeating the read, and all pages together equal the complete
+observation.
 
 Related inspection results are bounded too, and each says so where it is bounded:
 a repository listing stops after 200 entries, and a search returns at most 100

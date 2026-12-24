@@ -124,36 +124,6 @@ def _line_prefix(number: int) -> str:
     return f"{number:04d}| "
 
 
-def read_text_range(
-    path: Path,
-    offset: Any = 1,
-    limit: Any = READ_DEFAULT_LINES,
-    display: str = "",
-) -> str:
-    """Read a line range whole, with numbering and a continuation hint.
-
-    No character budget cuts a line: a long line is delivered in full. A
-    caller that delivers content page by page uses ``read_text_page`` on the
-    same range instead.
-    """
-
-    loaded = _read_range(path, offset, limit, display)
-    if isinstance(loaded, str):
-        return loaded
-    name, all_lines, total, start, end = loaded
-    numbered = [
-        _line_prefix(number) + all_lines[number - 1]
-        for number in range(start, end + 1)
-    ]
-    header = f"{name}: lines {start}-{end} of {total}"
-    footer = ""
-    if end < total:
-        footer = (
-            f"\n... use read_file with offset={end + 1} to continue"
-        )
-    return header + "\n" + "\n".join(numbered) + footer
-
-
 def _text_pages(
     all_lines: Sequence[str], start: int, end: int
 ) -> list[tuple[list[str], int, int]]:

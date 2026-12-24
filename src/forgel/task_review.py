@@ -798,6 +798,10 @@ _REVIEW_RESEARCH_ACTIONS: tuple[Action, ...] = (
                 "The first line to read, starting at 1."
             ),
             "limit": _integer_schema("How many lines to read."),
+            "page": _integer_schema(
+                "The page to read when the content spans pages; the "
+                "continuation of a read names the next page."
+            ),
         },
         ("path",),
     ),
