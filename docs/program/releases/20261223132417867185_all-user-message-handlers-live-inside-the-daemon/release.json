@@ -7,7 +7,7 @@
   "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
   "scope": {},
   "created_at": "2026-12-23T13:50:07+00:00",
-  "status": "failed",
+  "status": "finalizing",
   "tasks": [
     "20261223164610_restore-the-engine-unit-suite-to-green-a",
     "20261223232621_deliver-file-content-observations-whole-",
@@ -1134,10 +1134,6 @@
   "detail": "cannot read the published control state: git ls-remote failed: Connection closed by 140.82.121.3 port 22\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует.",
   "state_history": [
     {
-      "status": "finalizing",
-      "at": "2026-12-24T22:37:01+00:00"
-    },
-    {
       "status": "failed",
       "at": "2026-12-24T22:37:02+00:00"
     },
@@ -1332,6 +1328,10 @@
     {
       "status": "failed",
       "at": "2026-12-24T23:33:20+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-24T23:55:46+00:00"
     }
   ],
   "roadmap_entry": {
@@ -1340,7 +1340,7 @@
     "index": 1
   },
   "next_at": "2026-12-24T23:34:20+00:00",
-  "revision": 234,
+  "revision": 235,
   "error_retries": 0,
   "version_replacements": [
     {
