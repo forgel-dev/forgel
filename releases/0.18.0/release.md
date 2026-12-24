@@ -6,7 +6,7 @@
 - Release train: `20261223132417867185_all-user-message-handlers-live-inside-the-daemon`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.18.0
 
 ## Tasks
 
