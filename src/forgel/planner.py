@@ -34,12 +34,14 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model_output import json_objects, looks_like_tool_markup
 from .model_profiles import adapter_for
+from .context_window import ContextWindow, read_page
 from .native_tools import (
     Action,
     ActionDeclaration,
     DecisionRule,
     NATIVE_TOOL_INSTRUCTION,
     TOOL_MARKUP_INSTRUCTION,
+    context_page_action,
     run_decision,
 )
 from .project_config import e2e_enabled
@@ -60,7 +62,6 @@ from .providers.github_auth import GithubAuthError
 from .release_train import new_release_id, plan_release
 from .runtime_model import process_model
 from .repo_tools import (
-    MAX_READ_CHARS,
     RESEARCH_ACTIONS,
     RepoActionError,
     execute_repo_action,
@@ -237,6 +238,7 @@ def planner_declaration() -> ActionDeclaration:
         )
     ]
     actions.append(_PRODUCE_PLAN_ACTION)
+    actions.append(context_page_action())
     return questions.declaration(questions.PLANNER, actions)
 
 
@@ -860,7 +862,12 @@ Rules:
 """
 
 
-def _context(layout: ProjectLayout, project: Mapping[str, Any], ledger: Ledger) -> str:
+def _context(
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    ledger: Ledger,
+    observations: ContextWindow | None = None,
+) -> str:
     repos = manifest_entries(layout)
     repo_lines = "\n".join(
         f"- {entry['id']} ({entry.get('role', 'application')}), "
@@ -883,7 +890,7 @@ def _context(layout: ProjectLayout, project: Mapping[str, Any], ledger: Ledger) 
     recent_lines = "\n".join(
         f"- {item['title']} ({item.get('status')})" for item in recent
     ) or "- none"
-    project_context = build_context(layout, project, ledger)
+    project_context = build_context(layout, project, ledger, observations)
     return f"""Project: {project['name']} ({project['id']})
 Brief: {project.get('brief', '')}
 
@@ -1040,15 +1047,6 @@ def _parse_plan(
             }
         )
     return notes, items, repositories
-
-
-def _cap(text: str, limit: int = MAX_READ_CHARS) -> str:
-    if len(text) <= limit:
-        return text
-    return (
-        text[:limit]
-        + "\n... [truncated; use read_file with offset to read the rest]"
-    )
 
 
 def _tool_arguments(call: Any) -> tuple[dict[str, Any] | None, str]:
@@ -1580,6 +1578,7 @@ def plan_project(
     model_client = usage
     native = questions.native_supported(model_client)
     declaration = planner_declaration()
+    observations = ContextWindow([])
     from . import conversation as conversation_store
     repos = manifest_entries(layout)
     known = [str(entry["id"]) for entry in repos]
@@ -1610,7 +1609,8 @@ def plan_project(
             f"source of truth):\n{plan_goal}\n\n"
             f"Real conversation history:\n"
             f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
-            f"{intent_note}{scope_note}" + _context(layout, project, ledger)
+            f"{intent_note}{scope_note}"
+            + _context(layout, project, ledger, observations)
             + "\n\n" + question_instruction,
         ),
     ]
@@ -1731,6 +1731,20 @@ def plan_project(
                     )
                     continue
                 assert arguments is not None
+                if name == "context_page":
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            read_page(
+                                observations,
+                                arguments.get("key"),
+                                arguments.get("page"),
+                                label="observation",
+                            ),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
                 if name in RESEARCH_ACTIONS:
                     research = provider_for(
                         settings,
@@ -1751,9 +1765,15 @@ def plan_project(
                         )
                     except RepoActionError as exc:
                         observation = f"error: {exc}"
+                    delivered_observation = (
+                        observations.store(f"{name} observation", observation)
+                        if name in {"list_files", "search_files"}
+                        else observation
+                    )
                     messages.append(
                         ModelMessage(
-                            "tool", _cap(observation),
+                            "tool",
+                            delivered_observation,
                             tool_call_id=call_id,
                         )
                     )
@@ -1844,6 +1864,11 @@ def plan_project(
             messages.append(ModelMessage("user", correction))
             continue
         objects = json_objects(raw)
+        page_requests = [
+            item
+            for item in objects
+            if str(item.get("action", "")) == "context_page"
+        ]
         actions = [
             item
             for item in objects
@@ -1853,8 +1878,18 @@ def plan_project(
             item
             for item in objects
             if str(item.get("action", "")) not in RESEARCH_ACTIONS
+            and str(item.get("action", "")) != "context_page"
         ]
-        observations: list[str] = []
+        observation_texts: list[str] = []
+        for request in page_requests:
+            observation_texts.append(
+                read_page(
+                    observations,
+                    request.get("key"),
+                    request.get("page"),
+                    label="observation",
+                )
+            )
         research = provider_for(
             settings, project_model_name(layout.control), model_client
         )
@@ -1873,14 +1908,21 @@ def plan_project(
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
-            observations.append(observation)
-        if observations:
+            if str(action_data.get("action")) in {"list_files", "search_files"}:
+                observation_texts.append(
+                    observations.store(
+                        f"{action_data.get('action')} observation", observation
+                    )
+                )
+            else:
+                observation_texts.append(observation)
+        if observation_texts:
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(
                     "user",
                     "Observations:\n"
-                    + "\n\n".join(_cap(item) for item in observations)
+                    + "\n\n".join(observation_texts)
                     + "\n\nReply with another action or the final plan "
                     "JSON object.",
                 )
@@ -1969,7 +2011,7 @@ def plan_project(
                 )
                 break
             except PlanningError as exc:
-                if not observations:
+                if not observation_texts:
                     messages.append(
                         ModelMessage("assistant", raw.strip())
                     )
@@ -1985,7 +2027,7 @@ def plan_project(
                     )
                 )
                 continue
-        if not actions:
+        if not actions and not page_requests:
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(

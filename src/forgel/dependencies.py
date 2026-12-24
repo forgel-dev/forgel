@@ -18,10 +18,17 @@ from typing import Any, Callable, Mapping, Sequence
 
 from .instructions import instruction_context
 from . import activity
+from .context_window import ContextWindow, read_page
 from .layout import ProjectLayout
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
 from .model_output import json_objects
-from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    DecisionRule,
+    context_page_action,
+    run_decision,
+)
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RepoActionError, execute_repo_action
 
@@ -162,6 +169,7 @@ def dependency_declaration() -> ActionDeclaration:
                 },
                 ["path"],
             ),
+            context_page_action(),
             Action(
                 DEPENDENCY_DECISION,
                 "Report the resolved mode, interface, docs, evidence and stub "
@@ -418,6 +426,7 @@ def investigate(
     )
     native = _native_supported(client)
     declaration = dependency_declaration()
+    observations = ContextWindow([])
     target = str(intent.get("title") or spec.get("title") or "")
     messages = [
         ModelMessage(
@@ -484,8 +493,15 @@ def investigate(
         missing = _missing_required(declaration, name, args)
         if missing:
             return f"call failed: {missing}"
+        if name == "context_page":
+            return read_page(
+                observations,
+                args.get("key"),
+                args.get("page"),
+                label="observation",
+            )
         try:
-            return execute_repo_action(
+            observation = execute_repo_action(
                 layout,
                 repos,
                 {"action": name, **args},
@@ -495,6 +511,9 @@ def investigate(
             )
         except RepoActionError as exc:
             return f"error: {exc}"
+        if name in {"list_files", "search_files"}:
+            return observations.store(f"{name} observation", observation)
+        return observation
 
     try:
         result = run_decision(

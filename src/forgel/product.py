@@ -20,6 +20,7 @@ from . import questions as question_store
 from . import tasks
 from .artifacts import write_json, write_text
 from .config import Settings
+from .context_window import ContextWindow, read_page
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
@@ -30,6 +31,7 @@ from .native_tools import (
     NATIVE_TOOL_INSTRUCTION,
     ParsedAction,
     TOOL_MARKUP_INSTRUCTION,
+    context_page_action,
 )
 from .program_manifest import entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
@@ -284,6 +286,7 @@ def product_declaration() -> ActionDeclaration:
         )
     ]
     actions.extend([_UPDATE_PRODUCT_ACTION, _SIZE_REQUEST_ACTION])
+    actions.append(context_page_action())
     return question_store.declaration(question_store.PRODUCT, actions)
 
 
@@ -1474,6 +1477,7 @@ class _ProductTurn:
         self.repos = repos
         self._provider = provider
         self._research: Any = None
+        self.observations = ContextWindow([])
         self.sizing_digest = sizing_digest
         self.goal = goal
         self.conversation = conversation
@@ -1494,11 +1498,18 @@ class _ProductTurn:
         return self._research
 
     def execute(self, name: str, arguments: Mapping[str, Any]) -> str:
+        if name == "context_page":
+            return read_page(
+                self.observations,
+                arguments.get("key"),
+                arguments.get("page"),
+                label="observation",
+            )
         if name in RESEARCH_ACTIONS:
             payload = dict(arguments)
             payload["action"] = name
             try:
-                return execute_repo_action(
+                observation = execute_repo_action(
                     self.layout,
                     self.repos,
                     payload,
@@ -1509,6 +1520,11 @@ class _ProductTurn:
                 )
             except RepoActionError as exc:
                 raise _ActionError(str(exc)) from exc
+            if name in {"list_files", "search_files"}:
+                return self.observations.store(
+                    f"{name} observation", observation
+                )
+            return observation
         if name == UPDATE_PRODUCT:
             return self._update(arguments)
         if name == SIZE_REQUEST:

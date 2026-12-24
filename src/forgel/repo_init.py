@@ -17,8 +17,15 @@ from typing import Any, Callable, Mapping
 
 from . import command_output, test_wrapper, watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
+from .context_window import ContextWindow, read_page
 from .model import ModelClient, ModelError, ModelMessage
-from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    DecisionRule,
+    context_page_action,
+    run_decision,
+)
 from .repo_tools import READ_DEFAULT_LINES, read_text_page
 
 SKIP_DIRS = {
@@ -172,6 +179,7 @@ def repo_init_declaration() -> ActionDeclaration:
                 },
                 ["command"],
             ),
+            context_page_action(),
             Action(
                 "done",
                 "Finish repository initialization with the test commands that "
@@ -242,6 +250,7 @@ class RepoInitAgent:
         self.log = log
         self.outputs = outputs
         self._valid: set[str] = set()
+        self._observations = ContextWindow([])
 
     def commands(
         self,
@@ -254,6 +263,7 @@ class RepoInitAgent:
         if self.client is None:
             return []
         self._valid = set()
+        self._observations = ContextWindow([])
         repo = repo.resolve()
         if not repo.is_dir():
             return []
@@ -297,6 +307,13 @@ class RepoInitAgent:
             missing = _missing_required(declaration, name, arguments)
             if missing:
                 return f"call failed: {missing}"
+            if name == "context_page":
+                return read_page(
+                    self._observations,
+                    arguments.get("key"),
+                    arguments.get("page"),
+                    label="observation",
+                )
             return self._execute(
                 repo, {"action": name, **dict(arguments)}, allow_write=allow_write
             )
@@ -337,13 +354,16 @@ class RepoInitAgent:
         allow_write: bool,
         preset: str,
     ) -> str:
+        tree = self._observations.store(
+            f"repository listing: {repo_id}", self._tree(repo)
+        )
         return (
             f"Repository: {repo_id} at {repo}\n"
             f"New repository: {'yes' if allow_write else 'no'}\n"
             f"Preset: {preset or 'none'}\n"
             f"Writable: {'yes' if allow_write else 'no'}\n\n"
             "Files:\n"
-            f"{self._tree(repo)}\n\n"
+            f"{tree}\n\n"
             "Establish and run the test command or commands now."
         )
 
@@ -359,9 +379,18 @@ class RepoInitAgent:
                     relative = path.relative_to(repo).as_posix()
                 except ValueError:
                     continue
+                if relative == "docs/program" or relative.startswith(
+                    "docs/program/"
+                ):
+                    continue
+                if (
+                    name.startswith(".env")
+                    or name in {"id_rsa", "id_ed25519"}
+                    or name.endswith((".pem", ".key", ".pyc", ".sqlite3",
+                                      ".sqlite"))
+                ):
+                    continue
                 paths.append(relative)
-                if len(paths) >= 300:
-                    return "\n".join(paths) + "\n..."
         return "\n".join(paths) or "(empty)"
 
     def _execute(
@@ -374,7 +403,9 @@ class RepoInitAgent:
         kind = str(action.get("action") or "").strip()
         try:
             if kind == "list_files":
-                return self._tree(repo)
+                return self._observations.store(
+                    "repository listing", self._tree(repo)
+                )
             if kind == "read_file":
                 path = self._path(repo, action.get("path"))
                 if not path.is_file():

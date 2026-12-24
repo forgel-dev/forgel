@@ -486,6 +486,19 @@ judging request is never evidence about the call it judges.
 model calls and the tokens the provider reported, including the share it served
 from its cache.
 
+**Complete inspection observations.** Every observation a role receives from
+inspecting a project — the repository listing, search results and file content
+— is delivered whole when it fits one page and otherwise page by page: its
+first page and its tail page together with a manifest naming its full size, its
+page count and how to request any page. Requesting a page serves that part of
+the stored observation without repeating the inspection, and the complete
+observation stays available for the run, so every part including the end is
+obtainable. A repository listing returns every entry in the inspected scope and
+a search returns every match; neither stops after a fixed number of entries or
+matches, and no matching line is cut to a fixed number of characters. This
+holds for every role that inspects a project, whether it carries out the work
+or inspects it read-only.
+
 ### Acceptance
 
 Delivery of this area is judged by reading, and is accepted when a reader can
@@ -505,7 +518,11 @@ confirm each of the following from the text above:
   controlling agent, not blamed on the task, with the recorded state still
   saying where the run stopped so recovery is decided from it;
 - the recorded cost is the number of model calls and the reported tokens,
-  including the share served from cache.
+  including the share served from cache;
+- every inspection observation reaches every role that inspects a project whole
+  or page by page with the end obtainable, without a fixed entry, match or
+  character cut hiding part of it, and requesting a page serves the stored
+  observation without repeating the inspection.
 
 ## 4. Release advance
 

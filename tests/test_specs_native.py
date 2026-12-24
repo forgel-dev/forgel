@@ -159,6 +159,7 @@ class RequirementsWriterNativeTest(SpecsNativeCase):
                 "search_files",
                 "web_search",
                 "web_fetch",
+                "context_page",
                 questions.QUESTION_CAPABILITY,
             ],
         )

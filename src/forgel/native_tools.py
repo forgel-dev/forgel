@@ -79,6 +79,31 @@ class Action:
         }
 
 
+def context_page_action(
+    description: str = (
+        "Read any page of a paged observation or context item named by its "
+        "manifest; reading a page never repeats the inspection."
+    ),
+) -> Action:
+    """The standard action that requests any page of paged material."""
+
+    return Action(
+        "context_page",
+        description,
+        {
+            "key": {
+                "type": "string",
+                "description": "The item key named by the manifest.",
+            },
+            "page": {
+                "type": "integer",
+                "description": "The 1-based page number to read.",
+            },
+        },
+        ["key", "page"],
+    )
+
+
 @dataclass(frozen=True)
 class ParsedAction:
     """An action object read from a structured free-text answer."""

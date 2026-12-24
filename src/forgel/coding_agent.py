@@ -4025,10 +4025,17 @@ Files:
             relative = path.relative_to(repo)
             if any(part in SKIP_PARTS for part in relative.parts):
                 continue
+            relative_text = relative.as_posix()
+            if relative_text == "docs/program" or relative_text.startswith(
+                "docs/program/"
+            ):
+                continue
             if path.name.endswith((".pyc", ".sqlite3", ".sqlite")):
                 continue
+            if _is_secret_name(path.name):
+                continue
             suffix = "/" if path.is_dir() else ""
-            lines.append(relative.as_posix() + suffix)
+            lines.append(relative_text + suffix)
         return "\n".join(lines) or "(empty repository)"
 
     @staticmethod

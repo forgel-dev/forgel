@@ -1374,7 +1374,7 @@ def _window(
         for path in sorted(escalations.glob("*.md"))[-5:]:
             text = _read(path)
             if text.strip():
-                blocks.append(f"--- {path.name} ---\n{text[:4_000]}")
+                blocks.append(f"--- {path.name} ---\n{text}")
         if blocks:
             items.append(
                 Item(
@@ -1537,6 +1537,8 @@ def _native_observation(
         watchdog.diagnoser_from(client),
     )
     log(f"[controller] {stage}: {action.name}")
+    if action.name in {"list_files", "search_files"}:
+        return window.store(f"{action.name} observation", observation)
     return observation
 
 
@@ -1926,6 +1928,10 @@ def decide(
                 runner,
                 watchdog.diagnoser_from(client),
             )
+            if tool in {"list_files", "search_files"}:
+                observation = window.store(
+                    f"{tool} observation", observation
+                )
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(

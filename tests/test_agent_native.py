@@ -31,7 +31,6 @@ FORBIDDEN_CHAT_ACTIONS = {
     "delete_file",
     "done",
     "bash",
-    "context_page",
     "continue",
     "finish",
     "rework",
@@ -189,7 +188,8 @@ class AgentNativeTest(unittest.TestCase):
         )
         names = {tool["function"]["name"] for tool in tools}
         self.assertEqual(
-            names, set(AGENT_ACTIONS) | set(RESEARCH_ACTIONS)
+            names,
+            set(AGENT_ACTIONS) | set(RESEARCH_ACTIONS) | {"context_page"},
         )
         self.assertNotIn("file_changes", names)
         self.assertTrue(names.isdisjoint(FORBIDDEN_CHAT_ACTIONS))

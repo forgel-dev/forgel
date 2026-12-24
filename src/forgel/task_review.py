@@ -810,11 +810,11 @@ JSON text, tool-call markup or provider-specific function calls. When native
 tools are not available, reply with exactly one action per turn:
 {"action": "list_files", "path": ".", "repo_id": "main"}
 {"action": "read_file", "path": "README.md", "repo_id": "main"}
-When the material carries a failed check's output longer than one page, it
-names the output's key, its full size, its page count and how to request any
-page; request a page with the declared context_page action, and reading a
-page never runs the check again. When you have enough context, return the
-verdict object.
+When the material carries a failed check's output or an inspection observation
+longer than one page, it names the item's key, its full size, its page count
+and how to request any page; request a page with the declared context_page
+action, and reading a page never runs the check or the inspection again. When
+you have enough context, return the verdict object.
 
 Scope of responsibility:
 - Follow the project and repository instructions in the prompt. Repository
@@ -969,8 +969,8 @@ _REVIEW_RESEARCH_ACTIONS: tuple[Action, ...] = (
     ),
     Action(
         "context_page",
-        "Read one page of a paged failed-check output from the stored "
-        "review material; read-only.",
+        "Read one page of a paged failed-check output or inspection "
+        "observation from the stored review material; read-only.",
         {
             "key": _text_schema(
                 "The paged item key named by the review material."
@@ -1557,7 +1557,7 @@ def _review_observation(
             window, arguments.get("key"), arguments.get("page")
         )
     try:
-        return execute_repo_action(
+        observation = execute_repo_action(
             layout,
             manifest_entries(layout),
             {"action": name, **dict(arguments)},
@@ -1569,6 +1569,12 @@ def _review_observation(
         )
     except RepoActionError as exc:
         return f"error: {exc}"
+    if name in {"list_files", "search_files"}:
+        window = (
+            check_window if check_window is not None else ContextWindow([])
+        )
+        return window.store(f"{name} observation", observation)
+    return observation
 
 
 def _review_correction_message(
@@ -1876,26 +1882,13 @@ def _run_task_review(
                     if key in data and key not in args:
                         args[key] = data[key]
                 name = str(data["action"])
-                if name == "context_page":
-                    observations.append(
-                        _review_page_text(
-                            check_window, args.get("key"), args.get("page")
-                        )
-                    )
-                    continue
-                try:
-                    observation = execute_repo_action(
-                        layout,
-                        manifest_entries(layout),
-                        {"action": name, **args},
-                        actor="reviewer",
-                        stage="review",
-                        work="task",
-                        work_id=str(task.get("id") or ""),
-                        title=str(task.get("title") or ""),
-                    )
-                except RepoActionError as exc:
-                    observation = f"error: {exc}"
+                observation = _review_observation(
+                    layout,
+                    task,
+                    name,
+                    args,
+                    check_window=check_window,
+                )
                 observations.append(observation)
             if observations:
                 messages.append(ModelMessage("assistant", raw.strip()))

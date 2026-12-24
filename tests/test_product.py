@@ -1115,6 +1115,7 @@ class ProductNativeToolTest(unittest.TestCase):
                 "web_fetch",
                 product.UPDATE_PRODUCT,
                 product.SIZE_REQUEST,
+                "context_page",
                 questions.QUESTION_CAPABILITY,
             ],
         )
@@ -1124,10 +1125,11 @@ class ProductNativeToolTest(unittest.TestCase):
             | {
                 product.UPDATE_PRODUCT,
                 product.SIZE_REQUEST,
+                "context_page",
                 questions.QUESTION_CAPABILITY,
             },
         )
-        for foreign in ("runtime", "roadmap", "context_page", "write_file"):
+        for foreign in ("runtime", "roadmap", "write_file"):
             self.assertNotIn(foreign, names)
 
         client = _ToolClient(

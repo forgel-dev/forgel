@@ -182,5 +182,45 @@ class ContextWindow:
             f"### {key} — {item.title} (page {page}/{item.pages})\n{text}"
         )
 
+    def deliver(self, key: str, title: str, text: str) -> str:
+        """Store one named observation and return it whole or page by page.
+
+        Whole when it fits one page; otherwise its first page and its tail
+        page with a manifest naming its full size, its page count and how
+        to request any page.
+        """
+
+        item = Item(key, title, text)
+        self._items[key] = item
+        if item.pages <= 1:
+            return text
+        return self.section(key)
+
+    def store(self, title: str, text: str, prefix: str = "obs") -> str:
+        """Store an observation under the next free key and deliver it."""
+
+        index = 1
+        while f"{prefix}-{index}" in self._items:
+            index += 1
+        return self.deliver(f"{prefix}-{index}", title, text)
+
     def has(self, key: str) -> bool:
         return key in self._items
+
+
+def read_page(
+    window: ContextWindow, key: object, page: object, label: str = "context"
+) -> str:
+    """One requested page of a stored item, or an error naming the cause."""
+
+    name = str(key or "").strip()
+    if not name:
+        return "error: context_page needs the key from the manifest"
+    try:
+        number = int(page)
+    except (TypeError, ValueError):
+        number = 0
+    try:
+        return window.read(name, number)
+    except (KeyError, ValueError) as exc:
+        return f"cannot read that {label} page: {exc}"

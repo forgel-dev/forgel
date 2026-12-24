@@ -923,9 +923,10 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
   release advance, each with the acceptance by which its delivery is judged.
 - [docs/agent-context.md](docs/agent-context.md) — what the agent that works a
   task is shown and may write: the bounds on its instructions, its conversation
-  history and a file it reads, page-by-page delivery of any long single-step
-  observation (command output, file content, search results) with its first and
-  tail page and a manifest, paginated recall by character range, the handoff
+  history and a file it reads, complete or page-by-page delivery of every
+  inspection observation (repository listing, search results, file content) and
+  command output to every inspecting role with its first and tail page, a
+  manifest and the end obtainable, paginated recall by character range, the handoff
   state bounded by the context budget, the size a write may reach, and what the
   agent is told at each boundary.
 

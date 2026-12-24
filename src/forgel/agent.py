@@ -34,6 +34,7 @@ from . import (
 )
 from .artifacts import write_text
 from .config import Settings
+from .context_window import ContextWindow, read_page
 from .documents import created_after, initialized_at, is_current
 from .instructions import instruction_context
 from .layout import ProjectLayout
@@ -45,7 +46,6 @@ from .release_train import discover_base, list_releases
 from .runtime_model import process_model
 from .work_state import render as render_work_state
 from .repo_tools import (
-    MAX_READ_CHARS,
     RESEARCH_ACTIONS,
     RepoActionError,
     execute_repo_action,
@@ -58,7 +58,12 @@ from .model import (
     ModelMessage,
     project_model_name,
 )
-from .native_tools import Action, ActionDeclaration, ParsedAction
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    ParsedAction,
+    context_page_action,
+)
 from .preemption import RequestInterrupted
 
 CONVERSATION_DIR = ".forgel"
@@ -70,8 +75,6 @@ HISTORY_VISIBLE_TURNS = 6
 HISTORY_TURN_CHARS = 4_000
 HISTORY_SUMMARY_CHARS = 6_000
 MAX_CONTEXT_CHARS = 24_000
-OVERVIEW_DOC_CHARS = 4_000
-OVERVIEW_TOTAL_CHARS = 14_000
 GENERIC_SKIP_DIRS = {
     ".git",
     ".forgel",
@@ -1275,6 +1278,7 @@ def chat_declaration(change_proposals: bool = False) -> ActionDeclaration:
             RESEARCH_ACTION_SPECS.items()
         )
     )
+    actions.append(context_page_action())
     if change_proposals:
         actions.append(FILE_CHANGES_ACTION)
     return ActionDeclaration(actions)
@@ -1501,31 +1505,22 @@ def _unsafe_name(relative: str) -> bool:
     )
 
 
-def _workspace_tree(root: Path, limit: int = 80) -> str:
+def _workspace_tree(root: Path) -> str:
     files = [
-        item for item in _repo_files(root) if not _unsafe_name(item)
+        item
+        for item in _repo_files(root)
+        if not _unsafe_name(item)
+        and item != "docs/program"
+        and not item.startswith("docs/program/")
     ]
-    lines = files[:limit]
-    if len(files) > limit:
-        lines.append("...")
-    return "\n".join(lines)
+    return "\n".join(files)
 
 
-def _doc_excerpt(path: Path, limit: int) -> str:
+def _doc_excerpt(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8")
     except OSError:
         return ""
-    if len(text) <= limit:
-        return text
-    headings = [
-        line for line in text.splitlines() if re.match(r"^#{1,3} ", line)
-    ]
-    return (
-        text[:limit]
-        + "\n... [truncated; document headings] ...\n"
-        + "\n".join(headings[:80])
-    )
 
 
 def _repository_overview(
@@ -1558,15 +1553,11 @@ def _repository_overview(
         if path.is_file():
             documents.append(path)
     parts: list[str] = []
-    budget = OVERVIEW_TOTAL_CHARS
     for path in documents:
-        if budget <= 0:
-            break
         relative = path.relative_to(root).as_posix()
-        excerpt = _doc_excerpt(path, min(OVERVIEW_DOC_CHARS, budget))
+        excerpt = _doc_excerpt(path)
         if not excerpt:
             continue
-        budget -= len(excerpt)
         parts.append(f"--- {relative} ---\n{excerpt}")
     return "\n\n".join(parts)
 
@@ -1602,6 +1593,7 @@ def build_context(
     layout: ProjectLayout,
     project: Mapping[str, Any],
     ledger: Ledger,
+    observations: ContextWindow | None = None,
 ) -> str:
     """Build a human-facing context from project documents and current work."""
 
@@ -1725,6 +1717,8 @@ def build_context(
 
     overview = _repository_overview(layout, repos)
     if overview:
+        if observations is not None:
+            overview = observations.store("project documents", overview)
         parts.append("Project documents:\n" + overview)
 
     decisions_path = layout.artifact("docs/program/decisions.md")
@@ -1739,6 +1733,10 @@ def build_context(
     if main_id:
         tree = _workspace_tree(layout.repo_path(main_id))
         if tree:
+            if observations is not None:
+                tree = observations.store(
+                    f"repository listing: {main_id}", tree
+                )
             parts.append("Files:\n" + tree)
 
     context = "\n\n".join(parts)
@@ -1920,7 +1918,7 @@ def _repo_map(
     return "\n".join(lines) or "- none"
 
 
-def _cap(text: str, limit: int = MAX_READ_CHARS) -> str:
+def _cap(text: str, limit: int = 0) -> str:
     """Kept for callers; instructions and context are never cut."""
 
     return text
@@ -2579,6 +2577,7 @@ class ProjectAgent:
         # One optional observer of the answer's text while it is written.
         self.on_text: Callable[[str, bool], None] | None = None
         self._emitted = False
+        self._observations = ContextWindow([])
 
     def _stopped(self) -> None:
         """Stop here when the caller of a live session interrupted us."""
@@ -3055,6 +3054,10 @@ class ProjectAgent:
             repo=repo,
             state="failed" if failure else "completed",
         )
+        if action_name in {"list_files", "search_files"}:
+            return self._observations.store(
+                f"{action_name} observation", observation
+            )
         return observation
 
     def _finish_answer(
@@ -3319,6 +3322,20 @@ class ProjectAgent:
                     continue
                 name = action.name
                 args = dict(action.arguments)
+                if name == "context_page":
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            read_page(
+                                self._observations,
+                                args.get("key"),
+                                args.get("page"),
+                                label="observation",
+                            ),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
                 if name in RESEARCH_ACTIONS:
                     observation = self._research_step(
                         layout, repos, name, args, actor, session
@@ -3442,7 +3459,10 @@ class ProjectAgent:
         )
         if classification == "answer" and not open_question:
             classification = "product_request"
-        context = build_context(layout, project, self.ledger)
+        self._observations = ContextWindow([])
+        context = build_context(
+            layout, project, self.ledger, self._observations
+        )
         history_text = self._session_history(
             layout, session, native=native
         )
@@ -3585,6 +3605,11 @@ class ProjectAgent:
                     )
                 )
                 continue
+            page_requests = [
+                item
+                for item in objects
+                if str(item.get("action", "")) == "context_page"
+            ]
             actions = [
                 item
                 for item in objects
@@ -3594,9 +3619,23 @@ class ProjectAgent:
                 item
                 for item in objects
                 if str(item.get("action", "")) not in RESEARCH_ACTIONS
+                and str(item.get("action", "")) != "context_page"
             ]
-            if actions:
+            if actions or page_requests:
                 observations: list[str] = []
+                for data in page_requests:
+                    args = dict(data.get("action_args") or {})
+                    for key in ("key", "page"):
+                        if key in data and key not in args:
+                            args[key] = data[key]
+                    observations.append(
+                        read_page(
+                            self._observations,
+                            args.get("key"),
+                            args.get("page"),
+                            label="observation",
+                        )
+                    )
                 for data in actions:
                     self._stopped()
                     args = dict(data.get("action_args") or {})

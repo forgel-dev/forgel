@@ -21,7 +21,12 @@ from . import (
     requirements as requirements_doc,
 )
 from .artifacts import write_text
-from .context_window import CONTEXT_ACTION, ContextWindow, Item
+from .context_window import (
+    CONTEXT_ACTION,
+    ContextWindow,
+    Item,
+    read_page,
+)
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .model_output import json_objects, looks_like_tool_markup
@@ -37,6 +42,7 @@ from .native_tools import (
     DecisionRule,
     NATIVE_TOOL_INSTRUCTION,
     TOOL_MARKUP_INSTRUCTION,
+    context_page_action,
     run_decision,
 )
 from .program_manifest import entries as manifest_entries
@@ -49,7 +55,6 @@ from .runtime_model import (
     requirement_problems as implementation_problems,
 )
 
-MAX_SPEC_CHARS = 12_000
 MAX_WORK_PACKAGE_ACCEPTANCE = 4
 SPEC_KEYS = {
     "problem",
@@ -161,6 +166,7 @@ def requirements_writer_declaration() -> ActionDeclaration:
             _RESEARCH_ACTION_SPECS.items()
         )
     ]
+    actions.append(context_page_action())
     return question_store.declaration(
         question_store.REQUIREMENTS_WRITER, actions
     )
@@ -968,7 +974,7 @@ def _context(
         )
     except RepoActionError as exc:
         tree = f"(file tree unavailable: {exc})"
-    return tree[:MAX_SPEC_CHARS]
+    return tree
 
 
 def _looks_like_tool_markup(text: str) -> bool:
@@ -1173,6 +1179,7 @@ def write_task_spec(
         )
     native = question_store.native_supported(client)
     declaration = requirements_writer_declaration()
+    observation_window = ContextWindow([])
     if native:
         question_instruction = (
             "The allowed actions are declared natively: inspect the "
@@ -1212,6 +1219,10 @@ def write_task_spec(
     e2e_commands = list(environment.e2e) if environment is not None else []
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)
+    tree_text = observation_window.store(
+        f"repository file tree: {repo_id or 'main'}",
+        _context(layout, repo_id),
+    )
     messages = [
         ModelMessage(
             "system",
@@ -1261,7 +1272,7 @@ def write_task_spec(
                 if instructions
                 else ""
             )
-            + f"Repository file tree:\n{_context(layout, repo_id)}\n\n"
+            + f"Repository file tree:\n{tree_text}\n\n"
             + (
                 "The current specification is:\n"
                 f"{current_spec}\n\n"
@@ -1421,6 +1432,20 @@ def write_task_spec(
                     )
                     continue
                 assert arguments is not None
+                if name == "context_page":
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            read_page(
+                                observation_window,
+                                arguments.get("key"),
+                                arguments.get("page"),
+                                label="observation",
+                            ),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
                 try:
                     observation = execute_repo_action(
                         layout,
@@ -1437,10 +1462,17 @@ def write_task_spec(
                     f"{name}:{arguments.get('path') or ''}"
                 )
                 last_observation = observation
+                delivered_observation = (
+                    observation_window.store(
+                        f"{name} observation", observation
+                    )
+                    if name in {"list_files", "search_files"}
+                    else observation
+                )
                 messages.append(
                     ModelMessage(
                         "tool",
-                        observation[:MAX_SPEC_CHARS],
+                        delivered_observation,
                         tool_call_id=call_id,
                     )
                 )
@@ -1568,6 +1600,15 @@ def write_task_spec(
                     )
                 )
                 continue
+        page_requests = (
+            []
+            if native
+            else [
+                item
+                for item in objects
+                if str(item.get("action", "")) == "context_page"
+            ]
+        )
         actions = (
             []
             if native
@@ -1581,9 +1622,19 @@ def write_task_spec(
             item
             for item in objects
             if str(item.get("action", "")) not in declared_research
+            and str(item.get("action", "")) != "context_page"
             and _looks_like_spec(item)
         ]
-        observations: list[str] = []
+        observation_texts: list[str] = []
+        for request in page_requests:
+            observation_texts.append(
+                read_page(
+                    observation_window,
+                    request.get("key"),
+                    request.get("page"),
+                    label="observation",
+                )
+            )
         research = provider_for(settings, model, client)
         for data in actions:
             args = dict(data.get("action_args") or {})
@@ -1602,20 +1653,25 @@ def write_task_spec(
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
-            observations.append(observation)
+            if str(data["action"]) in {"list_files", "search_files"}:
+                observation_texts.append(
+                    observation_window.store(
+                        f"{data['action']} observation", observation
+                    )
+                )
+            else:
+                observation_texts.append(observation)
             research_paths.append(
                 f"{data['action']}:{args.get('path') or ''}"
             )
-        if observations:
-            last_observation = observations[-1]
+        if observation_texts:
+            last_observation = observation_texts[-1]
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(
                     "user",
                     "Observations:\n"
-                    + "\n\n".join(
-                        item[:MAX_SPEC_CHARS] for item in observations
-                    )
+                    + "\n\n".join(observation_texts)
                     + "\n\nReturn another action or the final spec JSON.",
                 )
             )
@@ -1624,6 +1680,7 @@ def write_task_spec(
             for item in objects
             if str(item.get("action") or "").strip()
             and str(item.get("action")) not in declared_research
+            and str(item.get("action")) != "context_page"
             and not _looks_like_spec(item)
         ]
         if unknown and not finals:
@@ -1667,7 +1724,7 @@ def write_task_spec(
                     None,
                 )
                 if repeated_open is not None:
-                    if not observations:
+                    if not observation_texts:
                         messages.append(
                             ModelMessage("assistant", raw.strip())
                         )
@@ -1684,7 +1741,7 @@ def write_task_spec(
                 question_store.deliver(layout, delivered)
                 break
             except SpecError as exc:
-                if not observations:
+                if not observation_texts:
                     messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(
@@ -1738,7 +1795,7 @@ def write_task_spec(
             else "Return a complete JSON specification with explicit "
             "requirements and acceptance criteria."
         )
-        if not actions:
+        if not actions and not page_requests:
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(ModelMessage("user", answer_request))
             retries += 1
@@ -2068,7 +2125,9 @@ def review_release(
         )
     window = ContextWindow(items)
     native = question_store.native_supported(client)
-    rendered = window.render()
+    rendered = window.render(
+        tails=[f"repository:{repo_id}" for repo_id in repo_ids]
+    )
     if native:
         rendered = re.sub(
             r'\{"action": "context_page", "key": "[^"]*", '

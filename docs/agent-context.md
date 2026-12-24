@@ -20,9 +20,10 @@ experiences when a boundary is reached:
 Where the engine bounds what the agent is shown, the agent learns it in the
 same turn: in the result of the call, or in the first message of the session
 that continues its work. Any single observation of one step — command output,
-file content or search results — that exceeds one page is delivered page by page
-through the same standard pagination mechanism the product uses for its other
-paged contexts: the prompt carries its first page and its tail page together
+file content, repository listing or search results — that exceeds one page is
+delivered page by page through the same standard pagination mechanism the
+product uses for its other paged contexts: the prompt carries its first page
+and its tail page together
 with a manifest giving its full size, its page count and how to request any
 page. Any page is requested through an action without running the command or the
 step again, and the full observation stays stored in the run record and
@@ -30,10 +31,21 @@ reachable page by page. The behaviour is deterministic: the same input, the
 same repository state and the same deployment give the agent the same view and
 the same write outcome on every run.
 
-The engine's other roles — the planner, the requirements writer, independent QA
-and the product agent — receive their own material and are outside this
-statement. The command output that reaches the release auditor and the task
-reviewer is stated in section 6.
+The same complete or page-by-page inspection delivery applies to every role
+that inspects a project, whether it carries out the work or inspects read-only:
+planning, requirements writing, the product agent, the controlling agent,
+review, dependency and adoption inspection, and the chat agent. An inspection
+observation — the repository listing, search results and file content — is
+delivered whole when it fits one page and otherwise page by page, with its
+first page and its tail page and a manifest naming its full size, its page
+count and how to request any page. Any requested page is served from the
+stored observation without repeating the inspection, and the complete
+observation stays available for the run, so every part including the end is
+obtainable. No role receives an inspection observation reduced to a fixed
+number of characters whose remainder cannot be requested.
+
+The command output that reaches the release auditor and the task reviewer is
+stated in section 6.
 
 ## The five areas at a glance
 
@@ -42,7 +54,7 @@ reviewer is stated in section 6.
 | Instructions | No size limit on the instruction text | Delivered whole; the bounded lists the prompt carries say so where they are cut |
 | Conversation history | Yes — by the model's context window | A new session starts from durable state and the agent is told the previous session ran out of context and what the state leaves out |
 | File content read | Yes — per page | A file that fits one page arrives whole; a longer one arrives page by page, with the lines a page covers out of the file's total and the continuation to the next page. No line is cut: a line longer than a page spans pages and every character, including its end, is obtainable; a file-content observation longer than one page is also paged under section 4 |
-| Step observations — command output, file content, search results | Yes — per observation, by pages | A single observation longer than one page arrives as its first page and its tail page with a manifest naming its full size, its page count and how to request any page; any page is requested through an action without running the command again, and the full output stays stored and reachable page by page. The exit code is always reported, and a failed command's complete output is kept and is readable page by page |
+| Step observations — command output, file content, repository listing, search results | Yes — per observation, by pages | A single observation longer than one page arrives as its first page and its tail page with a manifest naming its full size, its page count and how to request any page; any page is requested through an action without running the command again, and the full output stays stored and reachable page by page. The exit code is always reported, and a failed command's complete output is kept and is readable page by page |
 | File writes | No — a write is accepted at any size | The whole content is applied and the byte count reported; a write the engine cannot apply fails and names the cause |
 
 ## 1. Instructions the agent receives
@@ -55,11 +67,15 @@ commands, the carry-over of a superseded task, and the feedback of a previous
 attempt. All of it is delivered whole; nothing in it is shortened without
 saying so.
 
-Three lists travel inside the prompt. Each is bounded, and each says so where it
-is cut, in the same prompt:
+Three lists travel inside the prompt. Each says where it is bounded, in the
+same prompt:
 
-- the repository file listing stops after 200 entries and ends with
-  `... [list truncated]`;
+- the repository file listing returns every entry in the inspected scope:
+  control process records, secret-like files and generated or binary
+  directories are excluded as a matter of scope, and no other entry is dropped.
+  A listing larger than one page is delivered page by page with its first
+  page, its tail page and a manifest naming its full size, its page count and
+  how to request any page, so its last entries remain obtainable;
 - the index of earlier steps lists the last 200 steps and, when more exist,
   opens with a line naming how many earlier steps are not listed and pointing at
   the transcript and the `recall` action that reads them;
@@ -138,18 +154,24 @@ mechanism the product uses for its other paged contexts. Any page is requested
 without repeating the read, and all pages together equal the complete
 observation.
 
-Related inspection results are bounded too, and each says so where it is bounded:
-a repository listing stops after 200 entries, and a search returns at most 100
-matches. A search result is the observation of its step and is paged under
-section 4 when it exceeds one page, just as command output and file content
-are.
+A repository listing returns every entry in the inspected scope, and a search
+returns every match in the inspected scope; neither stops after a fixed number
+of entries or matches, and a matching line is not cut to a fixed number of
+characters. A repository listing or a search result that exceeds one page is
+delivered page by page under section 4, just as command output and file content
+are: its material carries the first page and the tail page with a manifest
+naming its full size, its page count and how to request any page, and any page
+is served from the stored observation without repeating the inspection. All
+pages together are the complete observation, so the last entry of a listing
+and the last character of a matching line longer than one page remain
+obtainable.
 
-## 4. Step observations: command output, file content, search results
+## 4. Step observations: command output, file content, repository listing and search results
 
-Any single observation of one step — the command output, file content or search
-results a step produces — that exceeds one page is delivered to the working
-agent page by page through the same standard pagination mechanism the product
-uses for its other paged contexts.
+Any single observation of one step — the command output, file content,
+repository listing or search results a step produces — that exceeds one page is
+delivered to the working agent page by page through the same standard
+pagination mechanism the product uses for its other paged contexts.
 
 - The prompt carries the observation's first page and its tail page, together
   with a manifest giving its full size, its page count and how to request any

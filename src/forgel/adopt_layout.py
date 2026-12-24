@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .artifacts import write_text
+from .context_window import ContextWindow, read_page
 from .layout import (
     DEFAULT_CONTROL_DIR,
     DEFAULT_E2E_DIR,
@@ -21,7 +22,13 @@ from .layout import (
 )
 from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
-from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    DecisionRule,
+    context_page_action,
+    run_decision,
+)
 
 Log = Callable[[str], None]
 
@@ -80,6 +87,7 @@ def adoption_declaration() -> ActionDeclaration:
 
     return ActionDeclaration(
         [
+            context_page_action(),
             Action(
                 ADOPTION_DECISION,
                 "Choose the free repository folders for the Forgel control "
@@ -205,7 +213,7 @@ def _tree(root: Path) -> str:
                 children = sorted(path.iterdir())
             except OSError:
                 continue
-            for child in children[:20]:
+            for child in children:
                 lines.append(
                     "  " + child.name + ("/" if child.is_dir() else "")
                 )
@@ -222,6 +230,8 @@ def choose_paths(
 
     native = _native_supported(client)
     declaration = adoption_declaration()
+    observations = ContextWindow([])
+    tree = observations.store("repository listing", _tree(root))
 
     def from_call(
         name: str, arguments: Mapping[str, Any]
@@ -254,7 +264,7 @@ def choose_paths(
                 if _occupied(root, path)
             )
             + "\n\nTop-level entries:\n"
-            + _tree(root)
+            + tree
             + "\n\n"
             + (
                 "Choose the folders now."
@@ -263,13 +273,23 @@ def choose_paths(
             ),
         ),
     ]
+    def dispatch(name: str, arguments: Mapping[str, Any]) -> str:
+        if name == "context_page":
+            return read_page(
+                observations,
+                arguments.get("key"),
+                arguments.get("page"),
+                label="observation",
+            )
+        return ""
+
     try:
         paths = run_decision(
             client,
             messages,
             declaration,
             DecisionRule(from_call=from_call, from_text=from_text),
-            lambda _name, _arguments: "",
+            dispatch,
             model=model,
         )
     except ModelError as exc:

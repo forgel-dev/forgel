@@ -17,9 +17,6 @@ from .web_tools import (
     format_search,
 )
 
-MAX_READ_CHARS = 200_000
-MAX_LIST_ENTRIES = 200
-MAX_SEARCH_RESULTS = 100
 READ_DEFAULT_LINES = 2_000
 READ_MAX_LINES = 5_000
 RESEARCH_ACTIONS = {
@@ -118,6 +115,16 @@ def _read_range(
         return f"{name}: {total} lines; offset {start} is past the end"
     end = min(total, start + count - 1)
     return name, all_lines, total, start, end
+
+
+def _secret_name(name: str) -> bool:
+    """True for names whose content is never part of repository inspection."""
+
+    return (
+        name.startswith(".env")
+        or name in {"id_rsa", "id_ed25519"}
+        or name.endswith((".pem", ".key"))
+    )
 
 
 def _line_prefix(number: int) -> str:
@@ -343,12 +350,11 @@ def _execute_repo_action(
                 continue
             if item.name.endswith((".pyc", ".sqlite3", ".sqlite")):
                 continue
+            if _secret_name(item.name):
+                continue
             lines.append(
                 relative.as_posix() + ("/" if item.is_dir() else "")
             )
-            if len(lines) >= MAX_LIST_ENTRIES:
-                lines.append("... [list truncated]")
-                break
         return "\n".join(lines) or "(empty)"
     if kind == "search_files":
         pattern = str(action.get("pattern") or "").strip()
@@ -376,10 +382,7 @@ def _execute_repo_action(
                 continue
             if glob and not fnmatch.fnmatch(item.name, glob):
                 continue
-            if item.name.startswith(".env") or item.suffix in {
-                ".pem",
-                ".key",
-            }:
+            if _secret_name(item.name):
                 continue
             try:
                 text = item.read_text(encoding="utf-8", errors="replace")
@@ -388,13 +391,8 @@ def _execute_repo_action(
             for number, line in enumerate(text.splitlines(), 1):
                 if regex.search(line):
                     matches.append(
-                        f"{relative.as_posix()}:{number}: {line[:300]}"
+                        f"{relative.as_posix()}:{number}: {line}"
                     )
-                    if len(matches) >= MAX_SEARCH_RESULTS:
-                        matches.append("... [search truncated]")
-                        break
-            if len(matches) >= MAX_SEARCH_RESULTS:
-                break
         return "\n".join(matches) or "no matches"
     if kind == "read_file":
         path = _path(repo, action.get("path"))

@@ -219,6 +219,7 @@ class PlannerNativeCase(unittest.TestCase):
                 "search_files",
                 "web_search",
                 "web_fetch",
+                "context_page",
             },
         )
         coding_only = {"write_file", "edit_file", "run", "done"}

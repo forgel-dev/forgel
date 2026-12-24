@@ -155,7 +155,10 @@ class AdoptionNativeTest(unittest.TestCase):
 
     def test_declaration_offers_only_adoption_stage_actions(self) -> None:
         declaration = adopt_layout.adoption_declaration()
-        self.assertEqual(list(declaration.names), [adopt_layout.ADOPTION_DECISION])
+        self.assertEqual(
+            list(declaration.names),
+            ["context_page", adopt_layout.ADOPTION_DECISION],
+        )
         self.assertEqual(
             declaration.decision_names, (adopt_layout.ADOPTION_DECISION,)
         )
@@ -445,7 +448,12 @@ class DependencyNativeTest(unittest.TestCase):
         declaration = dependencies.dependency_declaration()
         self.assertEqual(
             list(declaration.names),
-            ["list_files", "read_file", dependencies.DEPENDENCY_DECISION],
+            [
+                "list_files",
+                "read_file",
+                "context_page",
+                dependencies.DEPENDENCY_DECISION,
+            ],
         )
         self.assertEqual(
             declaration.decision_names,
@@ -829,6 +837,7 @@ class RepoInitNativeTest(unittest.TestCase):
                 "read_file",
                 "write_file",
                 "run",
+                "context_page",
                 "done",
                 "fail",
             ],
