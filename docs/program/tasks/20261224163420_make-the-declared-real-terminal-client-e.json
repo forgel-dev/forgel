@@ -1,0 +1,153 @@
+{
+  "id": "20261224163420_make-the-declared-real-terminal-client-e",
+  "title": "Make the declared real-terminal client e2e complete and pass for every declared scenario",
+  "spec": "docs/program/specs/20261224163420_make-the-declared-real-terminal-client-e.md",
+  "summary": "The declared real-terminal end-to-end run of the delivered client against the running engine must complete every declared scenario in one run and report a deterministic outcome for each, with no scenario blocking on the terminal or the display and no later scenario left unrun. The pending-question list scenario must show the pending questions with their options on the live terminal screen and finish the owner's interaction; task acceptance and sending a task back must then run and report their results. The run must be stopped or failed only by a checked behaviour regressing, never by lack of progress, and a regression in any scenario must still fail the run naming the broken behaviour.",
+  "requirements": [
+    "The declared real-terminal end-to-end run of the delivered client against the running engine exercises the entire declared scenario set in a single invocation and reports success only when every declared scenario reports a pass; the pending-question list, task acceptance and sending a task back are declared scenarios of that same run and report their outcomes there.",
+    "The run always reaches the end of the declared set: a scenario that fails is reported with its own failed outcome, and every remaining declared scenario still runs and reports its own outcome in the same run, so no later declared scenario is left unrun.",
+    "The run reports each declared scenario's start and its finished outcome as it happens while the run proceeds, and it ends only through reported outcomes of checked behaviour, never because it made no progress.",
+    "Every wait of the run for a screen, a terminal action, an engine state, a display or a running process is bounded by a stated limit; when the awaited thing does not appear within its limit, the run records a failed check naming the behaviour that did not appear together with what it observed, and proceeds.",
+    "No declared scenario can hold the run without a reported outcome, and everything a scenario opened — its terminal session, its display and the processes it started — is ended before the next scenario begins, whether that scenario passed or failed.",
+    "The whole declared set finishes within the run's declared duration budget, and the state reset between scenarios stays within its declared share of that budget.",
+    "When several agent questions are pending for the session's project at once, the live terminal screen presents them together as one ordered list showing each pending question's prompt and every option's label and description, states which question is being answered and how many remain after it, and takes the owner's answer for each in turn until the interaction finishes and the session returns to its normal input.",
+    "The engine hands every pending question of the session's project to the connected live client with its prompt, its ordered options carrying label and description and whether more than one option may be chosen; each owner answer is recorded against the question it answers and, for questions asked together, is delivered to the asking agent only once every question of the group is settled and is never applied to another question.",
+    "In the same declared run the owner accepts a finished task and sends another finished task back with a stated reason from the installed terminal client; each terminal reports the engine's own outcome, the request is never answered as one the engine does not know, and afterwards the engine's task records show the accepted task finished exactly as it was with the owner's confirmation recorded, and the sent-back task waiting for implementation again with the stated reason readable.",
+    "Every declared scenario gives the same outcome when run alone, inside the full declared set and in another order, because the prepared project and client state is fully restored between scenarios.",
+    "A regression in any declared real-terminal scenario fails the run deterministically and names the broken behaviour with the evidence observed, never as a hang, a skipped scenario or a pass; a behaviour that cannot be observed reliably is changed to a verifiable criterion or its scenario is removed from the declared set with recorded justification."
+  ],
+  "acceptance": [
+    "One invocation of the declared real-terminal end-to-end run reports success only when every declared scenario reports a pass, and the reported set includes the pending-question list, task acceptance and sending a task back.",
+    "In a run where one declared scenario fails, that scenario is reported as failed with the observed evidence, and every other declared scenario still runs and reports its own outcome in the same run.",
+    "Each declared scenario's start and finished outcome are reported while the run is still going, and the run concludes with an outcome for every declared scenario it started.",
+    "When an expected screen, terminal response or engine state never appears, the affected check fails within its stated limit, names the missing behaviour together with the observed screen or state, and the run continues with the next declared scenario.",
+    "The whole declared set finishes within the run's declared duration budget, the reset between scenarios stays within its declared share, and no terminal, display or engine process started by the run remains afterwards.",
+    "With several questions pending at once, the live terminal screen shows every pending question's prompt and every option's label and description, states the position of the question being answered and how many remain, and after the owner answers each question the session returns to its normal input.",
+    "Each answer is recorded against its own question only, and the asking agent receives the group's answers together only after the last question of the group is settled.",
+    "The task acceptance and task send-back scenarios in the same declared run report the engine's outcome for a finished task and never a refusal as an unknown request; the engine's records afterwards show the accepted task finished unchanged with the confirmation recorded, and the sent-back task waiting for implementation again with the stated reason.",
+    "The pending-question list, task acceptance and task send-back scenarios each pass when run alone, inside the full declared set and in another order, each starting from fully reset state.",
+    "When a declared behaviour is absent, the run is red with a failed check naming that behaviour and the evidence it observed; no declared scenario is reported skipped or passed when its behaviour could not be observed.",
+    "The declared scenario list, the scenarios the run executes and the project's declared end-to-end scenario list stay the same set in the same order, and each declared scenario is an executable step of the run."
+  ],
+  "work_packages": [
+    {
+      "title": "The whole declared real-terminal scenario set completes in one run",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Bounded waiting and clean state between scenarios",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Pending questions shown on the live terminal and answered",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Task acceptance and sending a task back in the same declared run",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "Deterministic failure, order independence and a consistent declared set",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Xvfb virtual display server",
+      "interface": "The run starts the machine's own `Xvfb` executable itself, one private display per terminal session, and waits until the display accepts a connection before starting the terminal emulator: subprocess.Popen([\"Xvfb\", display, \"-screen\", \"0\", \"1280x960x24\"]) followed by `_wait_for_display()` polling `_X11.connectable(display)`. The display number is reserved per run in a high range so two runs never share a server or a selection: `display_number()` returns \":%d\" % (1000 + (os.getpid()*7919 + time.time_ns()) % 50000). A display that does not come up raises GateError naming the display and Xvfb's stderr, so a missing capability fails the run instead of skipping it. No stub or substitute screen is used; the pixel and selection readback happen on this real display.",
+      "docs": "Xvfb(1) manual — https://www.x.org/releases/current/doc/man/man1/Xvfb.1.xhtml — plus the project's own environment contract: `environment.yaml` (`build: environment`, i.e. `environment/Dockerfile`) and `tests/e2e/README.md` § Client terminal gate.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0008-0011: `apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6`, with the comment at 0003-0007 that the client terminal gate drives an installed client inside a real interactive terminal with \"a private X display, a terminal emulator, its fonts and the X11 client library\". `tests/e2e/terminal_driver.py` lines 0471-0489: the capability probe (`shutil.which(\"Xvfb\")` → GateError \"Xvfb is not installed, so no real terminal can be driven\") and the launch `Xvfb <display> -screen 0 1280x960x24`; lines 0517-0525 `_wait_for_display()`; line 0571-0579 `close()` terminates Xvfb. `tests/e2e/run_client_terminal_e2e.py` lines 1888-1892 `display_number()` (a private high-range display per run) and module docstring lines 0004-0007 (\"a private X display with a real terminal emulator (Xvfb + xterm)\"). `tests/e2e/README.md` lines 0477-0483: \"The run needs `Xvfb`, `xterm` and the machine's X11 client library with its input extension, and the environment contract's image provides all of them ... A capability the environment cannot supply is reported as a failure of the run and named\". The gate is declared at `environment.yaml` line 0111 and its scenario set at line 0116.",
+      "stub": ""
+    },
+    {
+      "name": "xterm terminal emulator",
+      "interface": "Each terminal session launches the machine's own `xterm` on the run's private display and drives the real client inside it: `xterm -display <display> -geometry <cols>x<rows> -xrm \"XTerm*VT100.Translations: #override \\n Shift Ctrl <Key>c: copy-selection(CLIPBOARD) \\n Shift Ctrl <Key>v: insert-selection(CLIPBOARD)\" -e <installed client command>`, with `TERM=xterm` in the child environment (terminal_driver.py lines 0490-0510). Keystrokes, pointer drags, wheel turns and window resizes are delivered as real X events; the screen is read back through the selection xterm publishes (PRIMARY) and a copy is read back from the CLIPBOARD xterm fills (Terminal.screen/band/select/copy/paste, lines 0581-0737). A missing xterm raises GateError \"xterm is not installed, so no real terminal can be driven\" before anything else runs.",
+      "docs": "xterm(1) manual — https://invisible-island.net/xterm/manpage/xterm.html — plus the project's environment contract (`environment.yaml` `build: environment`, `environment/Dockerfile`) and `tests/e2e/README.md` § Client terminal gate.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0008-0011 install `xterm` and `xfonts-base` in the project's own sandbox image (the same comment at 0003-0007 names \"a terminal emulator, its fonts\"). `tests/e2e/terminal_driver.py` lines 0471-0476: the probe `for program in (\"Xvfb\", \"xterm\"): if shutil.which(program) is None: raise GateError(...)`; lines 0491-0510: the exact xterm command line, geometry, the `-xrm` copy/paste translations and `-e *command`; lines 0534-0555 `_terminal_window()` waits for the real xterm window on the display root; lines 0706-0711 `copy()` presses the terminal's own copy key and reads CLIPBOARD; lines 0713-0737 `paste()` puts text on the display clipboard, presses the terminal's paste key and requires the terminal itself to ask for it (GateError \"the terminal never asked the clipboard for the text\"). `tests/e2e/run_client_terminal_e2e.py` docstring lines 0005-0015: \"every keystroke, pointer drag and release, wheel turn, window resize and interrupt is delivered to the session by the terminal itself, as a real X event or a real terminal signal\".",
+      "stub": ""
+    },
+    {
+      "name": "X11 client library with the XTest extension (libX11, libXtst)",
+      "interface": "The driver loads the machine's own libraries with `ctypes.CDLL` — `libX11.so.6` and `libXtst.so.6` taken from one installation (searched in the directory `ctypes.util.find_library(\"X11\")` reports, then /opt/X11/lib, /usr/lib/x86_64-linux-gnu, /usr/lib64, /usr/lib; names lib{X}.dylib, lib{X}.so.6, lib{X}.so) — and declares every call it makes: libX11 for XOpenDisplay, XQueryTree, XGetGeometry, XSetInputFocus, XKeysymToKeycode/XStringToKeysym/XkbKeycodeToKeysym, XInternAtom, XGetSelectionOwner, XConvertSelection, XGetWindowProperty, XChangeProperty, XSendEvent, XCreateSimpleWindow, XResizeWindow, XGetImage/XFree (window pixels for the four-colour region check), and libXtst for XTestFakeKeyEvent, XTestFakeButtonEvent and XTestFakeMotionEvent (the real key, wheel and pointer events). If no complete pair loads, `x_libraries()` raises GateError \"the X11 client library (X11 and Xtst) is not installed, so no real terminal can be driven\".",
+      "docs": "The Xlib and XTest client-library interfaces the driver declares are the standard X11 client API; the authoritative reference for the calls is the X11/Xlib documentation set and the XTest extension protocol specification (https://www.x.org/releases/current/doc/libX11/libX11/libX11.html and https://www.x.org/releases/X11R7.7/doc/libXtst/xtestlib.html). The project's own contract for needing them is `tests/e2e/README.md` lines 0477-0483 and `environment/Dockerfile`.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0008-0011 install `libx11-6 libxtst6` in the project's own sandbox image, described at 0003-0007 as \"the X11 client library its driver loads to press keys, drag the pointer and read the terminal's selections, with the input extension that delivers those events\". `tests/e2e/terminal_driver.py` lines 0794-0814 (`_X11_LIBRARIES = (\"X11\", \"Xtst\")`, the search directories and file-name patterns, with the comment \"The driver loads the machine's own library instead of a Python binding of it\"); lines 0926-1070 `_declare(lib, xtst)` — the ctypes signatures, including `for name in (\"XTestFakeKeyEvent\", \"XTestFakeButtonEvent\")` and `xtst.XTestFakeMotionEvent`; lines 1073-1107 `x_libraries()` and its GateError; lines 1110-1132 `_x_library_directories()` / `_library_file()`; lines 1135-1147 `_X11.__init__` opens the display; lines 0663-0704 `Terminal.colour()` reads the window back with `XGetImage` through `self._x.image(...)` to judge the four region colours from the terminal's own pixels. `tests/e2e/README.md` lines 0480-0481: \"The driver loads the library the machine has, so a host needs no package for it beyond the one the terminal emulator already uses.\"",
+      "stub": ""
+    },
+    {
+      "name": "git",
+      "interface": "The run creates its fixture projects as real git repositories and drives them with the installed `git` executable: `git init -q`, `git add -A`, and `git -c user.email=e2e@example.com -c user.name=e2e commit -q -m fixture` in each prepared project repository (run_client_terminal_e2e.py lines 1740-1755), so the change-proposal scenarios work on a real repository and the shown diff matches an untouched working tree. The fixtures are snapshotted with `shutil.copytree` and restored before each scenario (`snapshot_projects` / `restore_projects`, lines 1917-1929 and the README note at 0440-0445) so every declared scenario starts from the same recorded repository state. The real engine driven by the gate also uses git for its own task work.",
+      "docs": "git reference manual — https://git-scm.com/docs — plus the project's own environment contract: `environment.yaml` line 0005 (\"the suite creates git repositories, so the image carries git\") and `environment/Dockerfile`.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile line 0003-0004 and 0010: \"The test suite creates and inspects real git repositories\" and `apt-get install ... git ...` in the project's own sandbox image. `environment.yaml` lines 0004-0006: \"Tests import the package from `src`, and the suite creates git repositories, so the image carries git\". `tests/e2e/run_client_terminal_e2e.py` lines 1740-1755: the three commands run in each fixture repo (`git init -q`, `git add -A`, `git -c user.email=e2e@example.com -c user.name=e2e commit -q -m fixture`); lines 1717-1761 `prepare_project()` writing README.md, app/greeting.py and app/note.txt before that commit; lines 0443-0445 of `tests/e2e/README.md`: \"the prepared fixture projects are restored to their recorded state and the scenario opens its own real terminal session\". The gate command is declared at `environment.yaml` line 0111 with its scenarios at line 0116 (including `question_list`, `task_accept`, `task_send_back`).",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-24T16:34:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-24T17:00:26+00:00"
+    }
+  ],
+  "created_at": "2026-12-24T16:34:20+00:00",
+  "started_at": "2026-12-24T17:00:26+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
