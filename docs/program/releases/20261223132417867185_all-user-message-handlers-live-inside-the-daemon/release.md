@@ -3,14 +3,14 @@
 - Project: `forgel-1d2bf685`
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
-- Status: failed
-- Finalized: 2026-12-24T23:33:20+00:00
+- Status: released
+- Finalized: 2026-12-24T23:55:59+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
-| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | b2f120576467d01ba51ef122bf65beba2f44504c | — | tag v0.18.0 is already published at 6cf79df635865942041b8b9f66ac31c1c94a5e16; a later change is a new version |
+| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | d7314cdd63986bc3b2c8b95e2b046beb505f3124 | https://github.com/forgel-dev/forgel/releases/tag/v0.18.0 | — |
 
 ## Release audit
 
