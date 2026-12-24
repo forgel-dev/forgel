@@ -24,9 +24,11 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -54,6 +56,124 @@ EVENT_SUMMARY = "summary"
 EXIT_TIMEOUT = 124
 EXIT_CANCELLED = 130
 EXIT_NO_TESTS = 2
+
+# Refuse any network call that leaves this machine: a test environment has no
+# business reaching GitHub or any other external host. The guard is loaded by
+# every Python process the wrapped command starts through sitecustomize, so a
+# test that tries an external call fails with this message instead of waiting
+# on the network. Loopback and Unix sockets stay available.
+EXTERNAL_GUARD_SOURCE = r'''
+"""Refuse external network calls made by wrapped tests."""
+
+import ipaddress
+import socket
+import sys
+
+
+class ExternalCallForbidden(BaseException):
+    """A test tried to reach a host outside this machine."""
+
+
+def _is_local(host):
+    if host is None:
+        return True
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not isinstance(host, str):
+        return True
+    name = host.strip().lower()
+    if name in {"", "localhost", "127.0.0.1", "::1", "0.0.0.0", "::"}:
+        return True
+    if name == socket.gethostname().strip().lower():
+        return True
+    try:
+        address = ipaddress.ip_address(name.split("%", 1)[0])
+    except ValueError:
+        return False
+    if address.is_loopback or address.is_unspecified:
+        return True
+    mapped = getattr(address, "ipv4_mapped", None)
+    return bool(mapped is not None and mapped.is_loopback)
+
+
+def _refuse(what, target):
+    raise ExternalCallForbidden(
+        "external network call is forbidden in tests: "
+        f"{what} to {target!r} leaves this machine"
+    )
+
+
+def _check(address):
+    if isinstance(address, tuple) and len(address) >= 2:
+        host = address[0]
+        if isinstance(host, str) and not _is_local(host):
+            _refuse("connect", address)
+
+
+_original_connect = socket.socket.connect
+
+
+def _connect(self, address):
+    _check(address)
+    return _original_connect(self, address)
+
+
+socket.socket.connect = _connect
+
+_original_connect_ex = socket.socket.connect_ex
+
+
+def _connect_ex(self, address):
+    _check(address)
+    return _original_connect_ex(self, address)
+
+
+socket.socket.connect_ex = _connect_ex
+
+_original_create_connection = socket.create_connection
+
+
+def _create_connection(address, *args, **kwargs):
+    _check(address)
+    return _original_create_connection(address, *args, **kwargs)
+
+
+socket.create_connection = _create_connection
+
+_original_getaddrinfo = socket.getaddrinfo
+
+
+def _getaddrinfo(host, port, *args, **kwargs):
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if isinstance(host, str) and not _is_local(host):
+        _refuse("resolve", (host, port))
+    return _original_getaddrinfo(host, port, *args, **kwargs)
+
+
+socket.getaddrinfo = _getaddrinfo
+'''
+
+
+def _guard_argv(argv: Sequence[str], guard_root: str) -> list[str]:
+    """Put the guard directory ahead of any PYTHONPATH set by ``env``."""
+
+    items = [str(item) for item in argv]
+    if items and Path(items[0]).name == "env":
+        index = 1
+        while index < len(items) and "=" in items[index] and not items[
+            index
+        ].startswith("-"):
+            name, _, value = items[index].partition("=")
+            if name == "PYTHONPATH":
+                parts = [
+                    item for item in value.split(os.pathsep) if item
+                ]
+                if guard_root not in parts:
+                    parts.insert(0, guard_root)
+                items[index] = "PYTHONPATH=" + os.pathsep.join(parts)
+            index += 1
+    return items
 
 
 # --------------------------------------------------------------------------
@@ -778,6 +898,19 @@ def run_wrapped(
     outcome = STATUS_PASSED
     timed_out = False
     cancelled_signal = 0
+    guard_root = Path(tempfile.mkdtemp(prefix="forgel-test-guard-"))
+    (guard_root / "sitecustomize.py").write_text(
+        EXTERNAL_GUARD_SOURCE, encoding="utf-8"
+    )
+    child_env = dict(os.environ)
+    current_pythonpath = child_env.get("PYTHONPATH", "")
+    parts = [
+        item for item in current_pythonpath.split(os.pathsep) if item
+    ]
+    if str(guard_root) not in parts:
+        parts.insert(0, str(guard_root))
+    child_env["PYTHONPATH"] = os.pathsep.join(parts)
+    child_argv = _guard_argv(child_argv, str(guard_root))
     try:
         try:
             proc = subprocess.Popen(
@@ -787,6 +920,7 @@ def run_wrapped(
                 text=True,
                 bufsize=1,
                 start_new_session=True,
+                env=child_env,
             )
         except OSError as exc:
             events.emit(
@@ -868,6 +1002,7 @@ def run_wrapped(
                 signal.signal(signum, handler)
             except (ValueError, OSError):
                 pass
+        shutil.rmtree(guard_root, ignore_errors=True)
 
     now = time.monotonic()
     terminated = bool(

@@ -656,6 +656,72 @@ class WrapperOutcomeTest(unittest.TestCase):
                 _events(result.stdout)[-1]["status"], "passed"
             )
 
+    def test_a_test_that_reaches_an_external_host_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_module(
+                root,
+                "test_external",
+                "import socket, unittest\n"
+                "\n"
+                "class External(unittest.TestCase):\n"
+                "    def test_github(self):\n"
+                "        socket.create_connection(('github.com', 443), timeout=1)\n",
+            )
+            result = _run_wrapper(
+                root, _unittest_command("tests.test_external")
+            )
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(
+                "external network call is forbidden in tests",
+                result.stderr,
+            )
+            finishes = [
+                event
+                for event in _events(result.stdout)
+                if event["type"] == "test_finish"
+            ]
+            self.assertEqual(
+                [event["status"] for event in finishes], ["failed"]
+            )
+
+    def test_local_loopback_calls_are_allowed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_module(
+                root,
+                "test_local",
+                "import socket, unittest\n"
+                "\n"
+                "class Local(unittest.TestCase):\n"
+                "    def test_localhost(self):\n"
+                "        self.assertTrue(socket.getaddrinfo('localhost', 80))\n",
+            )
+            result = _run_wrapper(
+                root, _unittest_command("tests.test_local")
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_external_guard_applies_when_a_command_sets_pythonpath(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = [
+                "env",
+                f"PYTHONPATH={SRC_ROOT}",
+                sys.executable,
+                "-c",
+                "import socket; "
+                "socket.create_connection(('github.com', 443), timeout=1)",
+            ]
+            result = _run_wrapper(root, command, adapter="overall")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(
+                "external network call is forbidden in tests",
+                result.stderr,
+            )
+
 
 class ProcessRuleDeliveryTest(unittest.TestCase):
     def test_every_listed_role_receives_the_test_progress_rule(
