@@ -92,7 +92,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -109,11 +109,15 @@
     {
       "status": "running",
       "at": "2026-12-24T15:25:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T15:30:50+00:00"
     }
   ],
   "created_at": "2026-12-24T14:21:59+00:00",
   "started_at": "2026-12-24T15:05:10+00:00",
-  "finished_at": "2026-12-24T15:25:38+00:00",
+  "finished_at": "2026-12-24T15:30:50+00:00",
   "result": {
     "summary": "Implemented complete or page-by-page delivery of every project-inspection observation for all inspecting roles, removed the fixed repository listing/search bounds and per-match character cut, and updated the documentation.\n\nWhat changed:\n- Added shared paging helpers in `context_window.py` (`ContextWindow.deliver`, `ContextWindow.store`, `read_page`) so an observation is returned whole when it fits one page and otherwise as its first page, tail page, full-size/page-count manifest and `context_page` instruction; any page is served from stored text without repeating the inspection.\n- Removed the fixed list entry bound (`MAX_LIST_ENTRIES`, `... [list truncated]`), the fixed search match bound (`MAX_SEARCH_RESULTS`, `... [search truncated]`) and the 300-character match cut from `repo_tools.py`, while preserving scope exclusions for control process records, secret-like files and generated/binary paths; the working agent's listing now applies the same scope exclusions.\n- Added `context_page` declarations and handlers for planner, requirements writer, product, dependency scout, repository initialisation, adoption layout and the chat/project agent (controller and reviewer already had it), and routed list/search observations through the paged observation window so any page is reachable without rerunning the inspection.\n- Removed the fixed character caps / truncations from the inspecting role paths (`specs.MAX_SPEC_CHARS`, planner `_cap`, agent document/tree truncations and overview budgets, repo-init 300-file tree cap, adoption 20-child cap), and paged the repository file tree used in the requirements writer and release gate material.\n- Updated `docs/agent-context.md`, `docs/engine-behaviour.md` and `README.md` to describe complete or page-by-page inspection delivery with the end obtainable and to remove the stale bounded listing/search statements.\n\nTests:\n- Added `tests/test_inspection_observation_delivery.py` covering full listing/search beyond the old bounds, long matching lines, shared first/tail/manifest paging, page requests without repeated inspection, and every inspecting role (planner, requirements writer, product, controller, reviewer, dependency, repository init, adoption layout, chat; native and text paths where applicable).\n- Updated the declaration expectation tests for the newly declared `context_page` action.\n- Final focused test command passed: 124 tests OK.",
     "files_changed": [
@@ -612,6 +616,15 @@
         "tag": "v0.18.0-alpha.22"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
