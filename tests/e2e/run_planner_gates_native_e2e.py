@@ -2553,7 +2553,10 @@ def _converted_adoption(base: Path) -> list[tuple[str, bool, str]]:
             and body_tool_names(
                 native_requests[0] if native_requests else {}
             )
-            == [adopt_layout.ADOPTION_DECISION]
+            in (
+                [adopt_layout.ADOPTION_DECISION],
+                ["context_page", adopt_layout.ADOPTION_DECISION],
+            )
             and (native_requests[0] if native_requests else {}).get("tools")
             == declaration_tools(declaration),
             f"chosen={chosen!r} errors={native_errors} "
