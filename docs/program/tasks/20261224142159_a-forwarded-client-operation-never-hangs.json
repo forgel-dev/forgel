@@ -1,0 +1,99 @@
+{
+  "id": "20261224142159_a-forwarded-client-operation-never-hangs",
+  "title": "A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order",
+  "spec": "docs/program/specs/20261224142159_a-forwarded-client-operation-never-hangs.md",
+  "summary": "A client operation issued while no daemon is running starts a daemon and completes through it without waiting indefinitely, and when the endpoint is already occupied the client reports a clear refusal instead of hanging. The daemon-contract end-to-end verification of this behaviour has an outcome independent of the order in which its scenarios run, starting each from fully reset state.",
+  "requirements": [
+    "R1: When no daemon is running for this engine state, a client operation forwarded to the daemon starts a daemon and completes through it within a bounded time, returning the documented result for that operation, in both documented listening configurations — the standard location and the fallback location used when the standard location cannot be used; exactly one daemon serves the operation, and no second daemon is started while one is already running.",
+    "R2: When a live listener that the client may not trust already occupies the selected listening location, the forwarded client operation fails with a clear message naming the refusal within a bounded time, sends nothing to that listener, starts no daemon, and leaves the documented trust rule for listening locations unchanged.",
+    "R3: When a listener that the client may trust occupies the listening location but does not answer as the daemon does, the forwarded client operation fails with a clear message within a bounded time instead of waiting indefinitely; no forwarded client operation waits indefinitely for any reason, while an operation served by a real daemon may take as long as the work takes and still delivers its streamed output, questions, interruption and result unchanged.",
+    "R4: The declared daemon-contract end-to-end verification proves, through the product's own client surface and the daemon's own direct life-cycle operations and with no stand-in for the product itself, that a forwarded client operation with no daemon running starts one and completes within a bounded time in both listening configurations, and that an unexpected listener at the listening location yields a clear refusal within a bounded time with nothing sent to a listener that may not be trusted and no daemon started.",
+    "R5: Every scenario of the declared daemon-contract end-to-end verification has a deterministic, reliably verifiable outcome and starts from fully reset state left by no other scenario, so a scenario gives the same outcome whichever order the scenarios run in and when it runs alone; the cost of the reset stays proportionate to the scenario work it serves; a scenario whose outcome cannot be verified reliably is changed to a verifiable criterion or removed with its justification recorded, and is never reported as passed or skipped.",
+    "R6: The declared daemon-contract end-to-end verification reports each scenario's progress as it happens, without buffering, so progress is visible while the scenario is still running; a run in which a scenario's progress reports are missing is reported as failed, and the verification exits successfully as a whole and for each of its named scenarios run on its own.",
+    "R7: The documented daemon contract states that a client operation issued while no daemon is running starts a daemon and completes through it, that a listener the client may not trust receives nothing and draws a clear refusal, and that a client never waits indefinitely when the listening location does not answer as the daemon; the description of the declared daemon-contract end-to-end verification states that its scenarios are order-independent and start from fully reset state. Correctness of this text is established by review of the text."
+  ],
+  "acceptance": [
+    "AC1: With no daemon running, a forwarded client operation returns the documented success result for that operation within a bounded time in the standard listening configuration and in the fallback listening configuration, and exactly one daemon serves it.",
+    "AC2: With an unexpected listener occupying the listening location, a forwarded client operation fails clearly within a bounded time; a listener the client may not trust receives no connection and no payload; no daemon is started; and a private listener that never answers produces a clear failure within a bounded time instead of a hang.",
+    "AC3: Behaviour served by a real daemon is unchanged: streamed output and live progress, questions with options, multi-select and free text, interruption of an operation in flight, structured error outcomes and the statement of an incompatible contract version behave as before, and long-running operations are not cut short.",
+    "AC4: The declared daemon-contract end-to-end verification exits successfully, and every named scenario of it passes when run alone and when the set is run in either order, with an identical outcome for a given scenario whichever order it runs in.",
+    "AC5: The declared daemon-contract end-to-end verification fails, naming the broken property, when the forwarded client operation hangs, when an unexpected listener is not refused clearly, or when a scenario's progress reports are missing; no scenario is reported as passed or skipped in those cases.",
+    "AC6: No scenario's outcome depends on state left by another scenario: each starts from fully reset state, the reset work stays proportionate to the scenario it serves, and any scenario removed for an unreliable outcome carries a recorded justification.",
+    "AC7: Review of the text confirms that the documented daemon contract describes the bounded completion and refusal behaviour consistently with the observed behaviour and that the declared daemon-contract end-to-end verification is described as order-independent with fully reset scenarios; no automated check that reads documentation text exists."
+  ],
+  "work_packages": [
+    {
+      "title": "Bounded forwarded client operation with no daemon running, and clear refusal when the listening location is occupied",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Trustworthy daemon-contract end-to-end verification: real proof, deterministic order-independent outcomes, fully reset scenarios",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Documented contract and verification description state the bounded behaviour and the order-independent verification",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "External model provider service",
+      "interface": "Used only through the engine's own local answer modes, never over the network. The declared daemon-contract gate is run as `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule` (environment.yaml `e2e` and `e2e_scenarios`). For every real engine/daemon process the gate starts, `_engine_environment()` sets `FORGEL_MODEL_MODE=bridge`, `FORGEL_MODEL_BRIDGE_DIR=<fresh FORGEL_HOME>/bridge`, `FORGEL_MODEL_API_KEY=\"\"`, `FORGEL_PEAK_POLICY=off_peak`, `FORGEL_PEAK_HOURS=0-24`, and the test-local deterministic file-bridge stand-in `ModelBridge` (tests/e2e/run_daemon_api_e2e.py) answers each request file by writing `<id>.response.json`, `<id>.response.txt` (streamed parts with a hold/release event) or `<id>.error.json`. Other declared gates that touch model-backed work use the same local answer surface with `FORGEL_MODEL_MODE=script` and the scripted responses in `tests/e2e/blog_actions.py` / `tests/e2e/scripted_responder.py`. No provider credential, endpoint URL or network access is required by the code or its tests.",
+      "docs": "environment.yaml (e2e commands and e2e_scenarios, lines 1105-1119; header comment lines 100-102 'Every scenario starts from a fresh engine home ... No command touches the network, Docker or cloud resources'); tests/e2e/README.md 'Daemon API gate' (lines 485-512) and 'Blog harness' bridge protocol (lines 635-654); src/forgel/model.py module docstring and LOCAL_ANSWER_MODES (lines 1-7, 33-36).",
+      "mode": "direct",
+      "evidence": "environment.yaml:1112 declares `... python tests/e2e/run_daemon_api_e2e.py` and environment.yaml:1118 declares the named scenario set `daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog`; environment.yaml:1106-1107 declare `FORGEL_MODEL_MODE=script` for the self-hosting and client gates. tests/e2e/run_daemon_api_e2e.py:8-10 module docstring: 'the daemon runs as a real local process with its real storage and services; only the genuinely external model provider is answered by a deterministic file bridge driven by this script.' tests/e2e/run_daemon_api_e2e.py:478-505 `_engine_environment()` sets FORGEL_MODEL_MODE=bridge, FORGEL_MODEL_BRIDGE_DIR, FORGEL_MODEL_API_KEY=\"\", FORGEL_PEAK_POLICY=off_peak, FORGEL_PEAK_HOURS=0-24, with the comment 'The model provider is answered outside the product, so no step is held by the provider's spending schedule.' tests/e2e/run_daemon_api_e2e.py:614-729 `class ModelBridge(threading.Thread)` — 'Deterministic stand-in for the external model provider (file bridge)' — reads `<id>.request.json` from the bridge dir, selects the deterministic answer by role marker (`role_of`, lines 599-611), and writes `<id>.response.json`, streamed `<id>.response.txt`, or `<id>.error.json`. tests/e2e/run_daemon_api_e2e.py:438-440, 804-807 `ScenarioState.start_bridge()` points the bridge at `self.home / \"bridge\"`, and 1305-1477 `scenario_endpoint_rule()` follows the two acceptance paths (standard/alternate endpoint auto-start via `_client_operation`, and the unexpected listener refusal), with fresh temp homes per sub-scenario. tests/e2e/scripted_responder.py:1-41 and tests/e2e/README.md:638-654 document the same file-bridge/scripted responder contract for the `FORGEL_MODEL_MODE=script` gates.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-24T14:21:59+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-24T14:28:45+00:00"
+    }
+  ],
+  "created_at": "2026-12-24T14:21:59+00:00",
+  "started_at": "2026-12-24T14:28:45+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
