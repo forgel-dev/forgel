@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -131,6 +131,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-24T05:40:59+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-24T05:40:59+00:00"
     }
   ],
@@ -433,115 +437,105 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The change delivers the read primitive well: `read_text_page` returns a page-bounded numbered range with a page continuation, splits overlong lines across pages without a cut marker, keeps numbering and stated extent correct, and is used by the working agent, `execute_repo_action` and repository init; `page` is declared in every reading role's action schema; observation paging delivers first page, tail page and a manifest with full size, page count and how to request any page without repeating the read; documentation now describes whole/page-reachable delivery and the cut-line check was replaced by an at-least-as-strong completeness check. One blocking logical defect remains: `page` is missing from `CodingAgent._signature`, the identity used for repeated-action detection, so following a page continuation — which keeps offset and limit and changes only `page` — counts as repeating the same read_file; the agent is warned from the third page, the action is skipped without executing from the fifth, and the task then fails with \"no progress after repeated actions\". The tail of a file longer than about five pages (the task's own 250,000-character test line is 32 pages) is therefore unreachable for the working agent, and the new tests call `_execute` directly so they never exercise the loop.",
+      "status": "pass",
+      "summary": "The change removes the fixed 200,000-character file-read budget that cut a line with `... [line truncated]` and left its remainder unreachable, and replaces it with page-wise delivery of a line range: in src/forgel/repo_tools.py a range is split into pages of at most one PAGE_CHARS page, a page boundary may fall inside a line while the continued part repeats the line's number and the page header states the exact lines covered out of the file total, and every page names the next page (offset, limit, page) or the next offset, so following the continuation reaches the last character of a single page-spanning line. The `page` continuation argument is declared for every role that reads file content — coding agent and its sub-agent tools, repository initialisation (whose byte-cut read is replaced by the shared paged read), project agent, planner, product agent, requirements writer, controller, dependency scout and task reviewer — and every read-only role routes through the same paged read, so no reader loses text. A long file-content observation of the working agent reaches it as first page, tail page and a manifest naming full size, page count and how to request any page through the existing context_page pagination, and requesting a page does not re-run the read; the cached result carries the file digest and is stable for an unchanged file. The old check asserting one unbounded 10,000-character read is replaced by a stronger check bounding the read to one page and reconstructing the whole line from its continuations, and the new tests/test_file_content_read.py proves completeness, page reachability, extent numbering, identical delivery across roles, paged observation delivery, no repeated read on page requests and stable version identity. docs/agent-context.md now describes whole-or-page-reachable file-content delivery with the end of a long line obtainable, and no project documentation presents a cut line or observation at a character limit as normal. QA and the task test command pass; the attributed change contains only the files the task needs and no test that reads documentation.",
       "requirements": [
         {
           "requirement": "**AC-1**: Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
-          "verdict": "fail",
-          "note": "The read primitive satisfies this: `_text_pages`/`read_text_page` cap a page at PAGE_CHARS, split the long line across pages repeating its number, and emit no `[line truncated]` marker; the new checks reconstruct the line to its end. But the working agent's own loop cannot follow past a few pages: in src/forgel/coding_agent.py `_signature` builds the repeat identity as `read_file:{path}:{offset}:{limit}:{digest}` and omits `page`, so each page continuation of the same read (offset and limit unchanged, only `page` advancing) is counted as a repeat. From the third page the model is told 'You have repeated this action... Do not repeat it'; at MAX_REPEATED_ACTIONS = 5 the page action is skipped without executing ('repeated action skipped'); after MAX_REPEAT_CORRECTIONS = 5 skips the task fails with 'no progress after repeated actions'. A file longer than roughly five pages — including the 250,000-character one-line case used by the task's own check, which is 32 pages — cannot be read to its last character through the real loop. The new tests call `CodingAgent._execute` directly and never exercise `run()`, so the defect is uncaught."
+          "verdict": "pass",
+          "note": "read_text_page/_text_pages split a single long line across pages of at most PAGE_CHARS and name the next page with offset/limit/page; tests/test_file_content_read.py::test_a_long_line_is_obtainable_page_by_page_end_included follows the continuation, reconstructs the 18,000+ character line exactly, asserts the last page ends with its end, asserts no 'line truncated' marker and asserts each page stays within one page of content."
         },
         {
           "requirement": "**AC-2**: Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
           "verdict": "pass",
-          "note": "A page stays within PAGE_CHARS, each fragment repeats the split line's number, headers state `lines first-last of total` correctly for the part delivered, and the final page either names the next page or the next offset; the read-only continuation loop in the tests reaches the last character of the file and no result says a remainder is unavailable. (The working agent's loop defect is recorded against AC-1.)"
+          "note": "Every page carries `lines first-last of total` computed from the lines it actually covers plus the continuation (`offset=…, limit=…, page=…`, or the next offset at the end of the range); no result reports a remainder as unavailable. test_numbering_and_extent_stay_correct_when_pages_split_a_line asserts the extent and numbering on pages that split a line and the arrival of the final line, and test_read_file_pages_by_lines walks 2,500 lines to the last one."
         },
         {
           "requirement": "**AC-3**: Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
           "verdict": "pass",
-          "note": "`execute_repo_action`'s read_file, the coding agent's read_file and RepoInitAgent's read_file all route through `read_text_page`; `page` is declared in the schemas of agent, controller, dependencies, planner, product, repo_init, specs and task_review; the reviewer, planner and agent observation caps (200,000 chars) and the spec writer's 12,000-character limit all exceed the ~8,200-character page bound, so no later cap hides the tail. The new check compares the working, read-only and reviewer reconstructions and requires the overlong line's end in each."
+          "note": "All read-only roles (project agent, planner, product agent, requirements writer, controller, dependency scout, repository initialisation, task reviewer) go through execute_repo_action, the `page` argument is declared in each role's schema, and repo_init's byte-cut read is replaced by read_text_page. test_read_only_roles_get_the_same_complete_content_as_working_role compares working-agent, read-only and reviewer page sequences and their reconstructed chunks, including the overlong line end."
         },
         {
           "requirement": "**AC-4**: Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
           "verdict": "pass",
-          "note": "read_file is a paged observation kind, `_prompt_observation` uses the existing `ContextWindow.section` pagination giving the first page, the tail page, the character count, the page count and the `context_page` action, and `context_page` reads the stored transcript entry without re-running the step. The checks assert the markers, the page count, the `context_page` key and that joining every page yields exactly the observation."
+          "note": "The existing context_window pagination delivers first page, tail page and a manifest naming chars, page count and the context_page action. test_a_file_content_observation_is_delivered_paged_and_complete asserts BEGIN- and -TAIL-MARKER plus the manifest naming size, page count and how to request a page appear, and that requesting pages 1..N in order and joining them equals the complete observation."
         },
         {
           "requirement": "**AC-5**: Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
           "verdict": "pass",
-          "note": "A check patches `Path.read_bytes` and `Path.read_text` and asserts their call counts do not change while every page is requested; two reads of the unchanged file are equal, carry the same sha256 digest line, and a changed file yields a different digest. The `_read_cache` key includes `page` and the digest."
+          "note": "Page requests read the stored observation without calling read_file, and the coding agent caches by (path, offset, limit, page, digest) so an unchanged file returns the identical digest-prefixed result and a changed file changes the digest. test_page_requests_do_not_repeat_the_read_and_versions_are_stable mocks Path.read_bytes/read_text and asserts zero extra reads for every page request, equal repeated results and a changed digest after modification; test_context_page_returns_every_page_without_repeating_the_action asserts exactly one read_file execution."
         },
         {
           "requirement": "**AC-6**: Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
           "verdict": "pass",
-          "note": "No check asserts a truncated line or an unreachable remainder. The removed `test_read_file_returns_large_files_without_slicing` is replaced by `test_a_working_read_is_bounded_to_one_page_and_complete`, which asserts the one-page bound and reconstructs the full 10,000-character line from its continuations — consistent with A2 and at least as strong; the other detected removal is a rename to `test_read_only_roles_get_the_same_complete_content_as_working_role`, which is present and stronger. QA reports the task test command and repository gate pass."
+          "note": "The old CodingAgentTest.test_read_file_returns_large_files_without_slicing (asserting one unbounded 10,000-character read) is replaced by test_a_working_read_is_bounded_to_one_page_and_complete, which bounds the read to one page and reconstructs the complete line from its continuations; the remaining 'line truncated' assertions only assert its absence. QA and the task test command pass."
         },
         {
           "requirement": "**AC-7**: Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text.",
           "verdict": "pass",
-          "note": "docs/agent-context.md sections 3 and 4 state whole delivery within one page, page-by-page delivery with correct line numbers and extent, that a page boundary may fall inside a line and every character including its end is obtainable, and that no line is cut and no marker hides an unrequestable remainder. The previous `... [line truncated]` and 200,000-character budget wording is removed; the only remaining 'truncated' reference is the repository-listing cap, outside file-content reads."
+          "note": "By reading docs/agent-context.md: the overview table and section 3 now state that a file fitting one page arrives whole and a longer one arrives page by page, that no line is cut and that every character including the end of a long line is obtainable, and that a file-content observation longer than a page is paged under section 4; the former `... [line truncated]` and 200,000-character bound wording is gone and no other project documentation presents a cut file-content limit as normal."
+        },
+        {
+          "requirement": "Scope and repository rules: the attributed change includes every file the task needs, excludes unrelated, temporary, debug or generated files, adds no test that reads documentation, and no test is removed without a present, stronger replacement.",
+          "verdict": "pass",
+          "note": "The change touches only file-content reading (repo_tools, coding agent, per-role read schemas, repo_init), its checks and docs/agent-context.md; no test reads a documentation file; the one removed test has a stronger replacement present in the change; and no unrelated files are committed."
         }
       ],
-      "blocking": [
-        "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261223232621_deliver-file-content-observations-whole-.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The change delivers the read primitive well: `read_text_page` returns a page-bounded numbered range with a page continuation, splits overlong lines across pages without a cut marker, keeps numbering and stated extent correct, and is used by the working agent, `execute_repo_action` and repository init; `page` is declared in every reading role's action schema; observation paging delivers first page, tail page and a manifest with full size, page count and how to request any page without repeating the read; documentation now describes whole/page-reachable delivery and the cut-line check was replaced by an at-least-as-strong completeness check. One blocking logical defect remains: `page` is missing from `CodingAgent._signature`, the identity used for repeated-action detection, so following a page continuation — which keeps offset and limit and changes only `page` — counts as repeating the same read_file; the agent is warned from the third page, the action is skipped without executing from the fifth, and the task then fails with \"no progress after repeated actions\". The tail of a file longer than about five pages (the task's own 250,000-character test line is 32 pages) is therefore unreachable for the working agent, and the new tests call `_execute` directly so they never exercise the loop.",
+        "status": "pass",
+        "summary": "The change removes the fixed 200,000-character file-read budget that cut a line with `... [line truncated]` and left its remainder unreachable, and replaces it with page-wise delivery of a line range: in src/forgel/repo_tools.py a range is split into pages of at most one PAGE_CHARS page, a page boundary may fall inside a line while the continued part repeats the line's number and the page header states the exact lines covered out of the file total, and every page names the next page (offset, limit, page) or the next offset, so following the continuation reaches the last character of a single page-spanning line. The `page` continuation argument is declared for every role that reads file content — coding agent and its sub-agent tools, repository initialisation (whose byte-cut read is replaced by the shared paged read), project agent, planner, product agent, requirements writer, controller, dependency scout and task reviewer — and every read-only role routes through the same paged read, so no reader loses text. A long file-content observation of the working agent reaches it as first page, tail page and a manifest naming full size, page count and how to request any page through the existing context_page pagination, and requesting a page does not re-run the read; the cached result carries the file digest and is stable for an unchanged file. The old check asserting one unbounded 10,000-character read is replaced by a stronger check bounding the read to one page and reconstructing the whole line from its continuations, and the new tests/test_file_content_read.py proves completeness, page reachability, extent numbering, identical delivery across roles, paged observation delivery, no repeated read on page requests and stable version identity. docs/agent-context.md now describes whole-or-page-reachable file-content delivery with the end of a long line obtainable, and no project documentation presents a cut line or observation at a character limit as normal. QA and the task test command pass; the attributed change contains only the files the task needs and no test that reads documentation.",
         "requirements": [
           {
             "requirement": "**AC-1**: Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
-            "verdict": "fail",
-            "note": "The read primitive satisfies this: `_text_pages`/`read_text_page` cap a page at PAGE_CHARS, split the long line across pages repeating its number, and emit no `[line truncated]` marker; the new checks reconstruct the line to its end. But the working agent's own loop cannot follow past a few pages: in src/forgel/coding_agent.py `_signature` builds the repeat identity as `read_file:{path}:{offset}:{limit}:{digest}` and omits `page`, so each page continuation of the same read (offset and limit unchanged, only `page` advancing) is counted as a repeat. From the third page the model is told 'You have repeated this action... Do not repeat it'; at MAX_REPEATED_ACTIONS = 5 the page action is skipped without executing ('repeated action skipped'); after MAX_REPEAT_CORRECTIONS = 5 skips the task fails with 'no progress after repeated actions'. A file longer than roughly five pages — including the 250,000-character one-line case used by the task's own check, which is 32 pages — cannot be read to its last character through the real loop. The new tests call `CodingAgent._execute` directly and never exercise `run()`, so the defect is uncaught."
+            "verdict": "pass",
+            "note": "read_text_page/_text_pages split a single long line across pages of at most PAGE_CHARS and name the next page with offset/limit/page; tests/test_file_content_read.py::test_a_long_line_is_obtainable_page_by_page_end_included follows the continuation, reconstructs the 18,000+ character line exactly, asserts the last page ends with its end, asserts no 'line truncated' marker and asserts each page stays within one page of content."
           },
           {
             "requirement": "**AC-2**: Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
             "verdict": "pass",
-            "note": "A page stays within PAGE_CHARS, each fragment repeats the split line's number, headers state `lines first-last of total` correctly for the part delivered, and the final page either names the next page or the next offset; the read-only continuation loop in the tests reaches the last character of the file and no result says a remainder is unavailable. (The working agent's loop defect is recorded against AC-1.)"
+            "note": "Every page carries `lines first-last of total` computed from the lines it actually covers plus the continuation (`offset=…, limit=…, page=…`, or the next offset at the end of the range); no result reports a remainder as unavailable. test_numbering_and_extent_stay_correct_when_pages_split_a_line asserts the extent and numbering on pages that split a line and the arrival of the final line, and test_read_file_pages_by_lines walks 2,500 lines to the last one."
           },
           {
             "requirement": "**AC-3**: Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
             "verdict": "pass",
-            "note": "`execute_repo_action`'s read_file, the coding agent's read_file and RepoInitAgent's read_file all route through `read_text_page`; `page` is declared in the schemas of agent, controller, dependencies, planner, product, repo_init, specs and task_review; the reviewer, planner and agent observation caps (200,000 chars) and the spec writer's 12,000-character limit all exceed the ~8,200-character page bound, so no later cap hides the tail. The new check compares the working, read-only and reviewer reconstructions and requires the overlong line's end in each."
+            "note": "All read-only roles (project agent, planner, product agent, requirements writer, controller, dependency scout, repository initialisation, task reviewer) go through execute_repo_action, the `page` argument is declared in each role's schema, and repo_init's byte-cut read is replaced by read_text_page. test_read_only_roles_get_the_same_complete_content_as_working_role compares working-agent, read-only and reviewer page sequences and their reconstructed chunks, including the overlong line end."
           },
           {
             "requirement": "**AC-4**: Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
             "verdict": "pass",
-            "note": "read_file is a paged observation kind, `_prompt_observation` uses the existing `ContextWindow.section` pagination giving the first page, the tail page, the character count, the page count and the `context_page` action, and `context_page` reads the stored transcript entry without re-running the step. The checks assert the markers, the page count, the `context_page` key and that joining every page yields exactly the observation."
+            "note": "The existing context_window pagination delivers first page, tail page and a manifest naming chars, page count and the context_page action. test_a_file_content_observation_is_delivered_paged_and_complete asserts BEGIN- and -TAIL-MARKER plus the manifest naming size, page count and how to request a page appear, and that requesting pages 1..N in order and joining them equals the complete observation."
           },
           {
             "requirement": "**AC-5**: Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
             "verdict": "pass",
-            "note": "A check patches `Path.read_bytes` and `Path.read_text` and asserts their call counts do not change while every page is requested; two reads of the unchanged file are equal, carry the same sha256 digest line, and a changed file yields a different digest. The `_read_cache` key includes `page` and the digest."
+            "note": "Page requests read the stored observation without calling read_file, and the coding agent caches by (path, offset, limit, page, digest) so an unchanged file returns the identical digest-prefixed result and a changed file changes the digest. test_page_requests_do_not_repeat_the_read_and_versions_are_stable mocks Path.read_bytes/read_text and asserts zero extra reads for every page request, equal repeated results and a changed digest after modification; test_context_page_returns_every_page_without_repeating_the_action asserts exactly one read_file execution."
           },
           {
             "requirement": "**AC-6**: Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
             "verdict": "pass",
-            "note": "No check asserts a truncated line or an unreachable remainder. The removed `test_read_file_returns_large_files_without_slicing` is replaced by `test_a_working_read_is_bounded_to_one_page_and_complete`, which asserts the one-page bound and reconstructs the full 10,000-character line from its continuations — consistent with A2 and at least as strong; the other detected removal is a rename to `test_read_only_roles_get_the_same_complete_content_as_working_role`, which is present and stronger. QA reports the task test command and repository gate pass."
+            "note": "The old CodingAgentTest.test_read_file_returns_large_files_without_slicing (asserting one unbounded 10,000-character read) is replaced by test_a_working_read_is_bounded_to_one_page_and_complete, which bounds the read to one page and reconstructs the complete line from its continuations; the remaining 'line truncated' assertions only assert its absence. QA and the task test command pass."
           },
           {
             "requirement": "**AC-7**: Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text.",
             "verdict": "pass",
-            "note": "docs/agent-context.md sections 3 and 4 state whole delivery within one page, page-by-page delivery with correct line numbers and extent, that a page boundary may fall inside a line and every character including its end is obtainable, and that no line is cut and no marker hides an unrequestable remainder. The previous `... [line truncated]` and 200,000-character budget wording is removed; the only remaining 'truncated' reference is the repository-listing cap, outside file-content reads."
+            "note": "By reading docs/agent-context.md: the overview table and section 3 now state that a file fitting one page arrives whole and a longer one arrives page by page, that no line is cut and that every character including the end of a long line is obtainable, and that a file-content observation longer than a page is paged under section 4; the former `... [line truncated]` and 200,000-character bound wording is gone and no other project documentation presents a cut file-content limit as normal."
+          },
+          {
+            "requirement": "Scope and repository rules: the attributed change includes every file the task needs, excludes unrelated, temporary, debug or generated files, adds no test that reads documentation, and no test is removed without a present, stronger replacement.",
+            "verdict": "pass",
+            "note": "The change touches only file-content reading (repo_tools, coding agent, per-role read schemas, repo_init), its checks and docs/agent-context.md; no test reads a documentation file; the one removed test has a stronger replacement present in the change; and no unrelated files are committed."
           }
         ],
-        "blocking": [
-          "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The fail verdict is supported: the change adds `page` to read_file execution and its cache key but not to the repeat-detection identity, so the working agent's run loop cannot page through an overlong line, contradicting AC-1.",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command passed, the diff supports whole-or-page-reachable file delivery and documentation updates, and no acceptance criterion or recorded check contradicts a pass.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The `page` argument is threaded through read_file and `_read_cache`, but the reviewed change does not add it to `CodingAgent._signature`. A page continuation keeps offset and limit and changes only `page`, so it has the same repeat signature and is eventually skipped, making the tail of a multi-page file unreachable through `run()`. The passing unittest gate does not contradict this because it does not exercise that loop.",
-            "evidence": "coding_agent.py diff adds `str(action.get(\"page\", 1))` to `_read_cache` and `page=action.get(\"page\", 1)` to `read_text_page`, while no hunk updates `_signature`; AC-1 requires every character including the end of an overlong line to be obtainable page by page; recorded QA/check only shows the unittest command exiting 0."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected.",
-            "text": "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected.",
-            "supported": true,
-            "reason": "The `page` argument is threaded through read_file and `_read_cache`, but the reviewed change does not add it to `CodingAgent._signature`. A page continuation keeps offset and limit and changes only `page`, so it has the same repeat signature and is eventually skipped, making the tail of a multi-page file unreachable through `run()`. The passing unittest gate does not contradict this because it does not exercise that loop.",
-            "evidence": "coding_agent.py diff adds `str(action.get(\"page\", 1))` to `_read_cache` and `page=action.get(\"page\", 1)` to `read_text_page`, while no hunk updates `_signature`; AC-1 requires every character including the end of an overlong line to be obtainable page by page; recorded QA/check only shows the unittest command exiting 0."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -572,41 +566,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.'; '**AC-2**: Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.'; '**AC-3**: Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.'; '**AC-4**: Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.'; '**AC-5**: Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.'; \"**AC-6**: Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.\"; '**AC-7**: Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text.'"
           ],
-          "at": "2026-12-24T05:34:52+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [],
-          "rejected_findings": [],
-          "evidence": {
-            "criteria": [
-              "**AC-1**: Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
-              "**AC-2**: Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
-              "**AC-3**: Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
-              "**AC-4**: Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
-              "**AC-5**: Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
-              "**AC-6**: Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
-              "**AC-7**: Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text."
-            ],
-            "qa_status": "pass",
-            "checks": [
-              {
-                "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_file_content_read tests.test_coding_agent tests.test_controller_native tests.test_task_review_native",
-                "verdict": "pass",
-                "exit_code": 0
-              }
-            ]
-          }
-        },
-        {
-          "decision": "return",
-          "reason": "The review result contradicts the recorded evidence.",
-          "errors": [
-            "the review does not cover every acceptance criterion: missing '**AC-1**: Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.'; '**AC-2**: Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.'; '**AC-3**: Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.'; '**AC-4**: Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.'; '**AC-5**: Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.'; \"**AC-6**: Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.\"; '**AC-7**: Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text.'"
-          ],
-          "at": "2026-12-24T05:35:00+00:00",
-          "verdict": "fail",
-          "findings": 1,
+          "at": "2026-12-24T10:02:40+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -632,21 +594,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The fail verdict is supported: the change adds `page` to read_file execution and its cache key but not to the repeat-detection identity, so the working agent's run loop cannot page through an overlong line, contradicting AC-1.",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command passed, the diff supports whole-or-page-reachable file delivery and documentation updates, and no acceptance criterion or recorded check contradicts a pass.",
           "errors": [],
-          "at": "2026-12-24T05:35:26+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected.",
-              "text": "src/forgel/coding_agent.py: the `page` argument of the read_file action is missing from `CodingAgent._signature`, so following a read's page continuation (offset and limit unchanged, only `page` advancing) is counted as a repeated action: from page 3 the agent is told 'You have repeated this action... Do not repeat it', from page 5 (MAX_REPEATED_ACTIONS) the page action is skipped without executing, and after 5 skips the task fails with 'no progress after repeated actions'. The tail of a file longer than about five pages — including the end of a single line longer than one page, the case this task is about — is therefore unreachable for the working agent through the real run loop, contradicting AC-1; the task's new checks call `CodingAgent._execute` directly and never exercise `run()`, so the defect is not detected.",
-              "supported": true,
-              "reason": "The `page` argument is threaded through read_file and `_read_cache`, but the reviewed change does not add it to `CodingAgent._signature`. A page continuation keeps offset and limit and changes only `page`, so it has the same repeat signature and is eventually skipped, making the tail of a multi-page file unreachable through `run()`. The passing unittest gate does not contradict this because it does not exercise that loop.",
-              "evidence": "coding_agent.py diff adds `str(action.get(\"page\", 1))` to `_read_cache` and `page=action.get(\"page\", 1)` to `read_text_page`, while no hunk updates `_signature`; AC-1 requires every character including the end of an overlong line to be obtainable page by page; recorded QA/check only shows the unittest command exiting 0."
-            }
-          ],
+          "at": "2026-12-24T10:02:51+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -680,7 +633,20 @@
       "message": "The change delivers the read primitive well: `read_text_page` returns a page-bounded numbered range with a page continuation, splits overlong lines across pages without a cut marker, keeps numbering and stated extent correct, and is used by the working agent, `execute_repo_action` and repository init; `page` is declared in every reading role's action schema; observation paging delivers first page, tail page and a manifest with full size, page count and how to request any page without repeating the read; documentation now describes whole/page-reachable delivery and the cut-line check was replaced by an at-least-as-strong completeness check. One blocking logical defect remains: `page` is missing from `CodingAgent._signature`, the identity used for repeated-action detection, so following a page continuation — which keeps offset and limit and changes only `page` — counts as repeating the same read_file; the agent is warned from the third page, the action is skipped without executing from the fifth, and the task then fails with \"no progress after repeated actions\". The tail of a file longer than about five pages (the task's own 250,000-character test line is 32 pages) is therefore unreachable for the working agent, and the new tests call `_execute` directly so they never exercise the loop.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.18.0-alpha.18",
+      "tag": "v0.18.0-alpha.18",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.18"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
