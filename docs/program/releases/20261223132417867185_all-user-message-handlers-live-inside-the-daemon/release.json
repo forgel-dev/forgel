@@ -14,6 +14,7 @@
     "20261223232621_prove-long-command-output-tail-included-",
     "20261224142159_a-forwarded-client-operation-never-hangs",
     "20261224142159_deliver-every-inspection-observation-com",
+    "20261224163420_make-the-declared-real-terminal-client-e",
     "20261223135007_preempt-any-agent-s-background-work-only",
     "20261223163325_stop-cutting-command-output-by-character",
     "20261223135007_route-a-taken-up-message-through-the-cha",
@@ -23,8 +24,7 @@
     "20261223135007_replan-the-current-release-for-a-request",
     "20261223163325_describe-complete-command-output-in-the-",
     "20261223135007_record-unrelated-requests-on-the-roadmap",
-    "20261223135007_prove-daemon-owned-user-message-handling",
-    "20261224163420_make-the-declared-real-terminal-client-e"
+    "20261223135007_prove-daemon-owned-user-message-handling"
   ],
   "repos": {
     "main": {
@@ -943,6 +943,6 @@
     "index": 1
   },
   "next_at": "",
-  "revision": 20,
+  "revision": 21,
   "error_retries": 0
 }

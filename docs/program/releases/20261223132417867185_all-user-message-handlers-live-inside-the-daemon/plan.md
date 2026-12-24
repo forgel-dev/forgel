@@ -45,7 +45,7 @@ Keep every existing requirement and task of the current release unchanged. Add o
 - `20261223232621_deliver-file-content-observations-whole-` — Deliver file-content observations whole and page-reachable with no character cut (main, done)
 - `20261223232621_prove-long-command-output-tail-included-` — Prove long command output, tail included, reaches the release auditor and the reviewer (main, done)
 - `20261224142159_a-forwarded-client-operation-never-hangs` — A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order (main, done)
-- `20261224142159_deliver-every-inspection-observation-com` — Deliver every inspection observation completely or page by page to the read-only roles (main, pending)
+- `20261224142159_deliver-every-inspection-observation-com` — Deliver every inspection observation completely or page by page to the read-only roles (main, done)
 - `20261224163420_make-the-declared-real-terminal-client-e` — Make the declared real-terminal client e2e complete and pass for every declared scenario (main, pending)
 
 ## Audit
