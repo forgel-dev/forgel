@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -115,11 +115,15 @@
     {
       "status": "running",
       "at": "2026-12-24T11:42:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T11:47:04+00:00"
     }
   ],
   "created_at": "2026-12-23T23:26:21+00:00",
   "started_at": "2026-12-24T10:03:09+00:00",
-  "finished_at": "2026-12-24T11:42:09+00:00",
+  "finished_at": "2026-12-24T11:47:04+00:00",
   "result": {
     "summary": "Implemented whole-or-page-by-page delivery of long command output to the release auditor and task reviewer, withheld-tail failure reporting, real-path proof, and documentation.\n\n- Audit material now records each audit command's output key, full size, page count and `tail_page`, delivers the complete output when it fits one page or the first page, tail page and a page-request statement otherwise, and serves pages without rerunning the command, including on a later audit pass over stored runs.\n- Reviewer material now includes each failed task check's stored output whole or as first page, tail page and manifest, with a `context_page` action on both native and text paths serving pages from stored output without rerunning the check; later review attempts still reach the stored tail.\n- When the tail is withheld from either role's material, the outcome is reported as failed naming the missing tail (audit verdict fail and unverified release; reviewer failure with summary/blocking naming the missing tail), never pass or skip.\n- Added unit tests for shared paging/tail helpers, context-window tail rendering, audit and reviewer material, stored page serving, retention, and withheld-tail failures.\n- Extended the control real-run scenario `long_output_reaches_reading_roles` to exercise the real review and real release audit paths with a real long failing command, including withheld-tail failures, one command execution, and fresh state.\n- Documented the behavior in `docs/agent-context.md` section 6 and updated the e2e scenario documentation.\n\nVerification run: focused unit suites for command output, context window, task review (text and native), e2e policy, and the new audit tests; compileall lint; and the real `long_output_reaches_reading_roles` control scenario all passed.",
     "files_changed": [
@@ -724,6 +728,15 @@
         "tag": "v0.18.0-alpha.19"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
