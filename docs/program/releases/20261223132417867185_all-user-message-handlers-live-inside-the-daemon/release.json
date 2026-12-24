@@ -21,7 +21,9 @@
     "20261223135007_replan-the-current-release-for-a-request",
     "20261223163325_describe-complete-command-output-in-the-",
     "20261223135007_record-unrelated-requests-on-the-roadmap",
-    "20261223135007_prove-daemon-owned-user-message-handling"
+    "20261223135007_prove-daemon-owned-user-message-handling",
+    "20261224142159_a-forwarded-client-operation-never-hangs",
+    "20261224142159_deliver-every-inspection-observation-com"
   ],
   "repos": {
     "main": {
@@ -39,9 +41,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "Audited release 20261223132417867185 \"User messages handled inside the daemon: step-level preemption and chat-agent routing\" (main), whose recorded scope is the daemon-owned user-message handling and chat-agent routing plus the added requirement to remove hard character truncation of command output (D-154/D-155, including the owner's later respec to page-by-page delivery). All recorded gates ran green: both unit suites exit 0, all eight declared program e2e commands exit 0 with no skips, and all 11 release tasks are done with QA/review pass; the core behaviour (step-level preemption for any agent, chat-agent answers from live state, task respec, confined release replan, roadmap recording whenever a release is current per q-c0c4bc127209, CLI forwarding with direct daemon lifecycle per q-8399274988fb) is delivered and proven by unit tests and the declared real end-to-end scenarios (owner_message_* and daemon_command_surface PASS; long_output_reaches_reading_roles PASS with a 406,591-char observation, 51 pages and one command execution). The release nevertheless fails the audit on three blocking findings: (1) the owner's requirement that long command output reach the release auditor and the reviewer, and that tests verify the tail reaches the audit, is neither delivered nor verified (the reviewer-material change was reverted; the only long-output scenario exercises the coding agent); (2) a file-content observation still loses the remainder of an overlong line to a character budget, an existing test locks that truncation in, and docs/agent-context.md documents the cut while claiming nothing is cut at a character count; (3) the new character-range recall raises IndexError when the requested range selects no recorded step, aborting the coding session. Minor code and process defects are also reported (unreachable ReleaseConflict handler in audit_release, session-state page reference using an unresolvable key, wrong respec reply wording, product changes shipped outside every reviewed task's change set, unbounded in-memory capture). The supplied coverage matrix was stale (it referenced pre-replan task indices 0-3, overstated the QA/audit e2e and reviewer evidence, and omitted the release's core user-message requirements); the corrected live matrix is returned below.",
+    "summary": "The release delivers the owner's headline functionality: user-message handlers run inside the daemon loop, a message is taken up at a step boundary for every agent without aborting the task, the chat agent answers from live state, respecs a named task (current continues, queued stays queued), replans the current release confined to it (D-153), and records or immediately starts an unrelated request per the owner's recorded answer q-c0c4bc127209 — all backed by unit suites (1159 tests, exit 0) and the declared release-session e2e scenarios (exit 0, including the five new current-release scenarios run in two orders). The added command-output requirement is largely delivered and re-proved: hard character cuts on the command, sandbox, watched, QA, repo-init, file-read and working-agent search/list paths are removed; long output is paged with first page, tail page and manifest; failed commands keep durable page-reachable artifacts; file-content observations are whole/page-reachable (task 11); the release auditor and the task reviewer now receive paged failed-command output with the tail reachable and a withheld tail failing the audit/review naming it (task 12, unit + e2e); the documentation describes it (task 7, 11, 12 reviews pass).\n\nThe audit nevertheless fails for three blocking findings and two attribution defects:\n1. The declared daemon-api e2e command run_daemon_api_e2e.py exits 1 in this audit: scenario endpoint_rule timed out after 180 s on `forgel projects --json --home ...` and failed again when the scenarios ran in another order, so the coverage claim that this gate passed is stale and the required \"a forwarded command with no daemon starts one and completes through it / an occupied endpoint is refused clearly\" behaviour is unproven and hanging.\n2. Not every place where observations are cut by a limit was inspected and fixed: the read-only inspection path still stops a repository listing at 200 entries and a search at 100 matches with 300-character match lines, leaving the tail unreachable even page by page, and the new documentation presents those limits as normal — contrary to the owner's explicit requirement.\n3. Two new tests in tests/test_task_qa.py pass a ~310 KB payload as one `-c` argument, exceeding the OS per-argument limit on Linux, so the unit gate fails there and the behaviour the tests claim to prove is never exercised.\nIn addition, deliverable changes in adopt.py, orchestrator.py, task_qa.py and daemon.py are recorded in no task's change set (attribution gap), and one task commit lists a temporary helper file. All owner ambiguities are answered and consistent with the delivered behaviour; no fabricated owner decision was found.",
     "report": "docs/program/releases/20261223132417867185_all-user-message-handlers-live-inside-the-daemon/audit.md",
     "task_ids": [
       "20261223135007_preempt-any-agent-s-background-work-only",
@@ -54,7 +56,9 @@
       "20261223163325_describe-complete-command-output-in-the-",
       "20261223163325_prove-in-a-declared-real-end-to-end-scen",
       "20261223163325_stop-cutting-command-output-by-character",
-      "20261223164610_restore-the-engine-unit-suite-to-green-a"
+      "20261223164610_restore-the-engine-unit-suite-to-green-a",
+      "20261223232621_deliver-file-content-observations-whole-",
+      "20261223232621_prove-long-command-output-tail-included-"
     ],
     "revisions": {
       "20261223135007_preempt-any-agent-s-background-work-only": "done|c6da648d8dec68f4a03f184e2b3da65ab01a89d0|0",
@@ -63,23 +67,25 @@
       "20261223135007_replan-the-current-release-for-a-request": "done|c07e80c811adfeb45d93f23e3a6801534eb38f92|0",
       "20261223135007_respec-a-task-named-by-a-user-request-wi": "done|2f0a1c64509c16f57d4c8f4953c3446ddb1f9099|0",
       "20261223135007_route-a-taken-up-message-through-the-cha": "done|bcaea4f4ba249232702b6c0f284f17a83e42b881|0",
-      "20261223163325_deliver-full-command-output-tail-include": "done|ea58867fa8175deee19301f50630d21837deff09|0",
+      "20261223163325_deliver-full-command-output-tail-include": "done|e51229c6a924ee21081afe6517b0d5f996d47e72|0",
       "20261223163325_describe-complete-command-output-in-the-": "done|8705f8c9603f28c5228e56fe4b2df34b93fa1a27|0",
       "20261223163325_prove-in-a-declared-real-end-to-end-scen": "done|5889803d69bf622a72686ddba7ce612dc420db87|0",
       "20261223163325_stop-cutting-command-output-by-character": "done|42fa6c74f42cbec55a68f16471b27c098e91cd3c|0",
-      "20261223164610_restore-the-engine-unit-suite-to-green-a": "done|9adae41471ccc3fe4d2a3174d521831b0034b06a|0"
+      "20261223164610_restore-the-engine-unit-suite-to-green-a": "done|9adae41471ccc3fe4d2a3174d521831b0034b06a|0",
+      "20261223232621_deliver-file-content-observations-whole-": "done|a769dfad7d2ca40b437c7d638378c75fce70b156|0",
+      "20261223232621_prove-long-command-output-tail-included-": "done|8c7327a6cef043258a7bf2d9d5af86a105c66c7c|0"
     },
-    "at": "2026-12-23T23:26:21+00:00",
+    "at": "2026-12-24T14:21:59+00:00",
     "phase": "done",
-    "calls": 38,
+    "calls": 52,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict is justified: the major requirement gaps and the minor code/process defects are all supported by the recorded diff, task records, unit/e2e evidence, and each blocking finding carries a usable action.",
+        "reason": "The fail verdict matches the recorded evidence: one declared e2e command (run_daemon_api_e2e.py) exited 1, and the three blocking findings are each supported by the diff, docs and release record, with usable actions on every blocking finding.",
         "errors": [],
-        "at": "2026-12-23T23:26:20+00:00",
+        "at": "2026-12-24T14:21:58+00:00",
         "verdict": "fail",
-        "findings": 9,
+        "findings": 7,
         "retained_findings": [
           {
             "index": 1,
@@ -87,27 +93,26 @@
               "kind": "requirement_gap",
               "severity": "major",
               "repo_id": "main",
-              "issue": "The release neither delivers nor verifies that long command output reaches the release auditor and the reviewer, although the owner's requirement names both roles and explicitly requires a test that the tail reaches the audit.",
-              "behavior": "When a long command fails, its complete output, including the closing failure summary, must reach the release auditor and the task reviewer whole or as pages through which any part including the tail is obtainable, and the release must be treated as unverified (failing with the missing tail named) when either role's evidence loses it. Today no delivered change or check proves this: the reviewer-material change was reverted and the only long-output end-to-end scenario exercises the coding agent alone, so a release can pass while the audit or reviewer evidence withholds the tail.",
-              "evidence": "Task 6 review (observation page 138): 'Out-of-scope changes to the reviewer, planner, controller, repo_tools and web_tools delivery were reverted in the attributed commits'; tests/test_task_qa.py adds QA and failure-context tail checks only; tests/test_release_train.py adds stale-copy, completed-task-sync and replan-during-audit tests but no audit-tail check; tests/e2e/run_control_e2e.py::long_output_reaches_reading_roles runs CodingAgent and judges only the coding model's prompts, transcript and handoff (e2e results page 4); the supplied coverage matrix claimed the audit and reviewer coverage under task indices 0-3 that do not correspond to the delivered tasks.",
-              "suggestion": "Deliver tail-reachable output to the reviewer and the release auditor and add the owner-required proof that the tail of a long failed command reaches the release audit's evidence and the reviewer's materials.",
+              "issue": "The declared daemon-api end-to-end gate is red: scenario endpoint_rule fails with a 180 s timeout on a forwarded client operation and fails again when the scenarios run in another order.",
+              "behavior": "A client operation issued while no daemon is running must start one and complete through it, and an endpoint occupied by an unexpected listener must be refused with a clear error; instead the client hung for the full 180 s bound. The scenario's outcome also depends on the order in which the declared scenarios run, although state must be fully reset between scenarios so order cannot change an outcome.",
+              "evidence": "run_results e2e index 7 (tests/e2e/run_daemon_api_e2e.py, cwd metaharness) exit code 1; e2e output pages 24-25: 'FAIL endpoint_rule: the scenario could be exercised [TimeoutExpired: Command '[..., 'forgel', 'projects', '--json', '--home', ...]' timed out after 180 seconds]' and 'FAIL endpoint_rule: repeated in another order gives the same outcome ... repeated run: {\"error\": \"TimeoutExpired\"}'; summary 'FAIL daemon api e2e is red'. The release record's coverage matrix still claims 'run_daemon_api_e2e.py::daemon_lifecycle and endpoint_rule PASS (e2e exit 0)', which is stale.",
+              "suggestion": "Look at the auto-start handshake of a forwarded client operation when the endpoint is occupied or a listener from an earlier scenario is still alive, so the client either completes through the started daemon or fails clearly within its bound and the scenario is order-independent.",
               "action": "new_task",
               "task": {
-                "title": "Prove long command output, tail included, reaches the release auditor and the reviewer",
-                "request": "The release auditor and the task reviewer must receive the complete output of a long command, or a paginated view through which every part, including the closing failure summary, is obtainable, so that a long failure is visible to them; a release whose audit or review evidence loses the tail of a long failed command must not be treated as verified, and the documentation must describe this behaviour.",
+                "title": "A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order",
+                "request": "A client operation issued while no daemon is running starts a daemon and completes through it without waiting indefinitely, and when the endpoint is already occupied the client reports a clear refusal instead of hanging. The daemon-contract end-to-end verification of this behaviour has an outcome independent of the order in which its scenarios run, starting each from fully reset state.",
                 "acceptance": [
-                  "For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages.",
-                  "For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages.",
-                  "When the tail is withheld from either role's evidence, the result is reported failed and names the missing tail instead of passing.",
-                  "The documentation describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable."
+                  "With no daemon running, a forwarded client operation completes through a daemon that was started for it, within a bounded time, on both the standard and the alternate endpoint configuration.",
+                  "When an unexpected listener already occupies the endpoint, the client returns a clear refusal and receives nothing from the listener, and no client call hangs to its timeout.",
+                  "The declared daemon-contract end-to-end check passes with its scenarios in either order and from fully reset state, and the audit's run of it exits successfully."
                 ],
                 "repo_id": "main"
               }
             },
-            "text": "The release neither delivers nor verifies that long command output reaches the release auditor and the reviewer, although the owner's requirement names both roles and explicitly requires a test that the tail reaches the audit.",
+            "text": "The declared daemon-api end-to-end gate is red: scenario endpoint_rule fails with a 180 s timeout on a forwarded client operation and fails again when the scenarios run in another order.",
             "supported": true,
-            "reason": "The final diff contains no reviewer-material change and no audit-tail proof; the long-output e2e exercises only the coding agent, and the task record confirms reviewer changes were reverted.",
-            "evidence": "Task 6 review says changes to the reviewer, planner, controller, repo_tools and web_tools were reverted (observation p.138); diff stat has no task_review.py and tests/test_release_train.py adds only stale-copy, task-sync and replan-during-audit tests (diff pp.47-48); e2e long_output_reaches_reading_roles checks only CodingAgent prompts/transcript/handoff (e2e p.4)."
+            "reason": "The recorded e2e run for the daemon API contract exits non-zero and its scenario fails by timeout, so the gate is red and the outcome depends on scenario order; the failure is within this release's scope because the forwarded-command/auto-start rule is the answered planning question q-8399274988fb of this release. (Minor imprecision only: in the first order endpoint_rule passed in 44s and the 180 s timeout occurred in the reversed-order run, but the recorded exit code and FAIL line stand.)",
+            "evidence": "run_results e2e index 7 exit_code 1; e2e output pages 23-25: 'endpoint_rule ... failed in 191.187s', 'FAIL endpoint_rule: the scenario could be exercised [TimeoutExpired: Command [... 'forgel', 'projects', '--json', '--home', ...] timed out after 180 seconds]', 'FAIL endpoint_rule: repeated in another order gives the same outcome [... repeated run: {\"error\": \"TimeoutExpired\"}]', 'FAIL daemon api e2e is red'; owner answer q-8399274988fb in the release record."
           },
           {
             "index": 2,
@@ -115,26 +120,26 @@
               "kind": "requirement_gap",
               "severity": "major",
               "repo_id": "main",
-              "issue": "File-content observations are still cut at a character budget, dropping the remainder of an overlong line, while a test locks that truncation in and the documentation documents the cut and claims nothing is cut at a character count.",
-              "behavior": "Reading a file whose line does not fit the result's character budget still loses the rest of that line: the dropped text cannot be reached even page by page, the test asserts the cut line as the expected result, and the product documentation presents the cut as normal while section 4 states that nothing is cut at a character count. No observation may lose text to a character limit, and the documentation must not describe truncation as normal.",
-              "evidence": "docs/agent-context.md section 3 (unchanged context in the diff): 'A line that does not fit the result's character budget is cut and marked `... [line truncated]`', against the added section 4 sentence 'Nothing is cut at a character count ... every remaining page reachable'; tests/test_coding_agent.py around line 2243 (unchanged hunk context in the diff) asserts `numbered.endswith('... [line truncated]')` and `len(numbered) <= 200_000`; no read-path file appears in the diff for src/forgel/repo_tools.py, so the cut remains.",
-              "suggestion": "Deliver the complete text of an overlong line page by page instead of cutting it, adjust the test that expects the cut, and state the whole page-reachable delivery in the documentation.",
+              "issue": "Observations of the read-only inspection roles are still cut by fixed limits (repository listing at 200 entries, search at 100 matches, 300 characters per match) with the remainder unreachable even page by page, and the delivered documentation presents those limits as normal.",
+              "behavior": "A role that inspects a project read-only sees only the first 200 entries of a repository listing and only the first 100 search matches with each match line shortened; no part beyond those limits can be requested page by page. The owner required inspecting and fixing every other place where command output or observations are cut by a limit so that the tail is unreachable even page by page, and that no hard truncation remains in observations.",
+              "evidence": "docs/agent-context.md section 3 (rewritten in this change set) states: 'a repository listing stops after 200 entries, and a search returns at most 100 matches', and 'a search result is the observation of its step'; task 6's review records that src/forgel/repo_tools.py keeps MAX_LIST_ENTRIES = 200 (line 20) and the 100-match search cap with line[:300] (lines 312-317); the change set's only change to src/forgel/repo_tools.py is the paged file read (read_text_page/_text_pages/_execute_repo_action page argument), so list and search in that read-only path are unchanged. The working agent's own list/search caps were removed, so only the read-only inspection roles keep the cut.",
+              "suggestion": "Apply the same complete-or-page-by-page delivery to the inspection observations the read-only roles receive, or remove the fixed entry/match limits so the whole result is obtainable, and describe that behaviour in the project documentation.",
               "action": "new_task",
               "task": {
-                "title": "Deliver file-content observations whole and page-reachable with no character cut",
-                "request": "Reading a file whose line is longer than a page must not drop any part of that line: the complete file content, including the end of an overlong line, must reach the reading role whole when it fits or as pages through which every part, including its end, can be requested. No observation may lose text to a character limit so that the lost part is unreachable, and the documentation must describe whole, page-reachable delivery of file content instead of presenting a truncated line as normal.",
+                "title": "Deliver every inspection observation completely or page by page to the read-only roles",
+                "request": "Every observation a role receives from inspecting a project — the repository listing, search results and file content, whether the role is working or inspecting read-only — is delivered completely when it fits one page and otherwise page by page with every part, including its end, obtainable. No fixed number of entries or matches leaves a remainder unreachable, and the project documentation describes that behaviour instead of presenting a bounded listing or search as normal.",
                 "acceptance": [
-                  "Reading a file with a single line far longer than one page, every character from the first to the last of that line is obtainable, page by page including its end, and no cut marker hides text that cannot be requested.",
-                  "For a file-content observation longer than one page, the first page, the tail page and a manifest naming the full size, page count and how to request any page are delivered, and all pages together equal the complete content.",
-                  "No check in the repository asserts a cut file line as expected behaviour, and the documentation contains no statement that a line or observation is cut at a character limit with the rest lost."
+                  "A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project.",
+                  "A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search.",
+                  "No documentation passage states that a listing or a search stops after a fixed number of entries or matches as normal behaviour."
                 ],
                 "repo_id": "main"
               }
             },
-            "text": "File-content observations are still cut at a character budget, dropping the remainder of an overlong line, while a test locks that truncation in and the documentation documents the cut and claims nothing is cut at a character count.",
+            "text": "Observations of the read-only inspection roles are still cut by fixed limits (repository listing at 200 entries, search at 100 matches, 300 characters per match) with the remainder unreachable even page by page, and the delivered documentation presents those limits as normal.",
             "supported": true,
-            "reason": "File-content reads still cut overlong lines at a character budget with the remainder unreachable, while the documentation both records that cut and claims nothing is cut at a character count.",
-            "evidence": "docs/agent-context.md section 3 still states 'A line that does not fit the result's character budget is cut and marked ... [line truncated]' while section 4 adds 'Nothing is cut at a character count' (diff p.2); src/forgel/repo_tools.py is absent from the diff stat, so the read path is unchanged."
+            "reason": "The delivered documentation still states that a repository listing stops at 200 entries and a search returns at most 100 matches, and the change set's only edit to repo_tools.py is the paged file read (read_text_page/_text_pages/_read_range and the page argument on read_file), leaving the read-only inspection list/search caps in place, so matches/entries beyond those limits are unreachable even page by page. D-155 required every other place where observations are cut by a limit to be inspected and fixed, so this is in scope.",
+            "evidence": "diff page 2: docs/agent-context.md section 3 added text 'Related inspection results are bounded too, and each says so where it is bounded: a repository listing stops after 200 entries, and a search returns at most 100 matches'; diff pages 15-16: src/forgel/repo_tools.py changes only _read_range/_text_pages/read_text_page and the page argument in _execute_repo_action; task 11 review (observation page 171) claims completeness only for file content; owner decision D-154/D-155 in the release record."
           },
           {
             "index": 3,
@@ -142,150 +147,98 @@
               "kind": "code_defect",
               "severity": "major",
               "repo_id": "main",
-              "task_id": "20261223163325_deliver-full-command-output-tail-include",
-              "issue": "`_recall` dereferences `selected[0]` and `selected[-1]` without an empty-selection guard, so a recall whose `from` lies beyond the last recorded step raises IndexError and aborts the coding agent's run.",
-              "behavior": "A model action asking to read back a step range that contains no recorded step used to return an empty observation; it now crashes the working session instead of telling the model the range is empty.",
-              "evidence": "src/forgel/coding_agent.py, `_recall` (new lines ~783-787): after `selected` is built from `first <= step < first + size`, it computes `steps_label = f\"{selected[0].get('step')}..{selected[-1].get('step')}\"`; `first` is only clamped to >= 1 and comes directly from `action.get('from', 1)`; the recall branch in the action loop invokes `_recall` with no exception handling.",
-              "suggestion": "Return a plain message naming the recorded step range when the requested range selects no step.",
+              "issue": "Two new tests in tests/test_task_qa.py pass a ~310,000-character payload as a single command-line argument, exceeding the operating system's per-argument limit on Linux, so the command can never start there and the unit gate fails on Linux.",
+              "behavior": "On a Linux host the two new tests fail before any output is observed (process creation fails with 'Argument list too long'), so the complete-output and preserved-artifact behaviour they claim to verify is never exercised and the repository's unit gate is red there; the tests only pass on the host used for this audit, where a single argument may be much larger.",
+              "evidence": "tests/test_task_qa.py test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output build body = 'BEGIN-MARKER-' + 'Q' * 300_000 + '-MIDDLE-MARKER-' + 'R' * 10_000 + '-TAIL-MARKER' and pass it inside the single '-c' argument of ['python', '-c', \"import sys; sys.stdout.write('\" + body + \"')...\"] (diff pages 65-66). Every other new long-output test in this change set emits its payload from inside the child (e.g. tests/test_coding_agent.py: \"sys.stdout.write('BEGIN-MARKER-' + 'z' * 300000 + '-TAIL-MARKER')\").",
+              "suggestion": "Have the executed command build the long output at runtime or run it from a script, keeping the command line short while the emitted output still spans many pages and ends with the tail marker.",
+              "task_id": "20261223163325_stop-cutting-command-output-by-character",
               "action": "rework",
               "feedback": [
-                "In src/forgel/coding_agent.py `_recall`, guard the empty selection before building `steps_label` and the manifest, and return a short message naming the recorded step range instead of raising IndexError.",
-                "Cover a recall request whose `from` is past the last recorded step (and a character range wider than the selected text) with a check that the run continues and the model is told the range is empty."
+                "In tests/test_task_qa.py, test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output put the ~310 KB payload literal into the single '-c' argument; that argument exceeds the OS per-argument limit on Linux and the child cannot be started, so the tests fail there and the intended behaviour is never verified.",
+                "Make the child command produce the long output itself (as the other new long-output tests in this change set do) or run it from a script file, so the command line stays short while the output still spans many pages and ends with the tail marker.",
+                "Re-run the task QA tests and confirm the complete 300,000+ character output is captured, stored and reachable on its tail page, and that the unit gate passes on a Linux host."
               ]
             },
-            "text": "`_recall` dereferences `selected[0]` and `selected[-1]` without an empty-selection guard, so a recall whose `from` lies beyond the last recorded step raises IndexError and aborts the coding agent's run.",
+            "text": "Two new tests in tests/test_task_qa.py pass a ~310,000-character payload as a single command-line argument, exceeding the operating system's per-argument limit on Linux, so the command can never start there and the unit gate fails on Linux.",
             "supported": true,
-            "reason": "The new _recall path dereferences selected[0] and selected[-1] before checking whether the requested step range selected any entries, so a from value past the last recorded step raises IndexError.",
-            "evidence": "src/forgel/coding_agent.py _recall builds selected from first <= step < first + size, then computes steps_label = f\"{selected[0]...}..{selected[-1]...}\" with first only clamped to >=1 and the recall action invoked without exception handling (diff pp.6-7)."
+            "reason": "The diff builds a ~310,000-character payload and embeds it in the single '-c' argument of the executed command; on Linux a single argument above MAX_ARG_STRLEN (131072 bytes) cannot be exec'd, so those two tests fail there and never exercise the behaviour. The recorded unit exits of 0 do not contradict this: the recorded runs were made on the macOS host (cwd /Users/...), where the per-argument limit is far higher.",
+            "evidence": "diff pages 65-66: tests/test_task_qa.py test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output build body = 'BEGIN-MARKER-' + 'Q'/'S' * 300_000 + '-MIDDLE-MARKER-' + 'R'/'T' * 10_000 + '-TAIL-MARKER' and pass it inside the single argument of ['python', '-c', ...]; run_results unit 1 and 2 exit 0 with cwd /Users/okalistratov/Documents/sites/..."
           },
           {
             "index": 4,
             "finding": {
-              "kind": "code_defect",
+              "kind": "process_defect",
               "severity": "minor",
               "repo_id": "main",
-              "task_id": "20261223135007_replan-the-current-release-for-a-request",
-              "issue": "The new `except ReleaseConflict` handler in `audit_release` is placed after the pre-existing handler that records an error conclusion and returns False, so it is unreachable because ReleaseConflict subclasses RuntimeError.",
-              "behavior": "A replan or owner-message change that replaces the release while the audit still holds the older copy takes the generic audit-error path instead of the intended 'release changed' completion; the reverify activity is not finished with the change outcome as the code intends.",
-              "evidence": "src/forgel/release_train.py: `class ReleaseConflict(RuntimeError)` (~line 526); in `audit_release` (~lines 4193-4212) the diff adds `except ReleaseConflict:` after the handler ending `_audit_conclusion(layout, release, \"error\", [], error=str(exc)); return False` and before `except BaseException as exc:`; Python matches the earlier Exception handler first.",
-              "suggestion": "Handle ReleaseConflict before the generic error handler so a conflict is re-raised without calling the stale error conclusion and the reverify activity is finished with the 'release changed' outcome.",
+              "issue": "Delivered command-output changes in src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py are recorded in no task's change set.",
+              "behavior": "These files wire the preserved-output store and paged read into repository initialisation, task QA and the QA/e2e command runs so the complete output of a failed or long command is kept; the behaviour is delivered and valid, but it was not attributed to a reviewed task of the release.",
+              "evidence": "The diff changes adopt.py (+15: layout passed to _init_test_commands, CommandOutputStore.for_layout), orchestrator.py (+12: preserve= on the QA/test command runs) and task_qa.py (+5: preserve= on the local check run, MAX_OUTPUT removed), while the change sets of tasks 0-12 list none of these files (task 9 lists command_output.py, sandbox.py, watchdog.py and tests/test_task_qa.py only).",
+              "suggestion": "Record these files in the change set of the task that owns command-output preservation so the delivered changes are covered by its review.",
+              "task_id": "20261223163325_stop-cutting-command-output-by-character",
               "action": "rework",
               "feedback": [
-                "In src/forgel/release_train.py `audit_release`, place the `except ReleaseConflict` clause before the generic handler that calls `_audit_conclusion(..., 'error', ...)` and returns False, so a release changed on disk during the audit is re-raised untouched and `reverify.finish(..., 'the release changed while the audit ran')` runs.",
-                "Keep the generic error conclusion and `return False` path for non-conflict exceptions only."
+                "Include src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py in this task's change set (the preserved-output store and paged read wiring on the repo-init, task-QA and QA/e2e command paths), so the delivered changes are attributed to and reviewed with this task."
               ]
             },
-            "text": "The new `except ReleaseConflict` handler in `audit_release` is placed after the pre-existing handler that records an error conclusion and returns False, so it is unreachable because ReleaseConflict subclasses RuntimeError.",
+            "text": "Delivered command-output changes in src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py are recorded in no task's change set.",
             "supported": true,
-            "reason": "The added except ReleaseConflict clause is placed after the pre-existing audit-error handler that returns False, so ReleaseConflict, being a RuntimeError, is caught by the earlier generic handler and the new clause is unreachable.",
-            "evidence": "src/forgel/release_train.py defines ReleaseConflict(RuntimeError) and adds except ReleaseConflict after the handler calling _audit_conclusion(layout, release, \"error\", ...); return False and before except BaseException (diff p.11)."
+            "reason": "Delivered changes to adopt.py, orchestrator.py and task_qa.py exist in the diff and are of the same command-output preservation wiring that task 9 owns, yet they appear in no task change set I could find: task 9 lists only command_output.py, sandbox.py, watchdog.py and test files, task 11 lists repo_tools.py/task_review.py and the read-only roles, and tasks 2, 3, 5, 10 do not list them either. Task 9's own review claims the attributed change contains every path, which understates its recorded change set.",
+            "evidence": "diff page 4: adopt.py adds CommandOutputStore.for_layout and layout= to _init_test_commands; diff stat: orchestrator.py +12, task_qa.py +5 (MAX_OUTPUT removed, preserve= on the local check run); observation page 157: task 9 files_changed = [src/forgel/command_output.py, src/forgel/sandbox.py, src/forgel/watchdog.py, tests/test_coding_agent.py, tests/test_command_output.py, tests/test_controller.py, tests/test_repo_init.py, tests/test_sandbox.py, tests/test_task_qa.py, tests/test_watchdog.py]; observation pages 112/113/134/170/171 for tasks 2, 3, 5, 10, 11."
           },
           {
             "index": 5,
             "finding": {
-              "kind": "code_defect",
+              "kind": "process_defect",
               "severity": "minor",
               "repo_id": "main",
-              "task_id": "20261223163325_deliver-full-command-output-tail-include",
-              "issue": "The bounded long-observation reference written into the session state names key `observation-<n>`, which the agent's `context_page` cannot resolve (transcript keys are `obs-<n>`), and its index counts session-state observations rather than transcript entries.",
-              "behavior": "A session that follows the handoff reference and requests a page with the key shown in the state receives 'unknown context observation-N' instead of the output, so the documented promise that a long observation stays reachable page by page from the next session fails whenever a raw long observation is carried in the state.",
-              "evidence": "src/forgel/session_context.py `_observation_lines` (new ~lines 106-127) builds `Item(f\"observation-{index}\", \"a long observation\", text)` and emits `CONTEXT_ACTION.replace(\"<item key>\", f\"observation-{index}\")`; src/forgel/coding_agent.py `_observation_key` returns `f\"obs-{index}\"`, `_observation_window` keys every transcript item `obs-N`, and `_context_page` resolves only that window; tests/test_session_context.py test_a_long_observation_is_a_bounded_reference asserts only that 'context_page' appears, not that the key resolves.",
-              "suggestion": "Emit a key and step reference the agent can actually resolve for the stored observation.",
+              "issue": "The delivered concurrency change in src/forgel/daemon.py is recorded in no task's change set.",
+              "behavior": "The daemon loop now catches a release-conflict raised when an owner message changed the same release while a background step held an older copy, reloads the newer state and continues serving; the behaviour is delivered and valid but was not attributed to a reviewed task.",
+              "evidence": "The diff changes src/forgel/daemon.py (+16: ReleaseConflict import, changed_while_running handling and the 0.1 s wait) and src/forgel/release_train.py (ReleaseConflict, revision checks in save_release/_ensure_release_current), while no task's change set lists daemon.py (task 3 lists runtime_ops.py, agent.py, coding_agent.py, docs/engine-behaviour.md and tests only).",
+              "suggestion": "Record the daemon-loop conflict handling in the change set of the task that owns the release-change replan during background work.",
+              "task_id": "20261223135007_replan-the-current-release-for-a-request",
               "action": "rework",
               "feedback": [
-                "Make the long-observation reference emitted by src/forgel/session_context.py `_observation_lines` name the same `obs-<n>` key and transcript step that src/forgel/coding_agent.py `context_page` resolves, so a requested page from the handoff state returns output.",
-                "Make the number in that reference identify the transcript entry the state describes rather than the state-observation index, and cover that a page requested from the state reference succeeds."
+                "Include src/forgel/daemon.py in this task's change set: the loop now catches a release-conflict raised by a stale copy, logs it, reloads the newer state and continues, which belongs to the release-change-replan work at a step boundary."
               ]
             },
-            "text": "The bounded long-observation reference written into the session state names key `observation-<n>`, which the agent's `context_page` cannot resolve (transcript keys are `obs-<n>`), and its index counts session-state observations rather than transcript entries.",
+            "text": "The delivered concurrency change in src/forgel/daemon.py is recorded in no task's change set.",
             "supported": true,
-            "reason": "The session state emits an unresolvable key observation-N, while coding-agent context_page resolves only obs-N keys, so following that state reference fails to return the stored observation.",
-            "evidence": "src/forgel/session_context.py _observation_lines builds Item(f\"observation-{index}\", ...) and inserts observation-{index} into CONTEXT_ACTION (diff p.13); src/forgel/coding_agent.py _observation_key/observation_window key transcript entries as obs-{index} and _context_page only resolves that window (diff pp.6-7)."
+            "reason": "The daemon loop now catches ReleaseConflict, logs it and continues, and release_train.py adds the revision checks and ReleaseConflict; daemon.py appears in no task change set, and the release-replan task that owns this behaviour records only agent.py, coding_agent.py, runtime_ops.py, docs/engine-behaviour.md and tests.",
+            "evidence": "diff page 14: src/forgel/release_train.py adds ReleaseConflict, _ensure_release_current, revision check in save_release and the 'except ReleaseConflict' branch in process_releases; diff stat: src/forgel/daemon.py +16; observation page 113: task 3 (20261223135007_replan-the-current-release-for-a-request) files_changed = [docs/engine-behaviour.md, src/forgel/agent.py, src/forgel/coding_agent.py, src/forgel/runtime_ops.py, tests/e2e/run_release_session_e2e.py, tests/test_agent.py, tests/test_chat_router.py, tests/test_confined_replan.py, tests/test_owner_message_interruption.py]."
           },
           {
             "index": 6,
             "finding": {
-              "kind": "code_defect",
+              "kind": "process_defect",
               "severity": "minor",
               "repo_id": "main",
-              "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
-              "issue": "The respec reply for a finished task that is requeued now says the task 'stays queued', misstating what happened.",
-              "behavior": "A user who rewrites a finished task's requirements is told the task stays queued, although the task was finished and has just been put back into the queue.",
-              "evidence": "src/forgel/runtime_ops.py `_rewrite_specification` (~lines 260-266): the branch taken after `Queue {task_id} for its new requirements` (the finished-task branch) changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.'",
-              "suggestion": "Say the task is queued again for a finished task that is requeued, and keep 'stays queued' only for a task that was already queued.",
-              "action": "rework",
-              "feedback": [
-                "In src/forgel/runtime_ops.py `_rewrite_specification`, keep 'stays queued' only in the branch for a task that was already queued; the branch that requeues a finished task must state that the task is queued again and will be worked and judged against the new requirements."
-              ]
+              "issue": "Task 10's recorded change set lists a temporary helper file (order_runner_tmp.py) that is not part of the delivered tree or of its reviewed change.",
+              "behavior": "The task's recorded commit does not correspond to a clean reviewed change; a temporary helper script was committed and is absent from the release diff, so the release carries no product behaviour from it.",
+              "evidence": "Task 10 (20261223164610_restore-the-engine-unit-suite-to-green-a) has files_changed [\"order_runner_tmp.py\"] while its review records commit 4c24638c as 'carries no product or test change: it only appends a done transition and a push record to the state record of another task'; order_runner_tmp.py does not appear in the change set diff.",
+              "suggestion": "Keep task commits to the reviewed change set and confirm the temporary helper is not present in the released tree.",
+              "action": "none"
             },
-            "text": "The respec reply for a finished task that is requeued now says the task 'stays queued', misstating what happened.",
+            "text": "Task 10's recorded change set lists a temporary helper file (order_runner_tmp.py) that is not part of the delivered tree or of its reviewed change.",
             "supported": true,
-            "reason": "The respec reply for a finished task that is requeued now says the task 'stays queued', although it was not queued and has just been put back in the queue; the task's own review notes the wording imprecision.",
-            "evidence": "src/forgel/runtime_ops.py _rewrite_specification changes the branch after 'Queue {task_id} for its new requirements' to 'The task stays queued with the new requirements...' (diff p.12); task 4 review calls this wording 'slightly imprecise' (observation p.124)."
+            "reason": "Task 10's recorded change set is exactly the temporary helper script, its QA was skipped and its review says the attributed commit carries no product or test change; the file is absent from the release diff stat. This is a minor, non-blocking process defect with no action required.",
+            "evidence": "observation page 170: task index 10 (20261223164610_restore-the-engine-unit-suite-to-green-a) files_changed = ['order_runner_tmp.py'], qa.status 'skipped', review summary 'The attributed contribution (commit 4c24638c) carries no product or test change'; diff:main stat lists 60 files, none named order_runner_tmp.py."
           },
           {
             "index": 7,
             "finding": {
-              "kind": "process_defect",
-              "severity": "minor",
-              "repo_id": "main",
-              "task_id": "20261223135007_replan-the-current-release-for-a-request",
-              "issue": "Product changes in src/forgel/release_train.py (release revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (conflict reload) are not attributed to any reviewed task's change set.",
-              "behavior": "An owner-message replan or other change that replaces a release while a background step or audit still holds an older copy must not overwrite the newer release state, and a task completed under an earlier plan stays completed when plan sync runs; this behaviour ships without being in the reviewed change set of any release task.",
-              "evidence": "Diff stat: src/forgel/release_train.py 93 lines and src/forgel/daemon.py 16 lines; none of the eleven tasks' files_changed lists (observation pages 108-162) names either file; task 10's review records an empty delivery (order_runner_tmp.py only).",
-              "suggestion": "Attribute these files and the behaviour they deliver to the task that owns the replan work and have that change reviewed there.",
-              "action": "rework",
-              "feedback": [
-                "Include src/forgel/release_train.py (revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (reload on conflict) in this task's reviewed change set, so the conflict-safe replan behaviour is covered by this task's specification, QA and review rather than shipping unattributed."
-              ]
-            },
-            "text": "Product changes in src/forgel/release_train.py (release revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (conflict reload) are not attributed to any reviewed task's change set.",
-            "supported": true,
-            "reason": "Product changes to release_train.py and daemon.py ship in the diff but are absent from every reviewed task's files_changed list, including the replan task that owns this behaviour.",
-            "evidence": "Diff stat lists src/forgel/release_train.py (93 lines) and src/forgel/daemon.py (16 lines); task 3 files_changed lists runtime_ops/agent/coding_agent/etc. but not release_train.py or daemon.py (observation p.113); task 1 and task 6 lists also omit src/forgel/release_train.py and daemon.py (pp.109, 138)."
-          },
-          {
-            "index": 8,
-            "finding": {
-              "kind": "process_defect",
-              "severity": "minor",
-              "repo_id": "main",
-              "task_id": "20261223163325_stop-cutting-command-output-by-character",
-              "issue": "Product changes in src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py (removing the output caps and wiring the preserved-output store) are not attributed to any reviewed task's change set.",
-              "behavior": "QA, repository-initialisation and adoption command runs deliver complete output and preserve long or failed output in the project records, but the implementation of that behaviour ships outside every task's reviewed change set.",
-              "evidence": "Diff stat lists src/forgel/task_qa.py (5 lines), src/forgel/orchestrator.py (12), src/forgel/repo_init.py (8) and src/forgel/adopt.py (15); task 9's files_changed lists only src/forgel/command_output.py, src/forgel/sandbox.py, src/forgel/watchdog.py and tests (observation page 149); task 9's review itself describes repo_init's MAX_OUTPUT removal, confirming the work belongs to it.",
-              "suggestion": "Attribute these files and the behaviour they deliver to the command-output task and have them covered by its review.",
-              "action": "rework",
-              "feedback": [
-                "Include src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py in this task's reviewed change set so the removal of the output caps and the wiring of the preserved-output store are covered by its specification, QA and review."
-              ]
-            },
-            "text": "Product changes in src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py (removing the output caps and wiring the preserved-output store) are not attributed to any reviewed task's change set.",
-            "supported": true,
-            "reason": "The command-output implementation in task_qa.py, orchestrator.py, repo_init.py and adopt.py is not attributed to any reviewed task, although the command-output task's review itself describes the repo_init output-cap removal.",
-            "evidence": "Diff stat lists src/forgel/task_qa.py (5), orchestrator.py (12), repo_init.py (8), adopt.py (15); task 9 files_changed lists only command_output.py, sandbox.py, watchdog.py and tests, while its review explicitly mentions repo_init's MAX_OUTPUT removal (observation p.149)."
-          },
-          {
-            "index": 9,
-            "finding": {
               "kind": "code_defect",
               "severity": "minor",
               "repo_id": "main",
-              "task_id": "20261223163325_stop-cutting-command-output-by-character",
-              "issue": "`_Capture` now appends every output chunk to an unbounded in-memory list and `text()` joins it, removing the former memory bound while the temp log stays capped.",
-              "behavior": "A command that emits a very large output grows the daemon process's memory with the complete text instead of keeping it off-heap; the judge sample and the temp log remain bounded but the complete output is held only in memory.",
-              "evidence": "src/forgel/watchdog.py `_Capture.write` now runs `self.chunks.append(text)` for every chunk (previously a bounded `piece`), `text()` returns `\"\".join(self.chunks)`, and only `self.sample` is limited by MAX_OUTPUT.",
-              "suggestion": "Keep the complete output in a bounded store such as the capture's temp file while returning the complete text, so memory does not grow with output size.",
-              "action": "rework",
-              "feedback": [
-                "In src/forgel/watchdog.py `_Capture`, stop holding the entire command output in an unbounded in-memory list: the complete text must survive and be returned without memory growing with output size, while `snapshot()` keeps returning the bounded sample for the judge.",
-                "Cover a command that writes far more than MAX_OUTPUT characters and confirm the returned output is complete while the in-memory holding stays bounded."
-              ]
+              "issue": "_rewrite_specification's fallback branch tells the owner the task 'stays queued' for statuses that were not queued before the respec.",
+              "behavior": "When the owner changes the requirements of a task that is not pending, paused or running (for example a finished or cancelled task put back in the queue), the answer states the task 'stays queued with the new requirements', which claims a status continuity that does not hold; the earlier wording said only that it is queued.",
+              "evidence": "src/forgel/runtime_ops.py _rewrite_specification final else branch (diff hunk @@ -230,21 +260,23): the message changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.', while the pending, paused and running cases have their own branches; task 4's review already noted the imprecise wording as non-blocking.",
+              "suggestion": "Say that the task is queued for statuses that were not queued before, and keep 'stays queued' for the branch where it was already queued.",
+              "action": "none"
             },
-            "text": "`_Capture` now appends every output chunk to an unbounded in-memory list and `text()` joins it, removing the former memory bound while the temp log stays capped.",
+            "text": "_rewrite_specification's fallback branch tells the owner the task 'stays queued' for statuses that were not queued before the respec.",
             "supported": true,
-            "reason": "_Capture now appends every output chunk to an unbounded in-memory list and text() joins it, while only the judge sample and temp log remain bounded.",
-            "evidence": "src/forgel/watchdog.py _Capture.write executes self.chunks.append(text) and text() returns \"\".join(self.chunks), with only self.sample bounded by MAX_OUTPUT (diff p.14)."
+            "reason": "The diff replaces the fallback branch wording from 'The task is queued; ...' to 'The task stays queued with the new requirements ...', while the branches for pending, paused and running are handled separately, so the else branch asserts a continuity of status that its premise does not establish. Minor wording defect, action 'none', which is consistent with a fail verdict independent of it.",
+            "evidence": "diff page 16: src/forgel/runtime_ops.py _rewrite_specification hunk @@ -230,21 +260,23 @@ showing the queued branch, the paused branch, the running branch and the else branch all changed to 'The task stays queued with the new requirements and is worked and judged against them.'"
           }
         ],
         "rejected_findings": [],
@@ -334,7 +287,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
-              "exit_code": 0
+              "exit_code": 1
             },
             {
               "kind": "e2e",
@@ -460,6 +413,36 @@
               ],
               "qa_status": "skipped",
               "review_status": "pass"
+            },
+            {
+              "id": "20261223232621_deliver-file-content-observations-whole-",
+              "status": "done",
+              "acceptance": [
+                "Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
+                "Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
+                "Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
+                "Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
+                "Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
+                "Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
+                "Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261223232621_prove-long-command-output-tail-included-",
+              "status": "done",
+              "acceptance": [
+                "WP1 — A1: For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages, and the command ran once.",
+                "WP1 — A2: An output longer than one page reaches the auditor as its first page, its tail page and a statement of its full size, its page count and how to request any page; the undivided oversized output is not presented to the auditor.",
+                "WP2 — A3: For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages, and the command ran once.",
+                "WP3 — A4: When the tail is withheld from the release audit's evidence, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+                "WP3 — A5: When the tail is withheld from the reviewer's materials, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+                "WP3 — A6: The real run and the product's own checks exercise the real audit and review path, record the reachable tail, and report failure with the missing tail named when it is withheld.",
+                "WP4 — A7: The documentation text describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable, and is accepted or returned by review of the text alone."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
             }
           ],
           "known_repos": [
@@ -470,12 +453,316 @@
       }
     ],
     "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The declared daemon-api end-to-end gate is red: scenario endpoint_rule fails with a 180 s timeout on a forwarded client operation and fails again when the scenarios run in another order.",
+        "behavior": "A client operation issued while no daemon is running must start one and complete through it, and an endpoint occupied by an unexpected listener must be refused with a clear error; instead the client hung for the full 180 s bound. The scenario's outcome also depends on the order in which the declared scenarios run, although state must be fully reset between scenarios so order cannot change an outcome.",
+        "evidence": "run_results e2e index 7 (tests/e2e/run_daemon_api_e2e.py, cwd metaharness) exit code 1; e2e output pages 24-25: 'FAIL endpoint_rule: the scenario could be exercised [TimeoutExpired: Command '[..., 'forgel', 'projects', '--json', '--home', ...]' timed out after 180 seconds]' and 'FAIL endpoint_rule: repeated in another order gives the same outcome ... repeated run: {\"error\": \"TimeoutExpired\"}'; summary 'FAIL daemon api e2e is red'. The release record's coverage matrix still claims 'run_daemon_api_e2e.py::daemon_lifecycle and endpoint_rule PASS (e2e exit 0)', which is stale.",
+        "suggestion": "Look at the auto-start handshake of a forwarded client operation when the endpoint is occupied or a listener from an earlier scenario is still alive, so the client either completes through the started daemon or fails clearly within its bound and the scenario is order-independent.",
+        "action": "new_task",
+        "task": {
+          "title": "A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order",
+          "request": "A client operation issued while no daemon is running starts a daemon and completes through it without waiting indefinitely, and when the endpoint is already occupied the client reports a clear refusal instead of hanging. The daemon-contract end-to-end verification of this behaviour has an outcome independent of the order in which its scenarios run, starting each from fully reset state.",
+          "acceptance": [
+            "With no daemon running, a forwarded client operation completes through a daemon that was started for it, within a bounded time, on both the standard and the alternate endpoint configuration.",
+            "When an unexpected listener already occupies the endpoint, the client returns a clear refusal and receives nothing from the listener, and no client call hangs to its timeout.",
+            "The declared daemon-contract end-to-end check passes with its scenarios in either order and from fully reset state, and the audit's run of it exits successfully."
+          ],
+          "repo_id": "main"
+        }
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "Observations of the read-only inspection roles are still cut by fixed limits (repository listing at 200 entries, search at 100 matches, 300 characters per match) with the remainder unreachable even page by page, and the delivered documentation presents those limits as normal.",
+        "behavior": "A role that inspects a project read-only sees only the first 200 entries of a repository listing and only the first 100 search matches with each match line shortened; no part beyond those limits can be requested page by page. The owner required inspecting and fixing every other place where command output or observations are cut by a limit so that the tail is unreachable even page by page, and that no hard truncation remains in observations.",
+        "evidence": "docs/agent-context.md section 3 (rewritten in this change set) states: 'a repository listing stops after 200 entries, and a search returns at most 100 matches', and 'a search result is the observation of its step'; task 6's review records that src/forgel/repo_tools.py keeps MAX_LIST_ENTRIES = 200 (line 20) and the 100-match search cap with line[:300] (lines 312-317); the change set's only change to src/forgel/repo_tools.py is the paged file read (read_text_page/_text_pages/_execute_repo_action page argument), so list and search in that read-only path are unchanged. The working agent's own list/search caps were removed, so only the read-only inspection roles keep the cut.",
+        "suggestion": "Apply the same complete-or-page-by-page delivery to the inspection observations the read-only roles receive, or remove the fixed entry/match limits so the whole result is obtainable, and describe that behaviour in the project documentation.",
+        "action": "new_task",
+        "task": {
+          "title": "Deliver every inspection observation completely or page by page to the read-only roles",
+          "request": "Every observation a role receives from inspecting a project — the repository listing, search results and file content, whether the role is working or inspecting read-only — is delivered completely when it fits one page and otherwise page by page with every part, including its end, obtainable. No fixed number of entries or matches leaves a remainder unreachable, and the project documentation describes that behaviour instead of presenting a bounded listing or search as normal.",
+          "acceptance": [
+            "A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project.",
+            "A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search.",
+            "No documentation passage states that a listing or a search stops after a fixed number of entries or matches as normal behaviour."
+          ],
+          "repo_id": "main"
+        }
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "Two new tests in tests/test_task_qa.py pass a ~310,000-character payload as a single command-line argument, exceeding the operating system's per-argument limit on Linux, so the command can never start there and the unit gate fails on Linux.",
+        "behavior": "On a Linux host the two new tests fail before any output is observed (process creation fails with 'Argument list too long'), so the complete-output and preserved-artifact behaviour they claim to verify is never exercised and the repository's unit gate is red there; the tests only pass on the host used for this audit, where a single argument may be much larger.",
+        "evidence": "tests/test_task_qa.py test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output build body = 'BEGIN-MARKER-' + 'Q' * 300_000 + '-MIDDLE-MARKER-' + 'R' * 10_000 + '-TAIL-MARKER' and pass it inside the single '-c' argument of ['python', '-c', \"import sys; sys.stdout.write('\" + body + \"')...\"] (diff pages 65-66). Every other new long-output test in this change set emits its payload from inside the child (e.g. tests/test_coding_agent.py: \"sys.stdout.write('BEGIN-MARKER-' + 'z' * 300000 + '-TAIL-MARKER')\").",
+        "suggestion": "Have the executed command build the long output at runtime or run it from a script, keeping the command line short while the emitted output still spans many pages and ends with the tail marker.",
+        "task_id": "20261223163325_stop-cutting-command-output-by-character",
+        "action": "rework",
+        "feedback": [
+          "In tests/test_task_qa.py, test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output put the ~310 KB payload literal into the single '-c' argument; that argument exceeds the OS per-argument limit on Linux and the child cannot be started, so the tests fail there and the intended behaviour is never verified.",
+          "Make the child command produce the long output itself (as the other new long-output tests in this change set do) or run it from a script file, so the command line stays short while the output still spans many pages and ends with the tail marker.",
+          "Re-run the task QA tests and confirm the complete 300,000+ character output is captured, stored and reachable on its tail page, and that the unit gate passes on a Linux host."
+        ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Delivered command-output changes in src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py are recorded in no task's change set.",
+        "behavior": "These files wire the preserved-output store and paged read into repository initialisation, task QA and the QA/e2e command runs so the complete output of a failed or long command is kept; the behaviour is delivered and valid, but it was not attributed to a reviewed task of the release.",
+        "evidence": "The diff changes adopt.py (+15: layout passed to _init_test_commands, CommandOutputStore.for_layout), orchestrator.py (+12: preserve= on the QA/test command runs) and task_qa.py (+5: preserve= on the local check run, MAX_OUTPUT removed), while the change sets of tasks 0-12 list none of these files (task 9 lists command_output.py, sandbox.py, watchdog.py and tests/test_task_qa.py only).",
+        "suggestion": "Record these files in the change set of the task that owns command-output preservation so the delivered changes are covered by its review.",
+        "task_id": "20261223163325_stop-cutting-command-output-by-character",
+        "action": "rework",
+        "feedback": [
+          "Include src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py in this task's change set (the preserved-output store and paged read wiring on the repo-init, task-QA and QA/e2e command paths), so the delivered changes are attributed to and reviewed with this task."
+        ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The delivered concurrency change in src/forgel/daemon.py is recorded in no task's change set.",
+        "behavior": "The daemon loop now catches a release-conflict raised when an owner message changed the same release while a background step held an older copy, reloads the newer state and continues serving; the behaviour is delivered and valid but was not attributed to a reviewed task.",
+        "evidence": "The diff changes src/forgel/daemon.py (+16: ReleaseConflict import, changed_while_running handling and the 0.1 s wait) and src/forgel/release_train.py (ReleaseConflict, revision checks in save_release/_ensure_release_current), while no task's change set lists daemon.py (task 3 lists runtime_ops.py, agent.py, coding_agent.py, docs/engine-behaviour.md and tests only).",
+        "suggestion": "Record the daemon-loop conflict handling in the change set of the task that owns the release-change replan during background work.",
+        "task_id": "20261223135007_replan-the-current-release-for-a-request",
+        "action": "rework",
+        "feedback": [
+          "Include src/forgel/daemon.py in this task's change set: the loop now catches a release-conflict raised by a stale copy, logs it, reloads the newer state and continues, which belongs to the release-change-replan work at a step boundary."
+        ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Task 10's recorded change set lists a temporary helper file (order_runner_tmp.py) that is not part of the delivered tree or of its reviewed change.",
+        "behavior": "The task's recorded commit does not correspond to a clean reviewed change; a temporary helper script was committed and is absent from the release diff, so the release carries no product behaviour from it.",
+        "evidence": "Task 10 (20261223164610_restore-the-engine-unit-suite-to-green-a) has files_changed [\"order_runner_tmp.py\"] while its review records commit 4c24638c as 'carries no product or test change: it only appends a done transition and a push record to the state record of another task'; order_runner_tmp.py does not appear in the change set diff.",
+        "suggestion": "Keep task commits to the reviewed change set and confirm the temporary helper is not present in the released tree.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "_rewrite_specification's fallback branch tells the owner the task 'stays queued' for statuses that were not queued before the respec.",
+        "behavior": "When the owner changes the requirements of a task that is not pending, paused or running (for example a finished or cancelled task put back in the queue), the answer states the task 'stays queued with the new requirements', which claims a status continuity that does not hold; the earlier wording said only that it is queued.",
+        "evidence": "src/forgel/runtime_ops.py _rewrite_specification final else branch (diff hunk @@ -230,21 +260,23): the message changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.', while the pending, paused and running cases have their own branches; task 4's review already noted the imprecise wording as non-blocking.",
+        "suggestion": "Say that the task is queued for statuses that were not queued before, and keep 'stays queued' for the branch where it was already queued.",
+        "action": "none"
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "All user-message handlers live inside the daemon's main loop; the CLI only forwards calls; start/stop/status stay direct CLI operations; a forwarded command with no daemon running starts one first (D-107, D-109, D-120; q-8399274988fb)",
+        "tasks": [
+          0,
+          1
+        ],
+        "acceptance": [
+          "With a running daemon working on a task, an owner message is taken up after the single step in progress inside the daemon's loop; every command-line engine operation is processed in the daemon's main loop while start, stop and status stay direct; the first command with no daemon starts exactly one daemon and completes through it."
+        ],
+        "evidence": "Unit suite 1 (metaharness) exit 0 (run_results unit 1); e2e run_release_session_e2e.py PASS (exit 0) incl. daemon_command_surface; BUT e2e run_daemon_api_e2e.py (run_results e2e 7) EXITS 1: scenario endpoint_rule failed with TimeoutExpired after 180 s on `forgel projects --json --home ...` and failed again in the repeated order (e2e pages 23-25). The record's coverage row claiming 'e2e exit 0' is stale and corrected here."
+      },
+      {
+        "requirement": "A user message preempts any agent's background work only after its current step (one model call or one tool call, for every agent, not just the coder) without aborting the task; control passes to the chat agent until it finishes; messages are handled one at a time in arrival order and the work resumes from the step it reached (D-107, D-108, D-120)",
+        "tasks": [
+          0,
+          1,
+          5
+        ],
+        "acceptance": [
+          "The message is handled after the step in progress (model call or tool call) for the coding agent and for another agent; the interrupted work stays suspended while the chat agent handles the message; the task resumes and completes from the step it reached; a second message waits."
+        ],
+        "evidence": "tests/test_owner_message_interruption.py (136 tests in the release module) and tests/test_work_state.py pass in unit suite 1 (exit 0); e2e owner_message_step_boundary, owner_message_other_agent and owner_message_work_actions PASS in run_release_session_e2e.py (exit 0); task 0, 1 and 5 reviews pass."
+      },
+      {
+        "requirement": "The chat agent answers a question directly from the live work state (current release, current task, queued tasks, roadmap, control flow)",
+        "tasks": [
+          5,
+          1
+        ],
+        "acceptance": [
+          "A question taken up mid-work is answered from the live work state and answering it changes no work record."
+        ],
+        "evidence": "tests/test_work_state.py and tests/test_owner_message_interruption.py pass in unit suite 1; e2e owner_message_step_boundary passes the 'answered from the roadmap, release, task and control flow' check (exit 0)."
+      },
+      {
+        "requirement": "A request that changes a task's requirements respecs that task: the current task continues afterwards under the new requirements, a queued task stays queued and the coder returns to the current one (D-108)",
+        "tasks": [
+          4,
+          1
+        ],
+        "acceptance": [
+          "The named task's requirements are rewritten; a running task continues from the step it reached without a restart; a queued task stays queued with its order while the current task completes; an ambiguous or unmatched reference changes nothing and is reported."
+        ],
+        "evidence": "tests/test_owner_message_interruption.py, tests/test_runtime_ops.py, tests/test_tasks.py, tests/test_work_state.py and tests/test_coding_agent.py pass in unit suite 1; e2e owner_message_task_respec PASS and owner_message_respec PASS in run_release_session_e2e.py (exit 0)."
+      },
+      {
+        "requirement": "A request that changes the current release replans that release confined to it (no sizing; roadmap, product description, other releases and decisions untouched), an unnamed release targets the current one, and the release continues under the new plan (D-153)",
+        "tasks": [
+          3,
+          1
+        ],
+        "acceptance": [
+          "A change to the running release's requirements replans that release alone at the step boundary; completed tasks stay completed; the unfinished running task is recorded as replaced; the release continues with the new plan's tasks."
+        ],
+        "evidence": "tests/test_confined_replan.py, tests/test_owner_message_interruption.py, tests/test_chat_router.py, tests/test_release_train.py (stale-copy conflict and replan-during-audit tests) pass in unit suite 1; e2e owner_message_confined_replan, confined_replan and release_lifecycle PASS (exit 0)."
+      },
+      {
+        "requirement": "A new unrelated request is recorded on the roadmap while any release is current (planned and not started, running, paused, between tasks) and handed immediately to sizing and planning when no release is current (none, finished or owner-stopped) (q-c0c4bc127209)",
+        "tasks": [
+          2,
+          1
+        ],
+        "acceptance": [
+          "With a current release in each of those states the request is recorded as one roadmap entry with no sizing, planning, new release or new task; with no current release it is sized and planned at once; the current release keeps its plan, tasks and state."
+        ],
+        "evidence": "tests/test_current_release_roadmap_routing.py (10 tests) pass in unit suite 1; e2e owner_message_roadmap_request, owner_message_new_request, owner_message_planned_release_request, owner_message_paused_release_request, owner_message_between_tasks_request, owner_message_after_finished_release and owner_message_after_stopped_release PASS in both scenario orders (exit 0)."
+      },
+      {
+        "requirement": "Long command output reaches QA, the coding agent and the failure-context builders in full or page by page with access to any part, including the tail (D-155; owner respec)",
+        "tasks": [
+          6,
+          9,
+          11,
+          12
+        ],
+        "acceptance": [
+          "A single-step observation longer than one page (command output, file content, search results) is delivered as first page, tail page and a manifest; any page is requested without repeating the step; QA output and the failure context carry the complete output; the preserved output of a failed command is page-reachable to its tail."
+        ],
+        "evidence": "tests/test_coding_agent.py (paged prompt, context_page without repeating, recall ranges, oversized budget, bounded handoff), tests/test_command_output.py, tests/test_task_qa.py, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_repo_init.py, tests/test_file_content_read.py, tests/test_session_context.py pass in unit suite 1 (exit 0); e2e long_output_reaches_reading_roles PASS (output 406591 chars, 51 pages, one command execution, tail exact, bounded handoff, no second handoff) in e2e run 4 (exit 0)."
+      },
+      {
+        "requirement": "Long command output reaches the release auditor and the reviewer in full or page by page with access to any part, including the tail; a withheld tail is reported as failed naming it (D-155)",
+        "tasks": [
+          12,
+          9
+        ],
+        "acceptance": [
+          "For a failed command whose output is far longer than one page, the release audit's evidence and the reviewer's material carry the first page, the tail page, full size, page count and the record of the tail page; a page is served from the stored output without re-running the command; a withheld tail fails the audit and the review naming the missing tail."
+        ],
+        "evidence": "tests/test_release_train.py (test_a_long_failed_command_reaches_the_auditor_first_and_tail, test_a_later_audit_pass_reaches_the_stored_tail_without_rerun, test_a_withheld_audit_tail_fails_the_audit_naming_it), tests/test_task_review.py (first/tail prompt, no rerun, withheld tail fails) and tests/test_task_review_native.py (context_page serves a failed check tail) pass in unit suite 1 (units pages 186-190); e2e long_output_reaches_reading_roles reviewer and audit checks PASS (e2e run 4, exit 0); task 12 review pass."
+      },
+      {
+        "requirement": "No hard character truncation exists in command output or observations, and every other place where output or observations are cut by a limit so that the tail is unreachable even page by page is inspected and fixed (D-155)",
+        "tasks": [
+          9,
+          11
+        ],
+        "acceptance": [
+          "Command execution paths apply no fixed character budget; long output and observations are delivered whole or paged with every part reachable; formerly limited places keep the text they discarded reachable to the reading roles."
+        ],
+        "evidence": "Removed cuts verified: repo_init MAX_OUTPUT/READ_BYTES, sandbox _cap/MAX_OUTPUT, watchdog _Capture truncation, coding_agent list/search caps, session_context 240-char cut, repo_tools 200k-char line cut (task 11). NOT delivered: the read-only inspection path still stops a repository listing at 200 entries and a search at 100 matches with 300-character match lines, rest unreachable even page by page, and docs/agent-context.md section 3 presents those limits as normal (see finding)."
+      },
+      {
+        "requirement": "When a command fails (non-zero exit, judged hung, or refused to start) its complete output is preserved as a durable artifact independent of the run and the process and readable page by page by the reading roles",
+        "tasks": [
+          9,
+          12
+        ],
+        "acceptance": [
+          "A failed long command leaves a durable record holding the complete output including the tail, readable through the engine page by page; the preserved output outlives the run and the store that wrote it."
+        ],
+        "evidence": "tests/test_command_output.py PreservedArtifactTest, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_task_qa.py, tests/test_repo_init.py pass in unit suite 1; e2e long_output_reaches_reading_roles 'the complete output stayed kept and reachable page by page' PASS; task 9 and 12 reviews pass."
+      },
+      {
+        "requirement": "Tests verify that the tail of long output reaches the audit, QA and the failure context, and do not lock in truncation",
+        "tasks": [
+          6,
+          8,
+          9,
+          11,
+          12
+        ],
+        "acceptance": [
+          "Tests show the tail reaching QA, the failure context, the release audit and the review and fail when the tail is dropped; no test asserts a cut command output, file line or observation as expected behaviour."
+        ],
+        "evidence": "Truncation-asserting tests were replaced (test_a_command_output_beyond_its_bound_says_so -> test_a_command_output_is_delivered_whole; test_a_long_output_is_marked... -> test_a_long_output_is_delivered_whole...; session-context truncation -> bounded reference); tests/test_task_qa.py, tests/test_release_train.py and tests/test_e2e.py LongOutputScenarioJudgementTest pass in unit suite 1; chunk review found no truncation-locking test."
+      },
+      {
+        "requirement": "Documentation must not describe truncation of command output as normal; it describes complete or page-by-page delivery, recall by character range and a bounded handoff state (D-155)",
+        "tasks": [
+          7,
+          11,
+          12
+        ],
+        "acceptance": [
+          "Reading the text: command output and step observations are described as complete or page by page with the tail reachable; recall by character range and the bounded handoff state are described; no passage presents command-output truncation as normal."
+        ],
+        "evidence": "README.md and docs/agent-context.md diff (sections 2-6, 'Keeping this statement and the engine in agreement'); task 7, 11 and 12 reviews pass on the text. Residual: section 3 still states the 200-entry listing and 100-match search limits as normal (part of the truncation finding)."
+      },
+      {
+        "requirement": "Single-step observations are paged (first page, tail page, manifest; any page requested without re-running the action; full observation kept; recall by character range; handoff state bounded so an output larger than the context window causes no endless handoff) (owner respec of the four command-output tasks)",
+        "tasks": [
+          6,
+          8,
+          11
+        ],
+        "acceptance": [
+          "A1-A11 of the deliver-full task and AC1-AC7 of the file-content task: paged delivery for command output, file content and search results; page requests and character-range recall; bounded handoff; an oversized observation keeps every prompt within budget, its tail reachable and no repeated handoff."
+        ],
+        "evidence": "tests/test_coding_agent.py, tests/test_file_content_read.py, tests/test_session_context.py, tests/test_context_window.py pass in unit suite 1; e2e long_output_reaches_reading_roles ten named checks PASS (output 406591 chars / 135531 tokens > window 49152; 51 pages; every prompt within budget; handoff prompts=1, sessions=2, compactions=1, status=done)."
+      },
+      {
+        "requirement": "A declared real end-to-end scenario proves paginated delivery, tail reachability, no repeated handoff and the auditor/reviewer tail with a deterministic outcome and reset state (e2e rules; D-122)",
+        "tasks": [
+          8,
+          12
+        ],
+        "acceptance": [
+          "Running the scenario passes and its reported observations show the first page, tail page and manifest, the exact end text, a page obtained without re-running the command, the ranged read-back, the complete output kept, the bounded handoff state, no second handoff, the reviewer/auditor tail and the withheld-tail failures; it fails naming the broken property when any is withheld."
+        ],
+        "evidence": "e2e run_control_e2e.py exit 0, scenario long_output_reaches_reading_roles PASS with 16 named checks (e2e page 4); tests/test_e2e.py judge red/green tests pass in unit suite 1; task 8 and 12 reviews pass."
+      },
+      {
+        "requirement": "Keep every existing requirement and task of the release unchanged; only the command-output requirement was added (D-154)",
+        "tasks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "acceptance": [
+          "The pre-existing tasks and their requirements are present and delivered; no existing requirement was narrowed, substituted or removed; the unit and declared e2e gates are green."
+        ],
+        "evidence": "Release task list 0-12 all done with QA and review pass; unit suites exit 0; seven of eight declared e2e commands exit 0 — run_daemon_api_e2e.py exits 1 (see finding)."
+      },
+      {
+        "requirement": "Documentation is text and verified by review; no automated check reads a documentation file (D-143)",
+        "tasks": [
+          7,
+          10
+        ],
+        "acceptance": [
+          "The documentation task is judged by reading the text; no automated test, guard or check reads a documentation file."
+        ],
+        "evidence": "Task 7 QA skipped and review verdict pass; chunk reviews of the test files found no documentation-reading check; no such test appears in the diff."
+      }
+    ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is justified: the major requirement gaps and the minor code/process defects are all supported by the recorded diff, task records, unit/e2e evidence, and each blocking finding carries a usable action.",
+      "reason": "The fail verdict matches the recorded evidence: one declared e2e command (run_daemon_api_e2e.py) exited 1, and the three blocking findings are each supported by the diff, docs and release record, with usable actions on every blocking finding.",
       "errors": [],
-      "at": "2026-12-23T23:26:20+00:00",
-      "calls": 18,
+      "at": "2026-12-24T14:21:58+00:00",
+      "calls": 23,
       "retained_findings": [
         {
           "index": 1,
@@ -483,27 +770,26 @@
             "kind": "requirement_gap",
             "severity": "major",
             "repo_id": "main",
-            "issue": "The release neither delivers nor verifies that long command output reaches the release auditor and the reviewer, although the owner's requirement names both roles and explicitly requires a test that the tail reaches the audit.",
-            "behavior": "When a long command fails, its complete output, including the closing failure summary, must reach the release auditor and the task reviewer whole or as pages through which any part including the tail is obtainable, and the release must be treated as unverified (failing with the missing tail named) when either role's evidence loses it. Today no delivered change or check proves this: the reviewer-material change was reverted and the only long-output end-to-end scenario exercises the coding agent alone, so a release can pass while the audit or reviewer evidence withholds the tail.",
-            "evidence": "Task 6 review (observation page 138): 'Out-of-scope changes to the reviewer, planner, controller, repo_tools and web_tools delivery were reverted in the attributed commits'; tests/test_task_qa.py adds QA and failure-context tail checks only; tests/test_release_train.py adds stale-copy, completed-task-sync and replan-during-audit tests but no audit-tail check; tests/e2e/run_control_e2e.py::long_output_reaches_reading_roles runs CodingAgent and judges only the coding model's prompts, transcript and handoff (e2e results page 4); the supplied coverage matrix claimed the audit and reviewer coverage under task indices 0-3 that do not correspond to the delivered tasks.",
-            "suggestion": "Deliver tail-reachable output to the reviewer and the release auditor and add the owner-required proof that the tail of a long failed command reaches the release audit's evidence and the reviewer's materials.",
+            "issue": "The declared daemon-api end-to-end gate is red: scenario endpoint_rule fails with a 180 s timeout on a forwarded client operation and fails again when the scenarios run in another order.",
+            "behavior": "A client operation issued while no daemon is running must start one and complete through it, and an endpoint occupied by an unexpected listener must be refused with a clear error; instead the client hung for the full 180 s bound. The scenario's outcome also depends on the order in which the declared scenarios run, although state must be fully reset between scenarios so order cannot change an outcome.",
+            "evidence": "run_results e2e index 7 (tests/e2e/run_daemon_api_e2e.py, cwd metaharness) exit code 1; e2e output pages 24-25: 'FAIL endpoint_rule: the scenario could be exercised [TimeoutExpired: Command '[..., 'forgel', 'projects', '--json', '--home', ...]' timed out after 180 seconds]' and 'FAIL endpoint_rule: repeated in another order gives the same outcome ... repeated run: {\"error\": \"TimeoutExpired\"}'; summary 'FAIL daemon api e2e is red'. The release record's coverage matrix still claims 'run_daemon_api_e2e.py::daemon_lifecycle and endpoint_rule PASS (e2e exit 0)', which is stale.",
+            "suggestion": "Look at the auto-start handshake of a forwarded client operation when the endpoint is occupied or a listener from an earlier scenario is still alive, so the client either completes through the started daemon or fails clearly within its bound and the scenario is order-independent.",
             "action": "new_task",
             "task": {
-              "title": "Prove long command output, tail included, reaches the release auditor and the reviewer",
-              "request": "The release auditor and the task reviewer must receive the complete output of a long command, or a paginated view through which every part, including the closing failure summary, is obtainable, so that a long failure is visible to them; a release whose audit or review evidence loses the tail of a long failed command must not be treated as verified, and the documentation must describe this behaviour.",
+              "title": "A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order",
+              "request": "A client operation issued while no daemon is running starts a daemon and completes through it without waiting indefinitely, and when the endpoint is already occupied the client reports a clear refusal instead of hanging. The daemon-contract end-to-end verification of this behaviour has an outcome independent of the order in which its scenarios run, starting each from fully reset state.",
               "acceptance": [
-                "For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages.",
-                "For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages.",
-                "When the tail is withheld from either role's evidence, the result is reported failed and names the missing tail instead of passing.",
-                "The documentation describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable."
+                "With no daemon running, a forwarded client operation completes through a daemon that was started for it, within a bounded time, on both the standard and the alternate endpoint configuration.",
+                "When an unexpected listener already occupies the endpoint, the client returns a clear refusal and receives nothing from the listener, and no client call hangs to its timeout.",
+                "The declared daemon-contract end-to-end check passes with its scenarios in either order and from fully reset state, and the audit's run of it exits successfully."
               ],
               "repo_id": "main"
             }
           },
-          "text": "The release neither delivers nor verifies that long command output reaches the release auditor and the reviewer, although the owner's requirement names both roles and explicitly requires a test that the tail reaches the audit.",
+          "text": "The declared daemon-api end-to-end gate is red: scenario endpoint_rule fails with a 180 s timeout on a forwarded client operation and fails again when the scenarios run in another order.",
           "supported": true,
-          "reason": "The final diff contains no reviewer-material change and no audit-tail proof; the long-output e2e exercises only the coding agent, and the task record confirms reviewer changes were reverted.",
-          "evidence": "Task 6 review says changes to the reviewer, planner, controller, repo_tools and web_tools were reverted (observation p.138); diff stat has no task_review.py and tests/test_release_train.py adds only stale-copy, task-sync and replan-during-audit tests (diff pp.47-48); e2e long_output_reaches_reading_roles checks only CodingAgent prompts/transcript/handoff (e2e p.4)."
+          "reason": "The recorded e2e run for the daemon API contract exits non-zero and its scenario fails by timeout, so the gate is red and the outcome depends on scenario order; the failure is within this release's scope because the forwarded-command/auto-start rule is the answered planning question q-8399274988fb of this release. (Minor imprecision only: in the first order endpoint_rule passed in 44s and the 180 s timeout occurred in the reversed-order run, but the recorded exit code and FAIL line stand.)",
+          "evidence": "run_results e2e index 7 exit_code 1; e2e output pages 23-25: 'endpoint_rule ... failed in 191.187s', 'FAIL endpoint_rule: the scenario could be exercised [TimeoutExpired: Command [... 'forgel', 'projects', '--json', '--home', ...] timed out after 180 seconds]', 'FAIL endpoint_rule: repeated in another order gives the same outcome [... repeated run: {\"error\": \"TimeoutExpired\"}]', 'FAIL daemon api e2e is red'; owner answer q-8399274988fb in the release record."
         },
         {
           "index": 2,
@@ -511,26 +797,26 @@
             "kind": "requirement_gap",
             "severity": "major",
             "repo_id": "main",
-            "issue": "File-content observations are still cut at a character budget, dropping the remainder of an overlong line, while a test locks that truncation in and the documentation documents the cut and claims nothing is cut at a character count.",
-            "behavior": "Reading a file whose line does not fit the result's character budget still loses the rest of that line: the dropped text cannot be reached even page by page, the test asserts the cut line as the expected result, and the product documentation presents the cut as normal while section 4 states that nothing is cut at a character count. No observation may lose text to a character limit, and the documentation must not describe truncation as normal.",
-            "evidence": "docs/agent-context.md section 3 (unchanged context in the diff): 'A line that does not fit the result's character budget is cut and marked `... [line truncated]`', against the added section 4 sentence 'Nothing is cut at a character count ... every remaining page reachable'; tests/test_coding_agent.py around line 2243 (unchanged hunk context in the diff) asserts `numbered.endswith('... [line truncated]')` and `len(numbered) <= 200_000`; no read-path file appears in the diff for src/forgel/repo_tools.py, so the cut remains.",
-            "suggestion": "Deliver the complete text of an overlong line page by page instead of cutting it, adjust the test that expects the cut, and state the whole page-reachable delivery in the documentation.",
+            "issue": "Observations of the read-only inspection roles are still cut by fixed limits (repository listing at 200 entries, search at 100 matches, 300 characters per match) with the remainder unreachable even page by page, and the delivered documentation presents those limits as normal.",
+            "behavior": "A role that inspects a project read-only sees only the first 200 entries of a repository listing and only the first 100 search matches with each match line shortened; no part beyond those limits can be requested page by page. The owner required inspecting and fixing every other place where command output or observations are cut by a limit so that the tail is unreachable even page by page, and that no hard truncation remains in observations.",
+            "evidence": "docs/agent-context.md section 3 (rewritten in this change set) states: 'a repository listing stops after 200 entries, and a search returns at most 100 matches', and 'a search result is the observation of its step'; task 6's review records that src/forgel/repo_tools.py keeps MAX_LIST_ENTRIES = 200 (line 20) and the 100-match search cap with line[:300] (lines 312-317); the change set's only change to src/forgel/repo_tools.py is the paged file read (read_text_page/_text_pages/_execute_repo_action page argument), so list and search in that read-only path are unchanged. The working agent's own list/search caps were removed, so only the read-only inspection roles keep the cut.",
+            "suggestion": "Apply the same complete-or-page-by-page delivery to the inspection observations the read-only roles receive, or remove the fixed entry/match limits so the whole result is obtainable, and describe that behaviour in the project documentation.",
             "action": "new_task",
             "task": {
-              "title": "Deliver file-content observations whole and page-reachable with no character cut",
-              "request": "Reading a file whose line is longer than a page must not drop any part of that line: the complete file content, including the end of an overlong line, must reach the reading role whole when it fits or as pages through which every part, including its end, can be requested. No observation may lose text to a character limit so that the lost part is unreachable, and the documentation must describe whole, page-reachable delivery of file content instead of presenting a truncated line as normal.",
+              "title": "Deliver every inspection observation completely or page by page to the read-only roles",
+              "request": "Every observation a role receives from inspecting a project — the repository listing, search results and file content, whether the role is working or inspecting read-only — is delivered completely when it fits one page and otherwise page by page with every part, including its end, obtainable. No fixed number of entries or matches leaves a remainder unreachable, and the project documentation describes that behaviour instead of presenting a bounded listing or search as normal.",
               "acceptance": [
-                "Reading a file with a single line far longer than one page, every character from the first to the last of that line is obtainable, page by page including its end, and no cut marker hides text that cannot be requested.",
-                "For a file-content observation longer than one page, the first page, the tail page and a manifest naming the full size, page count and how to request any page are delivered, and all pages together equal the complete content.",
-                "No check in the repository asserts a cut file line as expected behaviour, and the documentation contains no statement that a line or observation is cut at a character limit with the rest lost."
+                "A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project.",
+                "A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search.",
+                "No documentation passage states that a listing or a search stops after a fixed number of entries or matches as normal behaviour."
               ],
               "repo_id": "main"
             }
           },
-          "text": "File-content observations are still cut at a character budget, dropping the remainder of an overlong line, while a test locks that truncation in and the documentation documents the cut and claims nothing is cut at a character count.",
+          "text": "Observations of the read-only inspection roles are still cut by fixed limits (repository listing at 200 entries, search at 100 matches, 300 characters per match) with the remainder unreachable even page by page, and the delivered documentation presents those limits as normal.",
           "supported": true,
-          "reason": "File-content reads still cut overlong lines at a character budget with the remainder unreachable, while the documentation both records that cut and claims nothing is cut at a character count.",
-          "evidence": "docs/agent-context.md section 3 still states 'A line that does not fit the result's character budget is cut and marked ... [line truncated]' while section 4 adds 'Nothing is cut at a character count' (diff p.2); src/forgel/repo_tools.py is absent from the diff stat, so the read path is unchanged."
+          "reason": "The delivered documentation still states that a repository listing stops at 200 entries and a search returns at most 100 matches, and the change set's only edit to repo_tools.py is the paged file read (read_text_page/_text_pages/_read_range and the page argument on read_file), leaving the read-only inspection list/search caps in place, so matches/entries beyond those limits are unreachable even page by page. D-155 required every other place where observations are cut by a limit to be inspected and fixed, so this is in scope.",
+          "evidence": "diff page 2: docs/agent-context.md section 3 added text 'Related inspection results are bounded too, and each says so where it is bounded: a repository listing stops after 200 entries, and a search returns at most 100 matches'; diff pages 15-16: src/forgel/repo_tools.py changes only _read_range/_text_pages/read_text_page and the page argument in _execute_repo_action; task 11 review (observation page 171) claims completeness only for file content; owner decision D-154/D-155 in the release record."
         },
         {
           "index": 3,
@@ -538,150 +824,98 @@
             "kind": "code_defect",
             "severity": "major",
             "repo_id": "main",
-            "task_id": "20261223163325_deliver-full-command-output-tail-include",
-            "issue": "`_recall` dereferences `selected[0]` and `selected[-1]` without an empty-selection guard, so a recall whose `from` lies beyond the last recorded step raises IndexError and aborts the coding agent's run.",
-            "behavior": "A model action asking to read back a step range that contains no recorded step used to return an empty observation; it now crashes the working session instead of telling the model the range is empty.",
-            "evidence": "src/forgel/coding_agent.py, `_recall` (new lines ~783-787): after `selected` is built from `first <= step < first + size`, it computes `steps_label = f\"{selected[0].get('step')}..{selected[-1].get('step')}\"`; `first` is only clamped to >= 1 and comes directly from `action.get('from', 1)`; the recall branch in the action loop invokes `_recall` with no exception handling.",
-            "suggestion": "Return a plain message naming the recorded step range when the requested range selects no step.",
+            "issue": "Two new tests in tests/test_task_qa.py pass a ~310,000-character payload as a single command-line argument, exceeding the operating system's per-argument limit on Linux, so the command can never start there and the unit gate fails on Linux.",
+            "behavior": "On a Linux host the two new tests fail before any output is observed (process creation fails with 'Argument list too long'), so the complete-output and preserved-artifact behaviour they claim to verify is never exercised and the repository's unit gate is red there; the tests only pass on the host used for this audit, where a single argument may be much larger.",
+            "evidence": "tests/test_task_qa.py test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output build body = 'BEGIN-MARKER-' + 'Q' * 300_000 + '-MIDDLE-MARKER-' + 'R' * 10_000 + '-TAIL-MARKER' and pass it inside the single '-c' argument of ['python', '-c', \"import sys; sys.stdout.write('\" + body + \"')...\"] (diff pages 65-66). Every other new long-output test in this change set emits its payload from inside the child (e.g. tests/test_coding_agent.py: \"sys.stdout.write('BEGIN-MARKER-' + 'z' * 300000 + '-TAIL-MARKER')\").",
+            "suggestion": "Have the executed command build the long output at runtime or run it from a script, keeping the command line short while the emitted output still spans many pages and ends with the tail marker.",
+            "task_id": "20261223163325_stop-cutting-command-output-by-character",
             "action": "rework",
             "feedback": [
-              "In src/forgel/coding_agent.py `_recall`, guard the empty selection before building `steps_label` and the manifest, and return a short message naming the recorded step range instead of raising IndexError.",
-              "Cover a recall request whose `from` is past the last recorded step (and a character range wider than the selected text) with a check that the run continues and the model is told the range is empty."
+              "In tests/test_task_qa.py, test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output put the ~310 KB payload literal into the single '-c' argument; that argument exceeds the OS per-argument limit on Linux and the child cannot be started, so the tests fail there and the intended behaviour is never verified.",
+              "Make the child command produce the long output itself (as the other new long-output tests in this change set do) or run it from a script file, so the command line stays short while the output still spans many pages and ends with the tail marker.",
+              "Re-run the task QA tests and confirm the complete 300,000+ character output is captured, stored and reachable on its tail page, and that the unit gate passes on a Linux host."
             ]
           },
-          "text": "`_recall` dereferences `selected[0]` and `selected[-1]` without an empty-selection guard, so a recall whose `from` lies beyond the last recorded step raises IndexError and aborts the coding agent's run.",
+          "text": "Two new tests in tests/test_task_qa.py pass a ~310,000-character payload as a single command-line argument, exceeding the operating system's per-argument limit on Linux, so the command can never start there and the unit gate fails on Linux.",
           "supported": true,
-          "reason": "The new _recall path dereferences selected[0] and selected[-1] before checking whether the requested step range selected any entries, so a from value past the last recorded step raises IndexError.",
-          "evidence": "src/forgel/coding_agent.py _recall builds selected from first <= step < first + size, then computes steps_label = f\"{selected[0]...}..{selected[-1]...}\" with first only clamped to >=1 and the recall action invoked without exception handling (diff pp.6-7)."
+          "reason": "The diff builds a ~310,000-character payload and embeds it in the single '-c' argument of the executed command; on Linux a single argument above MAX_ARG_STRLEN (131072 bytes) cannot be exec'd, so those two tests fail there and never exercise the behaviour. The recorded unit exits of 0 do not contradict this: the recorded runs were made on the macOS host (cwd /Users/...), where the per-argument limit is far higher.",
+          "evidence": "diff pages 65-66: tests/test_task_qa.py test_a_failed_test_command_keeps_its_complete_output and test_a_successful_test_command_keeps_its_complete_output build body = 'BEGIN-MARKER-' + 'Q'/'S' * 300_000 + '-MIDDLE-MARKER-' + 'R'/'T' * 10_000 + '-TAIL-MARKER' and pass it inside the single argument of ['python', '-c', ...]; run_results unit 1 and 2 exit 0 with cwd /Users/okalistratov/Documents/sites/..."
         },
         {
           "index": 4,
           "finding": {
-            "kind": "code_defect",
+            "kind": "process_defect",
             "severity": "minor",
             "repo_id": "main",
-            "task_id": "20261223135007_replan-the-current-release-for-a-request",
-            "issue": "The new `except ReleaseConflict` handler in `audit_release` is placed after the pre-existing handler that records an error conclusion and returns False, so it is unreachable because ReleaseConflict subclasses RuntimeError.",
-            "behavior": "A replan or owner-message change that replaces the release while the audit still holds the older copy takes the generic audit-error path instead of the intended 'release changed' completion; the reverify activity is not finished with the change outcome as the code intends.",
-            "evidence": "src/forgel/release_train.py: `class ReleaseConflict(RuntimeError)` (~line 526); in `audit_release` (~lines 4193-4212) the diff adds `except ReleaseConflict:` after the handler ending `_audit_conclusion(layout, release, \"error\", [], error=str(exc)); return False` and before `except BaseException as exc:`; Python matches the earlier Exception handler first.",
-            "suggestion": "Handle ReleaseConflict before the generic error handler so a conflict is re-raised without calling the stale error conclusion and the reverify activity is finished with the 'release changed' outcome.",
+            "issue": "Delivered command-output changes in src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py are recorded in no task's change set.",
+            "behavior": "These files wire the preserved-output store and paged read into repository initialisation, task QA and the QA/e2e command runs so the complete output of a failed or long command is kept; the behaviour is delivered and valid, but it was not attributed to a reviewed task of the release.",
+            "evidence": "The diff changes adopt.py (+15: layout passed to _init_test_commands, CommandOutputStore.for_layout), orchestrator.py (+12: preserve= on the QA/test command runs) and task_qa.py (+5: preserve= on the local check run, MAX_OUTPUT removed), while the change sets of tasks 0-12 list none of these files (task 9 lists command_output.py, sandbox.py, watchdog.py and tests/test_task_qa.py only).",
+            "suggestion": "Record these files in the change set of the task that owns command-output preservation so the delivered changes are covered by its review.",
+            "task_id": "20261223163325_stop-cutting-command-output-by-character",
             "action": "rework",
             "feedback": [
-              "In src/forgel/release_train.py `audit_release`, place the `except ReleaseConflict` clause before the generic handler that calls `_audit_conclusion(..., 'error', ...)` and returns False, so a release changed on disk during the audit is re-raised untouched and `reverify.finish(..., 'the release changed while the audit ran')` runs.",
-              "Keep the generic error conclusion and `return False` path for non-conflict exceptions only."
+              "Include src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py in this task's change set (the preserved-output store and paged read wiring on the repo-init, task-QA and QA/e2e command paths), so the delivered changes are attributed to and reviewed with this task."
             ]
           },
-          "text": "The new `except ReleaseConflict` handler in `audit_release` is placed after the pre-existing handler that records an error conclusion and returns False, so it is unreachable because ReleaseConflict subclasses RuntimeError.",
+          "text": "Delivered command-output changes in src/forgel/adopt.py, src/forgel/orchestrator.py and src/forgel/task_qa.py are recorded in no task's change set.",
           "supported": true,
-          "reason": "The added except ReleaseConflict clause is placed after the pre-existing audit-error handler that returns False, so ReleaseConflict, being a RuntimeError, is caught by the earlier generic handler and the new clause is unreachable.",
-          "evidence": "src/forgel/release_train.py defines ReleaseConflict(RuntimeError) and adds except ReleaseConflict after the handler calling _audit_conclusion(layout, release, \"error\", ...); return False and before except BaseException (diff p.11)."
+          "reason": "Delivered changes to adopt.py, orchestrator.py and task_qa.py exist in the diff and are of the same command-output preservation wiring that task 9 owns, yet they appear in no task change set I could find: task 9 lists only command_output.py, sandbox.py, watchdog.py and test files, task 11 lists repo_tools.py/task_review.py and the read-only roles, and tasks 2, 3, 5, 10 do not list them either. Task 9's own review claims the attributed change contains every path, which understates its recorded change set.",
+          "evidence": "diff page 4: adopt.py adds CommandOutputStore.for_layout and layout= to _init_test_commands; diff stat: orchestrator.py +12, task_qa.py +5 (MAX_OUTPUT removed, preserve= on the local check run); observation page 157: task 9 files_changed = [src/forgel/command_output.py, src/forgel/sandbox.py, src/forgel/watchdog.py, tests/test_coding_agent.py, tests/test_command_output.py, tests/test_controller.py, tests/test_repo_init.py, tests/test_sandbox.py, tests/test_task_qa.py, tests/test_watchdog.py]; observation pages 112/113/134/170/171 for tasks 2, 3, 5, 10, 11."
         },
         {
           "index": 5,
           "finding": {
-            "kind": "code_defect",
+            "kind": "process_defect",
             "severity": "minor",
             "repo_id": "main",
-            "task_id": "20261223163325_deliver-full-command-output-tail-include",
-            "issue": "The bounded long-observation reference written into the session state names key `observation-<n>`, which the agent's `context_page` cannot resolve (transcript keys are `obs-<n>`), and its index counts session-state observations rather than transcript entries.",
-            "behavior": "A session that follows the handoff reference and requests a page with the key shown in the state receives 'unknown context observation-N' instead of the output, so the documented promise that a long observation stays reachable page by page from the next session fails whenever a raw long observation is carried in the state.",
-            "evidence": "src/forgel/session_context.py `_observation_lines` (new ~lines 106-127) builds `Item(f\"observation-{index}\", \"a long observation\", text)` and emits `CONTEXT_ACTION.replace(\"<item key>\", f\"observation-{index}\")`; src/forgel/coding_agent.py `_observation_key` returns `f\"obs-{index}\"`, `_observation_window` keys every transcript item `obs-N`, and `_context_page` resolves only that window; tests/test_session_context.py test_a_long_observation_is_a_bounded_reference asserts only that 'context_page' appears, not that the key resolves.",
-            "suggestion": "Emit a key and step reference the agent can actually resolve for the stored observation.",
+            "issue": "The delivered concurrency change in src/forgel/daemon.py is recorded in no task's change set.",
+            "behavior": "The daemon loop now catches a release-conflict raised when an owner message changed the same release while a background step held an older copy, reloads the newer state and continues serving; the behaviour is delivered and valid but was not attributed to a reviewed task.",
+            "evidence": "The diff changes src/forgel/daemon.py (+16: ReleaseConflict import, changed_while_running handling and the 0.1 s wait) and src/forgel/release_train.py (ReleaseConflict, revision checks in save_release/_ensure_release_current), while no task's change set lists daemon.py (task 3 lists runtime_ops.py, agent.py, coding_agent.py, docs/engine-behaviour.md and tests only).",
+            "suggestion": "Record the daemon-loop conflict handling in the change set of the task that owns the release-change replan during background work.",
+            "task_id": "20261223135007_replan-the-current-release-for-a-request",
             "action": "rework",
             "feedback": [
-              "Make the long-observation reference emitted by src/forgel/session_context.py `_observation_lines` name the same `obs-<n>` key and transcript step that src/forgel/coding_agent.py `context_page` resolves, so a requested page from the handoff state returns output.",
-              "Make the number in that reference identify the transcript entry the state describes rather than the state-observation index, and cover that a page requested from the state reference succeeds."
+              "Include src/forgel/daemon.py in this task's change set: the loop now catches a release-conflict raised by a stale copy, logs it, reloads the newer state and continues, which belongs to the release-change-replan work at a step boundary."
             ]
           },
-          "text": "The bounded long-observation reference written into the session state names key `observation-<n>`, which the agent's `context_page` cannot resolve (transcript keys are `obs-<n>`), and its index counts session-state observations rather than transcript entries.",
+          "text": "The delivered concurrency change in src/forgel/daemon.py is recorded in no task's change set.",
           "supported": true,
-          "reason": "The session state emits an unresolvable key observation-N, while coding-agent context_page resolves only obs-N keys, so following that state reference fails to return the stored observation.",
-          "evidence": "src/forgel/session_context.py _observation_lines builds Item(f\"observation-{index}\", ...) and inserts observation-{index} into CONTEXT_ACTION (diff p.13); src/forgel/coding_agent.py _observation_key/observation_window key transcript entries as obs-{index} and _context_page only resolves that window (diff pp.6-7)."
+          "reason": "The daemon loop now catches ReleaseConflict, logs it and continues, and release_train.py adds the revision checks and ReleaseConflict; daemon.py appears in no task change set, and the release-replan task that owns this behaviour records only agent.py, coding_agent.py, runtime_ops.py, docs/engine-behaviour.md and tests.",
+          "evidence": "diff page 14: src/forgel/release_train.py adds ReleaseConflict, _ensure_release_current, revision check in save_release and the 'except ReleaseConflict' branch in process_releases; diff stat: src/forgel/daemon.py +16; observation page 113: task 3 (20261223135007_replan-the-current-release-for-a-request) files_changed = [docs/engine-behaviour.md, src/forgel/agent.py, src/forgel/coding_agent.py, src/forgel/runtime_ops.py, tests/e2e/run_release_session_e2e.py, tests/test_agent.py, tests/test_chat_router.py, tests/test_confined_replan.py, tests/test_owner_message_interruption.py]."
         },
         {
           "index": 6,
           "finding": {
-            "kind": "code_defect",
+            "kind": "process_defect",
             "severity": "minor",
             "repo_id": "main",
-            "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
-            "issue": "The respec reply for a finished task that is requeued now says the task 'stays queued', misstating what happened.",
-            "behavior": "A user who rewrites a finished task's requirements is told the task stays queued, although the task was finished and has just been put back into the queue.",
-            "evidence": "src/forgel/runtime_ops.py `_rewrite_specification` (~lines 260-266): the branch taken after `Queue {task_id} for its new requirements` (the finished-task branch) changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.'",
-            "suggestion": "Say the task is queued again for a finished task that is requeued, and keep 'stays queued' only for a task that was already queued.",
-            "action": "rework",
-            "feedback": [
-              "In src/forgel/runtime_ops.py `_rewrite_specification`, keep 'stays queued' only in the branch for a task that was already queued; the branch that requeues a finished task must state that the task is queued again and will be worked and judged against the new requirements."
-            ]
+            "issue": "Task 10's recorded change set lists a temporary helper file (order_runner_tmp.py) that is not part of the delivered tree or of its reviewed change.",
+            "behavior": "The task's recorded commit does not correspond to a clean reviewed change; a temporary helper script was committed and is absent from the release diff, so the release carries no product behaviour from it.",
+            "evidence": "Task 10 (20261223164610_restore-the-engine-unit-suite-to-green-a) has files_changed [\"order_runner_tmp.py\"] while its review records commit 4c24638c as 'carries no product or test change: it only appends a done transition and a push record to the state record of another task'; order_runner_tmp.py does not appear in the change set diff.",
+            "suggestion": "Keep task commits to the reviewed change set and confirm the temporary helper is not present in the released tree.",
+            "action": "none"
           },
-          "text": "The respec reply for a finished task that is requeued now says the task 'stays queued', misstating what happened.",
+          "text": "Task 10's recorded change set lists a temporary helper file (order_runner_tmp.py) that is not part of the delivered tree or of its reviewed change.",
           "supported": true,
-          "reason": "The respec reply for a finished task that is requeued now says the task 'stays queued', although it was not queued and has just been put back in the queue; the task's own review notes the wording imprecision.",
-          "evidence": "src/forgel/runtime_ops.py _rewrite_specification changes the branch after 'Queue {task_id} for its new requirements' to 'The task stays queued with the new requirements...' (diff p.12); task 4 review calls this wording 'slightly imprecise' (observation p.124)."
+          "reason": "Task 10's recorded change set is exactly the temporary helper script, its QA was skipped and its review says the attributed commit carries no product or test change; the file is absent from the release diff stat. This is a minor, non-blocking process defect with no action required.",
+          "evidence": "observation page 170: task index 10 (20261223164610_restore-the-engine-unit-suite-to-green-a) files_changed = ['order_runner_tmp.py'], qa.status 'skipped', review summary 'The attributed contribution (commit 4c24638c) carries no product or test change'; diff:main stat lists 60 files, none named order_runner_tmp.py."
         },
         {
           "index": 7,
           "finding": {
-            "kind": "process_defect",
-            "severity": "minor",
-            "repo_id": "main",
-            "task_id": "20261223135007_replan-the-current-release-for-a-request",
-            "issue": "Product changes in src/forgel/release_train.py (release revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (conflict reload) are not attributed to any reviewed task's change set.",
-            "behavior": "An owner-message replan or other change that replaces a release while a background step or audit still holds an older copy must not overwrite the newer release state, and a task completed under an earlier plan stays completed when plan sync runs; this behaviour ships without being in the reviewed change set of any release task.",
-            "evidence": "Diff stat: src/forgel/release_train.py 93 lines and src/forgel/daemon.py 16 lines; none of the eleven tasks' files_changed lists (observation pages 108-162) names either file; task 10's review records an empty delivery (order_runner_tmp.py only).",
-            "suggestion": "Attribute these files and the behaviour they deliver to the task that owns the replan work and have that change reviewed there.",
-            "action": "rework",
-            "feedback": [
-              "Include src/forgel/release_train.py (revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (reload on conflict) in this task's reviewed change set, so the conflict-safe replan behaviour is covered by this task's specification, QA and review rather than shipping unattributed."
-            ]
-          },
-          "text": "Product changes in src/forgel/release_train.py (release revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (conflict reload) are not attributed to any reviewed task's change set.",
-          "supported": true,
-          "reason": "Product changes to release_train.py and daemon.py ship in the diff but are absent from every reviewed task's files_changed list, including the replan task that owns this behaviour.",
-          "evidence": "Diff stat lists src/forgel/release_train.py (93 lines) and src/forgel/daemon.py (16 lines); task 3 files_changed lists runtime_ops/agent/coding_agent/etc. but not release_train.py or daemon.py (observation p.113); task 1 and task 6 lists also omit src/forgel/release_train.py and daemon.py (pp.109, 138)."
-        },
-        {
-          "index": 8,
-          "finding": {
-            "kind": "process_defect",
-            "severity": "minor",
-            "repo_id": "main",
-            "task_id": "20261223163325_stop-cutting-command-output-by-character",
-            "issue": "Product changes in src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py (removing the output caps and wiring the preserved-output store) are not attributed to any reviewed task's change set.",
-            "behavior": "QA, repository-initialisation and adoption command runs deliver complete output and preserve long or failed output in the project records, but the implementation of that behaviour ships outside every task's reviewed change set.",
-            "evidence": "Diff stat lists src/forgel/task_qa.py (5 lines), src/forgel/orchestrator.py (12), src/forgel/repo_init.py (8) and src/forgel/adopt.py (15); task 9's files_changed lists only src/forgel/command_output.py, src/forgel/sandbox.py, src/forgel/watchdog.py and tests (observation page 149); task 9's review itself describes repo_init's MAX_OUTPUT removal, confirming the work belongs to it.",
-            "suggestion": "Attribute these files and the behaviour they deliver to the command-output task and have them covered by its review.",
-            "action": "rework",
-            "feedback": [
-              "Include src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py in this task's reviewed change set so the removal of the output caps and the wiring of the preserved-output store are covered by its specification, QA and review."
-            ]
-          },
-          "text": "Product changes in src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py (removing the output caps and wiring the preserved-output store) are not attributed to any reviewed task's change set.",
-          "supported": true,
-          "reason": "The command-output implementation in task_qa.py, orchestrator.py, repo_init.py and adopt.py is not attributed to any reviewed task, although the command-output task's review itself describes the repo_init output-cap removal.",
-          "evidence": "Diff stat lists src/forgel/task_qa.py (5), orchestrator.py (12), repo_init.py (8), adopt.py (15); task 9 files_changed lists only command_output.py, sandbox.py, watchdog.py and tests, while its review explicitly mentions repo_init's MAX_OUTPUT removal (observation p.149)."
-        },
-        {
-          "index": 9,
-          "finding": {
             "kind": "code_defect",
             "severity": "minor",
             "repo_id": "main",
-            "task_id": "20261223163325_stop-cutting-command-output-by-character",
-            "issue": "`_Capture` now appends every output chunk to an unbounded in-memory list and `text()` joins it, removing the former memory bound while the temp log stays capped.",
-            "behavior": "A command that emits a very large output grows the daemon process's memory with the complete text instead of keeping it off-heap; the judge sample and the temp log remain bounded but the complete output is held only in memory.",
-            "evidence": "src/forgel/watchdog.py `_Capture.write` now runs `self.chunks.append(text)` for every chunk (previously a bounded `piece`), `text()` returns `\"\".join(self.chunks)`, and only `self.sample` is limited by MAX_OUTPUT.",
-            "suggestion": "Keep the complete output in a bounded store such as the capture's temp file while returning the complete text, so memory does not grow with output size.",
-            "action": "rework",
-            "feedback": [
-              "In src/forgel/watchdog.py `_Capture`, stop holding the entire command output in an unbounded in-memory list: the complete text must survive and be returned without memory growing with output size, while `snapshot()` keeps returning the bounded sample for the judge.",
-              "Cover a command that writes far more than MAX_OUTPUT characters and confirm the returned output is complete while the in-memory holding stays bounded."
-            ]
+            "issue": "_rewrite_specification's fallback branch tells the owner the task 'stays queued' for statuses that were not queued before the respec.",
+            "behavior": "When the owner changes the requirements of a task that is not pending, paused or running (for example a finished or cancelled task put back in the queue), the answer states the task 'stays queued with the new requirements', which claims a status continuity that does not hold; the earlier wording said only that it is queued.",
+            "evidence": "src/forgel/runtime_ops.py _rewrite_specification final else branch (diff hunk @@ -230,21 +260,23): the message changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.', while the pending, paused and running cases have their own branches; task 4's review already noted the imprecise wording as non-blocking.",
+            "suggestion": "Say that the task is queued for statuses that were not queued before, and keep 'stays queued' for the branch where it was already queued.",
+            "action": "none"
           },
-          "text": "`_Capture` now appends every output chunk to an unbounded in-memory list and `text()` joins it, removing the former memory bound while the temp log stays capped.",
+          "text": "_rewrite_specification's fallback branch tells the owner the task 'stays queued' for statuses that were not queued before the respec.",
           "supported": true,
-          "reason": "_Capture now appends every output chunk to an unbounded in-memory list and text() joins it, while only the judge sample and temp log remain bounded.",
-          "evidence": "src/forgel/watchdog.py _Capture.write executes self.chunks.append(text) and text() returns \"\".join(self.chunks), with only self.sample bounded by MAX_OUTPUT (diff p.14)."
+          "reason": "The diff replaces the fallback branch wording from 'The task is queued; ...' to 'The task stays queued with the new requirements ...', while the branches for pending, paused and running are handled separately, so the else branch asserts a continuity of status that its premise does not establish. Minor wording defect, action 'none', which is consistent with a fail verdict independent of it.",
+          "evidence": "diff page 16: src/forgel/runtime_ops.py _rewrite_specification hunk @@ -230,21 +260,23 @@ showing the queued branch, the paused branch, the running branch and the else branch all changed to 'The task stays queued with the new requirements and is worked and judged against them.'"
         }
       ],
       "rejected_findings": [],
@@ -730,7 +964,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
-            "exit_code": 0
+            "exit_code": 1
           },
           {
             "kind": "e2e",
@@ -856,6 +1090,36 @@
             ],
             "qa_status": "skipped",
             "review_status": "pass"
+          },
+          {
+            "id": "20261223232621_deliver-file-content-observations-whole-",
+            "status": "done",
+            "acceptance": [
+              "Package A — AC1: Reading a file made of one line far longer than a page, every character from the first to the last of that line is obtainable page by page, including its end, and no cut marker hides text that cannot be requested; judged by the repository test gate.",
+              "Package A — AC2: Following the continuation a file read reports reaches the last character of the file, no result states that the remaining part of a line is unavailable, and the numbering and stated extent stay correct across pages that split a line; judged by the repository test gate.",
+              "Package A — AC3: A read-only inspection role reading the same file obtains the same complete, page-reachable content as the role doing the work, including the end of an overlong line; judged by the repository test gate.",
+              "Package B — AC4: For a file-content observation longer than one page, the first page, the tail page and a summary naming the full size, the page count and how to request any page are delivered, and requesting every page in turn yields, in order, exactly the complete file content; judged by the repository test gate.",
+              "Package B — AC5: Requesting a page of a file-content observation does not execute the read again, and repeated reads of an unchanged file return identical results that identify the same file version; judged by the repository test gate.",
+              "Package C — AC6: No check in the repository asserts a cut file line or an unreachable remainder as expected behaviour, and the repository's checks pass; judged by the repository test gate.",
+              "Package C — AC7: Review of the documentation finds file-content delivery described as whole or page-reachable with the end obtainable, and finds no statement presenting a line or an observation cut at a character limit as normal; judged by review of the documentation text."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261223232621_prove-long-command-output-tail-included-",
+            "status": "done",
+            "acceptance": [
+              "WP1 — A1: For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages, and the command ran once.",
+              "WP1 — A2: An output longer than one page reaches the auditor as its first page, its tail page and a statement of its full size, its page count and how to request any page; the undivided oversized output is not presented to the auditor.",
+              "WP2 — A3: For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages, and the command ran once.",
+              "WP3 — A4: When the tail is withheld from the release audit's evidence, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+              "WP3 — A5: When the tail is withheld from the reviewer's materials, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+              "WP3 — A6: The real run and the product's own checks exercise the real audit and review path, record the reachable tail, and report failure with the missing tail named when it is withheld.",
+              "WP4 — A7: The documentation text describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable, and is accepted or returned by review of the text alone."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
           }
         ],
         "known_repos": [
@@ -863,333 +1127,7 @@
           "code"
         ]
       }
-    },
-    "errors": 0,
-    "findings": [
-      {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The release neither delivers nor verifies that long command output reaches the release auditor and the reviewer, although the owner's requirement names both roles and explicitly requires a test that the tail reaches the audit.",
-        "behavior": "When a long command fails, its complete output, including the closing failure summary, must reach the release auditor and the task reviewer whole or as pages through which any part including the tail is obtainable, and the release must be treated as unverified (failing with the missing tail named) when either role's evidence loses it. Today no delivered change or check proves this: the reviewer-material change was reverted and the only long-output end-to-end scenario exercises the coding agent alone, so a release can pass while the audit or reviewer evidence withholds the tail.",
-        "evidence": "Task 6 review (observation page 138): 'Out-of-scope changes to the reviewer, planner, controller, repo_tools and web_tools delivery were reverted in the attributed commits'; tests/test_task_qa.py adds QA and failure-context tail checks only; tests/test_release_train.py adds stale-copy, completed-task-sync and replan-during-audit tests but no audit-tail check; tests/e2e/run_control_e2e.py::long_output_reaches_reading_roles runs CodingAgent and judges only the coding model's prompts, transcript and handoff (e2e results page 4); the supplied coverage matrix claimed the audit and reviewer coverage under task indices 0-3 that do not correspond to the delivered tasks.",
-        "suggestion": "Deliver tail-reachable output to the reviewer and the release auditor and add the owner-required proof that the tail of a long failed command reaches the release audit's evidence and the reviewer's materials.",
-        "action": "new_task",
-        "task": {
-          "title": "Prove long command output, tail included, reaches the release auditor and the reviewer",
-          "request": "The release auditor and the task reviewer must receive the complete output of a long command, or a paginated view through which every part, including the closing failure summary, is obtainable, so that a long failure is visible to them; a release whose audit or review evidence loses the tail of a long failed command must not be treated as verified, and the documentation must describe this behaviour.",
-          "acceptance": [
-            "For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages.",
-            "For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages.",
-            "When the tail is withheld from either role's evidence, the result is reported failed and names the missing tail instead of passing.",
-            "The documentation describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "File-content observations are still cut at a character budget, dropping the remainder of an overlong line, while a test locks that truncation in and the documentation documents the cut and claims nothing is cut at a character count.",
-        "behavior": "Reading a file whose line does not fit the result's character budget still loses the rest of that line: the dropped text cannot be reached even page by page, the test asserts the cut line as the expected result, and the product documentation presents the cut as normal while section 4 states that nothing is cut at a character count. No observation may lose text to a character limit, and the documentation must not describe truncation as normal.",
-        "evidence": "docs/agent-context.md section 3 (unchanged context in the diff): 'A line that does not fit the result's character budget is cut and marked `... [line truncated]`', against the added section 4 sentence 'Nothing is cut at a character count ... every remaining page reachable'; tests/test_coding_agent.py around line 2243 (unchanged hunk context in the diff) asserts `numbered.endswith('... [line truncated]')` and `len(numbered) <= 200_000`; no read-path file appears in the diff for src/forgel/repo_tools.py, so the cut remains.",
-        "suggestion": "Deliver the complete text of an overlong line page by page instead of cutting it, adjust the test that expects the cut, and state the whole page-reachable delivery in the documentation.",
-        "action": "new_task",
-        "task": {
-          "title": "Deliver file-content observations whole and page-reachable with no character cut",
-          "request": "Reading a file whose line is longer than a page must not drop any part of that line: the complete file content, including the end of an overlong line, must reach the reading role whole when it fits or as pages through which every part, including its end, can be requested. No observation may lose text to a character limit so that the lost part is unreachable, and the documentation must describe whole, page-reachable delivery of file content instead of presenting a truncated line as normal.",
-          "acceptance": [
-            "Reading a file with a single line far longer than one page, every character from the first to the last of that line is obtainable, page by page including its end, and no cut marker hides text that cannot be requested.",
-            "For a file-content observation longer than one page, the first page, the tail page and a manifest naming the full size, page count and how to request any page are delivered, and all pages together equal the complete content.",
-            "No check in the repository asserts a cut file line as expected behaviour, and the documentation contains no statement that a line or observation is cut at a character limit with the rest lost."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "task_id": "20261223163325_deliver-full-command-output-tail-include",
-        "issue": "`_recall` dereferences `selected[0]` and `selected[-1]` without an empty-selection guard, so a recall whose `from` lies beyond the last recorded step raises IndexError and aborts the coding agent's run.",
-        "behavior": "A model action asking to read back a step range that contains no recorded step used to return an empty observation; it now crashes the working session instead of telling the model the range is empty.",
-        "evidence": "src/forgel/coding_agent.py, `_recall` (new lines ~783-787): after `selected` is built from `first <= step < first + size`, it computes `steps_label = f\"{selected[0].get('step')}..{selected[-1].get('step')}\"`; `first` is only clamped to >= 1 and comes directly from `action.get('from', 1)`; the recall branch in the action loop invokes `_recall` with no exception handling.",
-        "suggestion": "Return a plain message naming the recorded step range when the requested range selects no step.",
-        "action": "rework",
-        "feedback": [
-          "In src/forgel/coding_agent.py `_recall`, guard the empty selection before building `steps_label` and the manifest, and return a short message naming the recorded step range instead of raising IndexError.",
-          "Cover a recall request whose `from` is past the last recorded step (and a character range wider than the selected text) with a check that the run continues and the model is told the range is empty."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223135007_replan-the-current-release-for-a-request",
-        "issue": "The new `except ReleaseConflict` handler in `audit_release` is placed after the pre-existing handler that records an error conclusion and returns False, so it is unreachable because ReleaseConflict subclasses RuntimeError.",
-        "behavior": "A replan or owner-message change that replaces the release while the audit still holds the older copy takes the generic audit-error path instead of the intended 'release changed' completion; the reverify activity is not finished with the change outcome as the code intends.",
-        "evidence": "src/forgel/release_train.py: `class ReleaseConflict(RuntimeError)` (~line 526); in `audit_release` (~lines 4193-4212) the diff adds `except ReleaseConflict:` after the handler ending `_audit_conclusion(layout, release, \"error\", [], error=str(exc)); return False` and before `except BaseException as exc:`; Python matches the earlier Exception handler first.",
-        "suggestion": "Handle ReleaseConflict before the generic error handler so a conflict is re-raised without calling the stale error conclusion and the reverify activity is finished with the 'release changed' outcome.",
-        "action": "rework",
-        "feedback": [
-          "In src/forgel/release_train.py `audit_release`, place the `except ReleaseConflict` clause before the generic handler that calls `_audit_conclusion(..., 'error', ...)` and returns False, so a release changed on disk during the audit is re-raised untouched and `reverify.finish(..., 'the release changed while the audit ran')` runs.",
-          "Keep the generic error conclusion and `return False` path for non-conflict exceptions only."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223163325_deliver-full-command-output-tail-include",
-        "issue": "The bounded long-observation reference written into the session state names key `observation-<n>`, which the agent's `context_page` cannot resolve (transcript keys are `obs-<n>`), and its index counts session-state observations rather than transcript entries.",
-        "behavior": "A session that follows the handoff reference and requests a page with the key shown in the state receives 'unknown context observation-N' instead of the output, so the documented promise that a long observation stays reachable page by page from the next session fails whenever a raw long observation is carried in the state.",
-        "evidence": "src/forgel/session_context.py `_observation_lines` (new ~lines 106-127) builds `Item(f\"observation-{index}\", \"a long observation\", text)` and emits `CONTEXT_ACTION.replace(\"<item key>\", f\"observation-{index}\")`; src/forgel/coding_agent.py `_observation_key` returns `f\"obs-{index}\"`, `_observation_window` keys every transcript item `obs-N`, and `_context_page` resolves only that window; tests/test_session_context.py test_a_long_observation_is_a_bounded_reference asserts only that 'context_page' appears, not that the key resolves.",
-        "suggestion": "Emit a key and step reference the agent can actually resolve for the stored observation.",
-        "action": "rework",
-        "feedback": [
-          "Make the long-observation reference emitted by src/forgel/session_context.py `_observation_lines` name the same `obs-<n>` key and transcript step that src/forgel/coding_agent.py `context_page` resolves, so a requested page from the handoff state returns output.",
-          "Make the number in that reference identify the transcript entry the state describes rather than the state-observation index, and cover that a page requested from the state reference succeeds."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
-        "issue": "The respec reply for a finished task that is requeued now says the task 'stays queued', misstating what happened.",
-        "behavior": "A user who rewrites a finished task's requirements is told the task stays queued, although the task was finished and has just been put back into the queue.",
-        "evidence": "src/forgel/runtime_ops.py `_rewrite_specification` (~lines 260-266): the branch taken after `Queue {task_id} for its new requirements` (the finished-task branch) changed from 'The task is queued; it is worked and judged against them.' to 'The task stays queued with the new requirements and is worked and judged against them.'",
-        "suggestion": "Say the task is queued again for a finished task that is requeued, and keep 'stays queued' only for a task that was already queued.",
-        "action": "rework",
-        "feedback": [
-          "In src/forgel/runtime_ops.py `_rewrite_specification`, keep 'stays queued' only in the branch for a task that was already queued; the branch that requeues a finished task must state that the task is queued again and will be worked and judged against the new requirements."
-        ]
-      },
-      {
-        "kind": "process_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223135007_replan-the-current-release-for-a-request",
-        "issue": "Product changes in src/forgel/release_train.py (release revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (conflict reload) are not attributed to any reviewed task's change set.",
-        "behavior": "An owner-message replan or other change that replaces a release while a background step or audit still holds an older copy must not overwrite the newer release state, and a task completed under an earlier plan stays completed when plan sync runs; this behaviour ships without being in the reviewed change set of any release task.",
-        "evidence": "Diff stat: src/forgel/release_train.py 93 lines and src/forgel/daemon.py 16 lines; none of the eleven tasks' files_changed lists (observation pages 108-162) names either file; task 10's review records an empty delivery (order_runner_tmp.py only).",
-        "suggestion": "Attribute these files and the behaviour they deliver to the task that owns the replan work and have that change reviewed there.",
-        "action": "rework",
-        "feedback": [
-          "Include src/forgel/release_train.py (revision guard, ReleaseConflict, completed-task plan sync, audit conflict handling) and src/forgel/daemon.py (reload on conflict) in this task's reviewed change set, so the conflict-safe replan behaviour is covered by this task's specification, QA and review rather than shipping unattributed."
-        ]
-      },
-      {
-        "kind": "process_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223163325_stop-cutting-command-output-by-character",
-        "issue": "Product changes in src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py (removing the output caps and wiring the preserved-output store) are not attributed to any reviewed task's change set.",
-        "behavior": "QA, repository-initialisation and adoption command runs deliver complete output and preserve long or failed output in the project records, but the implementation of that behaviour ships outside every task's reviewed change set.",
-        "evidence": "Diff stat lists src/forgel/task_qa.py (5 lines), src/forgel/orchestrator.py (12), src/forgel/repo_init.py (8) and src/forgel/adopt.py (15); task 9's files_changed lists only src/forgel/command_output.py, src/forgel/sandbox.py, src/forgel/watchdog.py and tests (observation page 149); task 9's review itself describes repo_init's MAX_OUTPUT removal, confirming the work belongs to it.",
-        "suggestion": "Attribute these files and the behaviour they deliver to the command-output task and have them covered by its review.",
-        "action": "rework",
-        "feedback": [
-          "Include src/forgel/task_qa.py, src/forgel/orchestrator.py, src/forgel/repo_init.py and src/forgel/adopt.py in this task's reviewed change set so the removal of the output caps and the wiring of the preserved-output store are covered by its specification, QA and review."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "task_id": "20261223163325_stop-cutting-command-output-by-character",
-        "issue": "`_Capture` now appends every output chunk to an unbounded in-memory list and `text()` joins it, removing the former memory bound while the temp log stays capped.",
-        "behavior": "A command that emits a very large output grows the daemon process's memory with the complete text instead of keeping it off-heap; the judge sample and the temp log remain bounded but the complete output is held only in memory.",
-        "evidence": "src/forgel/watchdog.py `_Capture.write` now runs `self.chunks.append(text)` for every chunk (previously a bounded `piece`), `text()` returns `\"\".join(self.chunks)`, and only `self.sample` is limited by MAX_OUTPUT.",
-        "suggestion": "Keep the complete output in a bounded store such as the capture's temp file while returning the complete text, so memory does not grow with output size.",
-        "action": "rework",
-        "feedback": [
-          "In src/forgel/watchdog.py `_Capture`, stop holding the entire command output in an unbounded in-memory list: the complete text must survive and be returned without memory growing with output size, while `snapshot()` keeps returning the bounded sample for the judge.",
-          "Cover a command that writes far more than MAX_OUTPUT characters and confirm the returned output is complete while the in-memory holding stays bounded."
-        ]
-      }
-    ],
-    "coverage": [
-      {
-        "requirement": "All user-message handlers live inside the daemon's main loop; the CLI only forwards calls, the daemon's start, stop and status stay direct CLI operations, and a forwarded command with no daemon running starts one first (D-107, D-109, D-120; q-8399274988fb)",
-        "tasks": [
-          0,
-          1
-        ],
-        "acceptance": [
-          "With a running daemon working on a task, an owner message is taken up after the single step in progress inside the daemon's loop; every command-line engine operation is processed in the daemon's main loop while start, stop and status stay direct; the first command with no daemon starts exactly one daemon and completes through it."
-        ],
-        "evidence": "Unit suites exit 0 (run_results unit 1/2); e2e run_release_session_e2e.py::owner_message_step_boundary, owner_message_other_agent and daemon_command_surface PASS; e2e run_daemon_api_e2e.py::daemon_lifecycle and endpoint_rule PASS (e2e exit 0); task 0 and task 1 reviews pass."
-      },
-      {
-        "requirement": "A user message preempts any agent's background work only after its current step (one model call or one tool call, for every agent, not just the coder) without aborting the task; control passes to the chat agent until it finishes, messages are handled one at a time in arrival order, and the work resumes from the step it reached (D-107, D-108, D-120, release request)",
-        "tasks": [
-          0,
-          1,
-          5
-        ],
-        "acceptance": [
-          "The message is handled after the step in progress (model call or tool call) for the coding agent and for another agent; the interrupted work stays suspended while the chat agent handles the message; the task resumes and completes from the step it reached; a second message waits."
-        ],
-        "evidence": "tests/test_owner_message_interruption.py (10 tests in task 0; 136 tests in the release module) and tests/test_work_state.py pass in the unit run; e2e owner_message_step_boundary, owner_message_other_agent and owner_message_work_actions PASS in run_release_session_e2e.py (e2e exit 0)."
-      },
-      {
-        "requirement": "The chat agent answers a question directly from the live work state (current release, current task, roadmap, control flow) (D-108, release request)",
-        "tasks": [
-          5,
-          1
-        ],
-        "acceptance": [
-          "A question taken up mid-work is answered from the live work state and answering it changes no work record."
-        ],
-        "evidence": "tests/test_work_state.py WorkStateInTheChatPromptTest and test_owner_message_interruption.test_a_question_taken_up_mid_work_is_answered_from_live_state pass in the unit run; e2e owner_message_step_boundary 'the question is answered from the roadmap, release, task and control flow' PASS."
-      },
-      {
-        "requirement": "A request that changes a task's requirements respecs that task: the current task continues afterwards under the new requirements, a queued task stays queued in its order and the coder returns to the current task (D-108, release request)",
-        "tasks": [
-          4,
-          1
-        ],
-        "acceptance": [
-          "The named task's requirements are rewritten; a running task continues from the step it reached without a restart; a queued task stays queued with its order while the current task completes; an ambiguous or unmatched reference changes nothing and is reported."
-        ],
-        "evidence": "tests/test_owner_message_interruption.py (test_current_task_requirements_change_continues_the_same_task, test_queued_task_requirements_change_leaves_it_queued_and_resumes, ambiguous/unmatched tests), tests/test_runtime_ops.py, tests/test_tasks.py, tests/test_work_state.py pass in the unit run; e2e owner_message_task_respec PASS (e2e exit 0)."
-      },
-      {
-        "requirement": "A request that changes the current release replans that release confined to it (no sizing; roadmap, product description and other releases untouched), an unnamed release targets the current one, and the release continues under the new plan (D-108, D-153, release request)",
-        "tasks": [
-          3,
-          1
-        ],
-        "acceptance": [
-          "A change to the running release's requirements replans that release alone at the step boundary; completed tasks stay completed; the unfinished running task is recorded as replaced; the release continues with the new plan's tasks."
-        ],
-        "evidence": "tests/test_confined_replan.py, tests/test_owner_message_interruption.py (test_a_release_change_message_replans_the_running_release_at_the_boundary), tests/test_chat_router.py pass in the unit run; e2e owner_message_confined_replan and confined_replan PASS (e2e exit 0)."
-      },
-      {
-        "requirement": "A new unrelated request is recorded on the roadmap while any release is current (planned and not started, running, paused, between tasks) and handed immediately to sizing and planning when no release is current (none, finished or owner-stopped) (q-c0c4bc127209, release request)",
-        "tasks": [
-          2,
-          1
-        ],
-        "acceptance": [
-          "With a current release in each of those states the request is recorded as one roadmap entry with no sizing, planning, new release or new task; with no current release it is sized and planned at once; the current release keeps its plan, tasks and state."
-        ],
-        "evidence": "tests/test_current_release_roadmap_routing.py (10 tests) pass in the unit run; e2e owner_message_roadmap_request, owner_message_new_request, owner_message_planned_release_request, owner_message_paused_release_request, owner_message_between_tasks_request, owner_message_after_finished_release and owner_message_after_stopped_release PASS (e2e exit 0)."
-      },
-      {
-        "requirement": "Long command output reaches QA, the coding agent and the failure-context builders in full or page by page with access to any part, including the tail (D-155; owner respec)",
-        "tasks": [
-          6,
-          9
-        ],
-        "acceptance": [
-          "A single-step observation longer than one page (command output, file content, search results) is delivered as first page, tail page and a manifest; any page is requested without repeating the step; QA output and the failure context carry the complete output; the preserved output of a failed command is page-reachable to its tail."
-        ],
-        "evidence": "tests/test_coding_agent.py (paged prompt for command/file/search, context_page without repeating, recall ranges, oversized budget, bounded handoff), tests/test_command_output.py, tests/test_task_qa.py (complete QA output and failure context), tests/test_sandbox.py, tests/test_watchdog.py, tests/test_repo_init.py pass in the unit run; e2e long_output_reaches_reading_roles PASS (output 406591 chars, 51 pages, command executions=1)."
-      },
-      {
-        "requirement": "Long command output reaches the release auditor and the reviewer in full or page by page with access to any part, including the tail (owner requirement, D-155)",
-        "tasks": [],
-        "acceptance": [],
-        "evidence": "None delivered or verified: task 6's review records that the reviewer-material changes were reverted; no test covers the release audit's evidence for a long failed command; the declared long-output e2e runs only the coding agent (CodingAgent) and judges only the coding model's prompts, transcript and handoff. See finding."
-      },
-      {
-        "requirement": "No hard character truncation exists in command output or observations, and every other place where output or observations are cut by a limit so that the tail is unreachable even page by page is inspected and fixed (D-155)",
-        "tasks": [
-          6,
-          9
-        ],
-        "acceptance": [
-          "Command execution paths apply no fixed character budget; long output and observations are delivered whole or paged with every part reachable; formerly limited places keep the text they discarded reachable to the reading role."
-        ],
-        "evidence": "Unit suite (test_command_output, test_watchdog, test_sandbox, test_repo_init, test_task_qa, test_coding_agent) passes; task 6 and task 9 reviews find no cap in the command execution paths. Partial only: a file-content observation still cuts an overlong line and its remainder is not reachable (see finding)."
-      },
-      {
-        "requirement": "When a command fails (non-zero exit, judged hung, or refused to start) its complete output is preserved as a durable artifact independent of the run and the process and is readable page by page by the reading roles (D-155)",
-        "tasks": [
-          9,
-          6
-        ],
-        "acceptance": [
-          "A failed long command leaves a durable record holding the complete output including the tail, readable through the engine page by page; the preserved output outlives the run and the store that wrote it."
-        ],
-        "evidence": "tests/test_command_output.py PreservedArtifactTest, tests/test_watchdog.py, tests/test_sandbox.py, tests/test_coding_agent.py, tests/test_task_qa.py, tests/test_repo_init.py pass in the unit run; e2e long_output_reaches_reading_roles 'the complete output stayed kept and reachable page by page' PASS."
-      },
-      {
-        "requirement": "Tests verify that the tail of long output reaches the audit, QA and the failure context, and do not lock in truncation (D-155)",
-        "tasks": [
-          6,
-          9
-        ],
-        "acceptance": [
-          "Tests show the tail reaching QA and the failure context and fail when the tail is dropped; no test asserts a cut command output or observation as expected behaviour."
-        ],
-        "evidence": "QA and failure-context tail tests exist and pass (tests/test_task_qa.py); partial only: no test verifies the tail reaching the release audit, and an existing test still asserts a cut file line as expected behaviour (see findings)."
-      },
-      {
-        "requirement": "Documentation must not describe truncation of command output as normal; it describes complete or page-by-page delivery, recall by character range and a bounded handoff state (D-155; owner respec)",
-        "tasks": [
-          7
-        ],
-        "acceptance": [
-          "Reading the text: command output and step observations are described as complete or page by page with the tail reachable; recall by character range and the bounded handoff state are described; no passage presents truncation as normal."
-        ],
-        "evidence": "Task 7 review verdict pass on README.md and docs/agent-context.md; partial only: section 3 still documents a per-line character cut while section 4 claims nothing is cut at a character count (see finding)."
-      },
-      {
-        "requirement": "Single-step observation pagination: first page, tail page and manifest; any page requested without re-running the action; the full observation stored and reachable; recall by character range; the handoff state carries no observation over the context budget; an output larger than the context window causes no endless handoff (owner respec of the four tasks)",
-        "tasks": [
-          6,
-          8
-        ],
-        "acceptance": [
-          "A1-A11 of the deliver-full task: paged delivery for command output, file content and search results; page requests and character-range recall; bounded handoff; an oversized observation keeps every prompt within budget, its tail reachable and no repeated handoff."
-        ],
-        "evidence": "tests/test_coding_agent.py, tests/test_session_context.py, tests/test_context_window.py pass in the unit run; e2e long_output_reaches_reading_roles ten named checks PASS, including 'every model prompt stayed within the context budget' and 'the run continued past the oversized observation without a second handoff'."
-      },
-      {
-        "requirement": "A declared real end-to-end scenario proves paginated delivery, tail reachability and no repeated handoff when one step's output is larger than the context window, with a deterministic outcome and reset state (e2e rules; D-122)",
-        "tasks": [
-          8
-        ],
-        "acceptance": [
-          "Running the scenario passes and its reported observations show the first page, tail page and manifest, the exact end text, a page obtained by asking without re-running the command, the ranged read-back including its end, the complete output kept, the bounded handoff state and no second handoff; it fails naming the broken property when any is withheld."
-        ],
-        "evidence": "e2e run_control_e2e.py::long_output_reaches_reading_roles PASS: output 406591 chars / 135531 tokens > window 49152; manifest 406591 chars, 51 page(s); exact end line received; command executions=1; handoff prompts=1, sessions=2, compactions=1, status=done; tests/test_e2e.py judge red for withheld end, whole observation, oversized handoff and repeated handoff pass."
-      },
-      {
-        "requirement": "Keep every existing requirement and task of the release unchanged; only the command-output requirement was added (D-154)",
-        "tasks": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "acceptance": [
-          "The six pre-existing tasks and their requirements are present and delivered; no existing requirement was narrowed, substituted or removed; the unit and declared e2e gates are green."
-        ],
-        "evidence": "Release task list 0-10 all done with QA and review pass; unit suites exit 0; all eight declared e2e commands exit 0; reviews of tasks 0-5 confirm the pre-existing user-message requirements delivered unchanged."
-      },
-      {
-        "requirement": "Documentation is text and verified by review; no automated check reads a documentation file (D-143, D-106)",
-        "tasks": [
-          7
-        ],
-        "acceptance": [
-          "The documentation task is judged by reading the text; no automated test, guard or check reads a documentation file."
-        ],
-        "evidence": "Task 7 QA skipped and review verdict pass; task 10 review confirms no documentation-reading check was introduced; no documentation-reading test appears in the diff."
-      }
-    ]
+    }
   },
   "control_push": {},
   "finalized_at": "",
@@ -1218,6 +1156,6 @@
     "index": 1
   },
   "next_at": "",
-  "revision": 7,
+  "revision": 14,
   "error_retries": 0
 }

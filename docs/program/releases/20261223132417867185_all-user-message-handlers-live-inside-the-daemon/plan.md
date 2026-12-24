@@ -37,16 +37,18 @@ Keep every existing requirement and task of the current release unchanged. Add o
 - `20261223135007_replan-the-current-release-for-a-request` — Replan the current release for a request that changes it (main, done)
 - `20261223135007_respec-a-task-named-by-a-user-request-wi` — Respec a task named by a user request without disturbing the queue (main, done)
 - `20261223135007_route-a-taken-up-message-through-the-cha` — Route a taken-up message through the chat agent with the live work state (main, done)
-- `20261223163325_deliver-full-command-output-tail-include` — Deliver full command output, tail included, to every role that reads it (main, pending)
+- `20261223163325_deliver-full-command-output-tail-include` — Deliver full command output, tail included, to every role that reads it (main, done)
 - `20261223163325_describe-complete-command-output-in-the-` — Describe complete command output in the project documentation (main, done)
 - `20261223163325_prove-in-a-declared-real-end-to-end-scen` — Prove in a declared real end-to-end scenario that long command output reaches the reading roles (main, done)
-- `20261223163325_stop-cutting-command-output-by-character` — Stop cutting command output by character limit and keep full output of a failed command (main, done)
+- `20261223163325_stop-cutting-command-output-by-character` — Stop cutting command output by character limit and keep full output of a failed command (main, pending)
 - `20261223164610_restore-the-engine-unit-suite-to-green-a` — Restore the engine unit suite to green after this release (main, done)
-- `20261223232621_deliver-file-content-observations-whole-` — Deliver file-content observations whole and page-reachable with no character cut (main, pending)
-- `20261223232621_prove-long-command-output-tail-included-` — Prove long command output, tail included, reaches the release auditor and the reviewer (main, pending)
+- `20261223232621_deliver-file-content-observations-whole-` — Deliver file-content observations whole and page-reachable with no character cut (main, done)
+- `20261223232621_prove-long-command-output-tail-included-` — Prove long command output, tail included, reaches the release auditor and the reviewer (main, done)
+- `20261224142159_a-forwarded-client-operation-never-hangs` — A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order (main, pending)
+- `20261224142159_deliver-every-inspection-observation-com` — Deliver every inspection observation completely or page by page to the read-only roles (main, pending)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261223132417867185_all-user-message-handlers-live-inside-the-daemon/audit.md`
