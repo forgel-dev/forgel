@@ -1,0 +1,105 @@
+{
+  "id": "20261223232621_prove-long-command-output-tail-included-",
+  "title": "Prove long command output, tail included, reaches the release auditor and the reviewer",
+  "spec": "docs/program/specs/20261223232621_prove-long-command-output-tail-included-.md",
+  "summary": "The release auditor and the task reviewer must receive the complete output of a long command, or a paginated view through which every part, including the closing failure summary, is obtainable, so that a long failure is visible to them; a release whose audit or review evidence loses the tail of a long failed command must not be treated as verified, and the documentation must describe this behaviour.",
+  "requirements": [
+    "WP1 — R1: The release auditor's material carries the complete output of a command recorded for the audit when that output fits one page; when it is longer, the auditor receives a paginated view — the first page and the tail page together with a statement of the output's full size, its page count and how to request any page — and an output longer than one page is never presented to the auditor as one undivided block.",
+    "WP1 — R2: Every part of that output, including the closing failure summary at its end, is obtainable by the auditor by requesting pages, and reading a page never runs the command again; the complete output of a failed command stays retained after the run and remains page-reachable on a later audit pass over the same change set.",
+    "WP1 — R3: For a failing command recorded in the audit material, the record itself points to the page carrying the end of its output, so the auditor reaches the failure without paging through the whole output first.",
+    "WP2 — R4: The task reviewer's material carries the output of the task's failed check when it fits one page; when it is longer, it is delivered page by page with the first page, the tail page and a statement of the full size, the page count and how to request any page, so the closing part of the output is present in the reviewer's material and an output longer than one page is never presented to the reviewer as one undivided block.",
+    "WP2 — R5: Any page of that output is obtainable by the reviewer by requesting it, without the command being run again, and the requested page is served from the stored output.",
+    "WP2 — R6: The complete output of a failed command the reviewer relies on stays retained, so a later review attempt of the same task still reaches its tail without the command being run again.",
+    "WP3 — R7: When the tail of a long failed command's output is withheld from the release audit's material or from the reviewer's material, the outcome is not treated as verified: it is reported as failed and the report names the missing tail instead of passing or skipping.",
+    "WP3 — R8: The product's own checks and a real run of the audit and review path prove that a long failed command's output reaches the release auditor and the reviewer, including its closing failure summary, and report failure naming the missing tail when either role loses it.",
+    "WP3 — R9: That proof exercises the real audit and the real review path with a real command producing the long output; a stand-in for the role or for the command is not accepted as evidence, and the proof starts from a fully reset state so the order of other runs cannot change its outcome.",
+    "WP4 — R10: The project documentation states that long command output reaches the release auditor and the reviewer whole when it fits one page or page by page otherwise, with the first page, the tail page and a statement of the full size, the page count and how to request any page; that every part including the closing failure summary is reachable; that reading a page never runs the command again; and that a withheld tail is reported as failed naming what is missing.",
+    "WP4 — R11: The documentation does not describe cutting command output at a character count, or losing the end of it, as normal behaviour."
+  ],
+  "acceptance": [
+    "WP1 — A1: For a failed command whose output is far longer than one page, the release audit's evidence contains the closing failure summary or gives access to it through pages, and the command ran once.",
+    "WP1 — A2: An output longer than one page reaches the auditor as its first page, its tail page and a statement of its full size, its page count and how to request any page; the undivided oversized output is not presented to the auditor.",
+    "WP2 — A3: For a task whose long failed command output exceeds one page, the reviewer's materials contain the tail or give access to it through pages, and the command ran once.",
+    "WP3 — A4: When the tail is withheld from the release audit's evidence, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+    "WP3 — A5: When the tail is withheld from the reviewer's materials, the verification outcome is reported as failed and names the missing tail, never as pass or skip.",
+    "WP3 — A6: The real run and the product's own checks exercise the real audit and review path, record the reachable tail, and report failure with the missing tail named when it is withheld.",
+    "WP4 — A7: The documentation text describes that long command output reaches the audit and the reviewer whole or page by page with every part reachable, and is accepted or returned by review of the text alone."
+  ],
+  "work_packages": [
+    {
+      "title": "Complete command output in the release audit's material",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Complete command output in the task reviewer's material",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "A withheld tail is reported as failed and proven in a real run",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Documentation states the whole-or-page-by-page rule",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-23T23:26:21+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-24T10:03:09+00:00"
+    }
+  ],
+  "created_at": "2026-12-23T23:26:21+00:00",
+  "started_at": "2026-12-24T10:03:09+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
