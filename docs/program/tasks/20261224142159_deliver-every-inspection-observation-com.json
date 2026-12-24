@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -125,6 +125,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-24T16:52:53+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-24T16:52:53+00:00"
     }
   ],
@@ -470,7 +474,7 @@
       "report": "docs/program/agent/20261224142159_deliver-every-inspection-observation-com.qa.md",
       "commands": [
         {
-          "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
+          "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native tests.test_converted_roles_native",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -480,7 +484,7 @@
       "checks": [
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
+          "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native tests.test_converted_roles_native",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -495,91 +499,101 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change removes the fixed listing entry count and the fixed search match count with its per-match character cut from project inspection, delivers repository listings and search results to every inspecting role (planner, requirements writer and release requirements gate, product agent, controlling agent, task reviewer, dependency scout, repository initialisation, adoption layout choice and chat agent, alongside the working coding agent) through the stored paged-observation mechanism — whole when it fits one page, otherwise first page and tail page with a manifest naming full size, page count and how to request any page, served from the stored observation without repeating the inspection — keeps file content page-by-page with every character including the end of an overlong line obtainable for read-only roles exactly as for the working role, and corrects README, docs/agent-context.md and docs/engine-behaviour.md so no passage presents a bounded listing or search as normal. The new repository-gate suite exercises the real repository tooling with per-role fake models, proving listing and search completeness, long-line character reachability, stored-observation paging in every role on both the native and text paths, single execution of the inspection across page requests, and the documented delivery; no tests were removed and no unrelated or generated files belong to the change.",
+      "summary": "The change removes the fixed entry count from the repository listing and the fixed match count and per-match character cut from the search in `repo_tools.py` and in the working agent, and delivers every large inspection observation (repository listing, search results, and the project-document overview) through the product's existing `ContextWindow` pagination (first page, tail page, manifest with full size, page count and how to request any page) to every inspecting role: planner, requirements writer, product, controlling agent, reviewer, dependency scout, adoption layout and repository initialisation, chat agent and the working agent. Each role now declares `context_page` natively and handles it on both the native and the free-text path, and requested pages are read from the stored observation, so the inspection runs once (verified by `call_count == 1` in the role tests). File content keeps every character, including the end of a line longer than a page, obtainable through the existing page-by-page read path. The documentation in `README.md`, `docs/agent-context.md` and `docs/engine-behaviour.md` now describes whole-or-paged delivery with the end obtainable and no longer states a fixed listing or match bound. Minor non-blocking nits: the e2e adoption tool-order assertion still accepts the pre-change single-tool list (redundant, since `verify_declaration` enforces exact equality to the live declaration), and one wording line in the agent-context table still says the prompt's bounded lists say \"where they are cut\".",
       "requirements": [
         {
           "requirement": "A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "ContextWindow.store delivers an item whole when it fits PAGE_CHARS and otherwise the section carrying page 1, the tail page, the char count, the page count and the context_page request form. tests/test_inspection_observation_delivery.py asserts for planner, requirements writer, product agent, controlling agent, task reviewer, dependency scout, repository initialisation, adoption layout and chat agent that the first result or message carries the first page, the tail page, the size and the page count, that context_page returns the tail ending exactly as the stored text, and that execute_repo_action ran exactly once across the initial call and the page request."
+          "note": "`ContextWindow.store/deliver/section/read` implements first page, tail page, char size, page count and the `context_page` hint; every listed role stores `list_files`/`search_files` observations and dispatches `context_page` from the stored window; role tests in `tests/test_inspection_observation_delivery.py` assert the first/tail pages, manifest, exact page content and `executed.call_count == 1` for planner, requirements writer, product, controller, reviewer, dependency scout, adoption/repo-init and chat, on both native and text paths."
         },
         {
           "requirement": "A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "The fixed character caps on inspection paths are removed or neutralised: MAX_READ_CHARS and the overview char constants are gone, controller._cap_observation and coding_agent._cap/_cap_output return the text whole, and task_review cuts only review material with a hint pointing at read_file. Every inspecting role declares context_page and dispatches it on both the native and text paths, so any long observation is reachable page by page; the new suite asserts the manifest and tail page reach each role."
+          "note": "`_cap`/`_cap_observation` in `agent.py`, `controller.py` and `coding_agent.py` are no-ops, observations are stored whole, and paging removes the omission of middle content; a long observation stored in `ContextWindow` can be reconstructed page by page (tested in `ObservationPagingTest`, with the omitted middle asserted reachable). File content in read-only roles remains page-reachable through the existing `read_text_page` continuation, covered by the pre-existing `tests/test_file_content_read.py`; the reviewer's capped reference files carry a pointer to read the full file with `read_file`."
         },
         {
           "requirement": "B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "repo_tools list_files and coding_agent._list return every entry in the inspected scope with no count bound; each role stores and pages a listing larger than one page, and the tests read the tail page and find the last entries there, including repository initialisation over 500 entries and the adoption layout listing."
+          "note": "`repo_tools.list_files` no longer cuts the listing (all entries returned), and every role stores it in its `ContextWindow` with page access: `tests/test_inspection_observation_delivery.py` lists 260+ entries and asserts the last entry in the raw listing, and the per-role tests fetch the tail page of a 200k+ char listing; `adopt_layout._tree` and `agent._workspace_tree` lost their `[:20]`/`limit=80` cuts and the repo-init/adoption tests read the tail page."
         },
         {
           "requirement": "B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "The '[list truncated]' marker is removed. The listing test creates 261 entries plus .env, a .pem file, a docs/program record, node_modules and a .pyc file, and asserts entry_000, entry_259 and zz_last_entry are present, that no 'truncated' text appears in the result, and that only the scope-excluded paths are absent."
+          "note": "`RepoInspectionBoundsTest.test_listing_returns_every_entry_without_a_hidden_remainder` asserts entries 000 and 259 and a final `zz_last_entry` are present, no `truncated`/`list truncated` marker, and only scope exclusions (`docs/program`, `node_modules`, `.pyc`, `.env`, `.pem`) are absent."
         },
         {
           "requirement": "C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "repo_tools search_files and coding_agent._search return all matching lines with no match bound and without cutting a line (MAX_SEARCH_RESULTS now bounds only web_search, an explicit non-goal). The test asserts 131 matches including the last one and the complete long line; search results are stored in the role's ContextWindow and every role test asserts the inspection ran once while pages are served from the stored result."
+          "note": "`repo_tools.search_files` returns all matches with full lines; the search test asserts 131 matches including the last and the whole 18k-char line; reading further pages uses `ContextWindow.read` and the role tests assert the search executes once (`executed.call_count == 1`)."
         },
         {
           "requirement": "C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.",
           "verdict": "pass",
-          "note": "An 18,000-character matching line is returned with its '-LONG-LINE-END' suffix present, and the paging tests join the pages of a stored single-line observation back to the exact original text ending in '-MATCH-END' and of the 260-match result ending in '-TAIL-', proving no fixed character cut hides the end. File-content paging keeps every character of an overlong line, as the existing file-content tests assert."
+          "note": "`RepoInspectionBoundsTest.test_search_returns_every_match_and_every_character_of_a_long_line` asserts the full long line and its `-LONG-LINE-END` suffix plus the last match; `ObservationPagingTest.test_a_line_longer_than_one_page_is_reachable_end_included` reconstructs a 20k-char line from pages and asserts the end."
         },
         {
           "requirement": "D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text.",
           "verdict": "pass",
-          "note": "README.md, docs/agent-context.md (overview, the five-area table, sections 1, 3 and 4) and docs/engine-behaviour.md (including its acceptance list) now state that a repository listing returns every entry, a search every match, no matching line is cut, and an observation larger than one page arrives as its first page and tail page with a manifest naming size, page count and how to request any page, served from the stored observation without repeating the inspection. Reading the documentation finds no remaining passage presenting a bounded listing or search as normal, and no test reads documentation."
+          "note": "Reviewed `README.md`, `docs/agent-context.md` and `docs/engine-behaviour.md`: the old 'stops after 200 entries / at most 100 matches' statements were replaced with whole-or-page-by-page delivery (first page, tail page, manifest, every part including the end obtainable); a search across the docs found no remaining passage presenting a fixed listing or match bound as normal behaviour."
+        },
+        {
+          "requirement": "A1/A2/A3 and B1/B2/C1/C2/C3/D1 functional requirements (whole-or-paged listing, search and file content for the working and read-only roles, no unreachable remainder, search runs once, documentation corrected).",
+          "verdict": "pass",
+          "note": "The code change, the per-role tests and the documentation text together cover each functional requirement: fixed bounds removed in `repo_tools.py` and the working agent, all roles page observations through `ContextWindow` with a declared `context_page` action and serve stored pages without repeating the inspection, and the docs state complete/paged delivery with the end obtainable."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261224142159_deliver-every-inspection-observation-com.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The change removes the fixed listing entry count and the fixed search match count with its per-match character cut from project inspection, delivers repository listings and search results to every inspecting role (planner, requirements writer and release requirements gate, product agent, controlling agent, task reviewer, dependency scout, repository initialisation, adoption layout choice and chat agent, alongside the working coding agent) through the stored paged-observation mechanism — whole when it fits one page, otherwise first page and tail page with a manifest naming full size, page count and how to request any page, served from the stored observation without repeating the inspection — keeps file content page-by-page with every character including the end of an overlong line obtainable for read-only roles exactly as for the working role, and corrects README, docs/agent-context.md and docs/engine-behaviour.md so no passage presents a bounded listing or search as normal. The new repository-gate suite exercises the real repository tooling with per-role fake models, proving listing and search completeness, long-line character reachability, stored-observation paging in every role on both the native and text paths, single execution of the inspection across page requests, and the documented delivery; no tests were removed and no unrelated or generated files belong to the change.",
+        "summary": "The change removes the fixed entry count from the repository listing and the fixed match count and per-match character cut from the search in `repo_tools.py` and in the working agent, and delivers every large inspection observation (repository listing, search results, and the project-document overview) through the product's existing `ContextWindow` pagination (first page, tail page, manifest with full size, page count and how to request any page) to every inspecting role: planner, requirements writer, product, controlling agent, reviewer, dependency scout, adoption layout and repository initialisation, chat agent and the working agent. Each role now declares `context_page` natively and handles it on both the native and the free-text path, and requested pages are read from the stored observation, so the inspection runs once (verified by `call_count == 1` in the role tests). File content keeps every character, including the end of a line longer than a page, obtainable through the existing page-by-page read path. The documentation in `README.md`, `docs/agent-context.md` and `docs/engine-behaviour.md` now describes whole-or-paged delivery with the end obtainable and no longer states a fixed listing or match bound. Minor non-blocking nits: the e2e adoption tool-order assertion still accepts the pre-change single-tool list (redundant, since `verify_declaration` enforces exact equality to the live declaration), and one wording line in the agent-context table still says the prompt's bounded lists say \"where they are cut\".",
         "requirements": [
           {
             "requirement": "A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "ContextWindow.store delivers an item whole when it fits PAGE_CHARS and otherwise the section carrying page 1, the tail page, the char count, the page count and the context_page request form. tests/test_inspection_observation_delivery.py asserts for planner, requirements writer, product agent, controlling agent, task reviewer, dependency scout, repository initialisation, adoption layout and chat agent that the first result or message carries the first page, the tail page, the size and the page count, that context_page returns the tail ending exactly as the stored text, and that execute_repo_action ran exactly once across the initial call and the page request."
+            "note": "`ContextWindow.store/deliver/section/read` implements first page, tail page, char size, page count and the `context_page` hint; every listed role stores `list_files`/`search_files` observations and dispatches `context_page` from the stored window; role tests in `tests/test_inspection_observation_delivery.py` assert the first/tail pages, manifest, exact page content and `executed.call_count == 1` for planner, requirements writer, product, controller, reviewer, dependency scout, adoption/repo-init and chat, on both native and text paths."
           },
           {
             "requirement": "A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "The fixed character caps on inspection paths are removed or neutralised: MAX_READ_CHARS and the overview char constants are gone, controller._cap_observation and coding_agent._cap/_cap_output return the text whole, and task_review cuts only review material with a hint pointing at read_file. Every inspecting role declares context_page and dispatches it on both the native and text paths, so any long observation is reachable page by page; the new suite asserts the manifest and tail page reach each role."
+            "note": "`_cap`/`_cap_observation` in `agent.py`, `controller.py` and `coding_agent.py` are no-ops, observations are stored whole, and paging removes the omission of middle content; a long observation stored in `ContextWindow` can be reconstructed page by page (tested in `ObservationPagingTest`, with the omitted middle asserted reachable). File content in read-only roles remains page-reachable through the existing `read_text_page` continuation, covered by the pre-existing `tests/test_file_content_read.py`; the reviewer's capped reference files carry a pointer to read the full file with `read_file`."
           },
           {
             "requirement": "B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "repo_tools list_files and coding_agent._list return every entry in the inspected scope with no count bound; each role stores and pages a listing larger than one page, and the tests read the tail page and find the last entries there, including repository initialisation over 500 entries and the adoption layout listing."
+            "note": "`repo_tools.list_files` no longer cuts the listing (all entries returned), and every role stores it in its `ContextWindow` with page access: `tests/test_inspection_observation_delivery.py` lists 260+ entries and asserts the last entry in the raw listing, and the per-role tests fetch the tail page of a 200k+ char listing; `adopt_layout._tree` and `agent._workspace_tree` lost their `[:20]`/`limit=80` cuts and the repo-init/adoption tests read the tail page."
           },
           {
             "requirement": "B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "The '[list truncated]' marker is removed. The listing test creates 261 entries plus .env, a .pem file, a docs/program record, node_modules and a .pyc file, and asserts entry_000, entry_259 and zz_last_entry are present, that no 'truncated' text appears in the result, and that only the scope-excluded paths are absent."
+            "note": "`RepoInspectionBoundsTest.test_listing_returns_every_entry_without_a_hidden_remainder` asserts entries 000 and 259 and a final `zz_last_entry` are present, no `truncated`/`list truncated` marker, and only scope exclusions (`docs/program`, `node_modules`, `.pyc`, `.env`, `.pem`) are absent."
           },
           {
             "requirement": "C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "repo_tools search_files and coding_agent._search return all matching lines with no match bound and without cutting a line (MAX_SEARCH_RESULTS now bounds only web_search, an explicit non-goal). The test asserts 131 matches including the last one and the complete long line; search results are stored in the role's ContextWindow and every role test asserts the inspection ran once while pages are served from the stored result."
+            "note": "`repo_tools.search_files` returns all matches with full lines; the search test asserts 131 matches including the last and the whole 18k-char line; reading further pages uses `ContextWindow.read` and the role tests assert the search executes once (`executed.call_count == 1`)."
           },
           {
             "requirement": "C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.",
             "verdict": "pass",
-            "note": "An 18,000-character matching line is returned with its '-LONG-LINE-END' suffix present, and the paging tests join the pages of a stored single-line observation back to the exact original text ending in '-MATCH-END' and of the 260-match result ending in '-TAIL-', proving no fixed character cut hides the end. File-content paging keeps every character of an overlong line, as the existing file-content tests assert."
+            "note": "`RepoInspectionBoundsTest.test_search_returns_every_match_and_every_character_of_a_long_line` asserts the full long line and its `-LONG-LINE-END` suffix plus the last match; `ObservationPagingTest.test_a_line_longer_than_one_page_is_reachable_end_included` reconstructs a 20k-char line from pages and asserts the end."
           },
           {
             "requirement": "D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text.",
             "verdict": "pass",
-            "note": "README.md, docs/agent-context.md (overview, the five-area table, sections 1, 3 and 4) and docs/engine-behaviour.md (including its acceptance list) now state that a repository listing returns every entry, a search every match, no matching line is cut, and an observation larger than one page arrives as its first page and tail page with a manifest naming size, page count and how to request any page, served from the stored observation without repeating the inspection. Reading the documentation finds no remaining passage presenting a bounded listing or search as normal, and no test reads documentation."
+            "note": "Reviewed `README.md`, `docs/agent-context.md` and `docs/engine-behaviour.md`: the old 'stops after 200 entries / at most 100 matches' statements were replaced with whole-or-page-by-page delivery (first page, tail page, manifest, every part including the end obtainable); a search across the docs found no remaining passage presenting a fixed listing or match bound as normal behaviour."
+          },
+          {
+            "requirement": "A1/A2/A3 and B1/B2/C1/C2/C3/D1 functional requirements (whole-or-paged listing, search and file content for the working and read-only roles, no unreachable remainder, search runs once, documentation corrected).",
+            "verdict": "pass",
+            "note": "The code change, the per-role tests and the documentation text together cover each functional requirement: fixed bounds removed in `repo_tools.py` and the working agent, all roles page observations through `ContextWindow` with a declared `context_page` action and serve stored pages without repeating the inspection, and the docs state complete/paged delivery with the end obtainable."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The pass verdict matches the recorded evidence: QA passed and the task test command exited 0, and each of AC-1..AC-7 is met by the attributed change with no blocking finding stated or contradicted.",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA status and the task test command both passed, all seven acceptance criteria are addressed by the documented whole-or-paged inspection delivery in the change, and the verdict carries no blocking findings.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -598,7 +612,7 @@
           "checks": [
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
+              "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native tests.test_converted_roles_native",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -608,74 +622,10 @@
       },
       "verdict_gate_history": [
         {
-          "decision": "return",
-          "reason": "The review result contradicts the recorded evidence.",
-          "errors": [
-            "the review does not cover every acceptance criterion: missing \"**AC-1**: A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.\"; \"**AC-2**: A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.\"; \"**AC-3**: B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.\"; \"**AC-4**: B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.\"; \"**AC-5**: C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.\"; \"**AC-6**: C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.\"; '**AC-7**: D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text.'"
-          ],
-          "at": "2026-12-24T15:30:19+00:00",
-          "verdict": "pass",
-          "findings": 0,
-          "retained_findings": [],
-          "rejected_findings": [],
-          "evidence": {
-            "criteria": [
-              "**AC-1**: A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.",
-              "**AC-2**: A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.",
-              "**AC-3**: B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.",
-              "**AC-4**: B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.",
-              "**AC-5**: C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.",
-              "**AC-6**: C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.",
-              "**AC-7**: D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text."
-            ],
-            "qa_status": "pass",
-            "checks": [
-              {
-                "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
-                "verdict": "pass",
-                "exit_code": 0
-              }
-            ]
-          }
-        },
-        {
-          "decision": "return",
-          "reason": "The review result contradicts the recorded evidence.",
-          "errors": [
-            "the review does not cover every acceptance criterion: missing \"**AC-1**: A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.\"; \"**AC-2**: A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.\"; \"**AC-3**: B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.\"; \"**AC-4**: B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.\"; \"**AC-5**: C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.\"; \"**AC-6**: C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.\"; '**AC-7**: D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text.'"
-          ],
-          "at": "2026-12-24T15:30:28+00:00",
-          "verdict": "pass",
-          "findings": 0,
-          "retained_findings": [],
-          "rejected_findings": [],
-          "evidence": {
-            "criteria": [
-              "**AC-1**: A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.",
-              "**AC-2**: A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.",
-              "**AC-3**: B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.",
-              "**AC-4**: B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.",
-              "**AC-5**: C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.",
-              "**AC-6**: C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.",
-              "**AC-7**: D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text."
-            ],
-            "qa_status": "pass",
-            "checks": [
-              {
-                "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
-                "verdict": "pass",
-                "exit_code": 0
-              }
-            ]
-          }
-        },
-        {
           "decision": "agree",
-          "reason": "The pass verdict matches the recorded evidence: QA passed and the task test command exited 0, and each of AC-1..AC-7 is met by the attributed change with no blocking finding stated or contradicted.",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA status and the task test command both passed, all seven acceptance criteria are addressed by the documented whole-or-paged inspection delivery in the change, and the verdict carries no blocking findings.",
           "errors": [],
-          "at": "2026-12-24T15:30:42+00:00",
+          "at": "2026-12-24T17:00:09+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -694,7 +644,7 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native",
+                "command": "python3 -m unittest tests.test_inspection_observation_delivery tests.test_planner_native tests.test_specs_native tests.test_product tests.test_agent_native tests.test_adoption_init_dependency_native tests.test_converted_roles_native",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -704,15 +654,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.18.0-alpha.22",
-      "tag": "v0.18.0-alpha.22",
+      "version": "0.18.0-alpha.23",
+      "tag": "v0.18.0-alpha.23",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.18.0-alpha.22"
+        "tag": "v0.18.0-alpha.23"
       },
       "status": "pushed"
     },
