@@ -40,7 +40,7 @@ Keep every existing requirement and task of the current release unchanged. Add o
 - `20261223163325_deliver-full-command-output-tail-include` — Deliver full command output, tail included, to every role that reads it (main, done)
 - `20261223163325_describe-complete-command-output-in-the-` — Describe complete command output in the project documentation (main, done)
 - `20261223163325_prove-in-a-declared-real-end-to-end-scen` — Prove in a declared real end-to-end scenario that long command output reaches the reading roles (main, done)
-- `20261223163325_stop-cutting-command-output-by-character` — Stop cutting command output by character limit and keep full output of a failed command (main, pending)
+- `20261223163325_stop-cutting-command-output-by-character` — Stop cutting command output by character limit and keep full output of a failed command (main, done)
 - `20261223164610_restore-the-engine-unit-suite-to-green-a` — Restore the engine unit suite to green after this release (main, done)
 - `20261223232621_deliver-file-content-observations-whole-` — Deliver file-content observations whole and page-reachable with no character cut (main, done)
 - `20261223232621_prove-long-command-output-tail-included-` — Prove long command output, tail included, reaches the release auditor and the reviewer (main, done)
