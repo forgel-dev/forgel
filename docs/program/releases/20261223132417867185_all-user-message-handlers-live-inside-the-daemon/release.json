@@ -1129,7 +1129,12 @@
       }
     }
   },
-  "control_push": {},
+  "control_push": {
+    "status": "failed",
+    "branch": "main",
+    "detail": "cannot read the published control state: git ls-remote failed: Connection closed by 140.82.121.3 port 22\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует.",
+    "next_at": "2026-12-24T23:33:18+00:00"
+  },
   "finalized_at": "2026-12-24T23:32:09+00:00",
   "detail": "cannot read the published control state: git ls-remote failed: Connection closed by 140.82.121.3 port 22\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует.",
   "state_history": [
@@ -1339,8 +1344,8 @@
     "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
     "index": 1
   },
-  "next_at": "2026-12-24T23:33:09+00:00",
-  "revision": 230,
+  "next_at": "2026-12-24T23:33:18+00:00",
+  "revision": 231,
   "error_retries": 0,
   "version_replacements": [
     {
