@@ -1,0 +1,101 @@
+{
+  "id": "20261224142159_deliver-every-inspection-observation-com",
+  "title": "Deliver every inspection observation completely or page by page to the read-only roles",
+  "spec": "docs/program/specs/20261224142159_deliver-every-inspection-observation-com.md",
+  "summary": "Every observation a role receives from inspecting a project — the repository listing, search results and file content, whether the role is working or inspecting read-only — is delivered completely when it fits one page and otherwise page by page with every part, including its end, obtainable. No fixed number of entries or matches leaves a remainder unreachable, and the project documentation describes that behaviour instead of presenting a bounded listing or search as normal.",
+  "requirements": [
+    "A1: Every observation a role receives from inspecting a project — the repository listing, search results and file content — is delivered whole when it fits one page and otherwise page by page through the same standard pagination the product uses for its other paged material: the material carries the observation's first page and its tail page together with a manifest naming its full size, its page count and how to request any page.",
+    "A2: Any page of a paged inspection observation is obtainable on request and returns exactly that part of the stored observation without repeating the inspection that produced it; the complete observation stays available for the run, so all pages together are the complete observation, and file content keeps every character, including the end of a line longer than a page, obtainable.",
+    "A3: The same complete or page-by-page delivery holds for every role that inspects a project, both the role carrying out the work and the roles inspecting read-only (planning, requirements writing, product, controlling, review, dependency and adoption inspection, chat), and no role receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested.",
+    "B1: A repository listing returns every entry in the inspected scope; no fixed number of entries stops the listing, and a listing larger than one page is obtainable in full page by page, including its last entries.",
+    "B2: A repository listing ends with no marker hiding entries that cannot be requested; where paths are excluded from inspection as a matter of scope (control process records, secret-like files, generated and binary directories), those paths are excluded and no other entry is dropped.",
+    "C1: A search returns every match in the inspected scope; no fixed number of matches stops the search, and a search result larger than one page is obtainable in full page by page, including its last match.",
+    "C2: Every character of each match is reachable: a matching line is not cut to a fixed number of characters, and a matching line longer than one page is delivered across pages with every character from its first to its last obtainable.",
+    "C3: Obtaining further pages of a search result does not run the search again; the stored result is served page by page and the search happens once.",
+    "D1: The project documentation describes inspection observations — repository listing, search results and file content — as delivered whole when they fit one page and otherwise page by page with every part, including the end, obtainable; no documentation passage presents a repository listing or a search that stops after a fixed number of entries or matches as normal behaviour."
+  ],
+  "acceptance": [
+    "A-1: An inspection observation larger than one page reaches a read-only role as its first page and its tail page with a manifest naming its full size, its page count and how to request any page, and a requested page returns exactly that part of the observation, including its end, while the inspection happens once — judged by the repository's own gate.",
+    "A-2: No role that inspects a project receives an inspection observation reduced to a fixed number of characters whose remainder cannot be requested — judged by the repository's own gate.",
+    "B-1: A repository listing larger than one page is obtainable in full page by page, including its last entries, by every role that inspects a project — judged by the repository's own gate.",
+    "B-2: A repository listing larger than the previous fixed entry count contains every entry in the inspected scope and ends with no marker hiding entries that cannot be requested — judged by the repository's own gate.",
+    "C-1: A search with more matches than one page returns every match, with every character of each match reachable, page by page and without repeating the search — judged by the repository's own gate.",
+    "C-2: A match on a line longer than one page, and a search result whose last match lies beyond the previous fixed match count, are both obtainable in full across pages with no fixed character cut hiding the end — judged by the repository's own gate.",
+    "D-1: No documentation passage states that a repository listing or a search stops after a fixed number of entries or matches as normal behaviour, and the documentation describes complete or page-by-page delivery with the end obtainable — judged by review of the documentation text."
+  ],
+  "work_packages": [
+    {
+      "title": "Complete or page-by-page inspection observations for every inspecting role",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Repository listing without a fixed entry bound",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Search without a fixed match bound and with full match text",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Documentation states complete or page-by-page inspection delivery",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
+  "release_id": "20261223132417867185_all-user-message-handlers-live-inside-the-daemon",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-24T14:21:59+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-24T15:05:10+00:00"
+    }
+  ],
+  "created_at": "2026-12-24T14:21:59+00:00",
+  "started_at": "2026-12-24T15:05:10+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
