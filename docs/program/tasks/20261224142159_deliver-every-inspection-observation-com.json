@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -130,11 +130,15 @@
     {
       "status": "running",
       "at": "2026-12-24T16:52:53+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T17:00:16+00:00"
     }
   ],
   "created_at": "2026-12-24T14:21:59+00:00",
   "started_at": "2026-12-24T16:34:20+00:00",
-  "finished_at": "2026-12-24T16:52:53+00:00",
+  "finished_at": "2026-12-24T17:00:16+00:00",
   "result": {
     "summary": "Addressed the reviewer's remaining failure: the converted-roles e2e check rejected the adoption role's declared tool set because adoption_declaration() now includes the shared read-only page action (context_page) beside choose_paths. Updated _converted_adoption in tests/e2e/run_planner_gates_native_e2e.py so the recorded expectation accepts exactly the adoption stage action with or without the shared read-only page action, while still requiring the offered tools to equal declaration_tools(declaration). The adoption role keeps its context_page paging behaviour and the check keeps its intent (only its stage action and the shared read-only page action are allowed). Verified: tests.test_converted_roles_native passes (4 tests), the declared e2e scenario converted_roles_native_tools in tests/e2e/run_planner_gates_native_e2e.py passes, and the whole repository unit suite passes (2456 tests, OK).",
     "files_changed": [
@@ -672,7 +676,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
