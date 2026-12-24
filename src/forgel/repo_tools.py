@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from .context_window import PAGE_CHARS
 from .layout import ProjectLayout
 from .web_tools import (
     MAX_SEARCH_RESULTS,
@@ -88,18 +89,19 @@ def _path(repo: Path, value: Any) -> Path:
     return candidate
 
 
-def read_text_page(
+def _read_range(
     path: Path,
     offset: Any = 1,
     limit: Any = READ_DEFAULT_LINES,
     display: str = "",
-) -> str:
-    """Read a line range with numbering and an explicit continuation hint."""
+) -> tuple[str, list[str], int, int, int] | str:
+    """Read the requested line range: text, lines, total, start and end."""
 
+    name = display or path.name
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
-        return f"cannot read {display or path.name}: {exc}"
+        return f"cannot read {name}: {exc}"
     all_lines = text.splitlines()
     total = len(all_lines)
     try:
@@ -111,40 +113,147 @@ def read_text_page(
     except (TypeError, ValueError):
         count = READ_DEFAULT_LINES
     if total == 0:
-        return f"{display or path.name}: empty file"
+        return f"{name}: empty file"
     if start > total:
-        return (
-            f"{display or path.name}: {total} lines; "
-            f"offset {start} is past the end"
-        )
+        return f"{name}: {total} lines; offset {start} is past the end"
     end = min(total, start + count - 1)
-    numbered: list[str] = []
-    used = 0
-    marker = " ... [line truncated]"
-    for number in range(start, end + 1):
-        line = all_lines[number - 1]
-        rendered = f"{number:04d}| {line}"
-        if used + len(rendered) + 1 > MAX_READ_CHARS:
-            if not numbered:
-                prefix = f"{number:04d}| "
-                room = max(
-                    0, MAX_READ_CHARS - len(prefix) - len(marker)
-                )
-                numbered.append(prefix + line[:room] + marker)
-            break
-        numbered.append(rendered)
-        used += len(rendered) + 1
-    actual_end = start + len(numbered) - 1
-    header = (
-        f"{display or path.name}: lines {start}-{actual_end} of {total}"
-    )
+    return name, all_lines, total, start, end
+
+
+def _line_prefix(number: int) -> str:
+    return f"{number:04d}| "
+
+
+def read_text_range(
+    path: Path,
+    offset: Any = 1,
+    limit: Any = READ_DEFAULT_LINES,
+    display: str = "",
+) -> str:
+    """Read a line range whole, with numbering and a continuation hint.
+
+    No character budget cuts a line: a long line is delivered in full. A
+    caller that delivers content page by page uses ``read_text_page`` on the
+    same range instead.
+    """
+
+    loaded = _read_range(path, offset, limit, display)
+    if isinstance(loaded, str):
+        return loaded
+    name, all_lines, total, start, end = loaded
+    numbered = [
+        _line_prefix(number) + all_lines[number - 1]
+        for number in range(start, end + 1)
+    ]
+    header = f"{name}: lines {start}-{end} of {total}"
     footer = ""
-    if actual_end < total:
+    if end < total:
         footer = (
-            f"\n... use read_file with offset={actual_end + 1} "
-            f"to continue"
+            f"\n... use read_file with offset={end + 1} to continue"
         )
     return header + "\n" + "\n".join(numbered) + footer
+
+
+def _text_pages(
+    all_lines: Sequence[str], start: int, end: int
+) -> list[tuple[list[str], int, int]]:
+    """Split the numbered lines into pages of at most ``PAGE_CHARS``.
+
+    A page boundary may fall inside a line; the continued part carries the
+    line's number again so the numbering stays correct for the part delivered.
+    """
+
+    pages: list[tuple[list[str], int, int]] = []
+    current: list[str] = []
+    used = 0
+    first = start
+    last = start
+
+    def flush() -> None:
+        nonlocal current, used, first, last
+        if current:
+            pages.append((current, first, last))
+            current = []
+            used = 0
+
+    for number in range(start, end + 1):
+        line = all_lines[number - 1]
+        prefix = _line_prefix(number)
+        position = 0
+        while True:
+            separator = 1 if current else 0
+            room = PAGE_CHARS - used - separator
+            needed = len(prefix) + (1 if position < len(line) else 0)
+            if room < needed:
+                if current:
+                    flush()
+                    continue
+                room = PAGE_CHARS
+            available = max(1, room - len(prefix))
+            if position >= len(line):
+                chunk = ""
+            else:
+                chunk = line[position : position + available]
+                position += len(chunk)
+            if not current:
+                first = number
+            current.append(prefix + chunk)
+            used += separator + len(prefix) + len(chunk)
+            last = number
+            if position >= len(line):
+                break
+            flush()
+    flush()
+    return pages or [([_line_prefix(start)], start, start)]
+
+
+def read_text_page(
+    path: Path,
+    offset: Any = 1,
+    limit: Any = READ_DEFAULT_LINES,
+    display: str = "",
+    page: Any = 1,
+) -> str:
+    """Read one page of a line range, whole when it fits one page.
+
+    Every character of the range, including the end of a line longer than one
+    page, is obtainable by following the continuation from page to page. No
+    line is cut and no marker hides a remainder.
+    """
+
+    loaded = _read_range(path, offset, limit, display)
+    if isinstance(loaded, str):
+        return loaded
+    name, all_lines, total, start, end = loaded
+    pages = _text_pages(all_lines, start, end)
+    try:
+        wanted = max(1, int(page))
+    except (TypeError, ValueError):
+        wanted = 1
+    count = len(pages)
+    if wanted > count:
+        return (
+            f"{name}: page {wanted} is past the last page {count}; "
+            f"lines {start}-{end} of {total} take {count} page(s)"
+        )
+    parts, first, last = pages[wanted - 1]
+    header = f"{name}: lines {first}-{last} of {total}"
+    if count > 1:
+        header += f" (page {wanted} of {count})"
+    footer = ""
+    if wanted < count:
+        footer = (
+            f"\n... more exists: request page {wanted + 1} of {count} with "
+            f"read_file (offset={start}, limit="
+            f"{max(1, min(end - start + 1, READ_MAX_LINES))}, "
+            f"page={wanted + 1})"
+        )
+    elif end < total:
+        footer = (
+            f"\n... more lines exist: use read_file with offset={end + 1} "
+            f"to continue"
+        )
+    return header + "\n" + "\n".join(parts) + footer
 
 
 _TOOL_FAILURE_MARKERS = (
@@ -335,5 +444,6 @@ def _execute_repo_action(
             action.get("offset", 1),
             action.get("limit", READ_DEFAULT_LINES),
             display=str(action.get("path") or ""),
+            page=action.get("page", 1),
         )
     raise RepoActionError(f"unknown action: {kind}")

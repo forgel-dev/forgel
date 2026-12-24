@@ -90,6 +90,9 @@ _RESEARCH_ACTION_SPECS: dict[
                 "The first line to read, starting at 1."
             ),
             "limit": _integer_schema("How many lines to read."),
+            "page": _integer_schema(
+                "The page of the read range to return, starting at 1."
+            ),
         },
         ("path",),
     ),

@@ -40,7 +40,7 @@ material and are outside this statement.
 |---|---|---|
 | Instructions | No size limit on the instruction text | Delivered whole; the bounded lists the prompt carries say so where they are cut |
 | Conversation history | Yes — by the model's context window | A new session starts from durable state and the agent is told the previous session ran out of context and what the state leaves out |
-| File content read | Yes — per call | The result states the lines it covers out of the file's total, how to read on, and marks a line it had to cut; a result longer than one page is paged as an observation under section 4 |
+| File content read | Yes — per page | A file that fits one page arrives whole; a longer one arrives page by page, with the lines a page covers out of the file's total and the continuation to the next page. No line is cut: a line longer than a page spans pages and every character, including its end, is obtainable; a file-content observation longer than one page is also paged under section 4 |
 | Step observations — command output, file content, search results | Yes — per observation, by pages | A single observation longer than one page arrives as its first page and its tail page with a manifest naming its full size, its page count and how to request any page; any page is requested through an action without running the command again, and the full output stays stored and reachable page by page. The exit code is always reported, and a failed command's complete output is kept and is readable page by page |
 | File writes | No — a write is accepted at any size | The whole content is applied and the byte count reported; a write the engine cannot apply fails and names the cause |
 
@@ -111,25 +111,37 @@ it.
 
 ## 3. File content read
 
-A read is bounded per call. It returns a page of lines: the first 2,000 lines by
-default, at most 5,000 lines, and the numbered lines of one result stop at
-200,000 characters.
+A file that fits one page is delivered whole. A file that does not fit is
+delivered page by page: a page read stays bounded to one page of content, states
+the lines it covers out of the file's total, and carries the continuation that
+requests the next page. Following that continuation repeatedly makes every
+character of the file obtainable. A page boundary may fall inside a line, and
+the part delivered keeps the line's number and the correct stated extent, so a
+line longer than a page is delivered across pages and every character from its
+first to its last, including its end, is obtainable. No line is cut and no
+marker hides a remainder that cannot be requested.
 
-Every result states which lines of the file it covers and how many the file has,
-for example `lines 1-2000 of 2500`, and when more lines remain it ends with the
-offset to continue from. A line that does not fit the result's character budget
-is cut and marked `... [line truncated]`. A result whose file content is
-unchanged is identical on every call, and it carries the file's digest.
+A line range is read page by page: the first 2,000 lines by default and at most
+5,000 lines, stating the offset that continues when more lines remain. The same
+complete, page-reachable delivery holds for every role that reads file content,
+whether it is carrying out the work or inspecting the repository read-only. A
+result whose file content is unchanged is identical on every call; the working
+agent's file content result carries the file's digest, which identifies the
+version of the file it read.
 
-A file content result is the observation of its step, so a result longer than
-one page is delivered under section 4 through the same standard pagination
-mechanism the product uses for its other paged contexts.
+A file content result is the observation of its step, so a file-content
+observation longer than one page is delivered to the working agent under
+section 4 as its first page, its tail page and a summary naming its full size,
+its page count and how to request any page, through the same standard pagination
+mechanism the product uses for its other paged contexts. Any page is requested
+without repeating the read, and all pages together equal the complete file
+content.
 
-Related inspection results are bounded too, and each says so where it is cut:
-reading several files in one action returns at most 20, a repository listing
-stops after 200 entries, and a search returns at most 100 matches. A search
-result is the observation of its step and is paged under section 4 when it
-exceeds one page, just as command output and file content are.
+Related inspection results are bounded too, and each says so where it is bounded:
+a repository listing stops after 200 entries, and a search returns at most 100
+matches. A search result is the observation of its step and is paged under
+section 4 when it exceeds one page, just as command output and file content
+are.
 
 ## 4. Step observations: command output, file content, search results
 

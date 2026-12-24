@@ -336,7 +336,14 @@ class ControllerNativeTest(unittest.TestCase):
         }
         expected = {
             "list_files": {"repo_id", "path", "reason"},
-            "read_file": {"repo_id", "path", "offset", "limit", "reason"},
+            "read_file": {
+                "repo_id",
+                "path",
+                "offset",
+                "limit",
+                "page",
+                "reason",
+            },
             "search_files": {
                 "repo_id",
                 "pattern",

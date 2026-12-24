@@ -19,6 +19,7 @@ from forgel.coding_agent import (
     AgentError,
     CodingAgent,
     PROMPT_RUN_OBSERVATION,
+    _context_page,
     _preserved_evidence,
     _prompt_observation,
     _safe_env,
@@ -31,7 +32,7 @@ from forgel.ledger import Ledger
 from forgel.model import ModelReply, ScriptedModelClient, ToolCall
 from forgel.planner import plan_project
 from forgel.project_config import render_project_config
-from forgel.repo_tools import read_text_page
+from forgel.repo_tools import read_text_range
 from forgel.runtime_model import process_model
 from forgel.tasks import (
     create_task,
@@ -2227,9 +2228,8 @@ class CodingAgentTest(unittest.TestCase):
         self.assertGreater(len(observation), 9_000)
 
     def test_a_read_is_the_same_view_on_every_call(self) -> None:
-        (self.repo / "one-line.txt").write_text(
-            "a" * 250_000 + "\n", encoding="utf-8"
-        )
+        body = "a" * 250_000 + "END"
+        (self.repo / "one-line.txt").write_text(body, encoding="utf-8")
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
@@ -2238,10 +2238,31 @@ class CodingAgentTest(unittest.TestCase):
         second, _ = agent._execute(self.layout, self.repo, action, set())
         self.assertEqual(first, second)
         self.assertIn("lines 1-1 of 1", first)
-        self.assertIn("line truncated", first)
+        self.assertNotIn("line truncated", first)
+        self.assertTrue(first.splitlines()[0].startswith("sha256:"))
+        pages = (len(first) + PAGE_CHARS - 1) // PAGE_CHARS
+        joined = ""
+        for number in range(1, pages + 1):
+            chunk = _context_page(
+                [
+                    {
+                        "step": 1,
+                        "action": "read_file",
+                        "observation": first,
+                    }
+                ],
+                "obs-1",
+                number,
+            )
+            header, _, text = chunk.partition("\n")
+            self.assertIn(f"page {number}/{pages}", header)
+            self.assertLessEqual(len(text), PAGE_CHARS)
+            joined += text
+        self.assertEqual(joined, first)
         numbered = first.splitlines()[-1]
-        self.assertTrue(numbered.endswith("... [line truncated]"))
-        self.assertLessEqual(len(numbered), 200_000)
+        self.assertTrue(numbered.startswith("0001| "))
+        self.assertTrue(numbered.endswith("END"))
+        self.assertIn(body, first)
 
     def test_prompt_observation_pages_a_long_one(self) -> None:
         observation = (
@@ -3172,7 +3193,7 @@ class CodingAgentTest(unittest.TestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         expected = (
             f"sha256:{digest}\n"
-            + read_text_page(path, 1, 2000, display="pages.txt")
+            + read_text_range(path, 1, 2000, display="pages.txt")
         )
         pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
         self.assertGreaterEqual(pages, 3)
@@ -3256,7 +3277,7 @@ class CodingAgentTest(unittest.TestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         expected = (
             f"sha256:{digest}\n"
-            + read_text_page(path, 1, 2000, display="native.txt")
+            + read_text_range(path, 1, 2000, display="native.txt")
         )
         pages = (len(expected) + PAGE_CHARS - 1) // PAGE_CHARS
         self.assertGreaterEqual(pages, 3)
@@ -3354,7 +3375,7 @@ class CodingAgentTest(unittest.TestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         expected = (
             f"sha256:{digest}\n"
-            + read_text_page(path, 1, 2000, display="recall.txt")
+            + read_text_range(path, 1, 2000, display="recall.txt")
         )
         recalled = f"step 1 [read_file]\n{expected}"
         total = len(recalled)

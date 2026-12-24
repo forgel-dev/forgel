@@ -152,6 +152,13 @@ def dependency_declaration() -> ActionDeclaration:
                         "type": "integer",
                         "description": "How many lines to read.",
                     },
+                    "page": {
+                        "type": "integer",
+                        "description": (
+                            "The page of the read range to return, "
+                            "starting at 1."
+                        ),
+                    },
                 },
                 ["path"],
             ),

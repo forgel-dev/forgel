@@ -1633,7 +1633,7 @@ def _run_task_review(
                 messages.append(
                     ModelMessage(
                         "tool",
-                        _cap(observation, 6_000),
+                        observation,
                         tool_call_id=call_id,
                     )
                 )
@@ -1701,9 +1701,7 @@ def _run_task_review(
                     ModelMessage(
                         "user",
                         "Observations:\n"
-                        + "\n\n".join(
-                            _cap(item, 6_000) for item in observations
-                        )
+                        + "\n\n".join(observations)
                         + "\n\nReturn another action or the final verdict "
                         "JSON.",
                     )

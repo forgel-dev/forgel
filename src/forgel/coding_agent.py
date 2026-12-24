@@ -66,7 +66,7 @@ from .context_window import (
     page_text,
 )
 from .release_train import load_release
-from .repo_tools import READ_DEFAULT_LINES, read_text_page
+from .repo_tools import READ_DEFAULT_LINES, read_text_range
 from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
 
@@ -427,8 +427,9 @@ Rules:
   run executes the repository's own shell scripts, test, build and
   dependency-install commands, and the standard inspection, archive and
   network utilities when a read or search cannot answer the question.
-  read_file returns a numbered line range with a continuation hint; read the
-  next range with offset instead of writing helper scripts.
+  read_file returns a numbered line range with a continuation hint and never
+  cuts a line; read the next range with offset instead of writing helper
+  scripts.
 - The runtime remembers the sha256 it returned for each file from read_file,
   edit_file and write_file. After a read or a previous edit you may omit
   expected_sha256: the runtime checks the file against the sha it last gave
@@ -3459,7 +3460,7 @@ Files:
                     return cached, None
                 rendered = (
                     f"sha256:{digest}\n"
-                    + read_text_page(
+                    + read_text_range(
                         path,
                         action.get("offset", 1),
                         action.get("limit", READ_DEFAULT_LINES),

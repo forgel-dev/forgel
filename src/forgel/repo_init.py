@@ -19,8 +19,8 @@ from . import command_output, test_wrapper, watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
 from .model import ModelClient, ModelError, ModelMessage
 from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
+from .repo_tools import READ_DEFAULT_LINES, read_text_page
 
-READ_BYTES = 100_000
 SKIP_DIRS = {
     ".git",
     ".forgel",
@@ -125,7 +125,26 @@ def repo_init_declaration() -> ActionDeclaration:
             Action(
                 "read_file",
                 "Read one text file of the repository; read-only.",
-                {"path": _text_schema("The file path relative to the repository.")},
+                {
+                    "path": _text_schema(
+                        "The file path relative to the repository."
+                    ),
+                    "offset": {
+                        "type": "integer",
+                        "description": "The first line to read, starting at 1.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "How many lines to read.",
+                    },
+                    "page": {
+                        "type": "integer",
+                        "description": (
+                            "The page of the read range to return, "
+                            "starting at 1."
+                        ),
+                    },
+                },
                 ["path"],
             ),
             Action(
@@ -361,11 +380,15 @@ class RepoInitAgent:
                 if not path.is_file():
                     return f"file not found: {action.get('path')}"
                 data = path.read_bytes()
-                if len(data) > READ_BYTES:
-                    data = data[:READ_BYTES]
                 if b"\x00" in data:
                     return "binary file; not displayed"
-                return data.decode("utf-8", "replace")
+                return read_text_page(
+                    path,
+                    action.get("offset", 1),
+                    action.get("limit", READ_DEFAULT_LINES),
+                    display=str(action.get("path") or ""),
+                    page=action.get("page", 1),
+                )
             if kind == "write_file":
                 if not allow_write:
                     return "writing is not allowed for this repository"

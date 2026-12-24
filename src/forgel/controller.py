@@ -421,6 +421,12 @@ INSPECTION_ACTIONS: tuple[Action, ...] = (
                 "type": "integer",
                 "description": "How many lines to read.",
             },
+            "page": {
+                "type": "integer",
+                "description": (
+                    "The page of the read range to return, starting at 1."
+                ),
+            },
             "reason": _REASON_SCHEMA,
         },
         ["path"],

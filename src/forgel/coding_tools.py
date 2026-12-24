@@ -48,7 +48,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         (
             "Read a text file. Returns line-numbered text and the file's "
             "sha256 prefix; pass that prefix to edit_file or write_file. "
-            "Use offset and limit for a page."
+            "No line is cut; use offset and limit to read another range."
         ),
         {
             "path": {"type": "string"},
