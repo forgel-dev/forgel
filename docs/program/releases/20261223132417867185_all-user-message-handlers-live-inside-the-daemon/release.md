@@ -4,13 +4,13 @@
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
 - Status: failed
-- Finalized: 2026-12-24T20:39:09+00:00
+- Finalized: 2026-12-24T20:40:14+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
-| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | b2f120576467d01ba51ef122bf65beba2f44504c | — | tag v0.18.0 already exists at 6cf79df635865942041b8b9f66ac31c1c94a5e16, not b2f120576467d01ba51ef122bf65beba2f44504c |
+| `main` | python | 0.17.0 | 0.18.0 | v0.18.0 | b2f120576467d01ba51ef122bf65beba2f44504c | — | tag v0.18.0 is already published at 6cf79df635865942041b8b9f66ac31c1c94a5e16; a later change is a new version |
 
 ## Release audit
 

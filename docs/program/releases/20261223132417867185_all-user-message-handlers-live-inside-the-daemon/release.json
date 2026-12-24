@@ -38,7 +38,7 @@
       "tag": "v0.18.0",
       "sha": "b2f120576467d01ba51ef122bf65beba2f44504c",
       "release": "",
-      "detail": "tag v0.18.0 already exists at 6cf79df635865942041b8b9f66ac31c1c94a5e16, not b2f120576467d01ba51ef122bf65beba2f44504c",
+      "detail": "tag v0.18.0 is already published at 6cf79df635865942041b8b9f66ac31c1c94a5e16; a later change is a new version",
       "version_files": [],
       "release_refs": []
     }
@@ -1130,7 +1130,7 @@
     }
   },
   "control_push": {},
-  "finalized_at": "2026-12-24T20:39:09+00:00",
+  "finalized_at": "2026-12-24T20:40:14+00:00",
   "detail": "",
   "state_history": [
     {
@@ -1168,6 +1168,14 @@
     {
       "status": "failed",
       "at": "2026-12-24T20:39:09+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-24T20:40:13+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-24T20:40:14+00:00"
     }
   ],
   "roadmap_entry": {
@@ -1175,8 +1183,8 @@
     "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
     "index": 1
   },
-  "next_at": "2026-12-24T20:40:09+00:00",
-  "revision": 34,
+  "next_at": "2026-12-24T20:41:14+00:00",
+  "revision": 37,
   "error_retries": 0,
   "version_replacements": [
     {
