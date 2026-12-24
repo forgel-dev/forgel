@@ -173,27 +173,31 @@ def release_project(
             )
             continue
         existing = git_ops.tag_sha(repo, tag)
-        if existing and existing != sha:
-            detail = (
-                f"tag {tag} already exists at {existing}, not {sha}"
-            )
-            results.append(
-                RepoRelease(
-                    repo_id=entry_id,
-                    sha=sha,
-                    tag=tag,
-                    pushed=False,
-                    release_url="",
-                    detail=detail,
+        replaced = bool(existing and existing != sha)
+        if replaced:
+            try:
+                git_ops.delete_tag(repo, tag)
+            except git_ops.GitOperationError as exc:
+                detail = f"old tag {tag} not deleted: {exc}"
+                results.append(
+                    RepoRelease(
+                        repo_id=entry_id,
+                        sha=sha,
+                        tag=tag,
+                        pushed=False,
+                        release_url="",
+                        detail=detail,
+                    )
                 )
-            )
-            continue
+                continue
+            existing = ""
         if not existing:
             try:
                 git_ops.create_tag(
                     repo,
                     tag,
                     f"Release {tag} of {project.get('name') or project_id}",
+                    sha,
                 )
             except git_ops.GitOperationError as exc:
                 detail = f"tag not created: {exc}"
@@ -214,6 +218,7 @@ def release_project(
                     repo,
                     tag,
                     auth.token if auth is not None else None,
+                    force=replaced,
                 )
                 pushed = True
             except git_ops.GitOperationError as exc:

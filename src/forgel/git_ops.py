@@ -201,13 +201,30 @@ def tag_sha(repo: Path, tag: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def create_tag(repo: Path, tag: str, message: str) -> None:
+def delete_tag(repo: Path, tag: str) -> bool:
+    """Delete one local tag; returns whether it existed."""
+
+    if not tag_sha(repo, tag):
+        return False
+    _ok(repo, "tag", "-d", tag)
+    return True
+
+
+def create_tag(
+    repo: Path,
+    tag: str,
+    message: str,
+    sha: str = "",
+) -> None:
     existing = tag_sha(repo, tag)
     if existing:
         raise GitOperationError(
             f"tag {tag!r} already exists at {existing}"
         )
-    _ok(repo, "tag", "-a", tag, "-m", message)
+    args = ["tag", "-a", tag, "-m", message]
+    if sha:
+        args.append(sha)
+    _ok(repo, *args)
 
 
 def create_lightweight_tag(repo: Path, tag: str) -> None:
@@ -221,18 +238,24 @@ def create_lightweight_tag(repo: Path, tag: str) -> None:
     _ok(repo, "tag", tag)
 
 
-def push_tag(repo: Path, tag: str, token: str | None = None) -> None:
+def push_tag(
+    repo: Path,
+    tag: str,
+    token: str | None = None,
+    force: bool = False,
+) -> None:
     ref = f"refs/tags/{tag}"
+    args = ["push", *(["--force"] if force else []), "origin", ref]
     if token and is_https(origin_url(repo)):
-        result = _run(repo, "push", "origin", ref, env=auth_env(token))
+        result = _run(repo, *args, env=auth_env(token))
         if result.returncode == 0:
             return
-        result = _run(repo, "push", "origin", ref)
+        result = _run(repo, *args)
         if result.returncode == 0:
             return
         detail = (result.stderr or result.stdout).strip()
         raise GitOperationError(f"tag push failed: {detail}")
-    result = _run(repo, "push", "origin", ref)
+    result = _run(repo, *args)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
         raise GitOperationError(f"tag push failed: {detail}")

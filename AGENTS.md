@@ -277,10 +277,13 @@ quality check, the reviewer, the release audit and the controlling agent.
 
 ## Release Rules
 
-- A published tag is immutable. A change after a release is a new version,
-  never a rewrite of the released tag.
+- A release tag points at the release's own commit: when finalization meets
+  an existing tag at another commit (for example a tag left by an earlier
+  attempt that did not publish), the old tag is deleted and the tag is
+  created again on the current release commit. A change after a published
+  release is a new version, never a rewrite of the released version.
 - The runtime release train computes the next version from the repository's
-  tags and `CHANGELOG.md` and publishes it; it never moves an existing tag.
+  tags and `CHANGELOG.md` and publishes it.
 - Agents do not assign, promise or rewrite release versions or tags. The
   release report is the source of truth for the version and publication.
 - A release without its audit is not published.

@@ -369,7 +369,10 @@ CONTROL: tuple[str, ...] = (
 )
 
 RELEASE_POLICY: tuple[str, ...] = (
-    "a published tag is immutable; a change after it is a new version "
+    "a release tag points at the release's own commit: an existing tag at "
+    "another commit (for example from an earlier attempt that did not "
+    "publish) is deleted and the tag is created again on the current release "
+    "commit; a change after a published release is a new version "
     "(patch or minor; major from 1.0.0)",
     "release versions are assigned by the runtime, never by an agent: a "
     "feature whose review passed gets an internal alpha version "

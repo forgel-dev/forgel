@@ -79,7 +79,7 @@ class RuntimeModelTest(unittest.TestCase):
             self.assertIn(stage, text)
         self.assertIn("Control and gates:", text)
         self.assertIn("Release policy:", text)
-        self.assertIn("published tag is immutable", text)
+        self.assertIn("release tag points at the release's own commit", text)
         self.assertIn("never by an agent", text)
         self.assertIn("without its audit is not published", text)
         self.assertNotIn("Current releases:", text)

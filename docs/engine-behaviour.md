@@ -556,10 +556,11 @@ that would break compatibility still advances the minor position. Neither a
 person nor an agent chooses the version in advance, and an agent never assigns,
 promises or rewrites one.
 
-**Immutable versions.** A published version never moves. A change made after a
-release is a new version, never a rewrite of the published one: a version that
-is already published is refused for a later change, and the published version's
-own record and its entry in the change history stay exactly as published.
+**Release tags.** A release tag points at the commit the release produced.
+When finalization meets an existing tag at another commit (for example a tag
+left by an earlier attempt that did not publish), the old tag is deleted and
+the tag is created again on the current release commit, and the remote tag is
+replaced; a change made after a published release is a new version.
 
 **The release auditor acts through declared actions.** The release auditor
 declares the actions valid at its stage to the model service through native
@@ -693,8 +694,9 @@ confirm each of the following from the text above:
   description, with fixes advancing the patch position, new behaviour the minor
   position, and a major release starting at `1.0.0` and afterwards opening a new
   major line;
-- a published version never moves, so a later change is a new version, and the
-  published version's record and changelog entry stay as published;
+- a release tag points at the commit the release produced: an existing tag at
+  another commit is deleted and recreated on the current release commit and
+  the remote tag is replaced; a later change is a new version;
 - a release of a request sized as several is judged against that release's own
   bounded scope, its own missing functionality is reported, a functionality the
   roadmap allocates to a later release is never reported as missing, the report

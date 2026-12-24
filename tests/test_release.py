@@ -231,6 +231,69 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(data["version"], "v1.2.3")
         self.assertIn("app", data["repos"])
 
+    def test_a_conflicting_tag_is_moved_to_the_released_commit(self) -> None:
+        project, layout, repo = self._project()
+        old = _run(repo, "rev-parse", "HEAD").stdout.strip()
+        _run(
+            repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "tag",
+            "-a",
+            "v1.2.3",
+            "-m",
+            "old",
+            old,
+        )
+        _run(repo, "push", "origin", "refs/tags/v1.2.3")
+        self.assertEqual(
+            _run(
+                self.remote, "rev-parse", "v1.2.3^{commit}"
+            ).stdout.strip(),
+            old,
+        )
+        repo.joinpath("README.md").write_text("changed\n", encoding="utf-8")
+        _run(repo, "add", "-A")
+        _run(
+            repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "later change",
+        )
+        head = _run(repo, "rev-parse", "HEAD").stdout.strip()
+        self.assertNotEqual(head, old)
+
+        with _without_github_credentials():
+            result = release_project(
+                self.settings,
+                self.ledger,
+                project,
+                version="1.2.3",
+                log=lambda _m: None,
+            )
+
+        self.assertEqual(result.tag, "v1.2.3")
+        self.assertEqual(result.status, "tagged")
+        released = result.repos[0].sha
+        self.assertNotEqual(released, old)
+        self.assertEqual(
+            _run(repo, "rev-parse", "v1.2.3^{commit}").stdout.strip(),
+            released,
+        )
+        self.assertEqual(
+            _run(
+                self.remote, "rev-parse", "v1.2.3^{commit}"
+            ).stdout.strip(),
+            released,
+        )
+
     def test_an_api_release_is_created_when_a_token_exists(self) -> None:
         project, layout, _repo = self._project(
             url="https://github.com/owner/repo.git"

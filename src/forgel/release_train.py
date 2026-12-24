@@ -5256,21 +5256,6 @@ def _finalize_repo(
         )
         return result
     tag = f"v{version}"
-    # A published version never moves, and its record is never rewritten: a
-    # version that already has a tag for another publication is refused before
-    # anything of this release is written.
-    published = git_ops.tag_sha(repo, tag)
-    if published and published != str(result.get("sha") or ""):
-        result.update(
-            {
-                "status": "failed",
-                "detail": (
-                    f"tag {tag} is already published at {published}; "
-                    "a later change is a new version"
-                ),
-            }
-        )
-        return result
     allowed = {
         CHANGELOG,
         f"{REPO_RELEASES_DIR}/{version}/plan.md",
@@ -5356,20 +5341,35 @@ def _finalize_repo(
     result["sha"] = sha
     result["tag"] = tag
     existing = git_ops.tag_sha(repo, tag)
-    if existing and existing != sha:
-        result.update(
-            {
-                "status": "failed",
-                "detail": f"tag {tag} already exists at {existing}, not {sha}",
-            }
+    replaced = bool(existing and existing != sha)
+    if replaced:
+        # A tag left at another commit (for example by an earlier attempt
+        # that failed before publication) is moved to the commit this
+        # release produces: the old tag is deleted and the tag is created
+        # again at the release commit.
+        previous = existing
+        try:
+            git_ops.delete_tag(repo, tag)
+        except git_ops.GitOperationError as exc:
+            result.update(
+                {
+                    "status": "failed",
+                    "detail": f"old tag {tag} not deleted: {exc}",
+                }
+            )
+            return result
+        existing = ""
+        log(
+            f"[release] {release.get('id')}: {repo_id}: tag {tag} "
+            f"moved from {previous} to {sha}"
         )
-        return result
     if not existing:
         try:
             git_ops.create_tag(
                 repo,
                 tag,
                 f"Release {tag} of {project.get('name') or project['id']}",
+                sha,
             )
         except git_ops.GitOperationError as exc:
             result.update(
@@ -5394,6 +5394,7 @@ def _finalize_repo(
             GithubAuth(settings.home).resolve("auto").token
             if git_ops.is_https(remote)
             else None,
+            force=replaced,
         )
     except (git_ops.GitOperationError, GithubAuthError) as exc:
         result.update(

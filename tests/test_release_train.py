@@ -1284,7 +1284,9 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertNotIn(stored["status"], {"tagged", "released"})
         self.assertNotIn("v1.9.0", self._tags())
 
-    def test_an_already_published_version_cannot_be_reused(self) -> None:
+    def test_a_conflicting_tag_is_moved_to_the_current_release_commit(
+        self,
+    ) -> None:
         first, _task = self._release()
         process_releases(
             self.settings,
@@ -1295,11 +1297,13 @@ class ReleaseTrainTest(unittest.TestCase):
             log=lambda _m: None,
         )
         repo = self.layout.repo_path("web")
-        published = _run(repo, "rev-parse", "v1.9.0").stdout.strip()
-        changelog = repo / "CHANGELOG.md"
-        changelog_before = changelog.read_text(encoding="utf-8")
-        record = repo / "releases" / "1.9.0" / "release.md"
-        record_before = record.read_text(encoding="utf-8")
+        published = _run(
+            repo, "rev-parse", "v1.9.0^{commit}"
+        ).stdout.strip()
+        remote_published = _run(
+            self.remotes["web"], "rev-parse", "v1.9.0^{commit}"
+        ).stdout.strip()
+        self.assertEqual(remote_published, published)
 
         again, _other_task = self._release(
             release_class="patch",
@@ -1317,13 +1321,24 @@ class ReleaseTrainTest(unittest.TestCase):
             log=lambda _m: None,
         )
 
-        reused = load_release(self.layout, str(again["id"]))
-        assert reused is not None
-        self.assertEqual(reused["repos"]["web"]["status"], "failed")
-        self.assertIn("already published", reused["repos"]["web"]["detail"])
-        self.assertEqual(_run(repo, "rev-parse", "v1.9.0").stdout.strip(), published)
-        self.assertEqual(changelog.read_text(encoding="utf-8"), changelog_before)
-        self.assertEqual(record.read_text(encoding="utf-8"), record_before)
+        moved = load_release(self.layout, str(again["id"]))
+        assert moved is not None
+        self.assertIn(
+            moved["repos"]["web"]["status"], {"tagged", "released"}
+        )
+        new_sha = _run(
+            repo, "rev-parse", "v1.9.0^{commit}"
+        ).stdout.strip()
+        self.assertNotEqual(new_sha, published)
+        self.assertEqual(new_sha, moved["repos"]["web"]["sha"])
+        self.assertEqual(
+            _run(
+                self.remotes["web"],
+                "rev-parse",
+                "v1.9.0^{commit}",
+            ).stdout.strip(),
+            new_sha,
+        )
         kept = load_release(self.layout, str(first["id"]))
         assert kept is not None
         self.assertEqual(kept["repos"]["web"]["version"], "1.9.0")

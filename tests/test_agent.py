@@ -214,7 +214,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("github:", user)
         self.assertIn("Runtime process:", user)
         self.assertIn("runtime release train", user)
-        self.assertIn("published tag is immutable", user)
+        self.assertIn("release tag points at the release's own commit", user)
         self.assertTrue(conversation_path(ProjectLayout.detect(project["workspace"])).exists())
 
     def test_context_names_a_stopped_release_and_its_blocker(self) -> None:
